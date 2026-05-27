@@ -72,7 +72,7 @@ function archiveLabel(file) {
 }
 function emptyStore(file = null, previous = null) {
   return {
-    schema_version: 14,
+    schema_version: 15,
     app_version: app.getVersion(),
     created_at: previous?.created_at || nowIso(),
     updated_at: nowIso(),
@@ -108,7 +108,7 @@ function initFolders(chosenBaseDir = null, persistChoice = false, chosenArchiveF
     try {
       const old = readJsonFile(oldStore, null);
       if (old) {
-        old.schema_version = 14;
+        old.schema_version = 15;
         old.archive_file = storeFile;
         old.archive_label = archiveLabel(storeFile);
         old.baseDir = baseDir;
@@ -147,7 +147,7 @@ function readStore() {
     if (!parsed || typeof parsed !== 'object') throw new Error('archivio non valido');
     if (!parsed.weeks || typeof parsed.weeks !== 'object') parsed.weeks = {};
     if (!Array.isArray(parsed.backups)) parsed.backups = [];
-    parsed.schema_version = 14;
+    parsed.schema_version = 15;
     parsed.archive_file = storeFile;
     parsed.archive_label = archiveLabel(storeFile);
     parsed.baseDir = baseDir;
@@ -171,7 +171,7 @@ function backupStore(reason = 'manuale') {
 function saveStore(store, doBackup = true, reason = 'auto') {
   ensureDir(path.dirname(storeFile));
   if (doBackup && storeFile && fileExists(storeFile)) backupStore(reason);
-  store.schema_version = 14;
+  store.schema_version = 15;
   store.app_version = app.getVersion();
   store.archive_file = storeFile;
   store.archive_label = archiveLabel(storeFile);
@@ -356,6 +356,168 @@ async function saveCompleteFromSender(sender, doBackup = true) {
   return { ok: true, baseDir, archiveFile: storeFile, master, week, week_start: weekStart };
 }
 
+function isPlainObject(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+function hasAnyEntryHours(state) {
+  const s = state || {};
+  return GG.some(g => Array.isArray(s.entries?.[g]) && s.entries[g].some(e => e && (e.e1 || e.u1 || e.e2 || e.u2 || e.e3 || e.u3 || e.e4 || e.u4 || e.turno || e.causale || e.note)));
+}
+function inferWeekStartFromFileName(file) {
+  const name = path.basename(file || '');
+  const m = name.match(/(20\d{2}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+function normalizeLegacyStateFromPayload(payload, file) {
+  if (!isPlainObject(payload)) return null;
+  let state = null;
+  let explicitWeek = '';
+  let label = '';
+  let sourceType = 'unknown';
+
+  // Nuovo formato settimana: { week_start, label, state }
+  if (isPlainObject(payload.state)) {
+    state = payload.state;
+    explicitWeek = payload.week_start || state.week_start || '';
+    label = payload.label || explicitWeek || path.basename(file || '');
+    sourceType = 'week_wrapper';
+  }
+  // Vecchio salvataggio diretto dal browser: D puro con turni_db/entries
+  else if (isPlainObject(payload.turni_db) || isPlainObject(payload.entries) || Array.isArray(payload.gruppi_presidio)) {
+    state = payload;
+    explicitWeek = state.week_start || '';
+    label = explicitWeek || path.basename(file || '');
+    sourceType = payload._tipo === 'master' || payload._native_master ? 'master_raw' : 'state_raw';
+  }
+
+  if (!state) return null;
+  const filenameWeek = inferWeekStartFromFileName(file);
+  if (!explicitWeek && filenameWeek && !String(path.basename(file || '')).toLowerCase().includes('master')) explicitWeek = filenameWeek;
+  state = normalizeState(state);
+  if (explicitWeek) state.week_start = explicitWeek;
+  const fileName = String(path.basename(file || '')).toLowerCase();
+  const looksMaster = state._tipo === 'master' || state._native_master || sourceType === 'master_raw' || fileName.includes('master') || fileName.includes('db_master');
+  const looksWeek = !!state.week_start && (!looksMaster || hasAnyEntryHours(state) || fileName.startsWith('orario_'));
+  return { state, weekStart: state.week_start || explicitWeek || '', label, looksMaster, looksWeek, sourceType };
+}
+function mergeStoreIntoCurrent(imported, file) {
+  const store = readStore();
+  let weeks = 0;
+  let master = 0;
+  if (isPlainObject(imported.master)) {
+    store.master = normalizeState(imported.master);
+    store.master_updated_at = imported.master_updated_at || imported.updated_at || nowIso();
+    master = 1;
+  }
+  if (isPlainObject(imported.weeks)) {
+    Object.entries(imported.weeks).forEach(([key, row]) => {
+      if (!row) return;
+      const state = normalizeState(row.state || row);
+      const wk = row.week_start || state.week_start || key || inferWeekStartFromFileName(file);
+      if (!wk) return;
+      state.week_start = wk;
+      const dstFile = path.join(weeksDir, `orario_${safeName(wk)}.json`);
+      const nextRow = { week_start: wk, label: row.label || wk, state, updated_at: row.updated_at || imported.updated_at || nowIso(), file: dstFile };
+      store.weeks[wk] = nextRow;
+      writeJson(dstFile, nextRow);
+      store.last_week_start = wk;
+      weeks += 1;
+    });
+  }
+  if (weeks || master) {
+    store.updated_at = nowIso();
+    saveStore(store, true, 'prima_import_vecchio_archivio');
+    return { imported: true, weeks, master, type: 'archive', file };
+  }
+  return { imported: false, weeks: 0, master: 0, type: 'archive_empty', file };
+}
+function importLegacyOneFile(file) {
+  const payload = readJsonFile(file, null);
+  if (!payload) return { file, ok:false, message:'File non leggibile o JSON non valido.' };
+
+  // Archivio .pvdb / gestione_orari_store.json nuovo: contiene master/weeks.
+  if (isPlainObject(payload) && (isPlainObject(payload.weeks) || isPlainObject(payload.master))) {
+    const res = mergeStoreIntoCurrent(payload, file);
+    return { file, ok:res.imported, type:res.type, weeks:res.weeks, master:res.master, message:res.imported ? 'Archivio importato.' : 'Archivio vuoto.' };
+  }
+
+  const legacy = normalizeLegacyStateFromPayload(payload, file);
+  if (!legacy) return { file, ok:false, message:'Formato non riconosciuto. Non trovo DB o settimana.' };
+
+  let importedMaster = 0;
+  let importedWeek = 0;
+  let weekStart = legacy.weekStart || '';
+
+  if (legacy.looksMaster || !legacy.looksWeek) {
+    saveMasterStateFromFullState(legacy.state, true);
+    importedMaster = 1;
+  }
+  if (legacy.looksWeek && weekStart) {
+    // Salvo sempre anche il master ricavato dalla settimana, così il DB resta persistente.
+    saveMasterStateFromFullState(legacy.state, true);
+    const wk = saveWeekState(weekStart, legacy.state, legacy.label || weekStart, true);
+    if (wk.ok) importedWeek = 1;
+  }
+
+  if (!importedMaster && !importedWeek) return { file, ok:false, message:'Non ho trovato una settimana valida. Se è un DB master, importa come vecchio DB.' };
+  return { file, ok:true, type: legacy.sourceType, weeks: importedWeek, master: importedMaster, week_start: weekStart || null, message:'Importato.' };
+}
+async function applyAfterLegacyImport(sender) {
+  const store = readStore();
+  if (store.last_week_start && store.weeks?.[store.last_week_start]?.state) {
+    await applyStateToPage(sender, store.weeks[store.last_week_start].state);
+    return { type:'week', week_start: store.last_week_start };
+  }
+  if (store.master) {
+    await applyStateToPage(sender, store.master);
+    return { type:'master' };
+  }
+  return { type:'empty' };
+}
+async function chooseLegacyJsonFiles(win) {
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Importa vecchi salvataggi JSON / PVDB',
+    properties: ['openFile', 'multiSelections'],
+    filters: [
+      { name: 'Salvataggi Gestione Orari', extensions: ['json', 'pvdb'] },
+      { name: 'Tutti i file', extensions: ['*'] }
+    ]
+  });
+  if (res.canceled || !res.filePaths?.length) return [];
+  return res.filePaths;
+}
+async function chooseLegacyFolder(win) {
+  const res = await dialog.showOpenDialog(win, { title: 'Importa una cartella di vecchi salvataggi', properties: ['openDirectory'] });
+  if (res.canceled || !res.filePaths?.[0]) return [];
+  const dir = res.filePaths[0];
+  const files = [];
+  function walk(d) {
+    let entries = [];
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+    entries.forEach(ent => {
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) return walk(full);
+      if (/\.(json|pvdb)$/i.test(ent.name)) files.push(full);
+    });
+  }
+  walk(dir);
+  return files;
+}
+async function importLegacyFiles(event, mode) {
+  const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
+  const files = mode === 'folder' ? await chooseLegacyFolder(win) : await chooseLegacyJsonFiles(win);
+  if (!files.length) return { ok:false, canceled:true, message:'Nessun file selezionato.' };
+  backupStore('prima_import_vecchi_salvataggi');
+  const results = files.map(file => {
+    try { return importLegacyOneFile(file); }
+    catch (err) { writeLog(`IMPORT legacy errore ${file}: ${err.message}`); return { file, ok:false, message:err.message || String(err) }; }
+  });
+  const ok = results.filter(r => r.ok).length;
+  const weeks = results.reduce((t,r)=>t+(r.weeks||0),0);
+  const masters = results.reduce((t,r)=>t+(r.master||0),0);
+  const loaded = await applyAfterLegacyImport(event.sender);
+  refreshMenu();
+  return { ok: ok > 0, imported_files: ok, total_files: files.length, weeks, masters, results, loaded, baseDir, archiveFile: storeFile, message: ok > 0 ? `Importati ${ok}/${files.length} file.` : 'Nessun file importato.' };
+}
+
 function sendMenuAction(action) {
   try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('go-menu-action', action); }
   catch (err) { writeLog(`ERRORE sendMenuAction ${action}: ${err.message}`); }
@@ -372,6 +534,9 @@ function buildApplicationMenu() {
       { label: 'Nuovo archivio...', click: () => sendMenuAction('new-archive') },
       { label: 'Apri archivio...', accelerator: 'Ctrl+Shift+O', click: () => sendMenuAction('open-archive') },
       { label: 'Apri recenti', submenu: recentSub() },
+      { type: 'separator' },
+      { label: 'Importa vecchi salvataggi JSON...', click: () => sendMenuAction('import-old-files') },
+      { label: 'Importa cartella vecchi salvataggi...', click: () => sendMenuAction('import-old-folder') },
       { type: 'separator' },
       { label: 'Salva', accelerator: 'Ctrl+S', click: () => sendMenuAction('save') },
       { label: 'Salva con nome...', accelerator: 'Ctrl+Shift+S', click: () => sendMenuAction('save-as') },
@@ -402,7 +567,7 @@ function buildApplicationMenu() {
     ]},
     { label: 'Aiuto', submenu: [
       { label: 'Apri cartella archivio', click: () => sendMenuAction('open-folder') },
-      { label: 'Versione', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: 'Gestione Orari PV', message: `Gestione Orari PV ${app.getVersion()}`, detail: 'Archivio unico .pvdb, menu File, salvataggio automatico e gestione settimane.' }) }
+      { label: 'Versione', click: () => dialog.showMessageBox(mainWindow, { type: 'info', title: 'Gestione Orari PV', message: `Gestione Orari PV ${app.getVersion()}`, detail: 'Archivio unico .pvdb, menu File, salvataggio automatico, gestione settimane e import vecchi salvataggi JSON.' }) }
     ]}
   ];
   return Menu.buildFromTemplate(template);
@@ -519,6 +684,9 @@ ipcMain.handle('desktop:saveArchiveAsFromPage', async (event) => {
   refreshMenu();
   return { ok:true, archiveFile:file, baseDir, week_start: weekStart || null };
 });
+
+ipcMain.handle('desktop:importLegacyFiles', async (event) => await importLegacyFiles(event, 'files'));
+ipcMain.handle('desktop:importLegacyFolder', async (event) => await importLegacyFiles(event, 'folder'));
 
 ipcMain.handle('desktop:saveCompleteFromPage', async (event) => await saveCompleteFromSender(event.sender, true));
 ipcMain.handle('desktop:autosaveFromPage', async (event) => await saveCompleteFromSender(event.sender, false));

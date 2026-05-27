@@ -1,4 +1,4 @@
-# Gestione Orari PV v0.14
+# Gestione Orari PV v0.15
 
 Versione desktop con logica da programma vero:
 
@@ -18,8 +18,8 @@ Versione desktop con logica da programma vero:
 
 ## File principali
 
-- `Gestione_Orari_PV_Setup_0.14.0.exe`: installer consigliato.
-- `Gestione_Orari_PV_Portable_0.14.0.exe`: piano B senza installazione.
+- `Gestione_Orari_PV_Setup_0.15.0.exe`: installer consigliato.
+- `Gestione_Orari_PV_Portable_0.15.0.exe`: piano B senza installazione.
 
 ## Cartella dati predefinita
 
@@ -30,3 +30,8 @@ Il file principale sarà:
 `Documenti/Gestione_Orari_PV/archivio_orari.pvdb`
 
 Non cancellare questa cartella se vuoi mantenere DB, settimane, storico e backup.
+
+
+NOVITÀ v0.15
+- File > Importa vecchi file JSON: importa master_*.json, db_master.json, orario_*.json, gestione_orari_store.json e vecchi .pvdb.
+- File > Importa cartella vecchi salvataggi: importa tutti i salvataggi vecchi trovati in una cartella.

@@ -24,7 +24,9 @@ contextBridge.exposeInMainWorld('GO_DESKTOP', {
   listBackups: () => ipcRenderer.invoke('desktop:listBackups'),
   restoreBackup: (file) => ipcRenderer.invoke('desktop:restoreBackup', file),
   prepareSolverInput: () => ipcRenderer.invoke('desktop:prepareSolverInputFromPage'),
-  exportCurrentPdf: () => ipcRenderer.invoke('desktop:exportCurrentPdf')
+  exportCurrentPdf: () => ipcRenderer.invoke('desktop:exportCurrentPdf'),
+  importLegacyFiles: () => ipcRenderer.invoke('desktop:importLegacyFiles'),
+  importLegacyFolder: () => ipcRenderer.invoke('desktop:importLegacyFolder')
 });
 
 function ready(fn) {
@@ -34,7 +36,7 @@ function ready(fn) {
 
 ready(() => {
   const css = document.createElement('style');
-  css.id = 'go-desktop-native-css-v14';
+  css.id = 'go-desktop-native-css-v15';
   css.textContent = `
     body.go-desktop-native #btn-salva,
     body.go-desktop-native header button[onclick="apriMenuSalva()"],
@@ -199,6 +201,23 @@ ready(() => {
       table.appendChild(thead); table.appendChild(tb); b.appendChild(table);
     });
   }
+
+  function importSummaryHtml(res) {
+    const rows = (res.results || []).map(r => `<tr><td>${(r.file||'').split(/[\\/]/).pop()}</td><td>${r.ok?'✅':'❌'}</td><td>${r.message || ''}</td></tr>`).join('');
+    return `<div class="go-box"><strong>Importati:</strong> ${res.imported_files || 0}/${res.total_files || 0} file<br><strong>Settimane:</strong> ${res.weeks || 0}<br><strong>DB Master:</strong> ${res.masters || 0}<br><strong>Archivio:</strong> ${res.archiveFile || ''}</div>` + (rows ? `<table class="go-week-table"><thead><tr><th>File</th><th>Esito</th><th>Nota</th></tr></thead><tbody>${rows}</tbody></table>` : '');
+  }
+  async function importOldFiles() {
+    if (!(await guardUnsaved())) return;
+    const res = await run('Import vecchi salvataggi', () => ipcRenderer.invoke('desktop:importLegacyFiles'));
+    if (res.ok) { dirty=false; document.body.classList.remove('go-unsaved'); showModal('Import vecchi salvataggi completato', b=>{ b.innerHTML = importSummaryHtml(res); }); status('Importati vecchi salvataggi: '+(res.imported_files||0)+' file, '+(res.weeks||0)+' settimane.'); }
+    else if(!res.canceled) fail('Import vecchi salvataggi', res);
+  }
+  async function importOldFolder() {
+    if (!(await guardUnsaved())) return;
+    const res = await run('Import cartella vecchi salvataggi', () => ipcRenderer.invoke('desktop:importLegacyFolder'));
+    if (res.ok) { dirty=false; document.body.classList.remove('go-unsaved'); showModal('Import cartella completato', b=>{ b.innerHTML = importSummaryHtml(res); }); status('Import cartella completato: '+(res.imported_files||0)+' file, '+(res.weeks||0)+' settimane.'); }
+    else if(!res.canceled) fail('Import cartella vecchi salvataggi', res);
+  }
   async function backup() { const res=await run('Backup',()=>ipcRenderer.invoke('desktop:backupManual','manuale')); if(res.ok) status('Backup creato: '+(res.file||'backup')); else fail('Backup',res); }
   async function restoreBackup() { if (!(await guardUnsaved())) return; const res=await run('Lista backup',()=>ipcRenderer.invoke('desktop:listBackups')); if(!res.ok)return fail('Backup',res); showModal('Ripristina backup', b=>{ if(!res.backups?.length){b.textContent='Nessun backup trovato.';return;} const table=document.createElement('table'); table.className='go-week-table'; table.innerHTML='<thead><tr><th>Backup</th><th>Data</th><th>Azione</th></tr></thead>'; const tb=document.createElement('tbody'); res.backups.forEach(x=>{ const tr=document.createElement('tr'); const td1=document.createElement('td'); td1.textContent=x.name; const td2=document.createElement('td'); td2.textContent=fmtDateTime(x.created_at); const td3=document.createElement('td'); const btn=document.createElement('button'); btn.className='go-action go-red'; btn.textContent='Ripristina'; btn.onclick=async()=>{ const ok=confirm('Ripristinare questo backup? Il programma crea prima una copia dello stato attuale.'); if(!ok)return; closeModal(); const out=await run('Ripristino backup',()=>ipcRenderer.invoke('desktop:restoreBackup',x.file)); if(out.ok){dirty=false;status('Backup ripristinato.');} else fail('Ripristino backup',out); }; td3.appendChild(btn); tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tb.appendChild(tr); }); table.appendChild(tb); b.appendChild(table); }); }
   async function prepareSolver() { const res=await run('File Solver/Colab',()=>ipcRenderer.invoke('desktop:prepareSolverInputFromPage')); if(res.ok) showMessage('File Solver/Colab creato',res.file); else fail('File Solver/Colab',res); }
@@ -216,6 +235,9 @@ ready(() => {
       g0.appendChild(item('🕘 Apri recenti','Scegli uno degli ultimi archivi usati.',openRecent));
       g0.appendChild(item('💾 Salva','Salva DB, calendario, regole e settimana aperta.',saveOrari));
       g0.appendChild(item('💽 Salva con nome','Crea una copia dell’intero archivio con altro nome.',saveAs)); body.appendChild(g0);
+      let sImp=document.createElement('div');sImp.className='go-file-section';sImp.textContent='Import vecchi salvataggi';body.appendChild(sImp); let gImp=document.createElement('div');gImp.className='go-file-grid';
+      gImp.appendChild(item('📥 Importa vecchi file JSON','Carica master_*.json, db_master.json, orario_*.json o vecchi .pvdb senza ricominciare da zero.',importOldFiles));
+      gImp.appendChild(item('📦 Importa cartella vecchi salvataggi','Scansiona una cartella e importa tutti i JSON/PVDB trovati.',importOldFolder)); body.appendChild(gImp);
       let s1=document.createElement('div');s1.className='go-file-section';s1.textContent='Settimane';body.appendChild(s1); let g1=document.createElement('div');g1.className='go-file-grid';
       g1.appendChild(item('📚 Apri settimana salvata','Carica una settimana già archiviata.',archiveWeeks));
       g1.appendChild(item('🆕 Nuova settimana','Mantiene DB/regole e crea settimana vuota.',newBlankWeek));
@@ -233,7 +255,7 @@ ready(() => {
   function addBar() {
     if(document.getElementById('go-native-bar')) return;
     const bar=document.createElement('div'); bar.id='go-native-bar';
-    const title=document.createElement('div'); title.className='go-title'; title.textContent='🟢 Gestione Orari PV v0.14'; bar.appendChild(title);
+    const title=document.createElement('div'); title.className='go-title'; title.textContent='🟢 Gestione Orari PV v0.15'; bar.appendChild(title);
     const addButton=(text,cls,handler,titleText)=>{const b=document.createElement('button');b.textContent=text;b.className=cls;if(titleText)b.title=titleText;b.addEventListener('click',handler);bar.appendChild(b);};
     addButton('📁 File','go-b-file',fileMenu,'Menu principale stile Excel.');
     addButton('💾 Salva','go-b-save',saveOrari,'Salva tutto. Ctrl+S.');
@@ -251,6 +273,8 @@ ready(() => {
     if(action==='save') return saveOrari();
     if(action==='new-archive') return newArchive();
     if(action==='open-archive') return openArchive();
+    if(action==='import-old-files') return importOldFiles();
+    if(action==='import-old-folder') return importOldFolder();
     if(action==='save-as') return saveAs();
     if(action==='new-week') return newBlankWeek();
     if(action==='open-week') return archiveWeeks();

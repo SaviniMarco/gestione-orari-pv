@@ -12,7 +12,7 @@ AGGIORNAMENTO V0.14 - PROGRAMMA SERIO
 3. Sovrascrivi i vecchi file.
 4. Apri GitHub Desktop.
 5. Summary:
-   Desktop v0.14 programma completo stile Excel
+   Desktop v0.15 programma completo stile Excel
 
 6. Commit to main.
 7. Push origin.
@@ -20,10 +20,10 @@ AGGIORNAMENTO V0.14 - PROGRAMMA SERIO
 9. Aspetta il pallino verde.
 10. Scarica Artifacts > Gestione-Orari-PV-Windows.
 11. Installa prima:
-    Gestione_Orari_PV_Setup_0.14.0.exe
+    Gestione_Orari_PV_Setup_0.15.0.exe
 
 Se il PC aziendale blocca il setup, usa:
-    Gestione_Orari_PV_Portable_0.14.0.exe
+    Gestione_Orari_PV_Portable_0.15.0.exe
 
 COSA DEVE FARE LA V0.14
 - Menu File stile Excel.
@@ -38,3 +38,8 @@ COSA DEVE FARE LA V0.14
 - Backup e ripristino.
 - Autosave ogni 60 secondi.
 - Export Solver/Colab e PDF.
+
+
+NOVITÀ v0.15
+- File > Importa vecchi file JSON: importa master_*.json, db_master.json, orario_*.json, gestione_orari_store.json e vecchi .pvdb.
+- File > Importa cartella vecchi salvataggi: importa tutti i salvataggi vecchi trovati in una cartella.
