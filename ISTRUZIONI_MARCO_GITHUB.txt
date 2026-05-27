@@ -1,55 +1,40 @@
-AGGIORNAMENTO v0.10 - PROGRAMMA SERIO CON ICONA DESKTOP
+AGGIORNAMENTO V0.14 - PROGRAMMA SERIO
 
-COSA FA QUESTA VERSIONE
-
-- Si apre come programma desktop.
-- Ti fa scegliere/creare la cartella salvataggio.
-- Ricorda la cartella scelta.
-- Un solo bottone principale: Salva orari.
-- Salva insieme DB, regole, calendario, dipendenti e settimana orari.
-- Alla riapertura carica da solo l'ultima settimana.
-- Puoi creare Nuova settimana mantenendo DB/regole.
-- Puoi Copiare settimana su nuova data.
-- Crea automaticamente l'icona sul desktop: Gestione Orari PV.
-- Ha anche il pulsante Icona desktop per ricrearla se serve.
-
-COME AGGIORNARE GITHUB
-
-1. Estrai lo ZIP v10.
+1. Estrai questo ZIP.
 2. Copia nel repository gestione-orari-pv questi elementi:
+   - .github
+   - build
+   - electron
+   - package.json
+   - README.md
+   - ISTRUZIONI_MARCO_GITHUB.txt
 
-   .github
-   build
-   electron
-   package.json
-   README.md
-   ISTRUZIONI_MARCO_GITHUB.txt
-
-3. Sovrascrivi quelli vecchi.
+3. Sovrascrivi i vecchi file.
 4. Apri GitHub Desktop.
 5. Summary:
-   Desktop v0.10 icona desktop e salvataggio serio
+   Desktop v0.14 programma completo stile Excel
 
 6. Commit to main.
 7. Push origin.
 8. Vai su GitHub > Actions.
-9. Aspetta il verde.
-10. Scarica Artifacts.
-11. Prova prima:
+9. Aspetta il pallino verde.
+10. Scarica Artifacts > Gestione-Orari-PV-Windows.
+11. Installa prima:
+    Gestione_Orari_PV_Setup_0.14.0.exe
 
-   Gestione_Orari_PV_Portable_0.10.0.exe
+Se il PC aziendale blocca il setup, usa:
+    Gestione_Orari_PV_Portable_0.14.0.exe
 
-TEST DA FARE
-
-1. Apri EXE.
-2. Controlla se crea icona desktop.
-3. Clicca Cartella salvataggio.
-4. Scegli o crea cartella.
-5. Compila qualcosa.
-6. Premi Salva orari.
-7. Chiudi.
-8. Riapri dall'icona desktop.
-9. Deve ricaricare tutto da solo.
-10. Fai Nuova settimana.
-11. Deve mantenere DB e svuotare solo orari.
-12. Fai Copia settimana se vuoi partire dalla settimana precedente.
+COSA DEVE FARE LA V0.14
+- Menu File stile Excel.
+- Nuovo archivio / Apri archivio / Apri recenti.
+- Salva e Salva con nome.
+- Un solo file principale .pvdb.
+- Salva tutto: DB, calendario, regole, dipendenti e settimana.
+- Riapre automaticamente l’ultima settimana.
+- Nuova settimana mantenendo DB/regole.
+- Apri settimana salvata da tabella.
+- Duplica, rinomina, elimina, esporta settimana.
+- Backup e ripristino.
+- Autosave ogni 60 secondi.
+- Export Solver/Colab e PDF.

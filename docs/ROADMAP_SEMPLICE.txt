@@ -1,20 +1,15 @@
-FASE 1 - VERSIONE PORTABLE
-- GitHub crea il file EXE.
-- Marco scarica il Portable.
-- Doppio click e parte.
-- Salva automaticamente in Documenti/Gestione_Orari_PV.
+V0.14 - COMPLETAMENTO GESTIONALE
 
-FASE 2 - ARCHIVIO MIGLIORE
-- Archivio settimane più leggibile.
-- Ripristino backup guidato.
-- Pulsante importa vecchi JSON.
+Integrato:
+- Archivio unico .pvdb stile Excel.
+- Menu File completo.
+- Salva / Salva con nome / Nuovo archivio / Apri archivio / Apri recenti.
+- Gestione settimane con azioni da tabella.
+- Backup e ripristino.
+- Autosave.
+- Export PDF e Solver/Colab.
 
-FASE 3 - SOLVER
-- Preparazione file Colab/Solver automatica.
-- Import risultato solver più guidato.
-- Solver locale solo se il PC lo consente.
-
-FASE 4 - PRODOTTO FINALE
-- Firma digitale EXE.
-- Installer definitivo.
-- Aggiornamenti automatici.
+Da valutare dopo test reale:
+- Firma digitale per ridurre SmartScreen.
+- Miglioria grafica definitiva.
+- Solver locale/cloud integrato a pulsante unico.

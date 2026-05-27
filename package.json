@@ -1,7 +1,7 @@
 {
   "name": "gestione-orari-pv",
-  "version": "0.10.0",
-  "description": "Gestione Orari PV - programma desktop serio con salvataggio persistente, gestione settimane e icona desktop automatica",
+  "version": "0.14.0",
+  "description": "Gestione Orari PV - programma desktop con archivio unico .pvdb, menu File stile Excel, salvataggio automatico, settimane, backup e ripristino.",
   "main": "electron/main.js",
   "author": "Marco Savini",
   "private": true,
@@ -54,7 +54,8 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Gestione Orari PV",
-      "artifactName": "Gestione_Orari_PV_Setup_${version}.${ext}"
+      "artifactName": "Gestione_Orari_PV_Setup_${version}.${ext}",
+      "include": "build/installer.nsh"
     }
   }
 }
