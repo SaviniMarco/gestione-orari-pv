@@ -1,33 +1,42 @@
-# Gestione Orari PV
+# Gestione Orari PV - Desktop v0.10
 
-Programma desktop Windows per gestione orari PV.
+Versione desktop con salvataggio persistente, gestione settimane e icona desktop.
 
-Questa versione è pensata per essere costruita da GitHub Actions, quindi sul PC aziendale non serve installare Node.js.
+## Logica corretta
 
-## Cosa crea GitHub
+1. Apri il programma.
+2. Scegli o crea una cartella di salvataggio.
+3. Compili DB, dipendenti, calendario, regole e reparti.
+4. Crei la settimana orari.
+5. Premi **Salva orari**.
+6. Il programma salva:
+   - DB Master
+   - regole
+   - calendario
+   - dipendenti
+   - file della settimana
+   - archivio settimane
+   - backup
+7. Alla riapertura carica da solo l'ultima settimana salvata.
+8. Con **Nuova settimana** mantiene DB e regole e svuota solo gli orari.
+9. Con **Copia settimana** ricopia gli orari su una nuova data.
 
-- `Gestione_Orari_PV_Portable_0.6.0.exe` = parte con doppio click, senza installazione.
-- `Gestione_Orari_PV_Setup_0.6.0.exe` = installer normale Windows.
+## Icona desktop
 
-## Dove salva i dati
+La versione v0.10 crea/aggiorna automaticamente il collegamento sul desktop:
 
-Il programma crea automaticamente questa cartella:
+**Gestione Orari PV**
 
-```text
-Documenti/Gestione_Orari_PV/
-```
+È presente anche il pulsante **Icona desktop** per ricrearlo manualmente.
 
-Dentro salva:
+## File prodotti da GitHub Actions
 
-```text
-data/gestione_orari_store.json
-backup/
-export/
-logs/
-```
+Scaricare prima il portable:
 
-## Modalità consigliata per PC aziendale
+- `Gestione_Orari_PV_Portable_0.10.0.exe`
 
-Usare prima la versione Portable.
+Oppure usare l'installer:
 
-Se Windows aziendale blocca l'eseguibile, serve autorizzazione IT o firma digitale.
+- `Gestione_Orari_PV_Setup_0.10.0.exe`
+
+L'installer crea anche collegamento desktop e menu Start.

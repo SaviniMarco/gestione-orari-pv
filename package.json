@@ -1,7 +1,7 @@
 {
   "name": "gestione-orari-pv",
-  "version": "0.6.0",
-  "description": "Gestione Orari PV - app desktop Windows con salvataggio automatico locale e fallback Colab/Solver",
+  "version": "0.10.0",
+  "description": "Gestione Orari PV - programma desktop serio con salvataggio persistente, gestione settimane e icona desktop automatica",
   "main": "electron/main.js",
   "author": "Marco Savini",
   "private": true,
@@ -18,7 +18,8 @@
     "productName": "Gestione Orari PV",
     "asar": true,
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build"
     },
     "files": [
       "electron/**/*",
@@ -30,13 +31,18 @@
       "target": [
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
     "portable": {
       "artifactName": "Gestione_Orari_PV_Portable_${version}.${ext}"

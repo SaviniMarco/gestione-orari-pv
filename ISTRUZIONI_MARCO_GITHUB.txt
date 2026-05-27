@@ -1,71 +1,55 @@
-OBIETTIVO
-=========
-Creare il programma vero senza installare Node sul PC aziendale.
-Node lo usa GitHub, non il tuo PC.
+AGGIORNAMENTO v0.10 - PROGRAMMA SERIO CON ICONA DESKTOP
 
-COSA DEVI FARE
-==============
+COSA FA QUESTA VERSIONE
 
-1. Vai su github.com
-2. Crea un nuovo repository, esempio:
-   gestione-orari-pv
+- Si apre come programma desktop.
+- Ti fa scegliere/creare la cartella salvataggio.
+- Ricorda la cartella scelta.
+- Un solo bottone principale: Salva orari.
+- Salva insieme DB, regole, calendario, dipendenti e settimana orari.
+- Alla riapertura carica da solo l'ultima settimana.
+- Puoi creare Nuova settimana mantenendo DB/regole.
+- Puoi Copiare settimana su nuova data.
+- Crea automaticamente l'icona sul desktop: Gestione Orari PV.
+- Ha anche il pulsante Icona desktop per ricrearla se serve.
 
-3. Apri lo ZIP che ti ho dato.
-   Estrai tutto.
+COME AGGIORNARE GITHUB
 
-4. Dentro trovi una cartella chiamata:
-   gestione_orari_GITHUB_READY_v6
+1. Estrai lo ZIP v10.
+2. Copia nel repository gestione-orari-pv questi elementi:
 
-5. Su GitHub fai:
-   Add file > Upload files
+   .github
+   build
+   electron
+   package.json
+   README.md
+   ISTRUZIONI_MARCO_GITHUB.txt
 
-6. Trascina DENTRO GitHub TUTTI i file e le cartelle contenute in:
-   gestione_orari_GITHUB_READY_v6
+3. Sovrascrivi quelli vecchi.
+4. Apri GitHub Desktop.
+5. Summary:
+   Desktop v0.10 icona desktop e salvataggio serio
 
-   Attenzione: non devi caricare la cartella esterna come cartella unica.
-   Devi caricare il contenuto.
-   GitHub deve vedere subito questi file:
-   - package.json
-   - README.md
-   - electron/
-   - renderer/
-   - solver/
-   - .github/
+6. Commit to main.
+7. Push origin.
+8. Vai su GitHub > Actions.
+9. Aspetta il verde.
+10. Scarica Artifacts.
+11. Prova prima:
 
-7. Premi:
-   Commit changes
+   Gestione_Orari_PV_Portable_0.10.0.exe
 
-8. Vai nella scheda:
-   Actions
+TEST DA FARE
 
-9. Clicca:
-   Build Windows App
-
-10. Clicca:
-    Run workflow
-
-11. Aspetta qualche minuto.
-
-12. Quando finisce, apri il risultato e scarica:
-    Gestione-Orari-PV-Windows
-
-13. Dentro trovi due file:
-    - Gestione_Orari_PV_Portable_0.6.0.exe
-    - Gestione_Orari_PV_Setup_0.6.0.exe
-
-QUALE USARE
-===========
-
-Prima prova:
-Gestione_Orari_PV_Portable_0.6.0.exe
-
-Perché:
-- non installa niente
-- non richiede Node
-- fa doppio click e parte
-- salva da solo in Documenti/Gestione_Orari_PV
-
-Se l'azienda blocca gli EXE scaricati:
-non è errore del programma.
-È blocco sicurezza Windows/IT.
-Serve autorizzazione IT o firma digitale.
+1. Apri EXE.
+2. Controlla se crea icona desktop.
+3. Clicca Cartella salvataggio.
+4. Scegli o crea cartella.
+5. Compila qualcosa.
+6. Premi Salva orari.
+7. Chiudi.
+8. Riapri dall'icona desktop.
+9. Deve ricaricare tutto da solo.
+10. Fai Nuova settimana.
+11. Deve mantenere DB e svuotare solo orari.
+12. Fai Copia settimana se vuoi partire dalla settimana precedente.
