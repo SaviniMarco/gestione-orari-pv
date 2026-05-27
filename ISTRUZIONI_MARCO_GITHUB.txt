@@ -1,0 +1,71 @@
+OBIETTIVO
+=========
+Creare il programma vero senza installare Node sul PC aziendale.
+Node lo usa GitHub, non il tuo PC.
+
+COSA DEVI FARE
+==============
+
+1. Vai su github.com
+2. Crea un nuovo repository, esempio:
+   gestione-orari-pv
+
+3. Apri lo ZIP che ti ho dato.
+   Estrai tutto.
+
+4. Dentro trovi una cartella chiamata:
+   gestione_orari_GITHUB_READY_v6
+
+5. Su GitHub fai:
+   Add file > Upload files
+
+6. Trascina DENTRO GitHub TUTTI i file e le cartelle contenute in:
+   gestione_orari_GITHUB_READY_v6
+
+   Attenzione: non devi caricare la cartella esterna come cartella unica.
+   Devi caricare il contenuto.
+   GitHub deve vedere subito questi file:
+   - package.json
+   - README.md
+   - electron/
+   - renderer/
+   - solver/
+   - .github/
+
+7. Premi:
+   Commit changes
+
+8. Vai nella scheda:
+   Actions
+
+9. Clicca:
+   Build Windows App
+
+10. Clicca:
+    Run workflow
+
+11. Aspetta qualche minuto.
+
+12. Quando finisce, apri il risultato e scarica:
+    Gestione-Orari-PV-Windows
+
+13. Dentro trovi due file:
+    - Gestione_Orari_PV_Portable_0.6.0.exe
+    - Gestione_Orari_PV_Setup_0.6.0.exe
+
+QUALE USARE
+===========
+
+Prima prova:
+Gestione_Orari_PV_Portable_0.6.0.exe
+
+Perché:
+- non installa niente
+- non richiede Node
+- fa doppio click e parte
+- salva da solo in Documenti/Gestione_Orari_PV
+
+Se l'azienda blocca gli EXE scaricati:
+non è errore del programma.
+È blocco sicurezza Windows/IT.
+Serve autorizzazione IT o firma digitale.

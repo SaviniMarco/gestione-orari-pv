@@ -1,0 +1,20 @@
+FASE 1 - VERSIONE PORTABLE
+- GitHub crea il file EXE.
+- Marco scarica il Portable.
+- Doppio click e parte.
+- Salva automaticamente in Documenti/Gestione_Orari_PV.
+
+FASE 2 - ARCHIVIO MIGLIORE
+- Archivio settimane più leggibile.
+- Ripristino backup guidato.
+- Pulsante importa vecchi JSON.
+
+FASE 3 - SOLVER
+- Preparazione file Colab/Solver automatica.
+- Import risultato solver più guidato.
+- Solver locale solo se il PC lo consente.
+
+FASE 4 - PRODOTTO FINALE
+- Firma digitale EXE.
+- Installer definitivo.
+- Aggiornamenti automatici.

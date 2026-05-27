@@ -1,0 +1,35 @@
+name: Build Windows App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Scarica codice
+        uses: actions/checkout@v4
+
+      - name: Prepara Node in GitHub
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Installa componenti in GitHub
+        run: npm install
+
+      - name: Crea programma Windows
+        run: npm run dist:win
+
+      - name: Carica file finali scaricabili
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows
+          path: |
+            dist/*.exe
+            dist/*.yml
+            dist/*.blockmap
+          if-no-files-found: error
