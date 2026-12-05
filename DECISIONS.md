@@ -13,3 +13,4 @@
 | D-09 | 2026-12-05 | Ore full-time per negozio in `D.ore_full_time` (default 40) | B6; compatibilità storica: dati salvati come FTE e ore, mai derivati | — |
 | D-10 | 2026-12-05 | Porta 43178 fissa; in caso di conflitto porta temporanea non salvata | C1: la porta casuale salvata cambiava l'origine del profilo Edge | — |
 | D-11 | 2026-12-05 | `/api/settings/*` con elenco chiuso di chiavi e validazione | C7 | — |
+| D-12 | 2026-12-05 | Interfaccia: concept A «Aree» + vista giorno (da B) + Ctrl+K e «Da fare» (da C) | Punteggio 30/26/22 e misure in `docs/CONCEPT_UI.md`; introducibile per gradi | rivalutare B se la vista giorno diventa il lavoro principale |

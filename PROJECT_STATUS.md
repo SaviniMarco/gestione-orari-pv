@@ -9,6 +9,7 @@
 ## Completato e verificato (test eseguiti in questa sessione, Linux)
 - Fase 1 (A1–A3): 35/35 test.
 - Fase 2 (B1, B2, B4–B7, C1, C2, C4, C5, C7): suite completa 37/37 (`TEST_REPORT.md`).
+- Fase 4: tre concept navigabili in `desktop/concepts/` (dati sintetici), valutazione e scelta in `docs/CONCEPT_UI.md` (concept A).
 
 ## Non verificato
 - Setup Windows reale e smoke test `setup/smoke.ps1` aggiornato: girano solo nel workflow "Desktop Windows" della PR.

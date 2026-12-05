@@ -1,6 +1,9 @@
 # CHANGELOG.md
 
 ## 89.0.0 — in sviluppo (non rilasciata)
+### Fase 4 — concept interfaccia
+- Tre prototipi navigabili con dati sintetici (`desktop/concepts/`, non inclusi nel setup) e valutazione: scelto il concept A «Aree».
+
 ### Fase 2 — calcoli e dati
 - Ore di turno da un'unica regola (`hours.js`), identica al controllo del server: 4 fasce, fine 24:00 ammessa,
   turni a cavallo di mezzanotte segnalati come non validi (prima, a seconda della schermata, 0 h, 4 h o 6 h).
