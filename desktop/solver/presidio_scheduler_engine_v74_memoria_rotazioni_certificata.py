@@ -1688,7 +1688,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     short_target = model.NewIntVar(0, target_req, f'gtarget_short_{gsafe}_{d}_{sl}')
                     model.Add(short_target >= target_req - sum(vars_req))
                     model.Add(short_target >= 0)
-                    obj_t2.append(-max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
+                    # v91: l'obiettivo di reparto (oltre il minimo) e' una preferenza organizzativa: nel livello 3
+                    # compete con continuita' e blocchi minimi di reparto, invece di imporre frammenti di 15'.
+                    (obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
+                        -max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
 
     # v50 — dipendenti nativi di reparti "solo presidio reparto".
     # Se non sono abilitati ad alcun reparto che segue la curva ingressi, tutti i loro slot

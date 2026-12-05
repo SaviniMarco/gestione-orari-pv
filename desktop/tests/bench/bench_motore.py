@@ -119,7 +119,7 @@ def evaluate(inp, out, previous=None):
     split_thr = int(cfg.get('soglia_conteggio_spezzato_min', 120) or 120)
     locked = {(d, r['nome']): r for d, rs in (inp.get('turni_manual_locked') or {}).items() for r in rs or []}
 
-    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'dept_changes': 0} for n in emps}
+    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
     for d in DAYS:
         op = opening(inp, d)
         for n, r in rows[d].items():
@@ -135,6 +135,8 @@ def evaluate(inp, out, previous=None):
                 p['weekend'] += 1
             if op and segs[-1][1] >= op[1]:
                 p['close'] += 1
+            if op and segs[0][0] <= op[0]:
+                p['open'] += 1
             # assenze / indisponibilita
             reasons = {str(x.get('giorno')).upper(): str(x.get('motivo')).upper() for x in e.get('dettaglio_indisponibilita') or []}
             if d in (e.get('indisponibile_settimana') or []) or e.get('in_ferie_settimana'):
@@ -205,7 +207,9 @@ def evaluate(inp, out, previous=None):
 
     # coperture
     cov_min_tot = cov_min_gap = 0
+    min_pers_gap = 0  # persone-fascia mancanti sul minimo di negozio
     rep_tot = rep_gap = 0
+    rep_pers = {}  # reparto -> persone-fascia mancanti
     tgt_tot = tgt_met = mt_tot = mt_met = over = mismatch = 0
     per_rep = {}
     hour = lambda sl: f'{sl // 60:02d}:00'
@@ -240,6 +244,7 @@ def evaluate(inp, out, previous=None):
             cov_min_tot += 1
             if general < req:
                 cov_min_gap += 1
+                min_pers_gap += req - general
             tgt_tot += tgt; tgt_met += min(general, tgt); over += max(0, general - tgt); mismatch += abs(general - tgt)
             if (money.get(d) or {}).get(hour(sl)):
                 mt_tot += tgt; mt_met += min(general, tgt)
@@ -257,6 +262,7 @@ def evaluate(inp, out, previous=None):
                 x = per_rep.setdefault(gname, [0, 0]); x[0] += 1
                 if have < r_req:
                     rep_gap += 1; x[1] += 1
+                    rep_pers[gname] = rep_pers.get(gname, 0) + (r_req - have)
         if keys_conf:
             first, last = op[0], op[1] - gran
             for flag, sl, lab in (('chiavi_apertura', first, 'CHIAVI_APERTURA'), ('chiavi_chiusura', last, 'CHIAVI_CHIUSURA')):
@@ -267,6 +273,8 @@ def evaluate(inp, out, previous=None):
     # ore contrattuali (target netto del motore: stessa regola nelle due versioni)
     audit = {x.get('dipendente'): x for x in ((out.get('diagnostics') or {}).get('employee_audit') or {}).get('employees') or []}
     hours_abs_dev = 0.0; exact = measured = 0; ot_h = 0.0; under_h = 0.0
+    ot_cap = float(out.get('_bench_ot_cap_h', 0.0) or 0.0)
+    within = 0; over_cap_h = 0.0; per_emp_hours = {}
     for n, e in emps.items():
         a = audit.get(n)
         if not a or a.get('excluded_reason') or a.get('ore_target_nette') is None:
@@ -278,6 +286,9 @@ def evaluate(inp, out, previous=None):
         exact += abs(dev) < .26
         hours_abs_dev += abs(dev)
         ot_h += max(0.0, dev); under_h += max(0.0, -dev)
+        within += (dev > -.26 and dev < ot_cap + .26)
+        over_cap_h += max(0.0, dev - ot_cap)
+        per_emp_hours[n] = {'contratto_netto_h': round(tgt, 2), 'assegnate_h': round(got, 2), 'scarto_h': round(dev, 2)}
 
     # equita' rotazioni: tasso cumulato (storico 8 settimane + settimana) per giorno contrattuale
     hist = ((inp.get('rotazioni_v62') or {}).get('rotazioni_history') or {})
@@ -316,6 +327,18 @@ def evaluate(inp, out, previous=None):
                 if prev_rows[d].get(n, []) != segments(rows[d].get(n, {})):
                     changed += 1
 
+    # riposi non consecutivi (preferenza): giorni non lavorati e non di assenza/chiusura non adiacenti
+    nonconsec = 0
+    for n, e in emps.items():
+        if e.get('in_ferie_settimana') or not per[n]['days']:
+            continue
+        absent = set(e.get('indisponibile_settimana') or [])
+        rest = [i for i, d in enumerate(DAYS) if d not in per[n]['span'] and d not in absent and opening(inp, d)]
+        if len(rest) >= 2 and any(rest[i + 1] - rest[i] > 1 for i in range(len(rest) - 1)):
+            nonconsec += 1
+    worked = [n for n in emps if per[n]['days']]
+    op_rate = [per[n]['open'] / len(per[n]['days']) for n in worked]
+    cl_rate = [per[n]['close'] / len(per[n]['days']) for n in worked]
     split_days = sum(p['splits'] for p in per.values())
     split_any = sum(p['split_any'] for p in per.values())
     pct = lambda a, b: round(100.0 * a / b, 2) if b else 100.0
@@ -334,6 +357,17 @@ def evaluate(inp, out, previous=None):
         'spezzati_conteggiati': split_days, 'giorni_in_due_parti': split_any,
         'cambi_reparto_nel_turno': sum(p['dept_changes'] for p in per.values()),
         'chiavi_mancanti': len(keys_gap),
+        'minimo_ore_fascia_scoperte_h': round(cov_min_gap * gran / 60.0, 2),
+        'minimo_ore_persona_mancanti_h': round(min_pers_gap * gran / 60.0, 2),
+        'reparti_ore_fascia_scoperte_h': {g: round(gp * gran / 60.0, 2) for g, (t, gp) in per_rep.items() if gp},
+        'reparti_ore_persona_mancanti_h': {g: round(v * gran / 60.0, 2) for g, v in rep_pers.items()},
+        'fabbisogno_ore_persona_mancanti_h': round((tgt_tot - tgt_met) * gran / 60.0, 2),
+        'money_time_ore_persona_mancanti_h': round((mt_tot - mt_met) * gran / 60.0, 2),
+        'fabbisogno_ore_persona_coperte_h': round(tgt_met * gran / 60.0, 2),
+        'dipendenti_ore_entro_tetto_pct': pct(within, measured), 'ore_oltre_tetto_h': round(over_cap_h, 2),
+        'ore_per_dipendente': per_emp_hours,
+        'riposi_non_consecutivi_persone': nonconsec,
+        'aperture_quota_dev_std': sd(op_rate), 'chiusure_quota_dev_std': sd(cl_rate),
         'violazioni': len(viol), 'violazioni_dettaglio': viol[:40],
         'turni_cambiati_vs_piano_precedente': changed,
     }
@@ -345,7 +379,26 @@ def evaluate(inp, out, previous=None):
     return m
 
 
-def run(engine, scenario, time_s, mode, previous=None, freeze=None, warm=None):
+FALLBACK_MODES = ('A_CON_MANCANZE', 'A_CON_MANCANZE_EMERGENZA', 'B_CON_MANCANZE')
+
+
+def completeness(m):
+    """Orario completo = prodotto dal modello con tutti i vincoli richiesti (non dal ripiego) e confermato dal
+    verificatore indipendente: 0 violazioni, minimi di negozio e di reparto rispettati in ogni fascia."""
+    ok = (m.get('modalita') not in FALLBACK_MODES and m.get('stato') in ('OPTIMAL', 'FEASIBLE')
+          and not m.get('violazioni') and not m.get('fasce_sotto_minimo') and not m.get('fasce_reparto_sotto_minimo'))
+    m['orario_completo'] = bool(ok)
+    # nel modello completo ogni soluzione rispetta tutti i vincoli richiesti: la prima soluzione e' gia' completa.
+    m['tempo_prima_soluzione_completa_s'] = m.get('tempo_prima_soluzione_s') if ok else None
+    return m
+
+
+def sha(path):
+    import hashlib
+    return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()[:16]
+
+
+def run(engine, scenario, time_s, mode, previous=None, freeze=None, warm=None, seed=None):
     mod = load_engine(engine)
     install_timer(mod.cp_model)
     inp = json.loads(pathlib.Path(scenario).read_text(encoding='utf-8'))
@@ -354,6 +407,8 @@ def run(engine, scenario, time_s, mode, previous=None, freeze=None, warm=None):
     data['config']['tempo_max_b_s'] = time_s
     data['config']['n_workers'] = 2
     data['config'].setdefault('solver_strategy', {})['n_workers'] = 2
+    if seed is not None:
+        data['config']['solver_strategy']['random_seed'] = int(seed)
     if freeze:
         data['config']['freeze_mode'] = freeze['mode']
         data['config']['reference_date'] = freeze['reference_date']
@@ -362,6 +417,7 @@ def run(engine, scenario, time_s, mode, previous=None, freeze=None, warm=None):
     TIMING['first_solution_wall'] = None; TIMING['solves'] = []
     t0 = time.monotonic()
     if mode == 'B':
+        data['config'].setdefault('straordinario_b_max_h', 2)
         out = mod.run_scheduler(data, allow_overtime=True, overtime_max_h=float(data['config'].get('straordinario_b_max_h', 2)), solution_label='B_STRAORDINARIO_EQUO')
     else:
         out = mod.run_scheduler(data, allow_overtime=False, solution_label='A')
@@ -369,11 +425,23 @@ def run(engine, scenario, time_s, mode, previous=None, freeze=None, warm=None):
     if freeze:
         out['_bench_frozen_days'] = sorted(mod._week_context(data)[2])
     data.pop('_v91_warm_start', None)
+    out['_bench_ot_cap_h'] = float(data['config'].get('straordinario_b_max_h', 2)) if mode == 'B' else 0.0
     m = evaluate(data, out, previous=previous)
     m['tempo_totale_s'] = round(total, 2)
     m['tempo_prima_soluzione_s'] = None if TIMING['first_solution_wall'] is None else round(TIMING['first_solution_wall'] - t0, 2)
     m['chiamate_cp_sat'] = TIMING['solves']
     m['versione_motore'] = out.get('solver_engine_build') or out.get('solver_engine_version')
+    completeness(m)
+    import os, platform
+    cpu = ''
+    try:
+        cpu = next(l.split(':', 1)[1].strip() for l in open('/proc/cpuinfo') if l.startswith('model name'))
+    except Exception:
+        pass
+    m['condizioni'] = {'sha_scenario': sha(scenario), 'sha_motore': sha(engine), 'limite_s': time_s, 'n_workers': 2,
+                       'seed': seed if seed is not None else 'predefinito CP-SAT', 'core_assegnati': sorted(os.sched_getaffinity(0)),
+                       'cpu': cpu, 'python': platform.python_version(), 'ortools': getattr(__import__('ortools'), '__version__', '?'),
+                       'b_parte_da_a': bool(warm)}
     return m, out
 
 
@@ -389,16 +457,19 @@ if __name__ == '__main__':
     ap.add_argument('--previous')
     ap.add_argument('--freeze-ref')
     ap.add_argument('--warm-from')
+    ap.add_argument('--seed', type=int)
     a = ap.parse_args()
     if a.cmd == 'rescore':  # ricalcola le metriche da un output salvato, conservando i tempi misurati
         old = json.loads(pathlib.Path(a.out).read_text())
         inp = json.loads(pathlib.Path(a.scenario).read_text())
         outp = json.loads(pathlib.Path(a.save_output).read_text())
         prev = json.loads(pathlib.Path(a.previous).read_text())['turni'] if a.previous else None
+        outp['_bench_ot_cap_h'] = float(inp['config'].get('straordinario_b_max_h', 2)) if old.get('soluzione') == 'B' else 0.0
         m = evaluate(inp, outp, previous=prev)
-        for k in ('tempo_totale_s', 'tempo_prima_soluzione_s', 'chiamate_cp_sat', 'versione_motore', 'scenario', 'motore', 'limite_s', 'soluzione'):
+        for k in ('tempo_totale_s', 'tempo_prima_soluzione_s', 'chiamate_cp_sat', 'versione_motore', 'scenario', 'motore', 'limite_s', 'soluzione', 'condizioni'):
             if k in old:
                 m[k] = old[k]
+        completeness(m)
         pathlib.Path(a.out).write_text(json.dumps(m, ensure_ascii=False, indent=1))
         sys.exit(0)
     prev = json.loads(pathlib.Path(a.previous).read_text())['turni'] if a.previous else None
@@ -407,7 +478,7 @@ if __name__ == '__main__':
         warm = None
         if a.warm_from and pathlib.Path(a.warm_from).exists():
             warm = json.loads(pathlib.Path(a.warm_from).read_text()).get('turni')
-        metrics, output = run(a.engine, a.scenario, a.time, a.mode, previous=prev, freeze=freeze, warm=warm)
+        metrics, output = run(a.engine, a.scenario, a.time, a.mode, previous=prev, freeze=freeze, warm=warm, seed=a.seed)
     except Exception as ex:  # il benchmark registra anche i crash
         metrics, output = {'errore': repr(ex), 'traceback': traceback.format_exc()}, None
     metrics.update(scenario=pathlib.Path(a.scenario).stem, motore=pathlib.Path(a.engine).name, limite_s=a.time, soluzione=a.mode)

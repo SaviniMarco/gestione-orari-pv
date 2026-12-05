@@ -18,6 +18,8 @@ def main():
     ap.add_argument('engine'); ap.add_argument('label'); ap.add_argument('scenari'); ap.add_argument('risultati')
     ap.add_argument('--solo', default=''); ap.add_argument('--soluzioni', default='A,B'); ap.add_argument('--paralleli', type=int, default=2)
     ap.add_argument('--fattore-tempo', type=float, default=1.0)
+    ap.add_argument('--seed', type=int)
+    ap.add_argument('--primo-core', type=int, default=0, help='per far girare due serie insieme su core diversi')
     a = ap.parse_args()
     out = pathlib.Path(a.risultati); out.mkdir(parents=True, exist_ok=True)
     scen = sorted(pathlib.Path(a.scenari).glob('org*.json'))
@@ -30,7 +32,7 @@ def main():
         sols = [x for x in a.soluzioni.split(',') if not ('_' in s.stem and x == 'B')]  # varianti diagnostiche: solo A
         jobs.put((s, sols))
     ncpu = os.cpu_count() or 2
-    cores = [f'{2 * i % ncpu},{(2 * i + 1) % ncpu}' for i in range(a.paralleli)]
+    cores = [f'{(a.primo_core + 2 * i) % ncpu},{(a.primo_core + 2 * i + 1) % ncpu}' for i in range(a.paralleli)]
 
     def worker(core):
         while True:
@@ -43,6 +45,8 @@ def main():
                 base = out / f'{a.label}_{s.stem}_{sol}'
                 cmd = ['taskset', '-c', core, sys.executable, str(HERE / 'bench_motore.py'), 'run', '--engine', a.engine, '--scenario', str(s),
                        '--time', str(t), '--mode', sol, '--out', str(base) + '.json', '--save-output', str(base) + '_output.json']
+                if a.seed is not None:
+                    cmd += ['--seed', str(a.seed)]
                 if sol == 'B':
                     cmd += ['--warm-from', str(out / f'{a.label}_{s.stem}_A_output.json')]
                 r = subprocess.run(cmd, capture_output=True, text=True, timeout=t * 3 + 300)
