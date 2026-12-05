@@ -3,7 +3,7 @@
 **Aggiornato:** 2026-12-05 · **Versione in sviluppo:** 89.0.0 (`desktop/app/version.js`) · **Linea attiva:** `desktop/`
 
 ## Catena di branch (PR impilate, nessuna unita)
-`main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← `claude/fase2-calcoli-dati`
+`main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
 ← `claude/concept-ui` ← `claude/nuova-interfaccia`. Il branch più avanzato contiene tutto il lavoro precedente.
 
 ## Completato e verificato (test eseguiti in questa sessione, Linux)
