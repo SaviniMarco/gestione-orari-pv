@@ -52,6 +52,9 @@ console.log('PASS UI/SQLite: Excel 84 celle, modifica singola automatica, grafic
 await f('fte_bdg').focus();await f('fte_bdg').fill('9,75');await f('fte_bdg').fill('8,6');await f('fte_bdg').fill('9,75');await page.waitForTimeout(150);assert(await f('fte_bdg').evaluate(e=>document.activeElement===e));await f('fte_bdg').press('Tab');await saved(d=>d.produttivita.fte_bdg===9.75);
 console.log('PASS UI: modifiche rapide, focus preservato, ultimo valore salvato');
 await edit('fte_bdg','9,5');await page.locator('#btn-undo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.75);await page.locator('#btn-redo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.5);await edit('fte_bdg','9,75');
+// Il guasto simulato deve partire da un dato già salvato: senza questa attesa il salvataggio automatico (con ritardo)
+// può unire 9,75 e la modifica successiva, e il test confrontava SQLite con un valore mai scritto.
+await saved(d=>d.produttivita.fte_bdg===9.75);
 console.log('PASS UI: annulla e ripeti aggiornano il dato e la vista');
 let badSave=false;await page.route('**/api/state/save',async route=>{badSave=true;await route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Guasto disco simulato'})});});
 await edit('fte_bdg','9,5');await page.waitForFunction(()=>document.getElementById('v75-save-status')?.classList.contains('error'));assert(badSave);assert.equal(db().produttivita.fte_bdg,9.75);await page.unroute('**/api/state/save');await edit('fte_bdg','9,7');await saved(d=>d.produttivita.fte_bdg===9.7);await edit('fte_bdg','9,75');

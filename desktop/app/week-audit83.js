@@ -352,7 +352,7 @@ function auditSchedule(){
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
       const delta=Math.abs(p.hours-target);
-      if(delta>.26)pushUnique(errors,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${Math.round(p.hours*100)/100}h pianificate, target ${Math.round(target*100)/100}h.`,delta,{employee:name}));
+      if(delta>.26)pushUnique(errors,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${Math.round(p.hours*100)/100}h pianificate, target ${Math.round(target*100)/100}h.`,delta,{employee:name,planned:p.hours,target}));
     }
     if(hard('zucchetti_matricola')&&!String(db.matricola||'').trim())pushUnique(errors,makeIssue('MATRICOLA_MANCANTE',name,`${name}: matricola Zucchetti mancante.`));
   });
