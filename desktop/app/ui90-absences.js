@@ -43,6 +43,8 @@ function detail(D,c){const s=c.cell;if(!s)return '';const e=ev(D,s.n,s.k);if(!e)
  <div class="u-chips" style="margin-top:10px">${st==='da_approvare'?`<button class="ds-btn" data-u="approve" data-k="${esc(s.n+'|'+s.k)}">Approva</button><button class="ds-btn sec" data-u="reject" data-k="${esc(s.n+'|'+s.k)}">Respingi</button>`:''}<button class="ds-btn sec" data-u="remove" data-k="${esc(s.n+'|'+s.k)}">Elimina questo giorno</button></div></div>`;}
 
 function render(c,D){ctx=c;const mo=month(c,D),wk=weekKeys(D),ns=names(D),pend=pending(D);
+ // Pannello laterale solo con un modulo o un dettaglio aperto: altrimenti il mese occupa tutta la larghezza.
+ const side=c.form?form(D,c):detail(D,c)||'';
  const mname=new Date(mo.y,mo.m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
  let tot={};for(const n of ns)for(const d of mo.days){const e=ev(D,n,key(d));if(e)tot[cls(e.tipo)]=(tot[cls(e.tipo)]||0)+1;}
  const weekAbs=ns.reduce((a,n)=>a+[...wk].filter(k=>ev(D,n,k)).length,0);
@@ -52,14 +54,14 @@ function render(c,D){ctx=c;const mo=month(c,D),wk=weekKeys(D),ns=names(D),pend=p
  return `<div class="u-page">${U.head({title:'Ferie, assenze e calendario',sub:`${esc(D.nome_pv||'Negozio')} · in questa settimana ${weekAbs} giorni di assenza`,
   actions:`<button class="ds-btn" data-u="new">Nuova assenza</button><button class="ds-btn sec" ${U.go('apriArchivioRichieste')}>Archivio richieste${reqs?` <span class="u-chip warn">${reqs}</span>`:''}</button><button class="ds-btn sec" ${U.go('v69OpenSwap')}>Cambi turno${swaps?` <span class="u-chip warn">${swaps}</span>`:''}</button><button class="ds-btn" ${U.go('gopvShowWeek')} title="Passo successivo: turni della settimana">Griglia dei turni <span aria-hidden="true">→</span></button>${U.classicLink()}`})}
  ${pend.length?`<div class="u-alert warn"><b>${pend.length} ${pend.length===1?'assenza in attesa':'assenze in attesa'} di approvazione.</b> Finché non sono approvate o respinte bloccano il calcolo della settimana interessata. ${pend.slice(0,4).map(p=>`<button class="ds-btn link" data-u="pick" data-k="${esc(p.n+'|'+p.k)}">${esc(p.n)} ${p.k.slice(8)}/${p.k.slice(5,7)}</button>`).join(' ')}</div>`:''}
- <div class="u-master"><div class="u-card" style="padding:10px 0 0">
+ <div class="${side?'u-master':'u-full'}"><div class="u-card" style="padding:10px 0 0">
   <div class="u-search" style="padding:0 12px"><button class="ds-btn sec icon" data-u="prev" aria-label="Mese precedente">◀</button><b style="min-width:150px;text-align:center;text-transform:capitalize">${esc(mname)}</b><button class="ds-btn sec icon" data-u="next" aria-label="Mese successivo">▶</button><button class="ds-btn link" data-u="today">mese della settimana</button>
    <span class="u-legend" style="margin-left:auto">${Object.entries(tot).map(([t,n])=>`<span class="ev ${t}">${esc(code(t))}</span> ${esc(label(t))} ${n}`).join(' · ')||'nessuna assenza nel mese'}</span></div>
   <div class="u-scroll"><table class="u-cal" id="u-cal"><thead><tr><th class="nm">Persona</th>${mo.days.map(d=>{const k=key(d),we=d.getDay()===0||d.getDay()===6;return `<th class="${we?'we':''} ${wk.has(k)?'wk':''}" title="${wk.has(k)?'settimana in pianificazione':''}">${d.getDate()}<small>${'DLMMGVS'[d.getDay()]}</small></th>`;}).join('')}<th class="n" title="Giorni nel mese">Gg</th></tr></thead><tbody>
   ${ns.map(n=>{let cnt=0;return `<tr data-key="${esc('c|'+n)}"><th class="nm" scope="row">${esc(n)}</th>${mo.days.map(d=>{const k=key(d),e=ev(D,n,k),we=d.getDay()===0||d.getDay()===6;if(e)cnt++;const isSel=sel&&sel.n===n&&sel.k===k;
    return `<td class="d ${we?'we':''} ${isSel?'sel':''}" data-cal="${esc(n+'|'+k)}" title="${e?esc(label(e.tipo)+(status(e)==='da_approvare'?' (in attesa)':'')+(e.note?' · '+e.note:'')):'Clicca per inserire un’assenza'}">${e?`<span class="ev ${cls(e.tipo)} ${status(e)==='da_approvare'?'attesa':''}">${esc(code(e.tipo))}</span>`:''}</td>`;}).join('')}<td class="n">${cnt||''}</td></tr>`;}).join('')||`<tr><td class="u-empty" colspan="${mo.days.length+2}">Nessun dipendente.</td></tr>`}
-  </tbody></table></div></div>
- <div>${c.form?form(D,c):detail(D,c)||`<div class="u-card"><h2>Come si usa</h2><p class="u-muted">Clicca un giorno nel calendario per inserire ferie, permessi, malattie o indisponibilità, oppure usa «Nuova assenza» per un periodo. Le assenze della settimana in pianificazione compaiono anche nella griglia dei turni.</p></div>`}</div></div></div>`;}
+  </tbody></table></div><p class="u-hint" style="margin:8px 12px">Clicca un giorno per inserire ferie, permessi, malattie o indisponibilità, oppure usa «Nuova assenza» per un periodo. Le assenze della settimana in pianificazione compaiono anche nella griglia dei turni.</p></div>
+ ${side?`<div>${side}</div>`:''}</div></div>`;}
 
 function readForm(box){const f={...(ctx.form||{})};box.querySelectorAll('[data-ff]').forEach(i=>{f[i.dataset.ff]=i.value;});return f;}
 function save(box){const f=readForm(box);ctx.form=f;

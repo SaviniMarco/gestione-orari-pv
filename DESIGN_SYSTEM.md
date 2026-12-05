@@ -48,12 +48,21 @@ Testo minimo a schermo 11,5 px (misurato dai test). Testo normale 13,5 px.
 - Formato italiano (virgola decimale, punto migliaia). Il riconoscimento è sempre `GOPV86.numeric` (ricavi: `itMoney`).
 - Validazione nel punto in cui si inserisce il dato, con messaggio vicino al campo. Mai ripristino silenzioso di un valore diverso.
 
-## Griglia settimanale (stato attuale e prossimi passi)
-Già presenti nella griglia esistente: intestazioni fisse, fasce colorate, totale presidio e presidio stimato per fascia, annulla/ripeti.
-Da introdurre con T-06 (modulo dedicato, dal concept A + vista giorno del concept B): colonna nomi fissa con ore/Δ per persona,
-celle a modifica rapida «9-13 15-20», evidenza turni spezzati e assenze, riga presidio pianificato/teorico, scorrimento a una
-persona o fascia da una criticità.
+## Schermate UI 90 (`ui90.css`, prefisso `u-`)
+| Componente | Classe | Uso |
+|---|---|---|
+| Intestazione di sezione | `.u-head` (titolo, sottotitolo con negozio · settimana · stato, azioni a destra) | tutte le sezioni |
+| Schede | `.u-tabs` (`role=tab`, `aria-selected`) | Produttività, Regole, Report |
+| Indicatori | `.u-kpis` / `U.kpi()` | valore + riga di confronto; «—» se manca |
+| Schede contenuto | `.u-card`, `.u-cols`, `.u-master` (elenco + dettaglio) | |
+| Avvisi in pagina | `.u-alert warn/bad`, `.u-issue` con pulsante «Risolvi →» | |
+| Passi | `.u-steps` / `.u-step done/cur/block` | Colab, Verifica e pubblica |
+| Modalità regola | `.u-mode` Obbligatoria / Preferibile / Disattivata | Regole |
+| Griglia | `#u-week`: nomi fissi con contratto, celle «9–13 15–20», assenze come etichetta, ⚠ sulle celle con criticità, totali per giorno, Δ ore | |
+| Vista giorno | linea del tempo + banda di copertura (presenti, linea rossa = minimo, tratteggio = fabbisogno) | |
+Il pulsante principale (pieno) è al massimo uno per intestazione ed è il passo successivo del percorso.
 
 ## Verifica
+- `test_ui90.js`: 9 sezioni × 4 risoluzioni senza scorrimento orizzontale, stessa intestazione, tastiera della griglia, focus.
 - `test_shell89.js`: 4 risoluzioni, nessuna sovrapposizione menu/contenuto, Ctrl+K, dialogo, focus, C3.
 - `test_concepts.js`: overflow, testo minimo, comandi visibili sui tre concept.

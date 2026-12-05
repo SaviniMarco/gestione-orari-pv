@@ -10,10 +10,16 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-03 | Fase 4: tre concept grafici navigabili + valutazione | Claude | In revisione | `claude/concept-ui` · PR #5 |
 | T-04 | Fase 5: nuova interfaccia (concept scelto), Home, design system, C3 | Claude | In revisione | `claude/nuova-interfaccia` · PR #6 |
 | T-05 | B3: estrazione progressiva di `v63BuildMaster` / `_v62PrepareExportData` in un modulo con test | — | Da fare | — |
-| T-06 | B3: griglia settimanale in modulo dedicato (sostituisce le patch v65/v68 sulla griglia) | — | Da fare | — |
+| T-06 | B3: griglia settimanale in modulo dedicato (sostituisce le patch v65/v68 sulla griglia) | Claude | In revisione: nuova griglia in `ui90-planning.js` + `ui90-week-model.js`; resta la rimozione del codice vecchio (T-41) | `claude/fase6-revisione-completa` |
 | T-07 | Collaudo su PC Windows reale: setup, aggiornamento da 88.1 (canale ZIP e Inno), Edge, SmartScreen | Marco | Da fare | — |
 | T-08 | Collaudo su Colab reale con l'input generato dalla 89 | Marco | Da fare | — |
 | T-09 | Test con CPU rallentata e misure prestazioni sulle schermate principali | Claude | Parziale: misure prima/dopo Fase 5 (CPU ×1 e ×4) in `TEST_REPORT.md`; manca un test automatico con soglie | `claude/nuova-interfaccia` |
-| T-11 | Griglia settimanale: vista giorno con presidio pianificato/teorico (da concept B), modifica rapida «9-13 15-20», colonna nomi con ore/Δ | — | Da fare | — |
+| T-11 | Griglia settimanale: vista giorno con presidio pianificato/teorico (da concept B), modifica rapida «9-13 15-20», colonna nomi con ore/Δ | Claude | In revisione | `claude/fase6-revisione-completa` |
 | T-12 | Rimuovere le attese fisse di 4,2 s dai test browser (non più necessarie dopo BUG-004) | — | Da fare | — |
 | T-10 | Firma digitale del setup (riduce SmartScreen) | — | Da valutare | — |
+| T-40 | Fase 6: revisione completa di tutte le sezioni (UI 90), test, confronto prima/dopo, installer 90.0.0 | Claude | In revisione | `claude/fase6-revisione-completa` |
+| T-41 | Rimuovere i renderer legacy nascosti (griglia v65/v68, liste persone/assenze/regole) dopo il collaudo della 90 | — | Da fare | — |
+| T-42 | Orari di apertura in un solo archivio (oggi `scheduler_cfg.*_gg` e `produttivita.orari_apertura_gg`, BUG-007) con migrazione | — | Da fare | — |
+| T-43 | Produttività: portare nella nuova pagina l'editor dettagliato (FTE consolidato «Da DB», ferie/straordinari settimana, grafico presidio, obiettivi giornalieri) | — | Da fare | — |
+| T-44 | Barra superiore storica (Salva, Controllo completo, stato) nel design system; eliminare il doppione «Controllo completo» / «Verifica e pubblica» | — | Da fare | — |
+| T-45 | Collaudo della 90.0.0 su PC Windows reale (griglia, vista giorno, assenze, regole, pubblicazione) | Marco | Da fare | — |

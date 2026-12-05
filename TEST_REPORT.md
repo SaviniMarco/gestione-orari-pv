@@ -25,6 +25,58 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 6 — `claude/fase6-revisione-completa` (90.0.0) — `node tests/run_all.js`
+**41 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22, Chromium Playwright, Python con OR-Tools 9.15.6755 per i test del notebook).
+
+Nuovi test:
+- `test_ui90_model.js` (Node): lettura del testo rapido delle celle, errori, scrittura senza perdere righe, modalità solver conservata, assenze e riposo.
+- `test_ui90.js` (programma reale + Chromium, dati sintetici `tests/fixtures/ui90_seed.js`, 18 controlli): griglia completa;
+  modifica da tastiera (Invio, digitazione, Tab, frecce, Canc); valore non valido rifiutato; focus e valore conservati durante un
+  aggiornamento in tempo reale; annulla/ripeti; **vista giorno: copertura identica al controllo, presenti ricontati riga per riga,
+  chi conta nel presidio ≤ presenti, mancanti = max(0, fabbisogno − presenti), ore sotto il minimo = ore delle criticità
+  PRESIDIO_MINIMO**, aggiornamento immediato al cambio del minimo; anagrafica; assenze tramite `v73SaveCalendarEvent`; regole
+  (orari nei due archivi, minimo nei due percorsi, modalità); blocchi Colab da fonte unica; Valida respinta con criticità;
+  9 sezioni × 4 risoluzioni senza scorrimento orizzontale e con la stessa intestazione; rilettura da SQLite; nessun errore JS.
+  Ha trovato BUG-009 (annulla/ripeti cambiava vista), corretto.
+
+Test esistenti adattati alla nuova interfaccia (stesso comportamento verificato, cambiano i comandi):
+- `test_browser78` (rinomina reparto da Regole › Reparti; elenco persone), `test_multinegozio832` («Importa da Excel»),
+  `test_layout87` (schede della Produttività, percorsi ai minimi da Produttività e da Colab), `test_browser86` (schede al posto
+  della barra 87; selettori limitati alla nuova pagina perché i campi esistono anche nella vista nascosta), `test_workflow88`
+  (pulsanti «passo successivo» aggiunti alle nuove schermate), `test_shell89` (9 voci: D-15; ricerca «pianificazione sab»).
+- `test_browser_approval83` e `test_dock_a2` fallivano perché la nuova pagina disabilitava Valida/Pubblica. Causa corretta nel
+  programma, non nel test: i pulsanti restano attivi e i blocchi stanno solo in `v63SetWeekStatus` (D-18).
+- `test_browser85` e `test_c4_b6_ui` verificano l'editor dettagliato FTE/ingressi, che **non è ancora nella nuova pagina** (T-43):
+  girano esplicitamente sulla «Vista classica» della Produttività, che resta una schermata raggiungibile dall'utente.
+- Correzione emersa da `test_browser86`: la scheda «Archivio» tornava alla vista Settimana al primo ridisegno della sezione 86
+  (`GOPV86UI.setView`).
+
+### Confronto prima/dopo (misura reale: 89.0.0 `1ac5607` contro 90.0.0, 1366×768, stessi dati sintetici, script Playwright)
+| Sezione | Controlli visibili | …nella prima schermata | Testo visibile (caratteri) | Schermate da scorrere | Tempo di apertura |
+|---|---|---|---|---|---|
+| home | 25 → 25 | 19 → 19 | 1490 → 1482 | 1.5 → 1.5 | 83 → 82 ms |
+| db | 59 → 56 | 23 → 39 | 1553 → 1475 | 1.7 → 1.5 | 73 → 89 ms |
+| ferie | 17 → 8 | 17 → 8 | 1859 → 635 | 1.5 → 0.9 | 70 → 56 ms |
+| prod | 15 → 30 | 15 → 25 | 886 → 1589 | 0.9 → 1.8 | 79 → 126 ms |
+| rules | 103 → 116 | 11 → 67 | 10006 → 1134 | 5.4 → 1.2 | 78 → 78 ms |
+| planning | 17 → 33 | 17 → 31 | 2281 → 1947 | 1.5 → 1.1 | 115 → 129 ms |
+| colab | 4 → 8 | 4 → 8 | 403 → 1009 | 0.8 → 0.6 | 52 → 50 ms |
+| controls | 15 → 22 | 15 → 21 | 929 → 1451 | 0.8 → 1.2 | 39 → 51 ms |
+| report | 16 → 17 | 16 → 17 | 1078 → 1163 | 0.9 → 1.1 | 35 → 48 ms |
+
+Errori JavaScript durante la misura: 0 → 0
+Lettura: «controlli» = campi, pulsanti e collegamenti visibili (le celle cliccabili della griglia e del calendario non sono contate);
+«schermate da scorrere» = altezza della sezione / area visibile. Pianificazione «prima» = un solo giorno (LUN); «dopo» = tutta la settimana.
+Regole: da 5,4 schermate di testo (10.006 caratteri) a 1,2 con 67 comandi nella prima schermata invece di 11.
+Ferie: la matrice del mese è a tutta larghezza; meno testo perché il riquadro di sincronizzazione e le spiegazioni v62 non sono più in pagina.
+
+**Passaggi misurati** (azioni eseguite dallo script fino al dato salvato):
+| Compito | 89.0.0 | 90.0.0 |
+|---|---|---|
+| Inserire «9-13 15-19» a una persona di martedì | 8 (menu, scheda Mar, cella, 4 campi orario, Applica) | 3 (menu, cella, testo + Invio) |
+| Vedere i turni di tutta la settimana | 7 schede giorno | 1 schermata |
+Tempi di apertura: misura singola, differenze sotto i 50 ms non significative. Screenshot: `docs/screenshots/fase6/prima` e `dopo`.
+
 ## Fase 5 — `claude/nuova-interfaccia` — `node tests/run_all.js`
 **39 PASS, 0 FAIL, 0 SKIP.** Nuovo test `test_shell89.js` (13 controlli, eseguito 3 volte di fila senza errori), che copre:
 - menu per aree alle 4 risoluzioni;
