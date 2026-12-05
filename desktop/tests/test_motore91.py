@@ -30,7 +30,7 @@ assert out['solver_solution_mode'] in ('A_CON_MANCANZE', 'A_CON_MANCANZE_EMERGEN
 reasons = out['diagnostics']['tentativo_completo_v91']['motivi']
 assert any('CASSA' in r and 'ore' in r for r in reasons), reasons
 m = bench.evaluate(cassa, out)
-assert m['violazioni'] == 0, m['dettaglio_violazioni'][:5]
+assert m['violazioni'] == 0, m['violazioni_dettaglio'][:5]
 print('PASS cassa insufficiente: motivo esplicito, A con mancanze, 0 violazioni (assenze, riposi, turni)')
 
 # 2) Turno bloccato incoerente col contratto: motivo per dipendente, anche nella B (B con mancanze, mai senza orario).
@@ -44,7 +44,7 @@ assert outb.get('turni'), 'B senza orario'
 assert outb['solver_solution_mode'] == 'B_CON_MANCANZE', outb['solver_solution_mode']
 assert all(v <= 2.0 + 1e-6 for v in (outb.get('straordinario_per_dipendente_h') or {}).values())
 mb = bench.evaluate(blocco, outb)
-assert mb['violazioni'] == 0, mb['dettaglio_violazioni'][:5]
+assert mb['violazioni'] == 0, mb['violazioni_dettaglio'][:5]
 print('PASS turno bloccato incoerente: motivo per dipendente; B con mancanze entro il tetto straordinario, 0 violazioni')
 
 # 3) Caso fattibile: soluzione completa, livelli dell'ottimizzazione riportati, controllo del programma senza errori.
