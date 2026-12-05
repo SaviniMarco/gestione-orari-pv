@@ -32,10 +32,26 @@ if (!$proc.HasExited) {$proc.Kill();throw 'Il setup non ha chiuso il motore in e
 $before=(Get-FileHash $db).Hash
 RunSetup
 if ((Get-FileHash $db).Hash -ne $before) {throw 'Database modificato dal setup'}
+# Fase 7: backup creato dal programma installato (stessa API dell'interfaccia), poi chiusura ordinata del motore.
+$proc=Start-Process "$root/runtime_cache/node.exe" -ArgumentList "`"$root/app/server.js`"" -PassThru
+try {
+ $port=$null;for ($i=0;$i -lt 40;$i++) {try {$port=(Get-Content "$data/server.json" -Raw|ConvertFrom-Json).port;Invoke-RestMethod "http://127.0.0.1:$port/health"|Out-Null;break}catch{Start-Sleep -Milliseconds 500}}
+ $html=(Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing).Content
+ if ($html -notmatch '__GOPV_LOCAL_TOKEN__=("[^"]+")') {throw 'Token locale non trovato'}
+ $headers=@{'X-GOPV-Token'=($Matches[1]|ConvertFrom-Json)}
+ Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/backup/create" -Headers $headers -ContentType 'application/json' -Body '{"reason":"smoke","includeDrive":false}'|Out-Null
+ Invoke-RestMethod -Method Post "http://127.0.0.1:$port/api/shutdown" -Headers $headers -ContentType 'application/json' -Body '{}'|Out-Null
+} catch { if (!$proc.HasExited) {$proc.Kill()}; throw }
+for ($i=0;$i -lt 20 -and !$proc.HasExited;$i++) {Start-Sleep -Milliseconds 500}
+if (!$proc.HasExited) {$proc.Kill();throw 'Il motore non si è chiuso'}
+$backups=@(Get-ChildItem (Join-Path $data 'backups') -Recurse -File)
+if ($backups.Count -lt 1) {throw 'Backup non creato'}
+$before=(Get-FileHash $db).Hash
 $uninstall=(Get-ChildItem "$root/unins*.exe")[0]
 if ((Start-Process $uninstall.FullName -ArgumentList '/VERYSILENT /NORESTART' -PassThru -Wait).ExitCode) {throw 'Rimozione fallita'}
 Start-Sleep -Seconds 2
 if (Test-Path "$root/app/server.js") {throw 'Programma non rimosso'}
 if ((Get-FileHash $db).Hash -ne $before) {throw 'Dati persi dopo disinstallazione'}
+if (@(Get-ChildItem (Join-Path $data 'backups') -Recurse -File).Count -lt $backups.Count) {throw 'Backup persi dopo disinstallazione'}
 if (Test-Path (Join-Path $desktop 'Gestione Orari PV.lnk')) {throw 'Collegamento non rimosso'}
-Write-Host "Smoke test superato: versione $version, aggiornamento con motore aperto, dati conservati."
+Write-Host "Smoke test superato: versione $version, aggiornamento con motore aperto, backup creato, database e backup conservati dopo la disinstallazione."
