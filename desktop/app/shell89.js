@@ -14,7 +14,7 @@ const NAV=[
  ['A · Configurazione',[['db','Dipendenti e contratti','👥','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']]]],
  ['B · Pianificazione periodica',[['prod','Budget e produttività','📊','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','📅','v68ShowPeople',['ferie'],['ferie']]]],
  ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','⚡','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
- ['D · Controllo di gestione',[['riep','Riepilogo settimana','Σ','v68ShowFinal',['riep'],['riep']],['report','Report e storico','📈','v68ShowFinal',['report'],['report','pda']]]],
+ ['D · Controllo di gestione',[['report','Report e storico','📈','v68ShowFinal',['report'],['report','pda','note','riep']]]],
  ['E · Amministrazione',[['backup','Backup e ripristino','💾','v64OpenDesktop',[],[]],['import','Importa dati','⇪','v76ImportData',[],[]],['settings','Impostazioni','⋯','gopvSettings',[],[]]]]];
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
 

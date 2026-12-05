@@ -48,13 +48,13 @@ const setCls=(el,c,on)=>{if(el.classList.contains(c)!==on)el.classList.toggle(c,
 const setHidden=(el,h)=>{if(el.hidden!==h)el.hidden=h;};
 function mount(force){
  if(typeof document==='undefined')return;const id=activeId(),p=id&&document.getElementById('p-'+id);
- document.querySelectorAll('#panels>.panel.ui90-on').forEach(x=>{if(x!==p)setCls(x,'ui90-on',false);});
+ document.querySelectorAll('#panels>.panel.ui90-on').forEach(x=>{if(x!==p){setCls(x,'ui90-on',false);setCls(x,'ui90-wrap',false);}});
  if(!p)return;const s=forPanel(id);
- if(!s||classic(s.id)){setCls(p,'ui90-on',false);const box=p.querySelector(':scope>.ui90');if(box)setHidden(box,true);if(s)ensureClassicBar(p,s);return;}
+ if(!s||classic(s.id)){setCls(p,'ui90-on',false);setCls(p,'ui90-wrap',false);const box=p.querySelector(':scope>.ui90');if(box)setHidden(box,true);if(s)ensureClassicBar(p,s);return;}
  const bar=p.querySelector(':scope>.ui90-classic-bar');if(bar)bar.remove();
  let box=p.querySelector(':scope>.ui90');
  if(!box){box=document.createElement('section');box.className='ui90';box.dataset.screen=s.id;p.prepend(box);force=true;}
- setHidden(box,false);setCls(p,'ui90-on',true);
+ setHidden(box,false);setCls(p,'ui90-on',true);setCls(p,'ui90-wrap',!!s.wrap);
  const D=state(),ctx=ctxFor(s);ctx.panel=id;
  const sig=s.id+'|'+id+'|'+(s.sig?s.sig(D,ctx):baseSig(D))+'|'+JSON.stringify(ctx.ui||{});
  if(!force&&sig===lastSig&&box.dataset.screen===s.id&&box.childElementCount)return;

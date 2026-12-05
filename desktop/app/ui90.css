@@ -1,6 +1,12 @@
 /* UI 90 — stile unico delle schermate (token in design89.css, regole in DESIGN_SYSTEM.md). */
 /* Il contenuto storico del pannello resta nel DOM (funzioni e dati invariati) ma non è mostrato. */
-#panels>.panel.ui90-on>:not(.ui90){display:none!important}
+#panels>.panel.ui90-on:not(.ui90-wrap)>:not(.ui90){display:none!important}
+/* Schermate «avvolte»: intestazione e schede comuni sopra il contenuto esistente, restilizzato (report, note). */
+#panels>.panel.ui90-wrap>.v68-top,#panels>.panel.ui90-wrap .v68-subnav,#panels>.panel.ui90-wrap>.v68-page-title{display:none!important}
+#panels>.panel.ui90-wrap>:not(.ui90){margin-left:20px!important;margin-right:20px!important;font-family:var(--ds-font)}
+#panels>.panel.ui90-wrap th{background:var(--ds-surface-2)!important;color:var(--ds-muted)!important;font-size:var(--ds-fs-sm)!important}
+#panels>.panel.ui90-wrap>:not(.ui90) button:not(.ds-btn){border:1px solid var(--ds-line);background:var(--ds-surface);color:var(--ds-acc);border-radius:var(--ds-radius);font-family:var(--ds-font)}
+#panels>.panel.ui90-wrap .u-page{padding-bottom:0}
 #panels>.panel.ui90-on{padding:0!important;background:var(--ds-bg)!important}
 .ui90[hidden]{display:none!important}
 /* Azzeramento degli stili globali storici (th fissi blu a 10px, table max-content, header blu): dentro .ui90 valgono solo queste regole. */
@@ -185,10 +191,11 @@
 .u-legend .ev{display:inline-block;padding:0 6px;border-radius:3px;font-weight:700}
 
 /* Regole */
-.u-rule{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ds-line)}
+.u-rule{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--ds-line)}
+.u-rule>div:first-child{flex:1 1 220px;min-width:0}
 .u-rule:last-child{border-bottom:0}
 .u-rule b{font-weight:600}.u-rule small{display:block;color:var(--ds-muted);font-size:var(--ds-fs-sm)}
-.u-rule .ctl{display:flex;gap:6px;align-items:center}
+.u-rule .ctl{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
 .u-rule .ctl input{width:84px}
 .u-mode{display:inline-flex;border:1px solid var(--ds-line);border-radius:var(--ds-radius);overflow:hidden}
 .u-mode button{border:0;border-right:1px solid var(--ds-line);background:#fff;padding:4px 10px;font:600 var(--ds-fs-sm) var(--ds-font);color:var(--ds-muted);cursor:pointer}
@@ -207,3 +214,5 @@
 #p-prod.ui90-legacy #p86>header>div:first-child,#p-prod.ui90-legacy .pv87-nav{display:none!important}
 #p-prod.ui90-legacy #p86 article{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);box-shadow:none}
 #p-prod.ui90-legacy #p86 button{border:1px solid var(--ds-acc);background:var(--ds-surface);color:var(--ds-acc);border-radius:var(--ds-radius);padding:5px 11px;font:600 var(--ds-fs) var(--ds-font)}
+
+.u-master .u-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}

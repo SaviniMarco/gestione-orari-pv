@@ -17,12 +17,12 @@ const A=()=>root.GOPV86;
 function weekBook(D){try{return A().week(A().book(D.produttivita),D.week_start)||{};}catch(_){return {};}}
 function numInput(attrs,val,label,w=96,kind='decimal'){return `<input type="text" inputmode="decimal" class="num" ${attrs} value="${val==null||val===''?'':esc(root.GOPV85?root.GOPV85.format(val,kind==='money'?0:2).replace(/,00$/,''):val)}" aria-label="${esc(label)}" style="width:${w}px">`;}
 
-function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),b=r.budget||{},act=r.actual||{},s=D.week_start,ft=A()?.fullTimeHours?A().fullTimeHours(D):40;
+function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),legacy=r.budget?null:{fte:pr.fte_bdg,vacation:pr.ferie_ore_sett,sales:g.reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0)||null,overtime:pr.strao_bdg},b=r.budget||legacy||{},act=r.actual||{},s=D.week_start,ft=A()?.fullTimeHours?A().fullTimeHours(D):40;
  const avail=safe(()=>root.calcOreDispo());const sales=g.reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0),cons=g.reduce((a,x)=>a+U.num(x?.ricavi_cons,'itMoney'),0);
  const rows=DAYS.map((d,i)=>{const t=m.dayTotals[i],ob=U.num(g[i]?.ore_bdg),rs=U.num(g[i]?.ricavi_bdg,'itMoney'),rc=U.num(g[i]?.ricavi_cons,'itMoney');
   return {d,i,t,ob,rs,rc,pp:t.hours?rs/t.hours:0,pb:ob?rs/ob:0};});
  const target=avail?sales/avail:0,plan=m.planned?sales/m.planned:0,maxP=Math.max(1,...rows.map(x=>Math.max(x.pp,x.pb)),target);
- const field=(sect,k,lab,unit)=>`<label class="u-field"><span>${lab}</span><span class="u-switch">${numInput(`data-week-field="${sect}.${k}" data-week="${esc(s)}"`,(sect==='budget'?b:act)[k],lab,110,k==='sales'?'money':'decimal')}<span class="u-muted">${unit}</span></span><small>${esc(r.source?.[sect]?.[k]?.source||((sect==='budget'?b:act)[k]!=null?'memorizzato':'da compilare'))}</small></label>`;
+ const field=(sect,k,lab,unit)=>`<label class="u-field"><span>${lab}</span><span class="u-switch">${numInput(`data-week-field="${sect}.${k}" data-week="${esc(s)}"`,(sect==='budget'?b:act)[k],lab,110,k==='sales'?'money':'decimal')}<span class="u-muted">${unit}</span></span><small>${esc(r.source?.[sect]?.[k]?.source||((sect==='budget'?b:act)[k]!=null?(sect==='budget'&&legacy?'dalla settimana (non ancora nel libro annuale)':'memorizzato'):'da compilare'))}</small></label>`;
  return `<div class="u-kpis">
   ${U.kpi('Ricavi budget',sales?fmt(sales)+' €':'—',cons?`consuntivo ${fmt(cons)} € (${sgn((cons/sales-1)*100,1)}%)`:'consuntivo non inserito',sales?'':'na')}
   ${U.kpi('Ore disponibili',fmt(avail,1)+' h',`${fmt(U.num(b.fte??pr.fte_bdg),2)} FTE × ${fmt(ft)} h − ferie + straord.`)}
