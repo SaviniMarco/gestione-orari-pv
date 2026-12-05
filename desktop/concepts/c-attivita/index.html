@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concept C · Attività — Gestione Orari PV (prototipo, dati sintetici)</title>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#22201c;--muted:#6b665d;--line:#e8e3da;--acc:#4338ca;--acc-bg:#eef0ff;--bad:#b91c1c;--bad-bg:#fdecec;--warn:#b45309;--warn-bg:#fff4e0;--ok:#166534;--ok-bg:#e8f5ec;--hd:56px}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input{font:inherit}
+header{position:sticky;top:0;z-index:5;height:var(--hd);background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 16px}
+.logo{font-weight:700;margin-right:10px;white-space:nowrap}.logo span{display:inline-block;background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;margin-right:6px}
+.menu{position:relative}.menu>button{background:none;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--ink);white-space:nowrap}
+.menu>button:hover,.menu.open>button{background:var(--acc-bg)}.menu>button.on{color:var(--acc);font-weight:600}
+.drop{display:none;position:absolute;top:40px;left:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0000001a;min-width:240px;padding:6px;z-index:6}
+.menu.open .drop{display:block}.drop a{display:block;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none}.drop a:hover{background:var(--acc-bg)}.drop a.off{color:#a8a296}.drop small{display:block;color:var(--muted)}
+.sh{display:none}@media (max-width:1279px){header .lg{display:none}header .sh{display:inline}.logo{margin-right:2px}.menu>button{padding:8px 7px}}
+.sp{flex:1}.search{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 10px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.search kbd{border:1px solid var(--line);border-radius:3px;padding:0 4px;font-size:11.5px;background:#fff}
+.ib{background:none;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}.ib:disabled{opacity:.35;cursor:default}
+.ctx{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--line);background:#fff;flex-wrap:wrap}
+.crumbs{color:var(--muted)}.crumbs a{color:var(--muted);text-decoration:none}.crumbs b{color:var(--ink)}
+.wsel{display:flex;align-items:center;gap:6px;margin-left:auto}.wsel button{border:1px solid var(--line);background:#fff;border-radius:6px;width:28px;height:28px;cursor:pointer}
+.pill{padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600}.pill.bozza{background:#fde68a;color:#5b3d00}.pill.validato{background:#bbf7d0;color:#064e3b}.pill.pubblicato{background:#c7d2fe;color:#1e1b4b}
+main{padding:18px 24px 48px;max-width:1500px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}.lead{color:var(--muted);margin:0 0 16px}
+.hero{display:flex;gap:16px;align-items:center;background:linear-gradient(135deg,#4338ca,#6d28d9);color:#fff;border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.hero .t{font-size:18px;font-weight:600}.hero .m{opacity:.85}.hero button{margin-left:auto;background:#fff;color:var(--acc);border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.tile .l{color:var(--muted);font-size:12.5px}.tile .v{font-size:20px;font-weight:700}.tile .d{font-size:12.5px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media (max-width:1150px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}.card h3{margin:0 0 10px;font-size:14.5px}
+.todo{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);margin-bottom:6px;background:#fff}
+.todo.alta{border-left:4px solid var(--bad)}.todo.media{border-left:4px solid #f59e0b}.todo.bassa{border-left:4px solid #a8a29e}
+.todo .a{font-size:12px;color:var(--muted);width:92px;flex:none}.todo button{margin-left:auto;background:var(--acc-bg);color:var(--acc);border:0;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:600;white-space:nowrap}
+.flow{display:flex;gap:0;margin:2px 0 8px}.flow div{flex:1;text-align:center;font-size:12.5px;padding:6px 2px;border-top:4px solid #e7e2d8;color:var(--muted)}.flow div.d{border-color:var(--ok);color:var(--ok)}.flow div.c{border-color:var(--acc);color:var(--acc);font-weight:600}
+table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{font-size:12px;color:var(--muted);font-weight:600}.n{text-align:right;font-variant-numeric:tabular-nums}
+.neg{color:var(--bad)}.pos{color:var(--ok)}.mut{color:var(--muted)}.scroll{overflow:auto}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}.btn.sec{background:#fff;color:var(--acc);border:1px solid #c7cbf5}.btn:disabled{opacity:.4;cursor:default}
+/* matrice settimanale con mini-timeline */
+.mx{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:calc(100vh - 250px)}
+.mx table{border-collapse:separate;border-spacing:0}.mx th{position:sticky;top:0;background:#fbfaf7;z-index:2;border-bottom:1px solid var(--line);text-align:center}
+.mx td:first-child,.mx th:first-child{position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid var(--line);text-align:left}.mx th:first-child{z-index:3;background:#fbfaf7}
+.mx td.c{padding:4px 6px;min-width:110px;cursor:pointer;vertical-align:top}.mx td.c:hover{background:#f7f6ff}
+.mx td.sel{outline:2px solid var(--acc);outline-offset:-2px;background:#f7f6ff}
+.mt{position:relative;height:8px;background:#f1eee8;border-radius:4px;margin-top:3px}.mt i{position:absolute;top:0;bottom:0;border-radius:4px}
+.ct{font-size:12.5px;font-variant-numeric:tabular-nums}.ct.abs{color:var(--bad);font-weight:600}.ct.rest{color:#b3ad a2;color:#b3ada2}
+.mx td.absc{background:repeating-linear-gradient(135deg,#fdf0f0,#fdf0f0 6px,#fff 6px,#fff 12px)}
+.mx tfoot td{position:sticky;bottom:0;background:#fbfaf7;border-top:1px solid var(--line);font-size:12px}
+.heat{display:flex;gap:1px;margin-top:3px}.heat i{flex:1;height:10px;border-radius:2px}
+.editor{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap}
+.editor input{border:1px solid #c7cbf5;border-radius:6px;padding:6px 8px;width:220px}.editor .err{color:var(--bad)}
+.quick button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12.5px;margin:2px}
+.chk{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.chk .i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;flex:none}
+.ok .i{background:var(--ok-bg);color:var(--ok)}.wa .i{background:var(--warn-bg);color:var(--warn)}.ko .i{background:var(--bad-bg);color:var(--bad)}
+.sols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.sol{border:2px solid var(--line);border-radius:12px;padding:14px;background:#fff}.sol.on{border-color:var(--acc)}
+.sol .big{font-size:26px;font-weight:700}
+.palette{position:fixed;inset:0;background:#0000002e;display:none;align-items:flex-start;justify-content:center;padding-top:12vh;z-index:9}.palette.on{display:flex}
+.palette .box{background:#fff;border-radius:12px;width:min(560px,90vw);box-shadow:0 20px 60px #0004;overflow:hidden}.palette input{width:100%;border:0;border-bottom:1px solid var(--line);padding:14px 16px;font-size:15px;outline:0}
+.palette a{display:block;padding:9px 16px;color:var(--ink);text-decoration:none}.palette a.on,.palette a:hover{background:var(--acc-bg)}.palette small{color:var(--muted);margin-left:6px}
+.calm{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.calm div{background:#fff;border:1px solid var(--line);border-radius:8px;min-height:70px;padding:6px;font-size:12px}.calm .h{background:none;border:0;min-height:0;color:var(--muted);font-weight:600}.calm .wk{border:2px solid var(--acc)}
+.chip{display:inline-block;border-radius:10px;padding:0 7px;font-size:11.5px;margin:1px 0}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--line);padding-top:8px}.bars div{flex:1;display:flex;gap:2px;align-items:flex-end;height:100%}.bars i{flex:1;border-radius:3px 3px 0 0}
+.bl{display:flex;gap:6px}.bl span{flex:1;text-align:center;font-size:11.5px;color:var(--muted)}
+</style></head><body>
+<header>
+ <span class="logo"><span>PV</span>Gestione Orari</span>
+ <div class="menu" data-m="home"><button data-nav="home">Oggi</button></div>
+ <div class="menu"><button data-k="C"><span class="lg">Settimana</span><span class="sh">Settimana</span> ▾</button><div class="drop"><a href="#pianificazione">Pianificazione<small>Griglia, modifiche, presidi</small></a><a href="#generazione">Genera su Colab<small>Pacchetto, import, soluzioni A/B</small></a><a href="#controllo">Controllo e pubblicazione<small>Validazione, PDF, Zucchetti</small></a></div></div>
+ <div class="menu"><button data-k="B"><span class="lg">Pianificazione periodica</span><span class="sh">Periodo</span> ▾</button><div class="drop"><a href="#produttivita">Budget e produttività<small>Modello annuale, FTE, ingressi</small></a><a href="#calendario">Calendario<small>Ferie, festività, eventi, promozioni</small></a></div></div>
+ <div class="menu"><button data-k="A"><span class="lg">Configurazione</span><span class="sh">Config.</span> ▾</button><div class="drop"><a href="#anagrafica">Dipendenti e contratti</a><a class="off">Negozio, orari, reparti<small>fuori dal prototipo</small></a><a class="off">Regole e vincoli<small>fuori dal prototipo</small></a></div></div>
+ <div class="menu"><button data-k="D"><span class="lg">Controllo di gestione</span><span class="sh">Controllo</span> ▾</button><div class="drop"><a href="#produttivita">Consuntivi e scostamenti</a><a class="off">Storico settimane<small>fuori dal prototipo</small></a></div></div>
+ <div class="menu"><button data-k="E"><span class="lg">Amministrazione</span><span class="sh">Admin</span> ▾</button><div class="drop"><a class="off">Backup e ripristino<small>fuori dal prototipo</small></a><a class="off">Importa / esporta<small>fuori dal prototipo</small></a></div></div>
+ <span class="sp"></span><span class="search" id="openpal" title="Cerca o esegui (Ctrl+K)"><span class="lg">Cerca o esegui… </span>⌕ <kbd>Ctrl K</kbd></span>
+ <button class="ib" id="undo" title="Annulla (Ctrl+Z)">↶</button><button class="ib" id="redo" title="Ripeti (Ctrl+Y)">↷</button>
+</header>
+<div class="ctx"><span class="crumbs" id="crumbs"></span><span class="wsel"><button aria-label="Settimana precedente">‹</button><b id="wk"></b><button aria-label="Settimana successiva">›</button><span id="st"></span></span></div>
+<main id="main"></main>
+<div class="palette" id="pal"><div class="box"><input id="palq" placeholder="Vai a una schermata, una persona o un'azione…" aria-label="Cerca"><div id="palr"></div></div></div>
+<script src="../shared/kit.js"></script>
+<script>
+'use strict';
+const K=Kit,$=s=>document.querySelector(s),esc=K.esc,f=K.fmt;
+const NAMES={home:['Oggi','Home'],pianificazione:['Settimana','Pianificazione'],generazione:['Settimana','Genera su Colab'],controllo:['Settimana','Controllo e pubblicazione'],produttivita:['Pianificazione periodica','Budget e produttività'],calendario:['Pianificazione periodica','Calendario'],anagrafica:['Configurazione','Dipendenti e contratti']};
+const AREA={pianificazione:'C',generazione:'C',controllo:'C',produttivita:'B',calendario:'B',anagrafica:'A'};
+let route={screen:location.hash.slice(1)||'home'},sel=null;
+function go(r){if(typeof r==='string')r={screen:r};route=r;sel=r.emp?{e:r.emp,d:r.day||'lun'}:r.day?{e:null,d:r.day}:sel;location.hash=r.screen;render();}
+addEventListener('hashchange',()=>{const s=location.hash.slice(1)||'home';if(s!==route.screen){route={screen:s};render();}});
+function chrome(){const s=K.state,[a,b]=NAMES[route.screen]||NAMES.home;$('#crumbs').innerHTML=route.screen==='home'?'<b>Oggi</b>':`<a href="#home">Oggi</a> › ${a} › <b>${b}</b>`;
+ $('#wk').textContent=K.WEEK.label+' · '+K.WEEK.range;$('#st').innerHTML=`<span class="pill ${s.status}">${s.status}</span>`;
+ $('#undo').disabled=!K.undoLabel;$('#undo').title='Annulla: '+(K.undoLabel||'—');$('#redo').disabled=!K.redoLabel;$('#redo').title='Ripeti: '+(K.redoLabel||'—');
+ document.querySelectorAll('.menu>button').forEach(x=>x.classList.toggle('on',x.dataset.k===AREA[route.screen]||(x.dataset.nav==='home'&&route.screen==='home')));}
+$('#undo').onclick=K.undo;$('#redo').onclick=K.redo;
+document.addEventListener('click',e=>{const m=e.target.closest('.menu');document.querySelectorAll('.menu').forEach(x=>{if(x!==m)x.classList.remove('open');});
+ if(m&&e.target.closest('.menu>button')){if(e.target.dataset.nav)go('home');else m.classList.toggle('open');}if(e.target.closest('.drop a'))m?.classList.remove('open');});
+
+// ---------- Palette comandi ----------
+function palItems(){const it=Object.entries(NAMES).map(([k,[a,b]])=>({t:b,s:a,run:()=>go(k)}));
+ it.push({t:'Annulla ultima modifica',s:K.undoLabel||'nulla da annullare',run:K.undo},{t:'Valida settimana',s:'Controllo',run:()=>go('controllo')},{t:'Importa risultato Colab',s:'Generazione',run:()=>go('generazione')});
+ for(const e of K.EMP)it.push({t:e.name,s:'Turni della settimana',run:()=>go({screen:'pianificazione',emp:e.id})});return it;}
+let palSel=0;function pal(open){$('#pal').classList.toggle('on',open);if(open){$('#palq').value='';palSel=0;palRender();$('#palq').focus();}}
+function palRender(){const q=$('#palq').value.toLowerCase(),r=palItems().filter(x=>(x.t+' '+x.s).toLowerCase().includes(q)).slice(0,9);palSel=Math.min(palSel,r.length-1);
+ $('#palr').innerHTML=r.map((x,i)=>`<a href="#" data-p="${i}" class="${i===palSel?'on':''}">${esc(x.t)}<small>${esc(x.s)}</small></a>`).join('');return r;}
+$('#openpal').onclick=()=>pal(true);$('#palq').oninput=()=>{palSel=0;palRender();};
+$('#palq').onkeydown=e=>{const r=palRender();if(e.key==='ArrowDown'){palSel=Math.min(palSel+1,r.length-1);palRender();e.preventDefault();}if(e.key==='ArrowUp'){palSel=Math.max(palSel-1,0);palRender();e.preventDefault();}
+ if(e.key==='Enter'&&r[palSel]){pal(false);r[palSel].run();}if(e.key==='Escape')pal(false);};
+$('#palr').onclick=e=>{const a=e.target.closest('[data-p]');if(!a)return;e.preventDefault();const r=palRender();pal(false);r[+a.dataset.p].run();};
+$('#pal').onclick=e=>{if(e.target.id==='pal')pal(false);};
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();pal(true);return;}if(e.target.tagName==='INPUT')return;
+ if(e.ctrlKey&&e.key==='z'){e.preventDefault();K.undo();}if(e.ctrlKey&&e.key==='y'){e.preventDefault();K.redo();}});
+
+const S={};
+const FLOWS=[['Risorse',true],['Pianifica',()=>!!K.state.solution||K.undoLabel],['Genera',()=>!!K.state.solution],['Valida',()=>K.state.status!=='bozza'],['Pubblica',()=>K.state.status==='pubblicato']];
+S.home=()=>{const t=K.totals(),iss=K.issues(),n=K.nextAction();let cur=false;
+ const flow=FLOWS.map(([l,d])=>{const ok=typeof d==='function'?!!d():d;const c=!ok&&!cur;if(c)cur=true;return `<div class="${ok?'d':c?'c':''}">${ok?'✓ ':''}${l}</div>`}).join('');
+ return `<div class="hero"><div><div class="m">${K.WEEK.label} · ${K.WEEK.range} · ${K.STORE.name} (${K.STORE.note})</div><div class="t">${esc(n.text)}</div><div class="m">${iss.filter(i=>i.sev!=='bassa').length} criticità aperte · copertura presidi ${f(t.coveragePct,1)}%</div></div><button data-go="${n.screen}">Inizia →</button></div>
+ <div class="tiles">
+ <div class="tile"><div class="l">Persone disponibili</div><div class="v">${t.headcount-t.absentPeople}/${t.headcount}</div><div class="d">${f(t.fte,1)} FTE contratto</div></div>
+ <div class="tile"><div class="l">Ore pian. / dovute</div><div class="v">${f(t.planned)}/${f(t.due)}</div><div class="d">disponibili ${f(t.available)}</div></div>
+ <div class="tile"><div class="l">Ore budget</div><div class="v">${f(t.budgetHours)}</div><div class="d ${t.planned>t.budgetHours?'neg':''}">${K.sign(t.planned-t.budgetHours)} h pianificate</div></div>
+ <div class="tile"><div class="l">Produttività pian.</div><div class="v">${K.eur(t.prodPlanned)}</div><div class="d">target ${K.eur(K.STORE.prodTarget)}/h</div></div>
+ <div class="tile"><div class="l">Copertura presidi</div><div class="v">${f(t.coveragePct,1)}%</div><div class="d">${t.gapHours} ore-persona mancanti</div></div>
+ <div class="tile"><div class="l">Assenze</div><div class="v">${f(t.abs,1)} h</div><div class="d">${t.absentPeople} persone</div></div>
+ <div class="tile"><div class="l">Straord. / mancanti</div><div class="v">+${f(t.over)} / −${f(t.under)}</div><div class="d">ore</div></div></div>
+ <div class="cols"><div class="card"><h3>Da fare (${iss.length})</h3>${iss.map((i,k)=>`<div class="todo ${i.sev}"><span class="a">${i.area}</span><span>${esc(i.text)}</span><button data-issue="${k}">Risolvi</button></div>`).join('')}</div>
+ <div class="card"><h3>Avanzamento settimana</h3><div class="flow">${flow}</div>
+ <h3 style="margin-top:14px">Presidio pianificato vs fabbisogno teorico</h3><div class="bars">${K.DAYS.map(d=>{const c=K.coverage(d),p=c.reduce((a,x)=>a+x.planned,0),th=c.reduce((a,x)=>a+x.theoretical,0);return `<div title="${d.short}: ${p} ore-persona pianificate, ${th} teoriche"><i style="height:${p/1.2}%;background:#818cf8"></i><i style="height:${th/1.2}%;background:#d6d3d1"></i></div>`}).join('')}</div>
+ <div class="bl">${K.DAYS.map(d=>`<span>${d.short}</span>`).join('')}</div><p class="mut" style="font-size:12.5px"><span class="chip" style="background:#818cf8;color:#fff">pianificato</span> <span class="chip" style="background:#d6d3d1">teorico</span> ore-persona per giorno</p></div></div>`;};
+S.pianificazione=()=>{const t=K.totals(),sd=sel&&sel.e?sel:null;const ce=sd?K.state.plan[sd.e][sd.d]:null;
+ const D0=9*60,D1=20*60,pc=m=>(m-D0)/(D1-D0)*100;
+ return `<h1>Pianificazione</h1><p class="lead">Seleziona una cella e scrivi il turno; i pulsanti rapidi applicano i turni tipo. Ore ${f(t.planned,1)}/${f(t.due,1)} · copertura ${f(t.coveragePct,1)}%.</p>
+ <div class="editor">${sd?`<b>${esc(K.emp(sd.e).name)} · ${K.DAYS.find(d=>d.k===sd.d).label}</b><input id="ed" value="${esc(ce.abs?K.ABS_TYPES[ce.abs]:ce.slots.map(([a,b])=>a+'-'+b).join(' '))}" aria-label="Turno"><span class="quick">${['9-13 14-18','12-20','9-13 16-20','14-20','9-15','riposo','ferie'].map(q=>`<button data-q="${q}">${q}</button>`).join('')}</span><span class="err" id="err"></span>`:'<span class="mut">Nessuna cella selezionata: clic su un turno nella griglia.</span>'}</div>
+ <div class="mx"><table><thead><tr><th>Persona</th>${K.DAYS.map(d=>`<th>${d.short} ${d.date}${d.holiday?' ★':''}<br><span class="mut" style="font-weight:400">${d.open}–${d.close}</span></th>`).join('')}<th class="n">Ore</th><th class="n">Δ</th></tr></thead><tbody>
+ ${K.EMP.map(e=>{const r=K.person(e);return `<tr><td><b>${esc(e.name)}</b><br><span class="mut" style="font-size:12px">${K.dept(e.dept).name} · ${e.contract} h</span></td>${K.DAYS.map(d=>{const c=K.state.plan[e.id][d.k],s=sd&&sd.e===e.id&&sd.d===d.k;
+  return `<td class="c ${c.abs?'absc':''} ${s?'sel':''}" data-e="${e.id}" data-d="${d.k}"><div class="ct ${c.abs?'abs':!c.slots.length?'rest':''}">${esc(K.cellText(c))||'riposo'}</div>${c.abs?'':`<div class="mt">${c.slots.map(([a,b])=>`<i style="left:${pc(K.toMin(a))}%;width:${pc(K.toMin(b))-pc(K.toMin(a))}%;background:${K.dept(e.dept).color}"></i>`).join('')}</div>`}</td>`}).join('')}
+  <td class="n">${f(r.planned,1)}</td><td class="n ${Math.abs(r.delta)>=.5?'neg':''}">${Math.abs(r.delta)<.05?'0':K.sign(r.delta,1)}</td></tr>`}).join('')}</tbody>
+ <tfoot><tr><td><b>Presidio</b><br><span class="mut">pian. vs teorico</span></td>${K.DAYS.map(d=>{const c=K.coverage(d);return `<td><div class="heat">${c.map(x=>`<i title="${x.label} ${x.planned}/${x.theoretical}" style="background:${x.gap?'#ef4444':x.planned>x.theoretical+3?'#c7d2fe':'#86efac'}"></i>`).join('')}</div>${c.filter(x=>x.gap).map(x=>`<span class="neg">${x.label} ${x.planned}/${x.theoretical}</span>`).join(' ')||'<span class="pos">ok</span>'}</td>`}).join('')}<td class="n"><b>${f(t.planned,1)}</b></td><td class="n">${K.sign(t.planned-t.due,1)}</td></tr></tfoot></table></div>`;};
+S.generazione=()=>{const s=K.state;
+ return `<h1>Genera su Google Colab</h1><p class="lead">Tre passi. Il calcolo resta su Colab; nessun dato nominativo esce dal PC (pacchetto pseudonimizzato).</p>
+ <div class="tiles"><div class="tile"><div class="l">1 · Pacchetto</div><div class="v pos">Pronto</div><div class="d">${K.WEEK.id} · 14 persone · motore v80</div><button class="btn sec" style="margin-top:6px">Scarica</button></div><div class="tile"><div class="l">2 · Colab</div><div class="v">Notebook</div><div class="d">carica il pacchetto ed esegui tutte le celle</div></div><div class="tile"><div class="l">3 · Risultato</div><div class="v ${s.solution?'pos':''}">${s.solution?'Importato':'In attesa'}</div><div class="d">verifica settimana, versione dati e calcolo</div></div></div>
+ <h3>Confronta le soluzioni</h3><div class="sols">${K.SOLUTIONS.map(x=>`<div class="sol ${s.solution===x.id?'on':''}"><b>${x.label}</b><div class="big">${f(x.coverage,1)}%</div><div class="mut">copertura presidi</div><p>${x.note}<br><span class="mut">mancanti ${x.gapHours} h · straordinari ${x.over} h · ${x.changes} cambi</span></p><button class="btn" data-sol="${x.id}" ${s.solution===x.id?'disabled':''}>${s.solution===x.id?'Applicata':'Usa questa'}</button></div>`).join('')}</div>`;};
+S.controllo=()=>{const c=K.checks(),s=K.state,bl=c.filter(x=>!x.ok&&!x.warn).length;
+ return `<h1>Controllo e pubblicazione</h1><p class="lead">Stato <span class="pill ${s.status}">${s.status}</span>. Gli avvisi non bloccano; i controlli critici sì.</p>
+ <div class="cols"><div class="card">${c.map(x=>`<div class="chk ${x.ok?'ok':x.warn?'wa':'ko'}"><span class="i">${x.ok?'✓':x.warn?'!':'✕'}</span><span>${x.label}<br><span class="mut">${x.detail||''}</span></span>${!x.ok?'<button class="btn sec" style="margin-left:auto" data-go="pianificazione">Correggi</button>':''}</div>`).join('')}</div>
+ <div class="card"><h3>Azioni</h3><p><button class="btn" data-act="valida" ${bl||s.status!=='bozza'?'disabled':''}>1 · Valida</button></p><p><button class="btn" data-act="pubblica" ${s.status!=='validato'?'disabled':''}>2 · Pubblica</button></p><p><button class="btn sec" ${s.status!=='pubblicato'?'disabled':''}>3 · Esporta Zucchetti</button> <button class="btn sec">Stampa PDF</button></p><p class="mut">Una modifica dopo la validazione riporta la settimana in bozza.</p></div></div>`;};
+S.anagrafica=()=>{const t=K.totals();
+ return `<h1>Dipendenti e contratti</h1><p class="lead">${t.headcount} persone (headcount) · ${f(t.fte,2)} FTE a contratto · tempo pieno ${K.STORE.ftHours} h.</p>
+ <div class="card scroll"><table><tr><th>Nome</th><th>Ruolo</th><th>Reparto</th><th class="n">Contratto</th><th class="n">FTE</th><th>Abilitazioni</th><th class="n">Settimana</th><th></th></tr>
+ ${K.EMP.map(e=>{const r=K.person(e);return `<tr><td><b>${esc(e.name)}</b></td><td>${e.role}</td><td><span class="chip" style="background:${K.dept(e.dept).color}1f;color:${K.dept(e.dept).color}">${K.dept(e.dept).name}</span></td><td class="n">${e.contract} h</td><td class="n">${f(r.fte,2)}</td><td>${e.skills.map(s=>`<span class="chip" style="background:#f1eee8">${K.SKILLS[s]}</span>`).join(' ')}</td><td class="n ${Math.abs(r.delta)>=.5?'neg':''}">${f(r.planned,1)}/${f(r.due,1)} h</td><td><button class="btn sec" data-emp="${e.id}">Turni</button></td></tr>`}).join('')}</table></div>`;};
+S.produttivita=()=>{const Y=K.YEAR,mx=Math.max(...Y.map(m=>m.budgetRev));
+ return `<h1>Budget e produttività 2026</h1><p class="lead">Budget annuale, consuntivo ufficiale importato e fonte di ogni mese.</p>
+ <div class="card"><h3>Ricavi budget vs consuntivo</h3><div class="bars" style="height:140px">${Y.map(m=>`<div title="${m.m}: budget ${K.eur(m.budgetRev)}, consuntivo ${m.actualRev?K.eur(m.actualRev):'—'}"><i style="height:${m.budgetRev/mx*100}%;background:#d6d3d1"></i><i style="height:${(m.actualRev||0)/mx*100}%;background:#818cf8"></i></div>`).join('')}</div><div class="bl">${Y.map(m=>`<span>${m.m}</span>`).join('')}</div></div>
+ <div class="card scroll" style="margin-top:14px"><table><tr><th>Mese</th><th class="n">Ricavi bdg</th><th class="n">Ricavi cons.</th><th class="n">Δ %</th><th class="n">Ore bdg</th><th class="n">Ore cons.</th><th class="n">€/h</th><th class="n">FTE bdg</th><th class="n">FTE cons.</th><th class="n">Ferie bdg/cons</th><th class="n">Ingressi</th><th>Fonte</th></tr>
+ ${Y.map(m=>`<tr><td>${m.m}</td><td class="n">${K.eur(m.budgetRev)}</td><td class="n">${m.actualRev?K.eur(m.actualRev):'—'}</td><td class="n ${m.actualRev&&m.actualRev<m.budgetRev?'neg':'pos'}">${m.actualRev?K.sign((m.actualRev/m.budgetRev-1)*100,1):'—'}</td><td class="n">${f(m.budgetHours)}</td><td class="n">${m.actualHours?f(m.actualHours):'—'}</td><td class="n">${m.actualHours?f(m.actualRev/m.actualHours,1):'—'}</td><td class="n">${f(m.budgetFte,1)}</td><td class="n">${m.actualFte?f(m.actualFte,1):'—'}</td><td class="n">${m.holidayBudget}/${m.holidayActual??'—'}</td><td class="n">${f(m.footfall)}</td><td class="mut">${m.source}</td></tr>`).join('')}</table></div>`;};
+S.calendario=()=>{const cells=['<div style="visibility:hidden"></div>'];
+ for(let g=1;g<=31;g++){const ev=[];if(g===8)ev.push('<span class="chip" style="background:#fde2c4">Immacolata</span>');if(g===25||g===26)ev.push('<span class="chip" style="background:#fde2c4">Festivo</span>');if(g>=11&&g<=24)ev.push('<span class="chip" style="background:#e0e7ff">Promo Natale</span>');
+  if(g>=7&&g<=13){const d=K.DAYS[g-7];K.EMP.filter(e=>K.state.plan[e.id][d.k].abs).forEach(e=>ev.push(`<span class="chip" style="background:#fdecec;color:#b91c1c">${K.ABS_TYPES[K.state.plan[e.id][d.k].abs]} · ${esc(e.name)}</span>`));}
+  cells.push(`<div class="${g>=7&&g<=13?'wk':''}"><b>${g}</b><br>${ev.join('<br>')}</div>`);}
+ return `<h1>Calendario · dicembre 2026</h1><p class="lead">Festività, eventi, promozioni e assenze; la settimana selezionata è evidenziata.</p><div class="calm">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="h">${x}</div>`).join('')}${cells.join('')}</div>`;};
+
+function render(){const a=document.activeElement;if(a&&a.id==='ed')return;chrome();$('#main').innerHTML=(S[route.screen]||S.home)();
+ if(sel&&route.screen==='pianificazione')document.querySelector('.mx td.sel')?.scrollIntoView({block:'nearest',inline:'nearest'});}
+K.on(render); // durante la digitazione l'aggiornamento esterno non toglie il focus
+function save(v){const r=K.setCell(sel.e,sel.d,v);if(r.error){render();const er=$('#err');if(er)er.textContent=r.error;}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-issue],[data-go],[data-sol],[data-act],[data-emp],[data-q],.mx td.c');if(!t)return;
+ if(t.dataset.issue){go(K.issues()[+t.dataset.issue].go);}else if(t.dataset.go)go(t.dataset.go);else if(t.dataset.sol)K.applySolution(t.dataset.sol);
+ else if(t.dataset.act==='valida')K.setStatus('validato');else if(t.dataset.act==='pubblica')K.setStatus('pubblicato');
+ else if(t.dataset.emp)go({screen:'pianificazione',emp:t.dataset.emp,day:'lun'});else if(t.dataset.q)save(t.dataset.q);
+ else if(t.matches('td.c')){sel={e:t.dataset.e,d:t.dataset.d};render();const ed=$('#ed');ed.focus();ed.select();}});
+document.addEventListener('keydown',e=>{if(e.target.id!=='ed')return;if(e.key==='Enter'){const v=e.target.value;e.target.blur();save(v);}if(e.key==='Escape'){e.target.blur();render();}});
+render();
+</script></body></html>

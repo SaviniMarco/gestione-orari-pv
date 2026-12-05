@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Gestione Orari PV — Concept UI (prototipi con dati sintetici)</title>
+<style>
+body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#1d2733;background:#f3f5f8;margin:0;padding:24px 32px 60px}
+h1{font-size:22px;margin:0 0 4px}p.l{color:#5d6b7a;margin:0 0 20px;max-width:900px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px}
+.c{background:#fff;border:1px solid #dde3ea;border-radius:10px;overflow:hidden}.c img{width:100%;display:block;border-bottom:1px solid #dde3ea}
+.c div{padding:12px 14px}.c h2{font-size:16px;margin:0 0 4px}.c a.go{display:inline-block;margin-top:8px;background:#1f5fbf;color:#fff;text-decoration:none;padding:6px 12px;border-radius:5px;font-weight:600}
+.c.best{outline:3px solid #177245}.badge{background:#177245;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;margin-left:6px}
+table{border-collapse:collapse;background:#fff;border:1px solid #dde3ea}th,td{padding:6px 10px;border-bottom:1px solid #dde3ea;text-align:left}th{background:#f8fafc;font-size:12.5px;color:#5d6b7a}td.n{text-align:center}
+.screens a{margin-right:10px}
+</style></head><body>
+<h1>Concept UI · tre prototipi navigabili</h1>
+<p class="l">Dati <b>sintetici</b> e identici nei tre concept (<code>shared/kit.js</code>): cambia solo l'interfaccia. Ogni concept permette di modificare i turni, annullare/ripetere, applicare una soluzione Colab, validare e pubblicare. Valutazione completa e misure: <code>docs/CONCEPT_UI.md</code>.</p>
+<div class="cards">
+ <div class="c best"><img src="screenshots/a-aree-home-1366x768.jpg" alt="Concept A, Home"><div><h2>A · Aree <span class="badge">scelto</span></h2>Menu laterale con le 5 aree, griglia settimanale densa, «Prossima azione» sempre in alto.<br><span class="screens"><a href="a-aree/index.html#home" class="go">Apri</a></span></div></div>
+ <div class="c"><img src="screenshots/b-settimana-home-1366x768.jpg" alt="Concept B, Home"><div><h2>B · Settimana al centro</h2>Timeline del giorno sempre visibile, percorso a passi, pannello contestuale.<br><a href="b-settimana/index.html#home" class="go">Apri</a></div></div>
+ <div class="c"><img src="screenshots/c-attivita-home-1366x768.jpg" alt="Concept C, Home"><div><h2>C · Attività</h2>Home «Da fare», menu per area, palette comandi Ctrl+K, griglia a mini-timeline.<br><a href="c-attivita/index.html#home" class="go">Apri</a></div></div>
+</div>
+<h2 style="font-size:16px">Valutazione (1–5)</h2>
+<table><tr><th>Criterio</th><th>A</th><th>B</th><th>C</th></tr>
+<tr><td>Semplicità</td><td class="n">4</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>Velocità / passi (pubblicazione: 5 · 5 · 6 clic)</td><td class="n">4</td><td class="n">5</td><td class="n">3</td></tr>
+<tr><td>Leggibilità (righe griglia a 1366×768: 14 · 14 · 8)</td><td class="n">4</td><td class="n">4</td><td class="n">3</td></tr>
+<tr><td>Informazioni utili visibili</td><td class="n">5</td><td class="n">4</td><td class="n">3</td></tr>
+<tr><td>Facilità di apprendimento</td><td class="n">5</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>Monitor aziendali 1024–1920</td><td class="n">4</td><td class="n">3</td><td class="n">3</td></tr>
+<tr><td>Coerenza estetica</td><td class="n">4</td><td class="n">4</td><td class="n">4</td></tr>
+<tr><th>Totale</th><th>30</th><th>26</th><th>22</th></tr></table>
+<p class="l" style="margin-top:12px">Scelta: <b>A</b>, integrando la vista giorno con presidio orario di B e la ricerca Ctrl+K e l'elenco «Da fare» di C.</p>
+</body></html>
