@@ -35,7 +35,7 @@ Negozio sintetico: 6 persone, settimana completa. Script: `apri schermata → re
 La Home è più lenta perché ora esegue il controllo completo della settimana. Prima mostrava solo 2 numeri. Il risultato è in memoria condivisa con il badge del menu e viene ricalcolato solo quando cambiano i dati. Sono misure singole: variazioni sotto i 30 ms non sono significative.
 
 ## Fase 4 — `claude/concept-ui` — suite completa 38 PASS, 0 FAIL, 0 SKIP · `test_concepts.js`
-**12 PASS** (4 controlli × 3 concept): 7 schermate × 4 risoluzioni senza errori JS, overflow o comandi fuori schermo;
+**15 PASS** (5 controlli × 3 concept, compreso il controllo con font di ripiego più largo aggiunto dopo il fallimento della CI): 7 schermate × 4 risoluzioni senza errori JS, overflow o comandi fuori schermo;
 modifica turno con aggiornamento immediato, focus conservato durante un aggiornamento esterno, fascia non valida rifiutata,
 annulla/ripeti; criticità → persona; percorso di pubblicazione con clic contati. Il test ha trovato e fatto correggere 3 overflow
 a 1024 px (tabella in A, intestazioni di A, B, C). Misure in `docs/CONCEPT_UI.md`.
