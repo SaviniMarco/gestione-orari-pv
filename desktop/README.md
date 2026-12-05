@@ -1,7 +1,23 @@
-# Gestione Orari PV Desktop
-Questa cartella contiene la linea desktop locale 88.1, separata dalla precedente v0.15. Il database SQLite e i backup non fanno parte dei sorgenti.
+# Gestione Orari PV — Desktop (linea attiva)
+
+Versione: vedi `app/version.js` (fonte unica). Database SQLite e backup non fanno parte dei sorgenti.
+
+## Struttura
+| Cartella | Contenuto |
+|---|---|
+| `app/` | server locale (`server.js`), interfaccia (`index.html` + moduli `*.js`/`*.css`), moduli di calcolo |
+| `solver/` | notebook Google Colab e motore (identici, verificato da `test_solver79.py`) |
+| `setup/` | setup Windows Inno (`desktop.iss`) e smoke test (`smoke.ps1`) |
+| `tests/` | suite completa: `npm test` (vedi `AGENTS.md` nella radice) |
+
 ## Windows
-La verifica Desktop Windows compila un installer Inno Setup per utente, controlla il runtime tramite SHA256 e prova installazione, avvio, reinstallazione e rimozione. Il pacchetto compare negli artefatti della verifica solo dopo il collaudo. Non è firmato. In un negozio fare prima una prova con Edge e policy aziendali.
-Il setup usa una nuova cartella programmi e conserva i dati locali. Prima di passare dal vecchio installer, fare un backup, chiudere il vecchio programma ed evitare di avviare entrambe le versioni.
-## Interfaccia
-Home: una scheda per passaggio. All'interno: navigazione laterale su desktop e compatta su tablet. Guida in File e strumenti. Regole, dati e Colab restano separati.
+Un solo canale ufficiale: **`Gestione-Orari-PV-Setup.exe`** (Inno Setup, per utente, senza amministratore).
+- Installazione e aggiornamento: avviare il setup. Un programma aperto viene chiuso automaticamente; prima dell'avvio
+  della nuova versione il server crea una copia protetta del database (`backups/PROTETTO_da_<vecchia>_a_<nuova>_*.db`).
+- Il setup rimuove le installazioni del vecchio canale ZIP (cartella `GestioneOrariPV-versioni`, collegamenti duplicati) **senza toccare i dati**.
+- Disinstallazione: Impostazioni di Windows › App, oppure menu Start › Gestione Orari PV › Disinstalla.
+  Database e backup restano in `%LOCALAPPDATA%\GestioneOrariPV`; la cancellazione dei dati richiede due conferme separate.
+- Il setup non è firmato digitalmente: al primo avvio Windows SmartScreen può chiedere conferma.
+
+## Generazione orari
+Solo su Google Colab, con il notebook incluso (`solver/1_APRI_QUESTO_SU_COLAB.ipynb`). Sul PC non servono Python né OR-Tools.

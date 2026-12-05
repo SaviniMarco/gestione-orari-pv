@@ -8,7 +8,7 @@ let revision=null;
 async function api(url,body={},token=info.token){const r=await fetch('http://127.0.0.1:'+info.port+url,{method:'POST',headers:{'Content-Type':'application/json','X-GOPV-Token':token},body:JSON.stringify(url==='/api/state/save'?{expectedRevision:revision,...body}:body)});const data=await r.json().catch(()=>null);if(r.ok&&(url==='/api/state/load'||url==='/api/state/save'))revision=data?.revision??null;return {status:r.status,data};}
 function ok(name){passed++;console.log('PASS '+name);}
 (async()=>{try{
- await start();let r=await api('/api/status');assert.equal(r.data.appVersion,'88.1.0');ok('Avvio API locale');
+ await start();let r=await api('/api/status');assert.equal(r.data.appVersion,require('../app/version').version);ok('Avvio API locale');
  r=await api('/api/status',{},'bad');assert.equal(r.status,403);ok('Richiesta non autenticata respinta');
  const st={_schema_version:9,week_start:'2026-09-28',entries:{LUN:[{dipendente:'TEST UNO',e1:'09:00',u1:'13:00'}]},turni_db:{'TEST UNO':{employee_id:'001',matricola:'001',fte:20}},week_archive:{'2026-09-21':{entries:{LUN:[]}}},ferie_annuali:{2026:{'TEST UNO':{'2026-10-01':{tipo:'ferie',ore:4}}}}};
  r=await api('/api/state/save',{payload:JSON.stringify(st),reason:'manual'});assert.equal(r.status,200);ok('Salvataggio completo');

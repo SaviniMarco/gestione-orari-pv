@@ -15,9 +15,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item runtime_cache -ItemType Directory -Force
-          Invoke-WebRequest https://nodejs.org/dist/v24.14.0/win-x64/node.exe -OutFile runtime_cache/node.exe
-          if ((Get-FileHash runtime_cache/node.exe).Hash -ne '63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088') { throw 'Hash del runtime errato' }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup/desktop.iss
+          $node = node -p "require('./app/version').runtime.node"
+          Invoke-WebRequest "https://nodejs.org/dist/v$node/win-x64/node.exe" -OutFile runtime_cache/node.exe
+          $expected = node -p "require('./app/version').runtime.sha256"
+          if ((Get-FileHash runtime_cache/node.exe).Hash -ne $expected) { throw 'Hash del runtime errato' }
+          $version = node -p "require('./app/version').version"
+          if (!$version) { throw 'Versione non leggibile da app/version.js' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" setup/desktop.iss
           if ($LASTEXITCODE) {throw 'Compilazione fallita'}
       - name: Installa, avvia, aggiorna e disinstalla
         working-directory: desktop

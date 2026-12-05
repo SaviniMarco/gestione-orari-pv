@@ -47,7 +47,7 @@ function planned(s=D.week_start){
   }
  }
  if(s===D.week_start)for(const [n,q] of staff)o+=Math.max(0,q-(Number(D.turni_db?.[n]?.fte)||0));
- return {hours:h,fte:h/40,vacation:s===D.week_start?v:null,overtime:s===D.week_start?o:null};
+ return {hours:h,fte:h/A.fullTimeHours(),vacation:s===D.week_start?v:null,overtime:s===D.week_start?o:null};
 }
 function legacy(s){
  const old=s===D.week_start?D.produttivita:archived(s)?.productivity85||archived(s)?.prod_snapshot||D.produttivita.weekly_history?.[s];
@@ -307,7 +307,7 @@ function section(){const container87=document.getElementById('p-prod');if(contai
  <header><div><h2>Produttività · ${w?'WK '+w.n+' / '+y:'seleziona una settimana'}</h2><p>${w?esc(w.start+' – '+w.end+' · '+month(w.month)):'Usa il calendario in alto.'} · ${esc(D.nome_pv||pv()||'Punto vendita')}</p></div><div class="p86-actions" data-area87="archive"><label>Anno Excel <select id="p86-year">${yearOpt.map(n=>`<option${n===displayYear?' selected':''}>${n}</option>`).join('')}</select></label><button onclick="GOPV86UI.download(false)">Scarica modello Excel</button><label class="p86-file">Importa Excel<input aria-label="Importa Excel annuale" type="file" accept=".xlsx" onchange="GOPV86UI.importFile(this)"></label><button onclick="GOPV86UI.download(true)">Esporta dati memorizzati</button><button onclick="GOPV86UI.undoExcel()" ${a.lastImport?'':'disabled'}>Annulla ultima importazione</button></div></header>
  <nav class="pv87-nav" aria-label="Viste produttività">${[['week','Settimana'],['traffic','Ingressi e presidio'],['archive','Archivio ed Excel']].map(([key,title])=>`<button type="button" data-view87="${key}" aria-pressed="${(document.getElementById('p-prod')?.dataset.view87||'week')===key}">${title}</button>`).join('')}</nav><p id="p86-msg" role="status">${esc(msg)}</p>
  <div class="p86-grid" data-area87="week">
- <article><h3>Budget</h3><div class="p86-fields">${fields('budget',b)}</div><p>Ore teoriche <strong>${fmt(b?.fte==null?null:b.fte*40)}</strong> · Ore nette <strong>${fmt(A.budgetHours(b))}</strong> · Produttività <strong>${fmt(A.ratio(b?.sales,A.budgetHours(b)))} €/h</strong></p></article>
+ <article><h3>Budget</h3><div class="p86-fields">${fields('budget',b)}</div><p>Ore teoriche <strong>${fmt(b?.fte==null?null:b.fte*A.fullTimeHours())}</strong> · Ore nette <strong>${fmt(A.budgetHours(b))}</strong> · Produttività <strong>${fmt(A.ratio(b?.sales,A.budgetHours(b)))} €/h</strong></p></article>
  <article><h3>Pianificazione e stima</h3><p><strong>${db}</strong> FTE da anagrafica · <strong>${hrs} h</strong> disponibili per presidio${r.actual?.fte!=null?' (FTE ufficiali)': ''}</p><p><strong>${fmt(plan?.hours)} h</strong> pianificate · <strong>${fmt(plan?.vacation)} h</strong> ferie in planning · <strong>${fmt(plan?.overtime)} h</strong> straordinario stimato</p><p>FTE da ore pianificate: <strong>${fmt(plan?.fte)}</strong>. La stima non certifica turni fattibili.</p></article>
  <article><h3>Consuntivo ufficiale</h3><div class="p86-fields">${fields('actual',r.actual)}</div><p>Produttività ufficiale <strong>${fmt(A.ratio(r.actual?.sales,r.actual?.hours))} €/h</strong>. Le ore dell’orario non alimentano questo dato.</p></article>
  </div>

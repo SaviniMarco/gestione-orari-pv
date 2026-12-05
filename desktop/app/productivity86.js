@@ -59,7 +59,15 @@ function put(y,p,v){
  delete chain.at(-1)[p.at(-1)];
  for(let i=chain.length-1;i>1&&!Object.keys(chain[i]).length;i--)delete chain[i-1][p[i-1]];
 }
-function budgetHours(b){return b?.fte==null?null:Math.max(0,b.fte*40-(b.vacation??0)+(b.overtime??0));}
+// B6: riferimento unico delle ore settimanali di un FTE (full-time equivalente).
+// Default 40 h; configurabile per negozio in D.ore_full_time. Lo storico resta valido: i dati salvati
+// sono FTE (budget/consuntivo) e ore (contratti), mai ore derivate da un riferimento diverso.
+// Nota terminologica: nell'anagrafica il campo `fte` di un dipendente contiene ORE SETTIMANALI di contratto
+// (nome storico mantenuto per compatibilità): usare contractHours() per leggerlo.
+const FULL_TIME_DEFAULT=40;
+function fullTimeHours(state){const v=Number((state??(typeof D!=='undefined'?D:null))?.ore_full_time);return Number.isFinite(v)&&v>=10&&v<=60?v:FULL_TIME_DEFAULT;}
+function contractHours(person){const v=Number(person?.fte??person?.ore_sett??person?.ore_contratto??0);return Number.isFinite(v)&&v>0?v:0;}
+function budgetHours(b,ft=fullTimeHours()){return b?.fte==null?null:Math.max(0,b.fte*ft-(b.vacation??0)+(b.overtime??0));}
 const ratio=(a,b)=>a!=null&&b>0?a/b:null;
 function totals(records){
  const sum=(xs,k)=>{const a=xs.map(x=>x?.[k]).filter(Number.isFinite);return a.length?a.reduce((s,n)=>s+n,0):null;};
@@ -202,5 +210,5 @@ function staffed(slots,budgets,target){
  const values=Object.fromEntries(slots.map((s,i)=>[s.key,adj[end][sink[i].rev].cap/s.duration]));
  return {...target,values,distributed:done,minimumShort:slots.filter(s=>values[s.key]+1e-8<(s.minimum??0)).length};
 }
-return {extraHeaders,days,day,validDate,monday,year,weeks,time,clock,numeric,fields,names,eventTypes,book,get,week,event,budgetHours,ratio,totals,profile,copyFields,changeSet,apply,undoImport,plausible,staffed,pathVal,same,sourcePath};
+return {FULL_TIME_DEFAULT,fullTimeHours,contractHours,extraHeaders,days,day,validDate,monday,year,weeks,time,clock,numeric,fields,names,eventTypes,book,get,week,event,budgetHours,ratio,totals,profile,copyFields,changeSet,apply,undoImport,plausible,staffed,pathVal,same,sourcePath};
 });

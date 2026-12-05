@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <link rel="icon" href="../icon.ico">
-<script src="dock.js"></script><script src="migration015.js"></script><link rel="stylesheet" href="dock.css">
+<script src="version.js"></script><script src="hours.js"></script><script src="dock.js"></script><script src="migration015.js"></script><link rel="stylesheet" href="dock.css">
 <script src="week-audit83.js"></script>
 <script src="realtime85.js"></script><script src="productivity86.js"></script><link rel="stylesheet" href="productivity86.css">
 <style>#prod85-content input[aria-invalid=true]{outline:2px solid #c62828!important;background:#ffebee!important} #prod85-feedback{font-size:12px;padding:7px;color:#8d4700;white-space:normal}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gestione Orari PV 88.1.0</title>
+<title>Gestione Orari PV</title>
 <style>
 :root{
   --blu:#1565C0;--blu2:#1976D2;--blu3:#0D47A1;--blu-bg:#E3F2FD;--blu-lt:#BBDEFB;
@@ -1564,7 +1564,7 @@ function _obBack(step){ _showOnboarding(step); }
 // ── Completamento ──
 async function _obComplete(){
   // Salva parametri
-  const prod = GOPV85.parse(document.getElementById('ob-prod')?.value)||80;
+  const prod = GOPV85.parse(document.getElementById('ob-prod')?.value)??80; // B5: uno 0 inserito resta 0
   const pres = parseInt(document.getElementById('ob-pres')?.value)||2;
   const aper = parseInt(document.getElementById('ob-apertura')?.value)||12;
 
@@ -2073,11 +2073,7 @@ function _syncEntryToCalendario(nome, g, entry){
   // Calcola ore dall'entry
   let ore=0;
   for(let fi=1;fi<=4;fi++){
-    const es=pt(entry['e'+fi]||''), ur=pt(entry['u'+fi]||'');
-    if(es>=0&&ur>=0){
-      const ue=ur<es?ur+1440:ur;
-      ore+=(ue-es)/60;
-    }
+    ore+=mb(entry['e'+fi],entry['u'+fi]);
   }
 
   const existing=D.ferie_annuali[annoKey][nome][dateKey]||{};
@@ -2323,7 +2319,9 @@ D.entries={LUN:[],MAR:[],MER:[],GIO:[],VEN:[],SAB:[],DOM:[]};
 //  CALCOLI CORE
 // ═══════════════════════════════════════════
 const pt=s=>{if(typeof s!=='string'||!/^\d{1,2}:\d{2}$/.test(s))return -1;const[h,m]=s.split(':').map(Number);return h>=0&&h<=23&&m>=0&&m<=59?h*60+m:-1};
-const mb=(e,u)=>{let s=pt(e),en=pt(u);if(s<0||en<0)return 0;if(en<s)en+=1440;return(en-s)/60};
+// B1: ore di una fascia dalla fonte unica hours.js (fine 24:00 ammessa, fine<=inizio non valida = 0).
+const mb=(e,u)=>GOPVHours.slotMinutes(e,u)/60;
+const ptEnd=t=>GOPVHours.endMin(t)??-1;
 const r2=(n)=>Math.round(n*100)/100;
 function localDateKey(d){
   if(!(d instanceof Date)||isNaN(d)) return '';
@@ -2345,7 +2343,7 @@ function oreEff(entry){
     if(!cw||!cw.ore) return 0;
     // se ore=true conta come effettive (turno extra week)
     let tot=0;
-    for(let i=1;i<=4;i++){const es=pt(entry['e'+i]),ur=pt(entry['u'+i]);if(es>=0&&ur>=0){let ue=ur<es?ur+1440:ur;tot+=(ue-es)/60;}}
+    tot=GOPVHours.rowHours(entry);
     return r2(tot);
   }
   return r2([1,2,3,4].reduce((t,i)=>t+mb(entry['e'+i],entry['u'+i]),0));
@@ -2572,9 +2570,8 @@ function slotsPresidio(entry){
 
   const s=new Set();
   for(let i=1;i<=4;i++){
-    const es=pt(entry['e'+i]),ur=pt(entry['u'+i]);
-    if(es<0||ur<0)continue;
-    let ue=ur<es?ur+1440:ur;
+    const es=pt(entry['e'+i]),ue=ptEnd(entry['u'+i]);
+    if(es<0||ue<=es)continue;
     const base=5*60;
     for(let m=es;m<ue;m+=15){const idx=((m-base+1440)%1440)/15|0;if(idx>=0&&idx<96)s.add(idx);}
   }
@@ -2587,9 +2584,8 @@ function slotsBar(entry){
   if(!entry.dipendente) return new Set();
   const s=new Set();
   for(let i=1;i<=4;i++){
-    const es=pt(entry['e'+i]),ur=pt(entry['u'+i]);
-    if(es<0||ur<0)continue;
-    let ue=ur<es?ur+1440:ur;
+    const es=pt(entry['e'+i]),ue=ptEnd(entry['u'+i]);
+    if(es<0||ue<=es)continue;
     const base=5*60;
     for(let m=es;m<ue;m+=15){const idx=((m-base+1440)%1440)/15|0;if(idx>=0&&idx<96)s.add(idx);}
   }
@@ -3009,8 +3005,8 @@ function _repIsAbsenceEntry(e){
 function _repSegmentsFromEntry(e){
   const seg=[];
   for(let i=1;i<=4;i++){
-    const a=_repPt(e?.['e'+i]||''),b0=_repPt(e?.['u'+i]||'');
-    if(a>=0&&b0>=0){let b=b0;if(b<a)b+=1440; if(b>a)seg.push({start:a,end:b,e:e['e'+i],u:e['u'+i]});}
+    const a=_repPt(e?.['e'+i]||''),b0=GOPVHours.endMin(e?.['u'+i])??-1;
+    if(a>=0&&b0>=0){let b=b0; if(b>a)seg.push({start:a,end:b,e:e['e'+i],u:e['u'+i]});}
   }
   return seg;
 }
@@ -4996,7 +4992,7 @@ function _oreContrattualiPresidioAttivo(){
   return _dipPresidioAttivi().reduce((s,nome)=>s+Number((D.turni_db||{})[nome]?.fte||0),0);
 }
 function _fteConsPresidioAttivo(){
-  return _oreContrattualiPresidioAttivo()/40;
+  return _oreContrattualiPresidioAttivo()/GOPV86.fullTimeHours(D);
 }
 // Ore non disponibili per il presidio: calendario corrente e causali del planning,
 // contando una sola volta lo stesso dipendente/giorno.
@@ -5023,7 +5019,7 @@ function _oreAssenzaPresidioAttivo(includePermessi=true,only=null,vacationOnly=f
 
 function calcOreDispo(){
  const pr=D.produttivita;
- return Math.max(0,Number(pr.fte_bdg??0)*40-Number(pr.ferie_ore_sett||0)+Number(pr.strao_bdg||0));
+ return Math.max(0,Number(pr.fte_bdg??0)*GOPV86.fullTimeHours(D)-Number(pr.ferie_ore_sett||0)+Number(pr.strao_bdg||0));
 }
 
 function _prod86FteEstimate(pr=D.produttivita){
@@ -5035,7 +5031,7 @@ function calcOreDispoConsuntivo(){
  const pr=D.produttivita;
  const official=window.GOPV86?.week(GOPV86.book(pr),D.week_start).actual;
  const fte=official?.fte??_prod86FteEstimate(pr), abs=_oreAssenzaPresidioAttivo();
- const result=Math.max(0,fte*40-abs+(official?.vacation==null?0:_oreAssenzaPresidioAttivo(true,null,true)-official.vacation));_prod85Scope?.set('consHours',result);return result;
+ const result=Math.max(0,fte*GOPV86.fullTimeHours(D)-abs+(official?.vacation==null?0:_oreAssenzaPresidioAttivo(true,null,true)-official.vacation));_prod85Scope?.set('consHours',result);return result;
 }
 // Intervallo effettivo di apertura, espresso in ore per ogni fascia.
 function _prod85Duration(gi,h){
@@ -5077,7 +5073,7 @@ function _prod85Derived(){
  const pr=D.produttivita;if(!pr)return;
  window.GOPV86UI?.syncOpening();
  for(const key of ['fte_bdg','fte_cons','ferie_ore_sett','strao_bdg','presidio_min','prod_bdg','ore_dispo']){const n=GOPV85.parse(pr[key]);if(Number.isFinite(n)&&n>=0)pr[key]=n;}
- for(const day of pr.giorni||[])for(const key of ['ricavi_bdg','ricavi_cons']){const n=GOPV85.parse(day[key]);if(Number.isFinite(n)&&n>=0)day[key]=n;}
+ for(const day of pr.giorni||[])for(const key of ['ricavi_bdg','ricavi_cons']){const n=GOPV85.parse(day[key],'itMoney');if(Number.isFinite(n)&&n>=0)day[key]=n;}
  if(pr._fteConsMode85==='db')pr.fte_cons=_fteConsPresidioAttivo();
  pr.ore_dispo=calcOreDispo();
  const sales=(pr.giorni||[]).reduce((a,g)=>a+Number(g.ricavi_bdg||0),0);
@@ -5334,7 +5330,7 @@ function renderProdCore(){
         const GL=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 
         // ── ore disponibili BDG per distribuzione ──
-        const oreTotBdg=calcOreDispo(); // FTE_bdg*40 - ferie_ore_sett + strao_bdg
+        const oreTotBdg=calcOreDispo(); // FTE_bdg × ore full-time (GOPV86.fullTimeHours) - ferie_ore_sett + strao_bdg
 
         // Distribuzione ore BDG per fascia: proporzionale agli ingressi totali
         // per ogni giorno calcola la quota di ore di quella fascia
@@ -6615,7 +6611,7 @@ function apriCellaFerie(key, keyEnd){
   modal.querySelector('#cf-salva').onclick=async()=>{
     const tipo=modal.querySelector('#cf-tipo').value;
     const oreMode=modal.querySelector('[name=cf-ore-mode]:checked')?.value||'auto';
-    const oreCustom=GOPV85.parse(modal.querySelector('#cf-ore-val').value)||oreQuota;
+    const oreCustomRaw=GOPV85.parse(modal.querySelector('#cf-ore-val').value),oreCustom=Number.isFinite(oreCustomRaw)?oreCustomRaw:oreQuota;
     const note=modal.querySelector('#cf-note').value.trim();
     const dalStr=modal.querySelector('#cf-dal').value;
     const alStr=modal.querySelector('#cf-al').value;
@@ -6662,7 +6658,7 @@ function apriCellaFerie(key, keyEnd){
       const parsed=parseFloat(oreVal?.textContent)||0;
       if(permTipoRich==='giorno') permOre=oreQuota;
       else if(permTipoRich==='mattina'||permTipoRich==='pomeriggio') permOre=oreHalf;
-      else if(permTipoRich==='custom') permOre=GOPV85.parse(document.getElementById('cf-perm-ore-custom')?.value)||oreQuota;
+      else if(permTipoRich==='custom') permOre=(v=>Number.isFinite(v)&&v>0?v:oreQuota)(GOPV85.parse(document.getElementById('cf-perm-ore-custom')?.value));
       else if(permTipoRich==='fascia'){
         permFasciaDal=modal.querySelector('#cf-perm-dal')?.value||'';
         permFasciaAl=modal.querySelector('#cf-perm-al')?.value||'';
@@ -8554,10 +8550,10 @@ function checkConflitti(nomeFilter){
         for(let i=1; i<=4; i++){
           const ei=e['e'+i], ui=e['u'+i];
           if(ei && ui){
-            const s=pt(ei), en=pt(ui);
-            if(s>=0 && en>=0 && s!==en){
-              // Gestisci turno che attraversa mezzanotte
-              fasce.push({e:s, u:en<=s ? en+1440 : en, lbl:ei+'–'+ui});
+            const s=pt(ei), en=ptEnd(ui);
+            if(s>=0 && en>s){
+              // B1: fasce valide come in hours.js (fine 24:00 ammessa, nessun turno a cavallo di mezzanotte)
+              fasce.push({e:s, u:en, lbl:ei+'–'+ui});
             }
           }
         }
@@ -9929,7 +9925,7 @@ function calcOreDisposCons(){
   const pr=D.produttivita;
   const fte_c=_prod86FteEstimate(pr);
   const {ferPerm,assNr}=calcFerieConsSettimana();
-  return r2(fte_c*40-ferPerm-assNr+(pr.strao_bdg||0));
+  return r2(fte_c*GOPV86.fullTimeHours(D)-ferPerm-assNr+(pr.strao_bdg||0));
 }
 
 function calcOreBdgGiornoStimaConsuntivo(gi){return _prod85TotalDay(gi,calcOreDispoConsuntivo(),true);}
@@ -10197,11 +10193,7 @@ function sincronizzaCompleta(){
 
       // Calc ore from orari
       let ore=0;
-      for(let fi=1;fi<=3;fi++){
-        const es=pt(entry['e'+fi]||''), ur=pt(entry['u'+fi]||'');
-        if(es>=0&&ur>es) ore+=(ur-es)/60;
-        else if(es>=0&&ur>=0&&ur<es) ore+=((24*60-es)+ur)/60;
-      }
+      ore=GOPVHours.rowHours(entry); // B1: fonte unica, 4 fasce
       if(ore<=0) ore=_calOreGiorno(nome);
 
       if(!D.ferie_annuali[annoKey])D.ferie_annuali[annoKey]={};
@@ -12645,8 +12637,7 @@ function apriRichiestaPermesso(nome, dateKey, entryExisting){
   let oreTurno=0, turnoStr='';
   if(hasEntry){
     [1,2,3,4].forEach(i=>{
-      const es=pt(entry['e'+i]), ur=pt(entry['u'+i]);
-      if(es>=0&&ur>=0){ const ue=ur<es?ur+1440:ur; oreTurno+=(ue-es)/60; }
+      oreTurno+=mb(entry['e'+i],entry['u'+i]);
     });
     if(entry.e1&&entry.u1) turnoStr=entry.e1+'–'+(entry.u4||entry.u3||entry.u2||entry.u1);
   }
@@ -12920,9 +12911,8 @@ function _applicaPermessoATurno(nome, gName, fasciaDal, fasciaAl, orePerm, note)
   // Trova quale fascia sovrappone
   const pd=pt(fasciaDal), pa=pt(fasciaAl);
   for(let i=1;i<=4;i++){
-    const es=pt(entry['e'+i]), ur=pt(entry['u'+i]);
-    if(es<0||ur<0) continue;
-    const ue=ur<es?ur+1440:ur;
+    const es=pt(entry['e'+i]), ue=ptEnd(entry['u'+i]);
+    if(es<0||ue<=es) continue;
     // Il permesso è dentro o a cavallo di questa fascia
     if(pd>=es && pa<=ue){
       // Tronca: aggiorna uscita a inizio permesso
@@ -14164,14 +14154,17 @@ function _prod85Request(){
  if(_prod85Frame)return;
  _prod85Frame=requestAnimationFrame(()=>{_prod85Frame=0;if(document.getElementById('p-prod')?.classList.contains('on'))_prod85RefreshNow();else window.v85RefreshActive?.();});
 }
-function _prod85Input(el,user=false){
+function _prod85Input(el,user=false,commit=false){
  if(window.GOPVDesktop&&!window.__GOPV_READY__)return;
  const field=el.dataset.prodField, g=el.dataset.g, h=el.dataset.ora;
  if(!field&&!(g&&h))return;
+ // C4: un valore fuori scala rifiutato dall'utente non viene salvato all'uscita dal campo.
+ if(user&&!commit)delete el.dataset.scaleRejected; else if(!user&&el.dataset.scaleRejected)return;
  const v=GOPV86.numeric(el.value,field?.startsWith('ricavi_')?'itMoney':field?'decimal':'traffic');
  const valid=(v===null&&!field)||Number.isFinite(v)&&(v>=0||field?.startsWith('ricavi_'));
  if(!valid){el.setAttribute('aria-invalid','true');el.title='Numero non valido: usare un valore non negativo. Ultimo valore valido conservato.';const msg=document.getElementById('prod85-feedback');if(msg)msg.textContent='Valore non valido: correggi la cella evidenziata. Ultimo valore valido conservato.';return;}
- if(user&&field&&window.GOPV86?.plausible(field.startsWith('fte_')?'fte':field.startsWith('ricavi_')?'sales':field,v,_maxTestePresidioAttive())&&!confirm('Valore fuori scala: '+GOPV85.format(v,0)+'. Confermi?')){el.setAttribute('aria-invalid','true');return;}
+ // C4: la conferma di un valore fuori scala si chiede quando il campo viene confermato (change), non a ogni tasto.
+ if(user&&field&&window.GOPV86?.plausible(field.startsWith('fte_')?'fte':field.startsWith('ricavi_')?'sales':field,v,_maxTestePresidioAttive())){if(!commit){el.dataset.pendingScale='1';return;}delete el.dataset.pendingScale;if(!confirm('Valore fuori scala: '+GOPV85.format(v,0)+'. Confermi?')){el.setAttribute('aria-invalid','true');el.dataset.scaleRejected='1';return;}}
  el.removeAttribute('aria-invalid');
  let obj,key;
  if(field){obj=el.dataset.prodDay!==undefined?D.produttivita.giorni[+el.dataset.prodDay]:D.produttivita;key=field;}
@@ -14179,8 +14172,9 @@ function _prod85Input(el,user=false){
  const modeChanged=user&&field==='fte_cons'&&D.produttivita._fteConsMode85!=='manual';if(modeChanged)D.produttivita._fteConsMode85='manual';if(obj[key]===v&&!modeChanged){_prod85Request();return;}obj[key]=v;if(field==='ricavi_bdg')D.produttivita._prod85SalesEntered=true;if(field)window.GOPV86UI?.legacyEdit(field,v);else window.GOPV86UI?.saveTraffic([{g,h,v}]);setMod();_prod85Request();
 }
 document.addEventListener('input',e=>{if(e.target.closest?.('#prod85-content'))_prod85Input(e.target,true);});
+document.addEventListener('change',e=>{if(e.target.closest?.('#prod85-content')&&e.target.dataset.pendingScale)_prod85Input(e.target,true,true);});
 document.addEventListener('paste',e=>{const el=e.target;if(!el.matches?.('#prod85-content [data-prod-field]'))return;
- const raw=e.clipboardData?.getData('text/plain');if(raw==null)return;e.preventDefault();el.value=raw.trim();_prod85Input(el,true);
+ const raw=e.clipboardData?.getData('text/plain');if(raw==null)return;e.preventDefault();el.value=raw.trim();_prod85Input(el,true,true);
 });
 document.addEventListener('focusout',e=>{const el=e.target;if(!el.closest?.('#prod85-content')||!(el.dataset.prodField||el.dataset.ora))return;_prod85Input(el);if(el.getAttribute('aria-invalid')!=='true')el.value=GOPV85.format(GOPV86.numeric(el.value,el.dataset.prodField?.startsWith('ricavi_')?'itMoney':el.dataset.prodField?'decimal':'traffic'),el.dataset.prodField?2:0);});
 
@@ -17319,107 +17313,8 @@ header{border-bottom:1px solid rgba(255,255,255,.18)}
     const parts=String(full||'').trim().split(/\s+/).filter(Boolean);
     return {cognome:parts[0]||'',nome:parts.slice(1).join(' ')};
   }
-  function pairsFor(e,hasOre){
-    const pairs=[];
-    for(let i=1;i<=3;i++){
-      const a=normTime(e?.['e'+i]||''), b=normTime(e?.['u'+i]||'');
-      if(hasOre && (a||b)) pairs.push([a,b,i]);
-      else pairs.push(['','',i]);
-    }
-    return pairs;
-  }
-  function analyzeZucchetti(){
-    const rows=[]; const issues=[]; const stats={righe:0,dipendenti:new Set(),giorni:new Set(),ore:0};
-    if(!D.week_start) issues.push({level:'bad',msg:'Settimana non selezionata: l’export non può essere considerato valido.'});
-    if(!Object.keys(D.turni_db||{}).length) issues.push({level:'bad',msg:'DB dipendenti vuoto: mancano anagrafiche e matricole.'});
-    const base=D.week_start?new Date(D.week_start+'T00:00:00'):new Date();
-    (GG||[]).forEach((g,gi)=>{
-      const d=new Date(base); d.setDate(base.getDate()+gi);
-      (D.entries?.[g]||[]).forEach((e,idx)=>{
-        if(!e||!e.dipendente) return;
-        const db=(D.turni_db||{})[e.dipendente]||{};
-        const names=splitName(e.dipendente,db);
-        const matricola=String(db.matricola||'').trim();
-        const tipo=(typeof tipoOre==='function')?tipoOre(e):'effettive';
-        const hasOre=(tipo==='effettive'||tipo==='festivita'||tipo==='formazione');
-        const code=codeFor(e);
-        const ore=rowHours(e);
-        const p=pairsFor(e,hasOre);
-        const warnings=[]; const errors=[];
-        if(!D.turni_db?.[e.dipendente]) errors.push('dipendente non presente nel DB');
-        if(!matricola) warnings.push('matricola mancante');
-        if(!names.cognome) warnings.push('cognome mancante');
-        if(!code && !hasOre) warnings.push('codice causale Zucchetti mancante');
-        p.forEach(([a,b,n])=>{
-          if((a&&!b)||(!a&&b)) errors.push('fascia '+n+' incompleta');
-          if(a&&!validTime(a)) errors.push('entrata '+n+' non valida: '+a);
-          if(b&&!validTime(b)) errors.push('uscita '+n+' non valida: '+b);
-        });
-        const intervals=p.filter(x=>x[0]&&x[1]).map(([a,b,n])=>{let s=timeMin(a),u=timeMin(b); if(s!=null&&u!=null&&u<s) u+=1440; return {s,u,n};}).filter(x=>x.s!=null&&x.u!=null);
-        for(let i=1;i<intervals.length;i++) if(intervals[i].s<intervals[i-1].u) warnings.push('fasce orarie sovrapposte/non ordinate');
-        if(hasOre && intervals.length===0 && ore>0) warnings.push('ore presenti ma orari vuoti');
-        if(!hasOre && intervals.length>0) warnings.push('causale assenza con orari compilati: in export vengono svuotati');
-        const row={
-          matricola,cognome:names.cognome,nome:names.nome,data:fmtDate(d),data_iso:isoDate(d),giorno:g,
-          e1:hasOre?p[0][0]:'',u1:hasOre?p[0][1]:'',e2:hasOre?p[1][0]:'',u2:hasOre?p[1][1]:'',e3:hasOre?p[2][0]:'',u3:hasOre?p[2][1]:'',
-          causale:code,ore:ore?Number(ore).toFixed(2):'',note:e.note||'',dipendente:e.dipendente,_idx:idx,warnings,errors
-        };
-        rows.push(row); stats.righe++; stats.dipendenti.add(e.dipendente); stats.giorni.add(g); stats.ore+=Number(ore||0);
-        warnings.forEach(w=>issues.push({level:'warn',msg:`${g} ${e.dipendente}: ${w}`}));
-        errors.forEach(er=>issues.push({level:'bad',msg:`${g} ${e.dipendente}: ${er}`}));
-      });
-    });
-    if(!rows.length) issues.push({level:'warn',msg:'Nessun turno/assenza con dipendente presente nella settimana.'});
-    if(rows.some(r=>!r.matricola)) issues.push({level:'warn',msg:'Sono presenti righe senza matricola. Per Zucchetti questo di norma è un blocco import: completare il DB dipendenti.'});
-    return {rows,issues,stats:{righe:stats.righe,dipendenti:stats.dipendenti.size,giorni:stats.giorni.size,ore:Number(stats.ore.toFixed(2))}};
-  }
-  function csvZucchetti(rows,control=false){
-    const header=control
-      ?['MATRICOLA','COGNOME','NOME','DATA','GIORNO','ENTRATA','USCITA','ENTRATA2','USCITA2','ENTRATA3','USCITA3','CAUSALE','ORE','NOTE','WARNINGS','ERRORI']
-      :['MATRICOLA','COGNOME','NOME','DATA','ENTRATA','USCITA','ENTRATA2','USCITA2','ENTRATA3','USCITA3','CAUSALE','NOTE'];
-    const out=[header.join(';')];
-    rows.forEach(r=>{
-      const arr=control
-        ?[r.matricola,r.cognome,r.nome,r.data,r.giorno,r.e1,r.u1,r.e2,r.u2,r.e3,r.u3,r.causale,r.ore,r.note,r.warnings.join(' | '),r.errors.join(' | ')]
-        :[r.matricola,r.cognome,r.nome,r.data,r.e1,r.u1,r.e2,r.u2,r.e3,r.u3,r.causale,r.note];
-      out.push(arr.map(csvEsc).join(';'));
-    });
-    return '\uFEFF'+out.join('\r\n');
-  }
-  function downloadText(name,text,type){
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([text],{type:type||'text/plain;charset=utf-8'}));
-    a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},250);
-  }
-  function closeModal(){document.getElementById('v59-modal')?.remove();}
-  function showZucchettiPreview(){
-    const a=analyzeZucchetti();
-    const bad=a.issues.filter(i=>i.level==='bad').length, warn=a.issues.filter(i=>i.level==='warn').length;
-    const status=bad?'<span class="v59-pill bad">BLOCCANTE</span>':warn?'<span class="v59-pill warn">DA CONTROLLARE</span>':'<span class="v59-pill ok">OK</span>';
-    const rowsHtml=a.rows.slice(0,300).map(r=>`<tr><td>${esc(r.matricola)}</td><td>${esc(r.cognome)}</td><td>${esc(r.nome)}</td><td>${esc(r.data)}</td><td>${esc(r.e1)}-${esc(r.u1)}</td><td>${esc(r.e2)}-${esc(r.u2)}</td><td>${esc(r.e3)}-${esc(r.u3)}</td><td><b>${esc(r.causale)}</b></td><td>${esc(r.e4)}-${esc(r.u4)}</td><td>${r.errors.length?'<span class="v59-pill bad">ERR</span>':r.warnings.length?'<span class="v59-pill warn">WARN</span>':'<span class="v59-pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="10" style="text-align:center;color:#777">Nessuna riga export.</td></tr>';
-    const issuesHtml=a.issues.slice(0,120).map(i=>`<div class="v59-issue ${i.level}">${esc(i.msg)}</div>`).join('')||'<div class="v59-issue ok">Nessuna anomalia rilevata nei controlli formali.</div>';
-    const overlay=document.createElement('div'); overlay.className='v59-modal'; overlay.id='v59-modal';
-    overlay.innerHTML=`<div class="v59-modal-box"><div class="v59-modal-h"><b>Controllo export Zucchetti</b>${status}<span style="flex:1"></span><button class="btn" onclick="document.getElementById('v59-modal').remove()">Chiudi</button></div><div class="v59-modal-b">
-      <div class="v59-kpis" style="margin-bottom:10px"><div class="v59-kpi blue"><div class="n">${a.stats.righe}</div><div class="l">Righe export</div></div><div class="v59-kpi blue"><div class="n">${a.stats.dipendenti}</div><div class="l">Dipendenti</div></div><div class="v59-kpi warn"><div class="n">${warn}</div><div class="l">Warning</div></div><div class="v59-kpi bad"><div class="n">${bad}</div><div class="l">Errori</div></div></div>
-      <div class="v59-topstrip"><button class="btn blu" onclick="esportaZucchetti(true)">Scarica CSV import</button><button class="btn" onclick="v59ExportZucchettiControllo()">Scarica CSV controllo</button><span class="tagx">Formato import: 12 colonne</span><span class="tagx">Separatore ;</span><span class="tagx">UTF-8 BOM</span><span class="tagx">Campi quotati se serve</span></div>
-      <div class="v59-card" style="margin-bottom:10px"><div class="v59-card-h">Criticità rilevate</div><div class="v59-card-b"><div class="v59-list">${issuesHtml}</div></div></div>
-      <div class="v59-card"><div class="v59-card-h">Anteprima righe export</div><div class="v59-card-b" style="overflow:auto"><table class="v59-mini-table"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Data</th><th>Fascia 1</th><th>Fascia 2</th><th>Fascia 3</th><th>Causale</th><th>Ore</th><th>Stato</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>
-      <div style="margin-top:10px;font-size:11px;color:#627D98;line-height:1.45">Nota: senza il tracciato ufficiale aziendale Zucchetti non posso certificare la compatibilità assoluta. Questa versione elimina matricole fittizie, valida orari/campi e genera un CSV più sicuro e leggibile.</div>
-    </div></div>`;
-    document.body.appendChild(overlay);
-  }
-  function exportZ(force){
-    const a=analyzeZucchetti(); const bad=a.issues.filter(i=>i.level==='bad').length; const warn=a.issues.filter(i=>i.level==='warn').length;
-    if(!force && (bad||warn)){showZucchettiPreview(); return;}
-    if(bad && !confirm('Export con errori bloccanti rilevati. Procedere comunque?')) return;
-    const ws=D.week_start||'settimana';
-    downloadText('zucchetti_presenze_'+ws+'.csv', csvZucchetti(a.rows,false), 'text/csv;charset=utf-8');
-    if(typeof notify==='function') notify('Export Zucchetti generato: '+a.rows.length+' righe dati');
-  }
-  window.v59AnalyzeZucchetti=analyzeZucchetti;
-  window.apriPreviewZucchetti=showZucchettiPreview;
-  window.v59ExportZucchettiControllo=function(){const a=analyzeZucchetti(); downloadText('zucchetti_controllo_'+(D.week_start||'settimana')+'.csv',csvZucchetti(a.rows,true),'text/csv;charset=utf-8');};
-  window.esportaZucchetti=function(force){exportZ(!!force);};
+  // C5: analizzatore/anteprima/export Zucchetti v59 rimossi: unica implementazione in v63 (analyzeZ63/csvZ63).
+  window.v59ExportZucchettiControllo=()=>window.v63ExportZucchettiControllo();
 
   function weekTotals(){
     const out={rows:0,ore:0,lav:0,assenze:0,vuote:0,matricoleMancanti:0,erroriZ:0,warnZ:0};
@@ -17588,10 +17483,7 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
   }
   function validTime(t){return !t || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t));}
   function mins(t){ if(!validTime(t)||!t)return null; const [h,m]=t.split(':').map(Number);return h*60+m; }
-  function rowHours(r){
-    let tot=0; [['e1','u1'],['e2','u2'],['e3','u3']].forEach(([a,b])=>{const x=mins(r[a]),y=mins(r[b]); if(x!=null&&y!=null&&y>x) tot+=(y-x)/60;});
-    return Math.round(tot*100)/100;
-  }
+  function rowHours(r){return GOPVHours.r2(GOPVHours.rowHours(r));}
   function dayDate(g){
     if(typeof D==='undefined'||!D.week_start||!Array.isArray(GG)) return '';
     const i=GG.indexOf(g); const d=new Date(D.week_start+'T00:00:00'); d.setDate(d.getDate()+i); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -17608,59 +17500,20 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
     if(turno && !['A','B','C'].includes(turno)) return turno.slice(0,5).toUpperCase();
     return '';
   }
-  function analyzeZucchettiV60(){
-    const rows=[], issues=[]; const days=(typeof GG!=='undefined'?GG:[]);
-    days.forEach(g=>{
-      (D?.entries?.[g]||[]).forEach((r,idx)=>{
-        if(!r||!r.dipendente) return;
-        const db=D.turni_db?.[r.dipendente]||{};
-        const row={giorno:g,data:dayDate(g),dipendente:r.dipendente,matricola:String(db.matricola||'').trim(),cognome:db.cognome||String(r.dipendente).split(' ')[0]||'',nome:db.nome_dip||String(r.dipendente).split(' ').slice(1).join(' ')||'',e1:normalizeTime(r.e1),u1:normalizeTime(r.u1),e2:normalizeTime(r.e2||(!r.e2&&r.e3? r.e3:'')),u2:normalizeTime(r.u2||(!r.u2&&r.u3? r.u3:'')),e3:normalizeTime(r.e2&&r.e3?r.e3:''),u3:normalizeTime(r.u2&&r.u3?r.u3:''),causale:findCausaleCode(r),note:r.note||'',ore:0,warnings:[],errors:[]};
-        row.ore=rowHours(row);
-        if(!row.matricola) row.errors.push('matricola mancante');
-        if(!D.turni_db?.[r.dipendente]) row.errors.push('dipendente non presente nel DB');
-        [['e1','u1'],['e2','u2'],['e3','u3']].forEach(([a,b])=>{
-          if((row[a]&&!row[b])||(!row[a]&&row[b])) row.errors.push('fascia incompleta '+a+'/'+b);
-          if(row[a]&&!validTime(row[a])) row.errors.push('orario non valido '+a+'='+row[a]);
-          if(row[b]&&!validTime(row[b])) row.errors.push('orario non valido '+b+'='+row[b]);
-          const x=mins(row[a]), y=mins(row[b]); if(x!=null&&y!=null&&y<=x) row.errors.push('uscita non successiva entrata '+a+'/'+b);
-        });
-        const m1=mins(row.u1), m2=mins(row.e2), m3=mins(row.u2), m4=mins(row.e3);
-        if(m1!=null&&m2!=null&&m2<m1) row.errors.push('fasce 1 e 2 sovrapposte/non ordinate');
-        if(m3!=null&&m4!=null&&m4<m3) row.errors.push('fasce 2 e 3 sovrapposte/non ordinate');
-        if(isAbsence(r)){
-          if(row.ore>0) row.errors.push('assenza/causale con orari compilati');
-          if(!row.causale) row.errors.push('codice causale Zucchetti mancante');
-        }else if(row.ore<=0 && r.turno && !/^(RIPOSO|R)$/i.test(String(r.turno).trim())){
-          row.warnings.push('turno indicato senza ore e senza causale');
-        }
-        rows.push(row);
-      });
-    });
-    rows.forEach((r,i)=>{r.errors.forEach(e=>issues.push({level:'bad',msg:`Riga ${i+1} · ${r.giorno} · ${r.dipendente}: ${e}`})); r.warnings.forEach(w=>issues.push({level:'warn',msg:`Riga ${i+1} · ${r.giorno} · ${r.dipendente}: ${w}`}));});
-    if(!rows.length) issues.push({level:'warn',msg:'Nessuna riga esportabile nella settimana corrente.'});
-    return {rows,issues};
-  }
-  function csvZucchettiV60(rows,control=false){
-    const header=control?['MATRICOLA','COGNOME','NOME','DATA','GIORNO','ENTRATA','USCITA','ENTRATA2','USCITA2','ENTRATA3','USCITA3','CAUSALE','ORE','NOTE','WARNINGS','ERRORI']:['MATRICOLA','COGNOME','NOME','DATA','ENTRATA','USCITA','ENTRATA2','USCITA2','ENTRATA3','USCITA3','CAUSALE','NOTE'];
-    const out=[header.join(';')];
-    rows.forEach(r=>{const arr=control?[r.matricola,r.cognome,r.nome,r.data,r.giorno,r.e1,r.u1,r.e2,r.u2,r.e3,r.u3,r.causale,r.ore,r.note,r.warnings.join(' | '),r.errors.join(' | ')]:[r.matricola,r.cognome,r.nome,r.data,r.e1,r.u1,r.e2,r.u2,r.e3,r.u3,r.causale,r.note]; out.push(arr.map(csvEsc).join(';'));});
-    return '\uFEFF'+out.join('\r\n');
-  }
+  // C5: analizzatore e CSV Zucchetti v60 rimossi (sostituiti da v63).
   function showZucchettiPreviewV60(){
     const report=window.v63AnalyzeZucchetti?.();
-    const a=report?{...report,rows:report.rows.map(r=>({...r,e1:r.pairs[0]?.[0],u1:r.pairs[0]?.[1],e2:r.pairs[1]?.[0],u2:r.pairs[1]?.[1],e3:r.pairs[2]?.[0],u3:r.pairs[2]?.[1],e4:r.pairs[3]?.[0],u4:r.pairs[3]?.[1]}))}:analyzeZucchettiV60();
+    const a=report?{...report,rows:report.rows.map(r=>({...r,e1:r.pairs[0]?.[0],u1:r.pairs[0]?.[1],e2:r.pairs[1]?.[0],u2:r.pairs[1]?.[1],e3:r.pairs[2]?.[0],u3:r.pairs[2]?.[1],e4:r.pairs[3]?.[0],u4:r.pairs[3]?.[1]}))}:{issues:[{level:'bad',msg:'Controllo Zucchetti non disponibile.'}],rows:[]};
     const bad=a.issues.filter(i=>i.level==='bad').length, warn=a.issues.filter(i=>i.level==='warn').length;
-    const rows=a.rows.slice(0,400).map(r=>`<tr><td>${esc(r.matricola)}</td><td>${esc(r.cognome)}</td><td>${esc(r.nome)}</td><td>${esc(r.data)}</td><td>${esc(r.e1)}-${esc(r.u1)}</td><td>${esc(r.e2)}-${esc(r.u2)}</td><td>${esc(r.e3)}-${esc(r.u3)}</td><td><b>${esc(r.causale)}</b></td><td>${esc(r.ore)}</td><td>${r.errors.length?'<span class="v60-pill bad">ERR</span>':r.warnings.length?'<span class="v60-pill warn">WARN</span>':'<span class="v60-pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="10" style="text-align:center;color:#777">Nessuna riga export.</td></tr>';
+    const rows=a.rows.slice(0,400).map(r=>`<tr><td>${esc(r.matricola)}</td><td>${esc(r.cognome)}</td><td>${esc(r.nome)}</td><td>${esc(r.data)}</td><td>${esc(r.e1)}-${esc(r.u1)}</td><td>${esc(r.e2)}-${esc(r.u2)}</td><td>${esc(r.e3)}-${esc(r.u3)}</td><td>${esc(r.e4)}-${esc(r.u4)}</td><td><b>${esc(r.causale)}</b></td><td>${esc(r.ore)}</td><td>${r.errors.length?'<span class="v60-pill bad">ERR</span>':r.warnings.length?'<span class="v60-pill warn">WARN</span>':'<span class="v60-pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="10" style="text-align:center;color:#777">Nessuna riga export.</td></tr>';
     const issues=a.issues.slice(0,160).map(i=>`<div class="v60-issue ${i.level}">${esc(i.msg)}</div>`).join('')||'<div class="v60-issue ok">Nessuna anomalia formale rilevata.</div>';
     document.getElementById('v60-modal')?.remove();
     const bg=document.createElement('div'); bg.className='v60-modal-bg'; bg.id='v60-modal';
-    bg.innerHTML=`<div class="v60-modal"><div class="v60-modal-h"><b>Controllo export Zucchetti</b>${bad?'<span class="v60-pill bad">BLOCCANTE</span>':warn?'<span class="v60-pill warn">DA CONTROLLARE</span>':'<span class="v60-pill ok">OK</span>'}<span style="flex:1"></span><button class="btn" onclick="document.getElementById('v60-modal').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v60-action-row"><button class="btn blu" onclick="esportaZucchetti(true)">Scarica CSV import</button><button class="btn" onclick="v63ExportZucchettiControllo()">Scarica CSV controllo</button><button class="btn" onclick="v60ScaricaSnapshot()">Backup completo</button><span class="v60-pill info">Matricola mancante = errore</span><span class="v60-pill info">No server</span></div><div style="margin-top:12px" class="v60-loc-grid"><div class="v60-loc-card"><b>Criticità</b><div class="v60-list" style="margin-top:8px">${issues}</div></div><div class="v60-loc-card" style="overflow:auto"><b>Anteprima righe</b><table class="v59-mini-table" style="margin-top:8px"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Data</th><th>F1</th><th>F2</th><th>F3</th><th>Causale</th><th>F4</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table></div></div><div class="v60-issue warn" style="margin-top:12px">Compatibilità formale migliorata, ma la certificazione definitiva richiede il tracciato ufficiale Zucchetti aziendale.</div></div></div>`;
+    bg.innerHTML=`<div class="v60-modal"><div class="v60-modal-h"><b>Controllo export Zucchetti</b>${bad?'<span class="v60-pill bad">BLOCCANTE</span>':warn?'<span class="v60-pill warn">DA CONTROLLARE</span>':'<span class="v60-pill ok">OK</span>'}<span style="flex:1"></span><button class="btn" onclick="document.getElementById('v60-modal').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v60-action-row"><button class="btn blu" onclick="esportaZucchetti(true)">Scarica CSV import</button><button class="btn" onclick="v63ExportZucchettiControllo()">Scarica CSV controllo</button><button class="btn" onclick="v60ScaricaSnapshot()">Backup completo</button><span class="v60-pill info">Matricola mancante = errore</span><span class="v60-pill info">No server</span></div><div style="margin-top:12px" class="v60-loc-grid"><div class="v60-loc-card"><b>Criticità</b><div class="v60-list" style="margin-top:8px">${issues}</div></div><div class="v60-loc-card" style="overflow:auto"><b>Anteprima righe</b><table class="v59-mini-table" style="margin-top:8px"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Data</th><th>F1</th><th>F2</th><th>F3</th><th>F4</th><th>Causale</th><th>Ore</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table></div></div><div class="v60-issue warn" style="margin-top:12px">Compatibilità formale migliorata, ma la certificazione definitiva richiede il tracciato ufficiale Zucchetti aziendale.</div></div></div>`;
     document.body.appendChild(bg);
   }
-  window.v60AnalyzeZucchetti=analyzeZucchettiV60;
   window.apriPreviewZucchetti=showZucchettiPreviewV60;
-  window.v60ExportZucchettiControllo=function(){const a=analyzeZucchettiV60(); blobDownload('zucchetti_controllo_'+(D?.week_start||'settimana')+'.csv',csvZucchettiV60(a.rows,true),'text/csv;charset=utf-8');};
-  window.esportaZucchetti=function(force){const a=analyzeZucchettiV60(); const bad=a.issues.filter(i=>i.level==='bad').length, warn=a.issues.filter(i=>i.level==='warn').length; if(!force && (bad||warn)){showZucchettiPreviewV60(); return;} if(bad && !confirm('Ci sono errori bloccanti. Vuoi esportare comunque?')) return; blobDownload('zucchetti_presenze_'+(D?.week_start||'settimana')+'.csv',csvZucchettiV60(a.rows,false),'text/csv;charset=utf-8'); if(typeof notify==='function') notify('📊 Export Zucchetti v60 generato: '+a.rows.length+' righe dati');};
+  window.v60ExportZucchettiControllo=()=>window.v63ExportZucchettiControllo();
 
   const _oldSalvaFile=window.salvaFile;
   window.salvaFile=function(){
@@ -17682,8 +17535,8 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
   function addHeaderButtons(){
     const h=document.querySelector('header'); if(!h) return;
     if(!document.getElementById('v60-local-status')){ const b=document.createElement('button'); b.id='v60-local-status'; b.className='bh v60-desktop-badge'; b.textContent='💻 Locale'; b.title='Stato dati locali e backup'; b.onclick=window.v60StatoLocale; const ref=document.getElementById('v59-zuc-quick')||document.getElementById('btn-richieste'); h.insertBefore(b,ref||h.lastElementChild); }
-    const title=document.getElementById('app-title'); if(title) title.textContent='Gestione Orari PV 88.1.0';
-    document.title='Gestione Orari PV 88.1.0';
+    const title=document.getElementById('app-title'); if(title) title.textContent=GOPVVersion.title();
+    document.title=GOPVVersion.title();
   }
   window.addEventListener('DOMContentLoaded',()=>setTimeout(addHeaderButtons,250));
   setTimeout(addHeaderButtons,500);
@@ -17732,7 +17585,7 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
   const oldSwitch=window.switchTab;window.switchTab=function(id){if(id==='rules'){curTab=id;document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));document.getElementById('tb-rules')?.classList.add('on');document.getElementById('p-rules')?.classList.add('on');renderRules();return;}return oldSwitch.apply(this,arguments);};
   window.buildTabs=function(){const tb=document.getElementById('tabs'),pa=document.getElementById('panels');if(!tb||!pa)return;tb.innerHTML='';pa.innerHTML='';addTab(tb,pa,'dashboard','🚦 Dashboard');addTab(tb,pa,'db','👥 Persone');addTab(tb,pa,'rules','⚙️ Regole');(window.GG||DAYS).forEach((g,i)=>addTab(tb,pa,g,(typeof GGIS==='function'?GGIS(i):g)+'.'));addTab(tb,pa,'prod','📊 Fabbisogno');addTab(tb,pa,'scheduler','🤖 Scheduler');addTab(tb,pa,'riep','✅ Riepilogo');addTab(tb,pa,'ferie','📅 Assenze');addTab(tb,pa,'report','📈 Report');addTab(tb,pa,'pda','📋 PDA');addTab(tb,pa,'note','📝 Note');try{updateWkLbl();}catch(_){ }switchTab(curTab&&curTab!=='LUN'?curTab:'dashboard');};
   const oldExport=window._schExportJSON;window._schExportJSON=function(){window._v61EnsureRules();const c=window._v61SolverComplexity();if(window.GOPV82.timing(c,D.scheduler_cfg.tempo_max_a_min).heavy)alert('Calcolo complesso. Il file usa intervalli di 15 minuti per la copertura. Per una prova più rapida puoi impostare intervalli di 30 minuti nelle Regole del negozio: il risultato sarà meno preciso.');return oldExport.apply(this,arguments);};
-  window.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{try{window._v61EnsureRules();const h=document.querySelector('header');if(h&&!document.getElementById('v61-rules-btn')){const b=document.createElement('button');b.id='v61-rules-btn';b.className='bh';b.textContent='⚙️ Regole';b.title='Regole e limiti configurabili v61';b.onclick=()=>switchTab('rules');b.style.cssText='background:#4527A0;color:#fff;border-color:#7E57C2;font-weight:800';const ref=document.getElementById('v60-local-status')||document.getElementById('btn-richieste');h.insertBefore(b,ref||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';}catch(e){console.warn('v61 init',e);}},350));
+  window.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{try{window._v61EnsureRules();const h=document.querySelector('header');if(h&&!document.getElementById('v61-rules-btn')){const b=document.createElement('button');b.id='v61-rules-btn';b.className='bh';b.textContent='⚙️ Regole';b.title='Regole e limiti configurabili v61';b.onclick=()=>switchTab('rules');b.style.cssText='background:#4527A0;color:#fff;border-color:#7E57C2;font-weight:800';const ref=document.getElementById('v60-local-status')||document.getElementById('btn-richieste');h.insertBefore(b,ref||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();document.title=GOPVVersion.title();}catch(e){console.warn('v61 init',e);}},350));
   window.__GESTIONE_ORARI_VERSION__=V;
 })();
 </script>
@@ -17758,8 +17611,8 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
   function wk(){return (typeof D!=='undefined'&&D&&D.week_start)||'senza_settimana';}
   function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
   function pt2(t){if(!t||!String(t).includes(':'))return -1;const a=String(t).split(':').map(Number);if(a.length<2||isNaN(a[0])||isNaN(a[1]))return -1;return a[0]*60+a[1];}
-  function hoursOfEntry(e){let h=0;for(let i=1;i<=4;i++){const a=pt2(e?.['e'+i]||''),b0=pt2(e?.['u'+i]||'');if(a>=0&&b0>=0){let b=b0;if(b>a)h+=(b-a)/60;}}return Math.round(h*100)/100;}
-  function segs(e){const out=[];for(let i=1;i<=4;i++){const a=pt2(e?.['e'+i]||''),b0=pt2(e?.['u'+i]||'');if(a>=0&&b0>=0){let b=b0;if(b<a)b+=1440;if(b>a)out.push({a,b});}}return out;}
+  function hoursOfEntry(e){return GOPVHours.r2(GOPVHours.rowHours(e));}
+  function segs(e){return GOPVHours.segments(e).map(x=>({a:x.from,b:x.to}));}
   function isAbsEntry(e){const c=String(e?.causale||'').toUpperCase();const t=String(e?.turno||'').toUpperCase();return !!(c&&/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/.test(c)) || !!(t&&/FERIE|MALATTIA|CONGEDO|ASPETTATIVA|ASSENZA|PERMESSO|FESTIVITA/.test(t));}
   function clone(o){try{return JSON.parse(JSON.stringify(o||{}));}catch(_){return {};}}
 
@@ -18020,7 +17873,7 @@ window._aggiornaStoricoTurni=function(force=false){
 function calcRot63(){
   const week=D.week_start||'senza_settimana',rot={week_start:week,created_at:iso63(),status:currentStatus63(),dipendenti:{}};
   const pt=t=>{const m=min63(t);return m==null?-1:m;};
-  DAYS63.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{if(!e?.dipendente)return;const caus=String(e.causale||'').toUpperCase();if(/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/.test(caus))return;const ss=[];for(let i=1;i<=4;i++){let a=pt(e['e'+i]),b=pt(e['u'+i]);if(a>=0&&b>=0){if(b<a)b+=1440;if(b>a)ss.push({a,b,h:(b-a)/60});}}if(!ss.length)return;const r=rot.dipendenti[e.dipendente]||(rot.dipendenti[e.dipendente]={employee_id:employeeId63(e.dipendente),ore:0,giorni:0,aperture:0,chiusure:0,sabati:0,domeniche:0,weekend:0,spezzati:0,cassa_ore:0,cassa_giorni:0,turni:{A:0,B:0,C:0,altro:0}});r.ore=Math.round((r.ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.giorni++;const op=pt(D.scheduler_cfg?.apertura_gg?.[g]||D.scheduler_cfg?.apertura||'09:00'),cl=pt(D.scheduler_cfg?.chiusura_gg?.[g]||D.scheduler_cfg?.chiusura||'21:00');if(Math.min(...ss.map(x=>x.a))<=op+15)r.aperture++;if(Math.max(...ss.map(x=>x.b))>=cl-15)r.chiusure++;if(g==='SAB')r.sabati++;if(g==='DOM')r.domeniche++;if(g==='SAB'||g==='DOM')r.weekend++;if(ss.length>1){const sorted=ss.slice().sort((a,b)=>a.a-b.a);let gap=0;for(let i=0;i<sorted.length-1;i++)gap=Math.max(gap,sorted[i+1].a-sorted[i].b);if(gap>=120)r.spezzati++;}const grp=String(e.reparto_solver||e.dept||e._grp||'').toUpperCase();if(grp.includes('CASSA')){r.cassa_ore=Math.round((r.cassa_ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.cassa_giorni++;}const T=['A','B','C'].includes(e.turno)?e.turno:'altro';r.turni[T]++;}));return rot;
+  DAYS63.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{if(!e?.dipendente)return;const caus=String(e.causale||'').toUpperCase();if(/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/.test(caus))return;const ss=[];for(const x of GOPVHours.segments(e))ss.push({a:x.from,b:x.to,h:(x.to-x.from)/60});if(!ss.length)return;const r=rot.dipendenti[e.dipendente]||(rot.dipendenti[e.dipendente]={employee_id:employeeId63(e.dipendente),ore:0,giorni:0,aperture:0,chiusure:0,sabati:0,domeniche:0,weekend:0,spezzati:0,cassa_ore:0,cassa_giorni:0,turni:{A:0,B:0,C:0,altro:0}});r.ore=Math.round((r.ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.giorni++;const op=pt(D.scheduler_cfg?.apertura_gg?.[g]||D.scheduler_cfg?.apertura||'09:00'),cl=pt(D.scheduler_cfg?.chiusura_gg?.[g]||D.scheduler_cfg?.chiusura||'21:00');if(Math.min(...ss.map(x=>x.a))<=op+15)r.aperture++;if(Math.max(...ss.map(x=>x.b))>=cl-15)r.chiusure++;if(g==='SAB')r.sabati++;if(g==='DOM')r.domeniche++;if(g==='SAB'||g==='DOM')r.weekend++;if(ss.length>1){const sorted=ss.slice().sort((a,b)=>a.a-b.a);let gap=0;for(let i=0;i<sorted.length-1;i++)gap=Math.max(gap,sorted[i+1].a-sorted[i].b);if(gap>=120)r.spezzati++;}const grp=String(e.reparto_solver||e.dept||e._grp||'').toUpperCase();if(grp.includes('CASSA')){r.cassa_ore=Math.round((r.cassa_ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.cassa_giorni++;}const T=['A','B','C'].includes(e.turno)?e.turno:'altro';r.turni[T]++;}));return rot;
 }
 window._v62UpdateRotazioniHistory=function(force=false){ensure63();const rot=calcRot63();D.rotazioni_draft[D.week_start||'senza_settimana']=rot;if(force||['validata','pubblicata'].includes(currentStatus63()))D.rotazioni_history[D.week_start||'senza_settimana']=clone63(rot);return rot;};
 window._v62ProdSnapshot=function(silent=false,force=false){ensure63();const pr=D.produttivita||{},rot=_v62UpdateRotazioniHistory(force);const snap={schema:'v63_prod_snapshot',week_start:D.week_start||'',created_at:iso63(),status:currentStatus63(),fte_bdg:Number(pr.fte_bdg||0),fte_cons:Number(pr.fte_cons||0),ferie_ore_sett:Number(pr.ferie_ore_sett||0),strao_bdg:Number(pr.strao_bdg||0),presidio_min:Number(pr.presidio_min||0),prod_bdg:Number(pr.prod_bdg||0),ore_dispo:typeof calcOreDispo==='function'?calcOreDispo():Number(pr.ore_dispo||0),ore_cons:typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():0,giorni:clone63(pr.giorni||[]),curva_ingressi:clone63(pr.curva_ingressi||{}),orari_apertura_gg:clone63(pr.orari_apertura_gg||{}),scheduler_presidio_bdg:clone63(D.scheduler_cfg?.presidio_bdg||{}),rotazioni_week:clone63(rot)};D.produttivita.draft_history[D.week_start||'senza_settimana']=snap;if(force||['validata','pubblicata'].includes(currentStatus63())){D.produttivita.weekly_history[D.week_start||'senza_settimana']=clone63(snap);D.produttivita.last_snapshot=clone63(snap);}if(!silent&&typeof notify==='function')notify('📊 Snapshot '+(force?'consolidato':'bozza')+' salvato');return snap;};
@@ -18121,7 +17974,7 @@ window.esportaZucchetti=function(force){const a=analyzeZ63(),bad=a.issues.filter
 window.v63ExportZucchettiControllo=function(){const a=analyzeZ63();download63('zucchetti_controllo_'+(D.week_start||'settimana')+'.csv',csvZ63(a.rows,true),'text/csv;charset=utf-8');};
 const oldSet63=window.setMod;window.setMod=function(){ensure63();markWeekModified84();v63NormalizeCalendar(true);const r=oldSet63.apply(this,arguments);renderState63();return r;};
 const oldReset63=window.resetDemo;window.resetDemo=function(){const before=Object.keys(D.turni_db||{}).length;oldReset63.apply(this,arguments);const resetDone=!D.week_start&&Object.keys(D.turni_db||{}).length===0;if(!resetDone)return;D.storico_turni_draft={};D.rotazioni_history={};D.rotazioni_draft={};D.calendar_audit=[];D.week_archive={};D.week_status_by_week={};D.status_history=[];D._v63={};D.produttivita.weekly_history={};D.produttivita.draft_history={};ensure63();_autoBackupDB();renderState63();};
-function addUI63(){const h=document.querySelector('header');if(h&&!document.getElementById('v63-week-state')){const b=document.createElement('button');b.id='v63-week-state';b.onclick=v63OpenState;const ref=document.getElementById('v60-local-status')||document.getElementById('btn-richieste');h.insertBefore(b,ref||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';renderState63();const quick=document.getElementById('v59-zuc-quick');if(quick)quick.onclick=()=>{v63OpenZucchettiProfile();};}
+function addUI63(){const h=document.querySelector('header');if(h&&!document.getElementById('v63-week-state')){const b=document.createElement('button');b.id='v63-week-state';b.onclick=v63OpenState;const ref=document.getElementById('v60-local-status')||document.getElementById('btn-richieste');h.insertBefore(b,ref||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();document.title=GOPVVersion.title();renderState63();const quick=document.getElementById('v59-zuc-quick');if(quick)quick.onclick=()=>{v63OpenZucchettiProfile();};}
 document.addEventListener('DOMContentLoaded',()=>{ensure63();addUI63();try{_autoBackupDB();}catch(e){}});setTimeout(()=>{ensure63();addUI63();},150);
 window.__GESTIONE_ORARI_VERSION__=V63;
 })();
@@ -18223,7 +18076,7 @@ function addDesktopButton(){
   if(!desktop())return;const h=document.querySelector('header');if(!h||document.getElementById('v64-desktop-btn'))return;
   const b=document.createElement('button');b.id='v64-desktop-btn';b.className='bh v64-desktop-btn';b.textContent='🖥 Desktop';b.title='Database locale, backup, Google Drive e solver';b.onclick=()=>window.v64OpenDesktop();
   const ref=document.getElementById('v63-week-state')||document.getElementById('btn-richieste');h.insertBefore(b,ref||h.lastElementChild);
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();document.title=GOPVVersion.title();
 }
 window.v64SaveNow=async function(){const r=await saveNow('manual');if(r&&typeof notify==='function')notify('💾 Database SQLite salvato');await window.v64OpenDesktop(true);};
 window.v64OpenPath=key=>GOPVDesktop.openPath(key);
@@ -18236,7 +18089,7 @@ window.v64SetRetention=async function(v){const n=Math.max(5,Math.min(365,parseIn
 window.v64OpenDesktop=async function(refresh=false){
   if(!desktop())return;if(refresh)document.getElementById('v64-modal')?.remove();
   const st=await GOPVDesktop.status(),last=st.lastBackup||{};
-  const bg=document.createElement('div');bg.id='v64-modal';bg.className='v64-overlay';bg.innerHTML=`<div class="v64-modal"><div class="v64-head"><b>Gestione Orari PV 88.1.0 — Dati e backup sul PC</b><span style="flex:1"></span><button class="btn" onclick="document.getElementById('v64-modal').remove()">Chiudi</button></div><div class="v64-body">
+  const bg=document.createElement('div');bg.id='v64-modal';bg.className='v64-overlay';bg.innerHTML=`<div class="v64-modal"><div class="v64-head"><b>${GOPVVersion.title()} — Dati e backup sul PC</b><span style="flex:1"></span><button class="btn" onclick="document.getElementById('v64-modal').remove()">Chiudi</button></div><div class="v64-body">
   <div class="v64-grid">
     <div class="v64-card"><h4>Database locale SQLite</h4><div class="v64-kv"><b>Stato</b><span class="v64-ok">Operativo</span><b>Ultimo salvataggio</b><span>${esc(fmtDate(st.lastStateSave))}</span><b>Dimensione DB</b><span>${esc(bytes(st.dbBytes))}</span><b>Dipendenti</b><span>${esc(st.employeeCount)}</span><b>Settimane</b><span>${esc(st.weekCount)}</span><b>Eventi calendario</b><span>${esc(st.calendarCount)}</span></div><div class="v64-path">${esc(st.dbPath)}</div><div class="v64-actions"><button class="primary" onclick="v64SaveNow()">💾 Salva ora</button><button onclick="v64OpenPath('data')">Apri dati</button></div><div class="v64-note">Il database attivo rimane esclusivamente sul PC. Nessun dato viene inviato a server.</div></div>
     <div class="v64-card"><h4>Backup automatici</h4><div class="v64-kv"><b>Ultimo backup</b><span>${esc(fmtDate(last.at))}</span><b>Motivo</b><span>${esc(last.reason||'—')}</span><b>Copie mantenute</b><span><input type="number" min="5" max="365" value="${esc(st.retention)}" style="width:65px" onchange="v64SetRetention(this.value)"></span><b>Backup locale</b><span>${last.localTarget?'✓':'—'}</span></div><div class="v64-actions"><button class="green" onclick="v64Backup(true)">🛡 Backup ora</button><button onclick="v64OpenPath('localBackups')">Apri backup</button><button class="danger" onclick="v64Restore()">Ripristina</button></div></div>
@@ -18384,7 +18237,7 @@ function renderControls(){const p=document.getElementById('p-controls');if(!p)re
 <div class="v65-control-card"><h3>5. Stampa e condividi</h3><p>Genera i documenti leggibili da consegnare o archiviare.</p><div class="v65-actions"><button class="v65-btn" onclick="apriMenuStampa()">Stampa / PDF</button><button class="v65-btn" onclick="esportaRiepilogo()">Esporta riepilogo</button><button class="v65-btn" onclick="switchTab('pda')">PDA</button></div></div>
 <div class="v65-control-card"><h3>6. Salvataggio e backup</h3><p>Il database resta sul PC. Il backup Drive è una copia opzionale e versionata.</p><div class="v65-actions"><button class="v65-btn green" onclick="${hasDesktop?'v64Backup(true)':'salvaMaster()'}">Crea backup</button><button class="v65-btn" onclick="${hasDesktop?'v64OpenDesktop()':'salvaMaster()'}">Gestione dati</button></div></div>
 </div><details class="v65-advanced"><summary>Impostazioni e strumenti avanzati</summary><div class="inside"><button class="v65-btn" onclick="switchTab('rules')">Regole e limiti</button><button class="v65-btn" onclick="switchTab('scheduler')">Configurazione solver</button><button class="v65-btn" onclick="switchTab('note')">Note</button><button class="v65-btn" onclick="_menuVista(this)">Visualizzazione</button><button class="v65-btn danger" onclick="_menuPericolo(this)">Manutenzione</button></div></details>`;}
-function compactHeader(){const h=document.querySelector('header');if(!h)return;const hide=['button[onclick^="salvaMaster"]','button[onclick^="_menuSett"]','button[onclick^="_menuVista"]','button[onclick^="_menuOutput"]','button[onclick^="apriNuovaRichiesta"]','button[onclick^="_menuPericolo"]','#v61-rules-btn','#v60-local-status','#v59-zuc-quick'];hide.forEach(sel=>h.querySelectorAll(sel).forEach(x=>x.classList.add('v65-hidden-header-action')));const save=document.getElementById('btn-salva');if(save){save.textContent='💾 Salva';save.title='Salva la settimana corrente';}const req=document.getElementById('btn-richieste');if(req){req.textContent='📋 Richieste';}const desk=document.getElementById('v64-desktop-btn');if(desk){desk.textContent='🛡 Backup';desk.title='Database, backup locale e Google Drive';}if(!document.getElementById('v65-more')){const b=document.createElement('button');b.id='v65-more';b.className='bh';b.textContent='Altro ▾';b.onclick=function(){_apriMenuDropdown(this,[['🆕','Nuova settimana',()=>nuovaSett()],['📋','Copia settimana',()=>apriCopiaSett()],['📂','Archivio settimane',()=>apriMenuApri()],[null],['🚫','Aggiungi vincolo',()=>apriNuovaRichiesta(null,null,null,'vincolo_pianif',null,true)],['⚙️','Controlli e impostazioni',()=>switchTab('controls')],['ℹ️','Guida',()=>apriInfo()]]);};const info=h.querySelector('button[onclick^="apriInfo"]');h.insertBefore(b,info||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';}
+function compactHeader(){const h=document.querySelector('header');if(!h)return;const hide=['button[onclick^="salvaMaster"]','button[onclick^="_menuSett"]','button[onclick^="_menuVista"]','button[onclick^="_menuOutput"]','button[onclick^="apriNuovaRichiesta"]','button[onclick^="_menuPericolo"]','#v61-rules-btn','#v60-local-status','#v59-zuc-quick'];hide.forEach(sel=>h.querySelectorAll(sel).forEach(x=>x.classList.add('v65-hidden-header-action')));const save=document.getElementById('btn-salva');if(save){save.textContent='💾 Salva';save.title='Salva la settimana corrente';}const req=document.getElementById('btn-richieste');if(req){req.textContent='📋 Richieste';}const desk=document.getElementById('v64-desktop-btn');if(desk){desk.textContent='🛡 Backup';desk.title='Database, backup locale e Google Drive';}if(!document.getElementById('v65-more')){const b=document.createElement('button');b.id='v65-more';b.className='bh';b.textContent='Altro ▾';b.onclick=function(){_apriMenuDropdown(this,[['🆕','Nuova settimana',()=>nuovaSett()],['📋','Copia settimana',()=>apriCopiaSett()],['📂','Archivio settimane',()=>apriMenuApri()],[null],['🚫','Aggiungi vincolo',()=>apriNuovaRichiesta(null,null,null,'vincolo_pianif',null,true)],['⚙️','Controlli e impostazioni',()=>switchTab('controls')],['ℹ️','Guida',()=>apriInfo()]]);};const info=h.querySelector('button[onclick^="apriInfo"]');h.insertBefore(b,info||h.lastElementChild);}const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();document.title=GOPVVersion.title();}
 function installShortcuts(){if(window.__V65_KEYS__)return;window.__V65_KEYS__=true;document.addEventListener('keydown',e=>{if(e.target&&['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(window.v64SaveNow)v64SaveNow();else if(window.salvaFile)salvaFile();}if(e.ctrlKey&&e.key==='ArrowRight'){e.preventDefault();switchTab(DAYS[(DAYS.indexOf(activeDay)+1)%7]);}if(e.ctrlKey&&e.key==='ArrowLeft'){e.preventDefault();switchTab(DAYS[(DAYS.indexOf(activeDay)+6)%7]);}if(e.altKey&&/^[1-6]$/.test(e.key)){e.preventDefault();[['dashboard'],[activeDay],['db'],['ferie'],['prod'],['controls']][+e.key-1].forEach(switchTab);}});}
 function init(){fixLegacyCompat();ensureUi();window.__GESTIONE_ORARI_VERSION__=V;try{_slotGran=Number(D.ui_v65.grid||2);}catch(_){ }compactHeader();installShortcuts();window.buildTabs();setTimeout(compactHeader,600);setTimeout(compactHeader,1600);}
 /* v68: avvio legacy v65 disattivato */
@@ -18535,7 +18388,7 @@ window.renderDB=function(){const r=oldDB?.apply(this,arguments);setTimeout(()=>{
 function decoratePage(id){if(id==='db')setTimeout(enhancePeople,35);else if(id==='ferie'||id==='prod')setTimeout(()=>addContext(id),35);else if(id==='controls')setTimeout(decorateControls,35);else if(id==='dashboard')setTimeout(enhanceDashboard,35);}
 function decorateCurrent(){const id=window.curTab||'dashboard';decoratePage(id);}
 window.renderDashboard=function(){const r=oldDash?.apply(this,arguments);setTimeout(enhanceDashboard,20);return r;};try{renderDashboard=window.renderDashboard;}catch(_){ }
-function header(){const t=document.getElementById('app-title');if(t)t.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';const h=document.querySelector('header');if(h&&!document.getElementById('v66-colab-head')){const b=document.createElement('button');b.id='v66-colab-head';b.className='bh';b.textContent='🤖 COLAB';b.title='Calcola automaticamente l’orario: guida in 4 passaggi';b.style.cssText='background:#7B1FA2;color:#fff;border-color:#CE93D8;font-weight:900';b.onclick=showColab;const ref=document.getElementById('btn-richieste');h.insertBefore(b,ref||null);}}
+function header(){const t=document.getElementById('app-title');if(t)t.textContent=GOPVVersion.title();document.title=GOPVVersion.title();const h=document.querySelector('header');if(h&&!document.getElementById('v66-colab-head')){const b=document.createElement('button');b.id='v66-colab-head';b.className='bh';b.textContent='🤖 COLAB';b.title='Calcola automaticamente l’orario: guida in 4 passaggi';b.style.cssText='background:#7B1FA2;color:#fff;border-color:#CE93D8;font-weight:900';b.onclick=showColab;const ref=document.getElementById('btn-richieste');h.insertBefore(b,ref||null);}}
 function welcome(){const u=ensure();if(u.welcome_seen||peopleCount()>0)return;u.welcome_seen=true;saveUi();const bg=document.createElement('div');bg.className='mbg open';bg.id='v66-welcome';bg.style.zIndex='12000';bg.innerHTML=`<div class="modal" style="width:min(620px,94vw);padding:24px"><div style="font-size:42px;text-align:center">👋</div><h2 style="text-align:center;color:#0B2F57;margin:7px 0">Da dove si comincia?</h2><p style="text-align:center;color:#62788D;line-height:1.55">Non devi conoscere il programma. Segui le schede da sinistra a destra. Ogni pagina ti dice cosa fare.</p><div style="display:grid;gap:8px;margin:16px 0"><button class="v66-bigbtn" onclick="document.getElementById('v66-welcome').remove();switchTab('db')">1. INIZIA DA PERSONE</button><button class="v66-bigbtn purple" onclick="document.getElementById('v66-welcome').remove();switchTab('colab')">VEDI COME FUNZIONA COLAB</button><button class="v66-bigbtn light" onclick="document.getElementById('v66-welcome').remove()">Resta nella Home</button></div></div>`;document.body.append(bg);}
 function init(){ensure();window.__GESTIONE_ORARI_VERSION__=VERSION;header();addColabTab();decorateCurrent();setTimeout(header,700);setTimeout(welcome,1100);}
 /* v68: avvio legacy v66 disattivato */
@@ -18604,7 +18457,7 @@ const previousBuild=window.buildTabs;window.buildTabs=function(){const r=previou
 function patchControls664(){const p=document.getElementById('p-controls');if(!p)return;p.querySelectorAll('.v65-advanced button').forEach(b=>{if(/Regole e limiti/i.test(b.textContent))b.remove();});}
 function patchHome664(){const p=document.getElementById('p-dashboard'),steps=p?.querySelector('.v65-steps');if(!steps||steps.querySelector('.v664-home-rules'))return;const colab=[...steps.children].find(x=>/Calcola con Colab/i.test(x.textContent));const b=document.createElement('button');b.className='v65-step v664-home-rules'+(D.ui_v664?.rules_seen?' done':'');b.onclick=()=>showRules664();b.innerHTML=`<span class="num">${D.ui_v664?.rules_seen?'✓':'4'}</span><span><b>Regole negozio</b><small>${D.ui_v664?.rules_seen?'Controllate':'Imposta spezzati, riposi e limiti'}</small></span><span class="mark">${D.ui_v664?.rules_seen?'Fatto':'Apri →'}</span>`;steps.insertBefore(b,colab||null);[...steps.children].forEach((x,i)=>{const n=x.querySelector('.num');if(n&&n.textContent!=='✓')n.textContent=i+1;});const badge=p.querySelector('.v65-card-h .v65-status.info');if(badge){const done=[...steps.children].filter(x=>x.classList.contains('done')).length;badge.textContent=done+'/'+steps.children.length+' passaggi';}}
 const previousDashboard=window.renderDashboard;window.renderDashboard=function(){const r=previousDashboard?.apply(this,arguments);setTimeout(patchHome664,140);return r;};try{renderDashboard=window.renderDashboard;}catch(_){ }
-function version664(){window.__GESTIONE_ORARI_VERSION__=VERSION;const t=document.getElementById('app-title');if(t)t.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';addRulesMainTab();patchControls664();if((window.curTab||'')==='dashboard')patchHome664();}
+function version664(){window.__GESTIONE_ORARI_VERSION__=VERSION;const t=document.getElementById('app-title');if(t)t.textContent=GOPVVersion.title();document.title=GOPVVersion.title();addRulesMainTab();patchControls664();if((window.curTab||'')==='dashboard')patchHome664();}
 /* v68: avvio legacy regole disattivato */
 })();
 </script>
@@ -18620,8 +18473,8 @@ function version664(){window.__GESTIONE_ORARI_VERSION__=VERSION;const t=document
   window.version664=function(){
     if(typeof oldVersion666==='function') oldVersion666();
     window.__GESTIONE_ORARI_VERSION__='v66.6_SENZA_POPUP';
-    const t=document.getElementById('app-title');if(t)t.textContent='Gestione Orari PV 88.1.0';
-    document.title='Gestione Orari PV 88.1.0';
+    const t=document.getElementById('app-title');if(t)t.textContent=GOPVVersion.title();
+    document.title=GOPVVersion.title();
     document.getElementById('ob-overlay')?.remove();
   };
 })();
@@ -18670,7 +18523,7 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&l
 function clone(v){try{return JSON.parse(JSON.stringify(v));}catch(_){return {};}}
 function fmt(n,d=1){n=Number(n||0);return n.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});}
 function minutes(t){if(!t||!/^\d{1,2}:\d{2}$/.test(String(t)))return null;const [h,m]=String(t).split(':').map(Number);return h<24&&m<60?h*60+m:null;}
-function rowHours(e){let h=0;for(let i=1;i<=4;i++){let a=minutes(e?.['e'+i]),b=minutes(e?.['u'+i]);if(a!=null&&b!=null){if(b>a)h+=(b-a)/60;}}return h;}
+function rowHours(e){return GOPVHours.rowHours(e);}
 function isAbs(e){return !!e?.causale&&!rowHours(e);}
 function stats(){let hours=0,rows=0,abs=0;DAYS.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{const h=rowHours(e);if(h){hours+=h;rows++;}else if(e?.dipendente&&e?.causale)abs++;}));const pr=D.produttivita||{};const sales=(pr.giorni||[]).reduce((s,x)=>s+Number(x.ricavi_bdg||0),0);let avail=Number(pr.ore_dispo||0);try{if(typeof calcOreDispo==='function')avail=Number(calcOreDispo()||0);}catch(_){}const productivity=hours? sales/hours:0;const target=Number(pr.prod_bdg||0);return {hours,rows,abs,sales,avail,productivity,target,people:Object.keys(D.turni_db||{}).length};}
 function pending(){try{return typeof _permessoPendingSettimana==='function'?(_permessoPendingSettimana()||[]).length:0;}catch(_){return 0;}}
@@ -18733,7 +18586,7 @@ window._v62NormalizeCalendario=function(){if(typeof D==='undefined'||!D)return 0
 // Aggiunge i driver di domanda al JSON generato per Colab senza cambiare il motore esistente.
 const oldExport=window._schExportJSON;
 window._schExportJSON=function(){if(ready()){ensureDemand();D.scheduler_cfg=D.scheduler_cfg||{};D.scheduler_cfg.demand_drivers_v68=clone(D.demand_drivers_v68);D.scheduler_cfg.demand_factor_v68=demandFactor();D.scheduler_cfg.demand_drivers_v67=clone(D.demand_drivers_v68);D.scheduler_cfg.demand_factor_v67=demandFactor();}return oldExport?.apply(this,arguments);};try{_schExportJSON=window._schExportJSON;}catch(_){}
-function cleanHeader(){const h=document.querySelector('header');if(!h)return;document.getElementById('v66-colab-head')?.remove();document.querySelectorAll('#v61-rules-btn,#v59-zuc-quick,#v66-colab-head,#v67-generate-head,#v65-more,#tb-main-rules,#tb-main-colab').forEach(x=>x.remove());const t=document.getElementById('app-title');if(t)t.textContent='Gestione Orari PV 88.1.0';document.title='Gestione Orari PV 88.1.0';if(!document.getElementById('v68-generate-head')){const b=document.createElement('button');b.id='v68-generate-head';b.className='bh';b.textContent='🚀 Genera orario';b.style.cssText='background:#663399;color:#fff;border-color:#A98BC2;font-weight:900';b.onclick=()=>showFinal('colab');const req=document.getElementById('btn-richieste');h.insertBefore(b,req||null);}}
+function cleanHeader(){const h=document.querySelector('header');if(!h)return;document.getElementById('v66-colab-head')?.remove();document.querySelectorAll('#v61-rules-btn,#v59-zuc-quick,#v66-colab-head,#v67-generate-head,#v65-more,#tb-main-rules,#tb-main-colab').forEach(x=>x.remove());const t=document.getElementById('app-title');if(t)t.textContent=GOPVVersion.title();document.title=GOPVVersion.title();if(!document.getElementById('v68-generate-head')){const b=document.createElement('button');b.id='v68-generate-head';b.className='bh';b.textContent='🚀 Genera orario';b.style.cssText='background:#663399;color:#fff;border-color:#A98BC2;font-weight:900';b.onclick=()=>showFinal('colab');const req=document.getElementById('btn-richieste');h.insertBefore(b,req||null);}}
 function removePopups(){document.getElementById('ob-overlay')?.remove();document.getElementById('v66-welcome')?.remove();if(typeof D!=='undefined'){D.ui_v66=D.ui_v66||{};D.ui_v66.welcome_seen=true;}}
 
 function enforceCleanShell(){
@@ -18777,7 +18630,7 @@ function clamp(v,a,b){return Math.max(a,Math.min(b,num(v)));}
 function fmt(v,d=1){return num(v).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});}
 function money(v){return num(v)?Math.round(num(v)).toLocaleString('it-IT')+' €':'—';}
 function minOf(t){if(!t||!/^\d{1,2}:\d{2}$/.test(String(t)))return null;const [h,m]=String(t).split(':').map(Number);return h*60+m;}
-function rowHours(e){let out=0;for(let i=1;i<=4;i++){let a=minOf(e?.['e'+i]),b=minOf(e?.['u'+i]);if(a==null||b==null)continue;if(b<a)b+=1440;if(b>a)out+=(b-a)/60;}return out;}
+function rowHours(e){return GOPVHours.rowHours(e);}
 function markDirty(){try{if(typeof setMod==='function')setMod();}catch(_){}}
 function ready(){return typeof D!=='undefined'&&D&&document.getElementById('tabs')&&document.getElementById('panels');}
 
@@ -19028,8 +18881,8 @@ function wrapPersistence(){
 }
 
 function patchBrand(){
-  window.__GESTIONE_ORARI_VERSION__=V;document.title='Gestione Orari PV 88.1.0';
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';
+  window.__GESTIONE_ORARI_VERSION__=V;document.title=GOPVVersion.title();
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();
   const p=document.getElementById('tb-v68-planning');if(p)p.onclick=()=>window.v68ShowPlanning(activeDay);
   const d=document.getElementById('tb-v68-demand');if(d)d.onclick=()=>window.v68ShowDemand('prod');
   const pe=document.getElementById('tb-v68-people');if(pe)pe.onclick=()=>window.v68ShowPeople('db');
@@ -19138,8 +18991,8 @@ function decorateAudit(){
 }
 function applyBrand70(){
   window.__GESTIONE_ORARI_VERSION__=V;D._app_version=V;D._schema_version=5;
-  document.title='Gestione Orari PV 88.1.0';
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';
+  document.title=GOPVVersion.title();
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();
 }
 
 function install(){
@@ -19603,8 +19456,8 @@ function installMaster72(){
 }
 function branding72(){
   D._app_version=V72;D._schema_version=7;window.__GESTIONE_ORARI_VERSION__=V72;
-  document.title='Gestione Orari PV 88.1.0';
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';
+  document.title=GOPVVersion.title();
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();
 }
 function installBranding72(){
   ['v68ShowHome','v68ShowPlanning','v68ShowPeople','v68ShowDemand','v68ShowFinal'].forEach(name=>{
@@ -19864,8 +19717,8 @@ window.v73SaveManagerModal=function(){
 };
 function branding73(){
   D._app_version=V73;D._schema_version=8;window.__GESTIONE_ORARI_VERSION__=V73;
-  document.title='Gestione Orari PV 88.1.0';
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';
+  document.title=GOPVVersion.title();
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();
 }
 function installBranding73(){
   ['v68ShowHome','v68ShowPlanning','v68ShowPeople','v68ShowDemand','v68ShowFinal'].forEach(name=>{
@@ -20047,8 +19900,8 @@ function installMaster74(){
 }
 function branding74(){
   D._app_version=V74;D._schema_version=SCHEMA74;window.__GESTIONE_ORARI_VERSION__=V74;
-  document.title='Gestione Orari PV 88.1.0';
-  const title=document.getElementById('app-title');if(title)title.textContent='Gestione Orari PV 88.1.0';
+  document.title=GOPVVersion.title();
+  const title=document.getElementById('app-title');if(title)title.textContent=GOPVVersion.title();
 }
 function installBranding74(){
   ['v68ShowHome','v68ShowPlanning','v68ShowPeople','v68ShowDemand','v68ShowFinal'].forEach(name=>{
@@ -20210,7 +20063,7 @@ window.v75Audit=()=>{try{
  }catch(e){alert('Controllo non riuscito: '+e.message);}};
 
 function boot(){if(document.getElementById('v75-tools'))return;const header=document.querySelector('header');if(!header)return;if(window.GOPVDesktop)document.documentElement.classList.add('gopv-desktop');const bar=document.createElement('div');bar.id='v75-tools';bar.innerHTML='<span id="v75-save-status" role="status">'+(window.GOPVDesktop?'Caricamento dati…':'Modalità HTML')+'</span><button class="v68-btn green" onclick="v75Save()">Salva ora</button><button class="v68-btn primary" onclick="v75Audit()">Controllo completo</button><button class="v68-btn" onclick="v75Help()">Guida rapida</button>';header.after(bar);branding();setInterval(branding,2000);}
-function branding(){document.title='Gestione Orari PV 88.1.0';const t=document.getElementById('app-title');if(t&&t.textContent!=='Gestione Orari PV 88.1.0')t.textContent='Gestione Orari PV 88.1.0';}
+function branding(){document.title=GOPVVersion.title();const t=document.getElementById('app-title');if(t&&t.textContent!==GOPVVersion.title())t.textContent=GOPVVersion.title();}
 let receivedSave=false;
 window.addEventListener('gopv-save',e=>{receivedSave=true;const el=document.getElementById('v75-save-status');if(!el)return;const d=e.detail;el.className=d.state==='error'?'error':'';el.textContent=d.state==='saving'?'Salvataggio in corso…':d.state==='error'?'Dati non salvati: '+d.message:d.state==='warning'?d.message:'Salvato alle '+new Date(d.at).toLocaleTimeString('it-IT');});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();v75Save();}if(e.key==='F1'){e.preventDefault();v75Help();}if(e.key==='Escape')document.getElementById('v75-dialog')?.remove();});

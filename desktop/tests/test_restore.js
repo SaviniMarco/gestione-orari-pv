@@ -1,6 +1,6 @@
 const fs=require('fs'),os=require('os'),path=require('path'),vm=require('vm'),assert=require('assert');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'orari-restore-'));fs.mkdirSync(path.join(root,'Documents'));
-const ctx={require:name=>require(name==='./approval83'?'../app/approval83':name),console,__dirname:path.resolve('Gestione_Orari_PV_v75/app'),process:{env:{LOCALAPPDATA:root,USERPROFILE:root,OneDrive:root},platform:'linux',pid:process.pid},Date,Buffer};vm.createContext(ctx);
+const ctx={require:name=>require(name.startsWith('./')?'../app/'+name.slice(2):name),console,__dirname:path.resolve('Gestione_Orari_PV_v75/app'),process:{env:{LOCALAPPDATA:root,USERPROFILE:root,OneDrive:root},platform:'linux',pid:process.pid},Date,Buffer};vm.createContext(ctx);
 let src=fs.readFileSync('app/server.js','utf8');src=src.slice(0,src.indexOf('async function existingServer'));
 vm.runInContext(src+'\ninitPaths();openDb();',ctx);
 try{
