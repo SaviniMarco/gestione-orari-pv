@@ -21,6 +21,7 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 
 - **Fase 7 (91.0.0, `claude/fase7-completamento`)**: Produttività completa nella nuova pagina (stima FTE, confronto per fascia con grafico e incolla da Excel, obiettivi giornalieri), orari di apertura e presidio minimo in un solo punto con migrazione dei database esistenti, obiettivo per fascia identico in Produttività / vista giorno / controllo / Colab, barra superiore unica senza doppioni, Regole e presidi come elenco di argomenti. Corrette BUG-007, 010, 011, 012, 013.
   Suite completa **42 PASS, 0 FAIL, 0 SKIP** (nuovo `test_fase7.js`: migrazione, coerenza fascia per fascia con il file Colab generato, barra, verifica di 24 viste / 479 pulsanti / 320 campi). Dettagli in `TEST_REPORT.md`.
+  CI della PR #8 su `c1d72a9`: Desktop Test verde (42 PASS) e smoke Windows verde (installazione, aggiornamento con motore aperto, backup creato, database e backup conservati dopo la disinstallazione). Installer 91.0.0: artefatto `Gestione-Orari-PV-Windows` del run https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47550930520. In attesa del collaudo dell'utente; nessun merge.
 
 ## Verificato in CI (GitHub Actions)
 - Suite completa su Ubuntu: 39/39 su PR #6. Per la PR della Fase 6 vedere l'esito del workflow sulla PR (non ancora riportato qui).

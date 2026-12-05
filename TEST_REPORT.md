@@ -11,7 +11,7 @@ Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwri
 | `claude/concept-ui` · PR #5 (`7e497ca`) | successo | successo |
 | `claude/nuova-interfaccia` · PR #6 (`df92be5`) | **39 PASS, 0 FAIL, 0 SKIP** | successo: «Smoke test superato: versione 89.0.0, aggiornamento con motore aperto, dati conservati.» |
 | `claude/fase6-revisione-completa` · PR #7 (`ab891fd`) | successo (run 47545727677) | successo (run 47545727728) |
-| `claude/fase7-completamento` (91.0.0) | vedere la PR della Fase 7 | vedere la PR della Fase 7 |
+| `claude/fase7-completamento` · PR #8 (`c1d72a9`, 91.0.0) | **42 PASS, 0 FAIL, 0 SKIP** (run 47550930510) | successo (run 47550930520): «Smoke test superato: versione 91.0.0, aggiornamento con motore aperto, backup creato, database e backup conservati dopo la disinstallazione.» Installer: artefatto `Gestione-Orari-PV-Windows` (24,2 MB) del run 47550930520 |
 
 Lo smoke test Windows gira su un runner GitHub `windows-latest`. Verifica in sequenza:
 1. rimozione del vecchio canale ZIP e dei collegamenti doppi;
