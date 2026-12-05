@@ -10,7 +10,7 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | B1 | P2 | 4 formule ore divergenti (4ª fascia, mezzanotte, 24:00) | Risolta | Fase 2 · `test_hours_b1.js` |
 | B2 | P2 | Backup protetto solo al primo aggiornamento | Risolta | Fase 2 · `test_fase2_dati.js` |
 | B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale; Fase 5: navigazione (`shell89.js`) e Home (`home89.js`) unificate, Home v68/ux76 rimosse · `ARCHITECTURE.md` |
-| B4 | P2 | Due canali di installazione | Risolta (da collaudare su Windows reale) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
+| B4 | P2 | Due canali di installazione | Risolta: smoke test superato sul runner Windows di GitHub; da collaudare su PC aziendale (T-07) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
 | B5 | P2 | Due parser numerici ("1.420" = 1,42 vs 1420) | Risolta | Fase 2 · `test_fase2_dati.js` |
 | B6 | P2 | 40 h scritto in 6 punti; campo `fte` ambiguo | Risolta | Fase 2 · `test_fase2_dati.js`, `test_c4_b6_ui.js` |
 | B7 | P2 | Versioni incoerenti | Risolta | Fase 2 · `test_fase2_dati.js` |

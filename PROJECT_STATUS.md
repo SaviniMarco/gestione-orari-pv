@@ -12,9 +12,13 @@
 - Fase 4: tre concept navigabili in `desktop/concepts/` (dati sintetici), valutazione e scelta in `docs/CONCEPT_UI.md` (concept A). PR #5.
 - Fase 5: shell per aree, Home 89, design system, C3, BUG-004/005/006 (`claude/nuova-interfaccia`). Screenshot prima/dopo in `docs/screenshots/fase5/`.
 
+## Verificato in CI (GitHub Actions)
+- Suite completa su Ubuntu a ogni push: 39/39 sull'ultima PR.
+- Setup Inno su runner Windows: installazione, rimozione del canale ZIP, aggiornamento con il motore aperto, dati conservati dopo la disinstallazione. Artifact `Gestione-Orari-PV-Windows` (vedi `TEST_REPORT.md`).
+
 ## Non verificato
-- Setup Windows reale e smoke test `setup/smoke.ps1` aggiornato: girano solo nel workflow "Desktop Windows" della PR.
-- Esecuzione su Google Colab reale (il notebook è eseguito localmente con OR-Tools 9.15.6755, upload/download simulati).
+- PC Windows aziendale reale: Edge in modalità app, SmartScreen, criteri di gruppo, aggiornamento da un'installazione 88.1 esistente con dati veri (T-07).
+- Esecuzione su Google Colab reale. Il notebook è eseguito localmente con OR-Tools 9.15.6755; upload e download sono simulati (T-08).
 
 ## Da dove riprendere (in ordine)
 1. **Collaudo di Marco** sul PC Windows: setup dalla PR (artifact del workflow *Desktop Windows*), aggiornamento da 88.1, nuova interfaccia (T-07); un calcolo reale su Colab (T-08).

@@ -3,6 +3,28 @@
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
+## CI GitHub Actions (esecuzioni reali)
+| Branch / PR | Desktop Test (Ubuntu, Node 24.14.0) | Desktop Windows (setup Inno + smoke test) |
+|---|---|---|
+| `claude/fase1-consolidamento` · PR #3 | successo | successo |
+| `claude/fase2-calcoli-dati` · PR #4 | successo | successo |
+| `claude/concept-ui` · PR #5 (`7e497ca`) | successo | successo |
+| `claude/nuova-interfaccia` · PR #6 (`df92be5`) | **39 PASS, 0 FAIL, 0 SKIP** | successo: «Smoke test superato: versione 89.0.0, aggiornamento con motore aperto, dati conservati.» |
+
+Lo smoke test Windows gira su un runner GitHub `windows-latest`. Verifica in sequenza:
+1. rimozione del vecchio canale ZIP e dei collegamenti doppi;
+2. collegamento sul desktop e versione nel registro;
+3. avvio del motore e `/health`;
+4. aggiornamento con il motore aperto;
+5. database identico (hash) dopo reinstallazione e disinstallazione;
+6. collegamenti rimossi.
+
+Il setup è l'artifact `Gestione-Orari-PV-Windows` (24 MB) dell'esecuzione
+https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
+**Non è un PC aziendale reale:** restano da provare Edge, SmartScreen e criteri aziendali (T-07).
+
+Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
+
 ## Fase 5 — `claude/nuova-interfaccia` — `node tests/run_all.js`
 **39 PASS, 0 FAIL, 0 SKIP.** Nuovo test `test_shell89.js` (13 controlli, eseguito 3 volte di fila senza errori), che copre:
 - menu per aree alle 4 risoluzioni;
