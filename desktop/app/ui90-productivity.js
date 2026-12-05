@@ -58,7 +58,7 @@ function tabTraffic(D,m){const pr=D.produttivita||{},dem=W.demand(D);const cfg=r
 
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  return `<div class="u-page">${U.head({title:'Budget e produttività',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
-  actions:`<button class="ds-btn sec" ${U.go('gopvShowWeek')}>Apri la griglia dei turni <span aria-hidden="true">→</span></button>${U.classicLink()}`})}
+  actions:`<button class="ds-btn sec" ${U.go('v68ShowDemand',['rules'])}>Minimi di presidio e reparti</button><button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>${U.classicLink()}`})}
  <div class="u-tabs" role="tablist">${[['week','Settimana'],['traffic','Ingressi e fabbisogno'],['archive','Archivio annuale ed Excel']].map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
  ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D,m):'<p class="u-note">Riepilogo annuale, calendario commerciale, importazione ed esportazione Excel (stessi dati del libro annuale).</p>'}</div>`;}
@@ -66,7 +66,7 @@ function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
 // La scheda Archivio mostra sotto l'intestazione la sezione annuale esistente (#prod85-content, vista «archive»), con lo stile del design system.
 function layout(box){const p=box.parentElement;if(!p)return;const legacy=(ctx.tab||'week')==='archive';
  if(p.classList.contains('ui90-legacy')!==legacy)p.classList.toggle('ui90-legacy',legacy);
- if(legacy&&p.dataset.view87!=='archive'){p.dataset.view87='archive';}}
+ if(legacy&&p.dataset.view87!=='archive'){if(root.GOPV86UI?.setView)root.GOPV86UI.setView('archive');else p.dataset.view87='archive';}}
 function bind(box){layout(box);if(box.__u90prod)return;box.__u90prod=true;
  const send=(el,commit)=>{if(typeof root._prod85Input!=='function')return;root._prod85Input(el,true,commit);const msg=document.getElementById('u-prod-msg');if(msg)msg.textContent=el.getAttribute('aria-invalid')==='true'?(el.title||'Valore non valido: ultimo valore valido conservato.'):'';};
  box.addEventListener('input',e=>{const t=e.target;if(t.dataset.prodField||t.dataset.ora)send(t,false);});

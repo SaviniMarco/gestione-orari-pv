@@ -141,8 +141,11 @@ U.screen({id:'planning',title:'Pianificazione turni',panels:DAYS,render,bind,act
 
 // Navigazione: dal menu si apre la settimana; da una criticità, dalla Home o da Ctrl+K con un giorno si apre la vista giorno.
 function wrap(){const orig=root.v68ShowPlanning;if(typeof orig!=='function'||orig.__u90){if(typeof orig!=='function')setTimeout(wrap,150);return;}
- const f=function(g){const c=U.ctxFor({id:'planning'});c.ui=c.ui||{mode:'week',day:'LUN'};if(!internal&&g&&DAYS.includes(g)){c.ui.mode=f.__week?'week':'day';c.ui.day=g;}c.edit=null;c.err='';return orig.apply(this,arguments);};
- f.__u90=true;root.v68ShowPlanning=f;}
+ const f=function(g){const c=U.ctxFor({id:'planning'});c.ui=c.ui||{mode:'week',day:'LUN'};// Riaprire il giorno già attivo (annulla/ripeti, ricostruzione delle schede) non cambia vista.
+  if(!internal&&g&&DAYS.includes(g)&&U.activeId()!==g){c.ui.mode=f.__week?'week':'day';c.ui.day=g;}c.edit=null;c.err='';return orig.apply(this,arguments);};
+ f.__u90=true;root.v68ShowPlanning=f;
+ // buildTabs ricostruisce le schede e riapre quella attiva (anche dopo annulla/ripeti): non è una navigazione dell'utente.
+ const bt=root.buildTabs;if(typeof bt==='function'&&!bt.__u90){const w=function(){const was=internal;internal=true;try{return bt.apply(this,arguments);}finally{internal=was;}};w.__u90=true;root.buildTabs=w;}}
 root.gopvShowWeek=function(){const c=U.ctxFor({id:'planning'});c.ui={...(c.ui||{}),mode:'week'};c.edit=null;const g=U.activeId();internal=true;try{root.v68ShowPlanning(DAYS.includes(g)?g:(c.ui.day||'LUN'));}finally{internal=false;}U.rerender();};
 root.gopvShowDay=function(g){const c=U.ctxFor({id:'planning'});c.ui={...(c.ui||{}),mode:'day',day:g};c.edit=null;open(g);U.rerender();};
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wrap);else wrap();}

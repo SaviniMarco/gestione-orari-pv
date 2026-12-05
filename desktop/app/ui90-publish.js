@@ -1,5 +1,6 @@
 /* Verifica e pubblica (UI 90): un'unica pagina con stato della settimana, esito del controllo (stessa fonte
- * della Home: GOPVHome.current → GOPVWeekAudit), azioni Valida / Pubblica / Riporta in bozza e uscite
+ * della Home: GOPVHome.current → GOPVWeekAudit), azioni Valida / Pubblica / Riporta in bozza (sempre attivi: i blocchi
+ * e i relativi messaggi restano in v63SetWeekStatus, fonte unica) e uscite
  * (Zucchetti, stampa, backup). Le transizioni di stato usano v63SetWeekStatus (stessi blocchi, consolidamento e backup).
  */
 (function(root){
@@ -28,8 +29,8 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  <div><div class="u-card"><h2>Stato della settimana</h2>
   <div class="u-kv"><span>Ore pianificate</span><b>${fmt(m.planned,1)} h</b><span>Persone in turno</span><b>${m.worked??'—'} / ${m.headcount??'—'}</b><span>Presidio minimo</span><b class="${m.presHours?'bad':'ok'}">${m.presHours?fmt(m.presHours,1)+' h scoperte':'coperto'}</b></div>
   <div class="u-chips" style="margin-top:12px">
-   <button class="ds-btn" data-u="status" data-k="validata" ${canVal?'':'disabled'} title="${block.length?'Risolvi prima le criticità bloccanti':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
-   <button class="ds-btn" data-u="status" data-k="pubblicata" ${canPub?'':'disabled'} title="${canPub?'Segna l’orario come comunicato':'Prima valida la settimana'}">Pubblica</button>
+   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata" title="${block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
+   <button class="ds-btn ${canPub?'':'sec'}" data-u="status" data-k="pubblicata" title="${canPub?'Segna l’orario come comunicato':'Richiede una settimana validata e senza criticità bloccanti'}">Pubblica</button>
    ${st!=='bozza'?`<button class="ds-btn sec" data-u="status" data-k="bozza">Riporta in bozza</button>`:''}
    <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
   <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
@@ -38,7 +39,8 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  <div class="u-card"><h2>Stampa e backup</h2><div class="u-chips"><button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button><button class="ds-btn sec" data-u="backup">Backup ora</button><button class="ds-btn link" ${U.go('v64OpenDesktop')}>Gestione dati e ripristino</button></div></div></div></div></div>`;}
 function action(a,b){
  if(a==='all'){ctx.all=true;U.rerender();return;}
- if(a==='status'){const k=b.dataset.k;if(k==='bozza'&&root.confirm&&!root.confirm('Riportare la settimana in bozza? Dovrai validarla di nuovo prima di pubblicarla.'))return;root.v63SetWeekStatus?.(k);U.rerender();root.GOPVShell?.badges?.();return;}
+ if(a==='status'){const k=b.dataset.k;if(k==='bozza'&&root.confirm&&!root.confirm('Riportare la settimana in bozza? Dovrai validarla di nuovo prima di pubblicarla.'))return;// I blocchi (audit server, consolidamento, backup) restano in v63SetWeekStatus: fonte unica, con messaggio all'utente.
+  Promise.resolve(root.v63SetWeekStatus?.(k)).catch(()=>{}).finally(()=>{U.rerender();root.GOPVShell?.badges?.();});return;}
  if(a==='backup'){if(root.v64Backup)root.v64Backup(true);else root.salvaMaster?.();}}
 U.screen({id:'publish',title:'Verifica e pubblica',panels:['controls'],render,action,
  sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,c.all])});

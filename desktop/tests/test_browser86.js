@@ -24,10 +24,11 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
   D.gruppi_presidio=[{nome:'VENDITA',righe:11,vincolo_min_attivo:false}];D.ferie_annuali={};D.richieste_ferie=[];D.produttivita.presidio_min=2;D.produttivita.orari_apertura_gg={};D.scheduler_cfg.chiuso_gg={};
   document.getElementById('wkstart').value=w;setMod();v68ShowDemand('prod');
  },week);
- await page.locator('#p86').waitFor();
- const go=async key=>page.locator('button[data-view87="'+key+'"]').click();
- a.equal(await page.locator('[data-week-field="actual.fte"]').isVisible(),true);await go('archive');
- a.equal(await page.locator('[data-week-field="actual.fte"]').isVisible(),false);
+ await page.locator('#p-prod.on .ui90').waitFor();
+ // UI 90: le viste Settimana / Ingressi / Archivio sono schede della nuova pagina Produttività (stessi campi e percorsi di scrittura).
+ const go=async key=>page.getByRole('tab',{name:{week:'Settimana',traffic:'Ingressi e fabbisogno',archive:'Archivio annuale ed Excel'}[key],exact:true}).click();
+ a.equal(await page.locator('#p-prod .ui90 [data-week-field="actual.fte"]').isVisible(),true);await go('archive');
+ a.equal(await page.locator('#p-prod .ui90 [data-week-field="actual.fte"]').isVisible(),false);
  const calendar=page.getByRole('button',{name:'Configura calendario commerciale'});
  await calendar.click();await page.locator('dialog.p86-dialog select').selectOption('march');await page.locator('dialog.p86-dialog').getByRole('button',{name:'Applica'}).click();
  await page.waitForFunction(()=>D.produttivita.annual86?.calendarMode==='march');
@@ -38,7 +39,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  console.log('PASS browser: calendario configurabile, 23–29 novembre 2026 = WK39 con partenza marzo');
 
  await go("week");
- const f=(section,key)=>page.locator(`[data-week-field="${section}.${key}"]`);
+ const f=(section,key)=>page.locator(`#p-prod .ui90 [data-week-field="${section}.${key}"]`);
  await f('actual','fte').fill('0');await f('actual','fte').press('Tab');
  a.equal(await page.evaluate(()=>calcOreDispoConsuntivo()),0);await saved(d=>P.week(d.produttivita.annual86,week).actual.fte===0);
  a.equal(await page.evaluate(()=>_maxTestePresidioDisponibili(0,9)),10);
@@ -78,7 +79,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  a.equal(await page.evaluate(()=>GOPV86UI.open('LUN')[0]),540);a.equal(await page.evaluate(()=>D.produttivita.curva_ingressi.LUN?.['09:00']??null),null);
  console.log('PASS browser: reimportazione invariata, annulla ultima importazione senza perdere lo zero preesistente');
  await go('week');await f('budget','fte').fill('8,6');await f('budget','fte').press('Tab');
- await go('traffic');await page.locator('input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('input[data-g="LUN"][data-ora="09:00"]').blur();
+ await go('traffic');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').blur();
  await page.evaluate(to=>{
   D.week_archive[to]={status:'bozza',entries:Object.fromEntries(GG.map(g=>[g,[]]))};
   const b=GOPV86.book(D.produttivita);GOPV86.apply(b,2027,[{path:['weeks',to,'budget','fte'],value:7.25},{path:['weeks',to,'actual','fte'],value:4.25}], 'Fixture');

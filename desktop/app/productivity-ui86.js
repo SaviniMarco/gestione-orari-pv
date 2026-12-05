@@ -363,5 +363,7 @@ function syncOpening(){
  if(lastOpening!==null&&lastOpening.split('|')[0]===D.week_start&&lastOpening!==signature)applyWeek();
  lastOpening=signature;
 }
-window.GOPV86UI={setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned,riskSummary, softTargets, plannedSlot, dataTables};
+// UI 90: la nuova pagina sceglie la vista (archivio) e la conserva ai ridisegni successivi della sezione.
+function setView(v){activeView87=['week','traffic','archive'].includes(v)?v:'week';const p=document.getElementById('p-prod');if(p&&p.dataset.view87!==activeView87)p.dataset.view87=activeView87;}
+window.GOPV86UI={setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned,riskSummary, softTargets, plannedSlot, dataTables};
 })();
