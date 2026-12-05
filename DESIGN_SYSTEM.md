@@ -60,7 +60,12 @@ Testo minimo a schermo 11,5 px (misurato dai test). Testo normale 13,5 px.
 | Modalità regola | `.u-mode` Obbligatoria / Preferibile / Disattivata | Regole |
 | Griglia | `#u-week`: nomi fissi con contratto, celle «9–13 15–20», assenze come etichetta, ⚠ sulle celle con criticità, totali per giorno, Δ ore | |
 | Vista giorno | linea del tempo + banda di copertura (presenti, linea rossa = minimo, tratteggio = fabbisogno) | |
-Il pulsante principale (pieno) è al massimo uno per intestazione ed è il passo successivo del percorso.
+| Barra superiore | `#gopv-top` (`topbar91.js`): nome e versione, settimana ‹ data ›, stato, salvataggio + «Salva», annulla/ripeti, menu «Altro» a gruppi | tutte le schermate |
+| Elenco argomenti | `.u-topics` / `.u-topic` (titolo + riassunto, `aria-current`) con editor `.u-topic-ed` | Regole e presidi |
+| Strumenti di scheda | `.u-card-tools` (selettore giorno + azioni) | Produttività |
+| Grafico per fascia | `.u-chart` (SVG: barre ingressi, Money Time in giallo, linee obiettivo/pianificati/minimo) | Produttività |
+Il pulsante principale (pieno) è al massimo uno per intestazione ed è il passo successivo del percorso. Una funzione compare in un solo punto
+della barra superiore e del menu di sinistra; le pagine possono avere scorciatoie verso il passo successivo.
 
 ## Verifica
 - `test_ui90.js`: 9 sezioni × 4 risoluzioni senza scorrimento orizzontale, stessa intestazione, tastiera della griglia, focus.

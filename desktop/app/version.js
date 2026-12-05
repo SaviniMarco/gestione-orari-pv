@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const api=Object.freeze({
- version:'90.0.0',
+ version:'91.0.0',
  product:'Gestione Orari PV',
  runtime:Object.freeze({node:'24.14.0',sha256:'63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088'}),
  solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755'}),

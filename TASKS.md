@@ -19,7 +19,9 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-10 | Firma digitale del setup (riduce SmartScreen) | — | Da valutare | — |
 | T-40 | Fase 6: revisione completa di tutte le sezioni (UI 90), test, confronto prima/dopo, installer 90.0.0 | Claude | In revisione | `claude/fase6-revisione-completa` · PR #7 |
 | T-41 | Rimuovere i renderer legacy nascosti (griglia v65/v68, liste persone/assenze/regole) dopo il collaudo della 90 | — | Da fare | — |
-| T-42 | Orari di apertura in un solo archivio (oggi `scheduler_cfg.*_gg` e `produttivita.orari_apertura_gg`, BUG-007) con migrazione | — | Da fare | — |
-| T-43 | Produttività: portare nella nuova pagina l'editor dettagliato (FTE consolidato «Da DB», ferie/straordinari settimana, grafico presidio, obiettivi giornalieri) | — | Da fare | — |
-| T-44 | Barra superiore storica (Salva, Controllo completo, stato) nel design system; eliminare il doppione «Controllo completo» / «Verifica e pubblica» | — | Da fare | — |
+| T-42 | Orari di apertura in un solo archivio (oggi `scheduler_cfg.*_gg` e `produttivita.orari_apertura_gg`, BUG-007) con migrazione | Claude | In revisione | `claude/fase7-completamento` |
+| T-43 | Produttività: portare nella nuova pagina l'editor dettagliato (FTE consolidato «Da DB», ferie/straordinari settimana, grafico presidio, obiettivi giornalieri) | Claude | In revisione | `claude/fase7-completamento` |
+| T-44 | Barra superiore storica (Salva, Controllo completo, stato) nel design system; eliminare il doppione «Controllo completo» / «Verifica e pubblica» | Claude | In revisione | `claude/fase7-completamento` |
 | T-45 | Collaudo della 90.0.0 su PC Windows reale (griglia, vista giorno, assenze, regole, pubblicazione) | Marco | Da fare | — |
+| T-46 | Collaudo della 91.0.0 su PC Windows reale (Produttività, orari e minimo unici, barra superiore, database reale 89/90) | Marco | Da fare | — |
+| T-47 | Fase 7: completamento della riprogettazione (Produttività, orari, barra, Regole, coerenza dati, test, installer 91.0.0) | Claude | In revisione | `claude/fase7-completamento` |

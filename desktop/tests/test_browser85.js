@@ -19,7 +19,7 @@ await page.evaluate(()=>GOPVUI.classic('productivity',true));
 await page.evaluate(({days,week})=>{
  const names=Array.from({length:12},(_,i)=>'TEST '+String(i+1).padStart(2,'0'));
  Object.assign(D,{week_start:week,week_status:'bozza',week_status_by_week:{[week]:'bozza'},entries:Object.fromEntries(days.map(g=>[g,[]])),ferie_annuali:{},richieste_ferie:[],gruppi_presidio:[{nome:'VENDITA',righe:12,vincolo_min_attivo:false}],turni_db:Object.fromEntries(names.map((n,i)=>[n,{nome:n,matricola:String(i+1),employee_id:'test-'+i,fte:40,gruppo_presidio:'VENDITA',fless:true,turni:{A:{},B:{},C:{}}}])),_dipOrdine:names});
- Object.assign(D.produttivita,{fte_bdg:8.6,fte_cons:9.75,presidio_min:2,ferie_ore_sett:0,strao_bdg:0,curva_ingressi:{},orari_apertura_gg:{}});
+ Object.assign(D.produttivita,{fte_bdg:8.6,fte_cons:9.75,presidio_min:2,ferie_ore_sett:0,strao_bdg:0,curva_ingressi:{},orari_apertura_gg:{}});D.scheduler_cfg.presidio_min_default=2;// minimo unico (D-21)
  D.scheduler_cfg.chiuso_gg={};
  document.getElementById('wkstart').value=week;updateWkLbl();setMod();v68ShowDemand('prod');
 },{days,week});
@@ -53,17 +53,17 @@ await paste(cell('LUN','09:00'),'80,5\t11');await saved(d=>d.produttivita.curva_
 console.log('PASS UI/SQLite: Excel 84 celle, modifica singola automatica, grafico e due presidi, Aggiorna, invalidi atomici, vuoto distinto da zero, ore 343,25/390 conservate');
 await f('fte_bdg').focus();await f('fte_bdg').fill('9,75');await f('fte_bdg').fill('8,6');await f('fte_bdg').fill('9,75');await page.waitForTimeout(150);assert(await f('fte_bdg').evaluate(e=>document.activeElement===e));await f('fte_bdg').press('Tab');await saved(d=>d.produttivita.fte_bdg===9.75);
 console.log('PASS UI: modifiche rapide, focus preservato, ultimo valore salvato');
-await edit('fte_bdg','9,5');await page.locator('#btn-undo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.75);await page.locator('#btn-redo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.5);await edit('fte_bdg','9,75');
+await edit('fte_bdg','9,5');await page.locator('#gopv-top-undo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.75);await page.locator('#gopv-top-redo').click();await page.waitForTimeout(150);assert.equal((await state()).raw.fte_bdg,9.5);await edit('fte_bdg','9,75');
 // Il guasto simulato deve partire da un dato già salvato: senza questa attesa il salvataggio automatico (con ritardo)
 // può unire 9,75 e la modifica successiva, e il test confrontava SQLite con un valore mai scritto.
 await saved(d=>d.produttivita.fte_bdg===9.75);
 console.log('PASS UI: annulla e ripeti aggiornano il dato e la vista');
 let badSave=false;await page.route('**/api/state/save',async route=>{badSave=true;await route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({error:'Guasto disco simulato'})});});
-await edit('fte_bdg','9,5');await page.waitForFunction(()=>document.getElementById('v75-save-status')?.classList.contains('error'));assert(badSave);assert.equal(db().produttivita.fte_bdg,9.75);await page.unroute('**/api/state/save');await edit('fte_bdg','9,7');await saved(d=>d.produttivita.fte_bdg===9.7);await edit('fte_bdg','9,75');
+await edit('fte_bdg','9,5');await page.waitForFunction(()=>document.getElementById('v75-save-status')?.classList.contains('error')&&document.getElementById('gopv-top-save')?.classList.contains('error'));assert(badSave);assert.equal(db().produttivita.fte_bdg,9.75);await page.unroute('**/api/state/save');await edit('fte_bdg','9,7');await saved(d=>d.produttivita.fte_bdg===9.7);await edit('fte_bdg','9,75');
 console.log('PASS UI/SQLite: errore salvataggio visibile, dato precedente preservato e successivo salvataggio riuscito');
-await page.locator('#wkstart').fill('2026-12-14');await page.locator('#wkstart').dispatchEvent('change');await page.waitForTimeout(200);
+await page.locator('#gopv-top-date').fill('2026-12-14');await page.locator('#gopv-top-date').dispatchEvent('change');await page.waitForTimeout(200);
 await page.evaluate(()=>v68ShowDemand('prod'));await edit('fte_bdg','7,25');await paste(cell('LUN','09:00'),'999');
-await page.locator('#wkstart').fill(week);await page.locator('#wkstart').dispatchEvent('change');await page.waitForTimeout(250);
+await page.locator('#gopv-top-date').fill(week);await page.locator('#gopv-top-date').dispatchEvent('change');await page.waitForTimeout(250);
 assert.equal((await state()).raw.fte_bdg,9.75);assert.equal((await state()).raw.curva_ingressi.LUN['09:00'],80.5);
 await saved(d=>d.week_start===week&&d.week_archive['2026-12-14']?.productivity85?.fte_bdg===7.25);
 await page.close();await stop();url=await start();const reopened=await browser.newPage();reopened.on('pageerror',e=>errors.push(e.message));await reopened.goto(url);await reopened.waitForFunction(()=>window.__GOPV_READY__===true);await reopened.evaluate(()=>GOPVUI.classic('productivity',true));await reopened.waitForTimeout(4200);await reopened.evaluate(()=>v68ShowDemand('prod'));await reopened.getByRole('button',{name:'Ingressi e presidio',exact:true}).click();

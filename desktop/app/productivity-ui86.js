@@ -11,11 +11,9 @@ const selectedYear=()=>Number(document.getElementById('p86-year')?.value)||year(
 const archived=s=>D.week_archive?.[s], approved=s=>['validata','pubblicata'].includes(D.week_status_by_week?.[s]||archived(s)?.status);
 const status=(s,bad=false)=>{msg=s;const el=document.getElementById('p86-msg');if(el){el.textContent=s;el.dataset.error=String(bad);}else if(bad)alert(s);};
 const isReady=()=>!window.GOPVDesktop||window.__GOPV_READY__===true;
-function normalOpen(g,profile=false){
- const c=D.scheduler_cfg||{}, p=!profile&&D.produttivita.orari_apertura_gg?.[g];
- if(c.chiuso_gg?.[g])return null;
- const a=A.time(p?.dal||c.apertura_gg?.[g]||c.apertura||'09:00'), b=A.time(p?.al||c.chiusura_gg?.[g]||c.chiusura||'21:00');
- return a<b?[a,b]:null;
+function normalOpen(g){
+ // Fase 7: orario del negozio da fonte unica (opening90.js); le eccezioni per data sono gli eventi (open()).
+ const o=GOPVOpening.base(D,g);if(!o)return null;const a=A.time(o.a),b=A.time(o.b);return a<b?[a,b]:null;
 }
 function eventFor(g){
  const s=D.week_start;if(!A.validDate(s))return null;
@@ -241,14 +239,16 @@ async function undoExcel(){
 function theoretical(slots,hrs,min){
  return GOPV85.allocate(slots.map(s=>({...s,cap:Math.max(min,hrs/s.duration)})),hrs,min);
 }
+// D-22: obiettivi per Colab ogni volta che ci sono ore budget (libro annuale o, per le settimane non ancora nel libro, campi della settimana),
+// come nella pagina Produttività: prima, senza libro annuale, Colab riceveva solo i minimi mentre la pagina mostrava gli obiettivi.
 function softTargets(){
- if(!A.week(B(),D.week_start).budget)return null;
- return _prod85With(()=>Object.fromEntries(Object.entries(theoretical(_prod85Slots(),calcOreDispo(),D.produttivita.presidio_min??0).values).map(([k,v])=>[k,Math.max(0,Math.round(v))])));
+ if(!(calcOreDispo()>0))return null;
+ return _prod85With(()=>Object.fromEntries(Object.entries(theoretical(_prod85Slots(),calcOreDispo(),_prod85Min()).values).map(([k,v])=>[k,Math.max(0,Math.round(v))])));
 }
 function riskSummary(){
- const slots=_prod85Slots(), hrs=calcOreDispoConsuntivo(), min=Number(D.produttivita.presidio_min)||0,
+ const slots=_prod85Slots(), hrs=calcOreDispoConsuntivo(), min=_prod85Min(),
   bdg=_prod85Allocation(calcOreDispo(),min), est=_prod85Allocation(hrs,min,true);
- const cfg=D.scheduler_cfg||{}, minimum=s=>Math.max(0,Number(cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)]??cfg.presidio_min_default??min)||0);
+ const cfg=D.scheduler_cfg||{}, minimum=s=>{const raw=cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)];return Math.max(0,raw===''||raw==null?Number(cfg.presidio_min_default??min)||0:parseInt(raw,10)||0);};// stessa regola del file per Colab (_schHardMinForExport)
  const hoursMin=slots.reduce((n,s)=>n+minimum(s)*s.duration,0), scarce=slots.filter(s=>minimum(s)>s.cap);
  const keyRisk=A.days.flatMap((g,i)=>{
   const ss=slots.filter(s=>s.gi===i);if(!ss.length)return [];
@@ -257,17 +257,29 @@ function riskSummary(){
  });
  return {keyRisk,slots,bdg,est,hrs,minimum,scarce,hoursMin,theory:theoretical(slots,calcOreDispo(),min)};
 }
-function slotsHtml(g){
+/** Fase 7: tabella per fascia, fonte unica per il confronto della Produttività, la vista giorno della pianificazione e i test.
+ * Per ogni ora aperta: ingressi, minimo (Regole), obiettivo (= max(minimo, obiettivo Colab presidio_bdg o fabbisogno teorico)),
+ * budget (ore budget distribuite con tetto persone), stima (ore stimate con tetto), pianificati (compresenza media), max persone, scarto. */
+function slotTable(g='*'){
  return _prod85With(()=>{
   const {slots,bdg,est,minimum,theory}=riskSummary(), selected=g==='*'?slots:slots.filter(s=>A.days[s.gi]===g);
-  const max=Math.max(0,...selected.map(s=>s.weight||0)),cfg=D.scheduler_cfg||{};
-  return '<table><thead><tr><th>Fascia</th><th>Ingressi</th><th>Obiettivo</th><th>BDG</th><th>Stima</th><th>Pian.</th><th>Max</th><th>Gap / extra</th></tr></thead><tbody>'+selected.map(s=>{
+  const peak={};for(const s of selected){const d=A.days[s.gi];peak[g==='*'?'*':d]=Math.max(peak[g==='*'?'*':d]||0,s.weight||0);}
+  const cfg=D.scheduler_cfg||{}, hasBudget=calcOreDispo()>0;
+  return selected.map(s=>{
    const [day,h]=s.key.split('|'), k=A.time(h), o=open(day),a=Math.max(k,o[0]),b=Math.min(k+60,o[1]);
-   const p=plannedSlot(day,a,b), min=minimum(s), goal=Math.max(min,Number(cfg.presidio_bdg?.[day]?.[h]??theory.values[s.key]??0));
-   const estN=est.values[s.key]||0,gap=p-goal, hard=p+1e-8<min,time=max>0&&s.weight>0&&s.weight>=max*.8;
-   return `<tr class="${hard?'p86-bad':gap<-.01?'p86-short':gap>.01?'p86-plus':''}"><td>${day} ${A.clock(a)}–${A.clock(b)} ${time?'<b title="Almeno 80% del picco del filtro">Money Time</b>':''}</td><td>${fmt(s.weight)}</td><td title="Minimo configurato: ${fmt(min)}">${fmt(goal)}</td><td>${fmt(bdg.values[s.key])}</td><td>${fmt(estN)}</td><td>${fmt(p)}</td><td>${s.cap}</td><td>${gap>0?'+':''}${fmt(gap)}${goal>s.cap?' · limite '+fmt(goal-s.cap):''}</td></tr>`;
-  }).join('')+'</tbody></table>';
+   // Obiettivo = valore inviato a Colab: obiettivo per fascia impostato, altrimenti ore budget distribuite arrotondate a persone; mai sotto il minimo.
+   const p=plannedSlot(day,a,b), min=minimum(s), raw=cfg.presidio_bdg?.[day]?.[h], soft=hasBudget?Math.max(0,Math.round(theory.values[s.key]??0)):0;
+   const target=raw==null?soft:Number(raw)||0, goal=target>0?Math.max(target,min):min;
+   const mx=peak[g==='*'?'*':day]||0;
+   return {key:s.key,day,hour:h,from:A.clock(a),to:A.clock(b),ingress:s.weight,minimum:min,goal,goalSource:raw!=null?'obiettivo':soft>0?'budget':'minimo',theory:theory.values[s.key]??0,
+    budget:bdg.values[s.key]??0,estimate:est.values[s.key]||0,planned:p,cap:s.cap,gap:p-goal,belowMin:p+1e-8<min,moneyTime:mx>0&&s.weight>0&&s.weight>=mx*.8};
+  });
  });
+}
+function slotsHtml(g){
+ const rows=slotTable(g);
+ return '<table><thead><tr><th>Fascia</th><th>Ingressi</th><th>Obiettivo</th><th>BDG</th><th>Stima</th><th>Pian.</th><th>Max</th><th>Gap / extra</th></tr></thead><tbody>'+rows.map(r=>
+  `<tr class="${r.belowMin?'p86-bad':r.gap<-.01?'p86-short':r.gap>.01?'p86-plus':''}"><td>${r.day} ${r.from}–${r.to} ${r.moneyTime?'<b title="Almeno 80% del picco del filtro">Money Time</b>':''}</td><td>${fmt(r.ingress)}</td><td title="Minimo configurato: ${fmt(r.minimum)}">${fmt(r.goal)}</td><td>${fmt(r.budget)}</td><td>${fmt(r.estimate)}</td><td>${fmt(r.planned)}</td><td>${r.cap}</td><td>${r.gap>0?'+':''}${fmt(r.gap)}${r.goal>r.cap?' · limite '+fmt(r.goal-r.cap):''}</td></tr>`).join('')+'</tbody></table>';
 }
 function plannedSlot(g,a,b){
  if(b<=a)return 0;
@@ -365,5 +377,5 @@ function syncOpening(){
 }
 // UI 90: la nuova pagina sceglie la vista (archivio) e la conserva ai ridisegni successivi della sezione.
 function setView(v){activeView87=['week','traffic','archive'].includes(v)?v:'week';const p=document.getElementById('p-prod');if(p&&p.dataset.view87!==activeView87)p.dataset.view87=activeView87;}
-window.GOPV86UI={setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned,riskSummary, softTargets, plannedSlot, dataTables};
+window.GOPV86UI={slotTable,riskSummary,setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned, softTargets, plannedSlot, dataTables};
 })();

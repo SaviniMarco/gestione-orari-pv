@@ -91,16 +91,16 @@ function model(D){
 const mins=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):0;};
 /** Ore sotto il presidio minimo in un giorno, dagli intervalli raggruppati della Home (stessa misura del KPI Home). */
 function presHours(issues,g){return (issues||[]).filter(x=>x.code==='PRESIDIO_MINIMO'&&x.day===g).reduce((a,x)=>a+Math.max(0,mins(x.until)-mins(x.time))/60,0);}
-/** Fabbisogno orario (persone) dalla pagina Produttività: teorico (budget ore distribuito sugli ingressi, senza limite
- *  di persone) e stimato (limitato alle persone disponibili). Chiavi "LUN|09:00". Vuoto se la pagina non è caricata. */
+/** Fabbisogno orario (persone) dalla pagina Produttività, fonte unica GOPV86UI.slotTable (Fase 7):
+ *  theoretical = obiettivo per fascia (max tra minimo del negozio e obiettivo Colab presidio_bdg o, se assente, ore budget
+ *  distribuite sugli ingressi senza limite di persone); estimated = ore stimate distribuite sulle persone disponibili.
+ *  Chiavi "LUN|09:00". null se la pagina non è caricata o mancano le ore budget. */
 function demand(D){
- if(typeof root._prod85Slots!=='function'||typeof root.calcOreDispo!=='function'||!root.GOPV85)return null;
+ if(!root.GOPV86UI?.slotTable||typeof root.calcOreDispo!=='function')return null;
  const run=f=>typeof root._prod85With==='function'?root._prod85With(f):f();
- return run(()=>{const min=Number(D?.produttivita?.presidio_min||0),hours=root.calcOreDispo();if(!(hours>0))return null;
-  const slots=root._prod85Slots();
-  const theo=root.GOPV85.allocate(slots.map(s=>({...s,cap:1e6})),hours,min).values;
-  const est=root._prod85Allocation(hours,min).values;
-  return {theoretical:theo,estimated:est,hours};});}
+ return run(()=>{const hours=root.calcOreDispo();if(!(hours>0))return null;const theoretical={},estimated={};
+  for(const r of root.GOPV86UI.slotTable('*')){theoretical[r.key]=r.goal;estimated[r.key]=r.estimate;}
+  return {theoretical,estimated,hours};});}
 
 /** Copertura del giorno per la vista giorno: fasce dal controllo + fabbisogno orario. shortage = teorico − presenti (≥0). */
 function dayCoverage(D,g,dem){

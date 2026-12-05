@@ -94,16 +94,20 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(await p.locator('#u-cal td[data-cal="NERI PAOLO|2026-12-10"]').innerText(),/\S/);
  console.log('PASS assenze: ferie 10–11 dicembre salvate nel calendario e visibili nella matrice');
 
- // 9. Regole: orari scritti nei due archivi; modalità e minimo generale.
- await nav('rules');const sab=p.locator('#p-rules .ui90 input[data-ob="SAB"]');await sab.fill('25:00');await sab.press('Tab');
+ // 9. Regole: un argomento alla volta; orario in un solo punto (letto anche dalla Produttività); minimo unico.
+ await nav('rules');a.equal(await p.locator('#p-rules .ui90 .u-topic').count()>=10,true,'elenco degli argomenti');
+ a.equal(await p.locator('#p-rules .ui90 .u-topic[aria-current="true"]').getAttribute('data-k'),'orari','primo argomento: orari');
+ const sab=p.locator('#p-rules .ui90 input[data-ob="SAB"]');await sab.fill('25:00');await sab.press('Tab');
  a.equal(await sab.getAttribute('aria-invalid'),'true');
  await sab.fill('21:30');await sab.press('Tab');
- a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.chiusura_gg.SAB,D.produttivita.orari_apertura_gg.SAB.al]),['21:30','21:30']);
+ a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.chiusura_gg.SAB,GOPVOpening.base(D,'SAB').b,GOPV86UI.open('SAB')[1],D.produttivita.orari_apertura_gg?.SAB??null]),['21:30','21:30',21*60+30,null],'orario unico: Regole, Produttività, nessuna copia');
+ await p.locator('#p-rules .ui90 .u-topic[data-k="presidio"]').click();
+ a.equal(await p.locator('#p-rules .ui90 [data-ob="SAB"]').count(),0,'si vede solo l’argomento scelto');
  const pm=p.locator('#p-rules .ui90 [data-num="scheduler_cfg.presidio_min_default"]');await pm.fill('2');await pm.press('Tab');
- a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.presidio_min_default,D.scheduler_cfg.rules_v61.limiti.presidio_min_default]),[2,2]);
+ a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.presidio_min_default,D.scheduler_cfg.rules_v61.limiti.presidio_min_default,_prod85Min(),GOPV86UI.slotTable('LUN')[0].minimum]),[2,2,2,2],'minimo unico: Regole, Produttività, confronto per fascia');
  await p.locator('#p-rules .ui90 [data-u="mode"][data-k$="presidio_min_generale|soft"]').click();
  a.equal(await p.evaluate(()=>D.scheduler_cfg.rules_v61.vincoli.presidio_min_generale),'soft');
- console.log('PASS regole: orario non valido rifiutato, chiusura SAB in Regole e Produttività, minimo nei due percorsi, modalità salvata');
+ console.log('PASS regole: un argomento alla volta, orario non valido rifiutato, chiusura SAB unica per Regole e Produttività, minimo unico, modalità salvata');
 
  // 10. Colab: blocchi da una fonte unica, anche nella vista classica.
  await p.evaluate(()=>{D.turni_db['BRUNI LIA'].fless=false;setMod();});await nav('colab');

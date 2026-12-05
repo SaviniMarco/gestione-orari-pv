@@ -21,12 +21,12 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
   D.codice_negozio='075';D.nome_pv='Fixture v86';D.week_start=w;D.week_status='bozza';D.week_status_by_week={[w]:'bozza'};
   D.entries=Object.fromEntries(GG.map(g=>[g,[]]));
   D.turni_db=Object.fromEntries(Array.from({length:11},(_,i)=>['TEST '+i,{nome:'TEST '+i,matricola:String(i),fte:i===10?0:40,fless:true,wk_disponibile:true,gruppo_presidio:'VENDITA'}]));
-  D.gruppi_presidio=[{nome:'VENDITA',righe:11,vincolo_min_attivo:false}];D.ferie_annuali={};D.richieste_ferie=[];D.produttivita.presidio_min=2;D.produttivita.orari_apertura_gg={};D.scheduler_cfg.chiuso_gg={};
+  D.gruppi_presidio=[{nome:'VENDITA',righe:11,vincolo_min_attivo:false}];D.ferie_annuali={};D.richieste_ferie=[];D.produttivita.presidio_min=2;D.scheduler_cfg.presidio_min_default=2;D.produttivita.orari_apertura_gg={};D.scheduler_cfg.chiuso_gg={};
   document.getElementById('wkstart').value=w;setMod();v68ShowDemand('prod');
  },week);
  await page.locator('#p-prod.on .ui90').waitFor();
  // UI 90: le viste Settimana / Ingressi / Archivio sono schede della nuova pagina Produttività (stessi campi e percorsi di scrittura).
- const go=async key=>page.getByRole('tab',{name:{week:'Settimana',traffic:'Ingressi e fabbisogno',archive:'Archivio annuale ed Excel'}[key],exact:true}).click();
+ const go=async key=>page.getByRole('tab',{name:{week:'Settimana',traffic:'Ingressi e obiettivi',archive:'Archivio annuale ed Excel'}[key],exact:true}).click();
  a.equal(await page.locator('#p-prod .ui90 [data-week-field="actual.fte"]').isVisible(),true);await go('archive');
  a.equal(await page.locator('#p-prod .ui90 [data-week-field="actual.fte"]').isVisible(),false);
  const calendar=page.getByRole('button',{name:'Configura calendario commerciale'});

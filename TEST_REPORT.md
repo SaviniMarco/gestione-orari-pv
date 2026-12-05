@@ -10,6 +10,8 @@ Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwri
 | `claude/fase2-calcoli-dati` · PR #4 | successo | successo |
 | `claude/concept-ui` · PR #5 (`7e497ca`) | successo | successo |
 | `claude/nuova-interfaccia` · PR #6 (`df92be5`) | **39 PASS, 0 FAIL, 0 SKIP** | successo: «Smoke test superato: versione 89.0.0, aggiornamento con motore aperto, dati conservati.» |
+| `claude/fase6-revisione-completa` · PR #7 (`ab891fd`) | successo (run 47545727677) | successo (run 47545727728) |
+| `claude/fase7-completamento` · PR #8 (`c1d72a9`, 91.0.0) | **42 PASS, 0 FAIL, 0 SKIP** (run 47550930510) | successo (run 47550930520): «Smoke test superato: versione 91.0.0, aggiornamento con motore aperto, backup creato, database e backup conservati dopo la disinstallazione.» Installer: artefatto `Gestione-Orari-PV-Windows` (24,2 MB) del run 47550930520 |
 
 Lo smoke test Windows gira su un runner GitHub `windows-latest`. Verifica in sequenza:
 1. rimozione del vecchio canale ZIP e dei collegamenti doppi;
@@ -24,6 +26,32 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 **Non è un PC aziendale reale:** restano da provare Edge, SmartScreen e criteri aziendali (T-07).
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
+
+## Fase 7 — `claude/fase7-completamento` (91.0.0) — `node tests/run_all.js`
+**42 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22, Chromium Playwright, Python con OR-Tools 9.15.6755). Test nuovo: `test_fase7.js`.
+| Verifica | Come (eseguita) | Esito |
+|---|---|---|
+| Migrazione di un database 89 | database con la vecchia copia orari salvato in SQLite, programma riaperto | copia archiviata in SQLite, nessun dato perso, differenza DOM proposta e trasformata in eccezione per data; orario standard invariato; stato della settimana invariato |
+| Backup e ripristino di un database 89 | `test_restore.js`: backup, modifica, ripristino, migrazione | payload identico al backup; migrazione idempotente |
+| Produttività | FTE manuale → «Da contratti», ore stimate mostrate = calcolo, consuntivo parziale, incolla da Excel (13 righe), Money Time | come previsto |
+| Coerenza dei dati | per ogni fascia della settimana (≥ 50): obiettivo e minimo in Produttività = vista giorno = controllo (minimo) = **file Colab realmente generato**; ripetuto dopo «Applica SAB» con promo +20% e dopo il tentativo di validazione | 0 differenze |
+| Validazione | settimana di prova con criticità bloccanti | respinta, obiettivi invariati |
+| Barra superiore | una sola barra visibile, ogni voce chiama una funzione esistente, nessun doppione del menu di sinistra, settimana ‹ ›, stato → Verifica e pubblica, barra precedente ripristinabile e ritorno | come previsto |
+| Ogni schermata | 9 sezioni, ogni scheda e argomento (24 viste): pulsanti con un'azione esistente, campi con un nome leggibile, nessun errore JavaScript | 479 pulsanti e 320 campi verificati, 0 problemi |
+| Copertura dei test modificati | conteggio delle verifiche (`a.`/`assert`/`PASS`) prima (Fase 6, `ab891fd`) e dopo | browser78 14→14, browser85 60→60, browser86 59→59, layout87 11→16, multinegozio832 5→5, ui90 56→59, restore 9→19; nessuna verifica tolta. layout87 ha di nuovo il controllo degli obiettivi giornalieri (prima `#v69-wfm`, 9 pulsanti; ora 7 «Applica» + «Applica a tutta la settimana» + 3 parametri) |
+
+Test cambiati perché l'interfaccia è cambiata (stesso scopo): Regole «scheda Reparti» → argomento «Reparti»; Produttività «Ingressi e fabbisogno» → «Ingressi e obiettivi»; annulla/ripeti e cambio settimana dalla nuova barra (`test_browser85`, che ora controlla anche l'errore di salvataggio nella nuova barra); i test che impostavano il «presidio minimo per la stima» impostano il minimo unico del negozio (D-21). `test_ui90` verifica ora l'orario unico (Regole = Produttività, nessuna copia) invece della scrittura nei due archivi.
+
+Smoke test Windows esteso (`setup/smoke.ps1`): dopo l'aggiornamento crea un backup tramite l'API del programma installato e controlla che database **e backup** restino dopo la disinstallazione. Esito: vedere il workflow *Desktop Windows* della PR (non eseguibile qui: nessun Windows).
+
+### Misura delle schermate (Fase 6 `ab891fd` → Fase 7, 1366×768, stessi dati sintetici)
+| Sezione | Controlli visibili | …nella prima schermata | Testo visibile | Schermate da scorrere |
+|---|---|---|---|---|
+| Regole e presidi | 116 → **36** | 67 → **34** | 1134 → 1524 | 1,2 → 1,4 |
+| Budget e produttività (Settimana) | 30 → 33 | 25 → 21 | 1589 → 2311 | 1,8 → 2,0 |
+| Dipendenti | 56 → 56 | 39 → 48 | invariato | invariato |
+| Altre sezioni | invariati | +0/+1 (barra singola: 45 px in più di spazio) | invariato | invariato |
+Produttività cresce perché contiene ora le funzioni che erano solo nella vista classica. Screenshot: `docs/screenshots/fase7/`.
 
 ## Fase 6 — `claude/fase6-revisione-completa` (90.0.0) — `node tests/run_all.js`
 **41 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22, Chromium Playwright, Python con OR-Tools 9.15.6755 per i test del notebook).

@@ -1,5 +1,20 @@
 # CHANGELOG.md
 
+## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 7 — completamento della riprogettazione
+- **Budget e produttività** completa nella nuova pagina, quattro schede:
+  - *Settimana*: ricavi, ore e produttività budget / pianificata / consuntiva; tabella per giorno con presenti, ore, ricavi, €/h, assenze non retribuite, ferie e permessi, festività; budget (libro annuale), **stima della settimana** (FTE da contratti o manuale, ore effettive stimate), consuntivo ufficiale; avviso chiavi e fasce senza ingressi.
+  - *Ingressi e obiettivi*: per ogni giorno grafico e confronto per fascia (ingressi modificabili, minimo, obiettivo, budget, stima, pianificati, massimo, scarto, Money Time), incolla da Excel, eventi della data, «Vedi nella pianificazione»; per la settimana matrice ingressi o pianificati/obiettivo.
+  - *Obiettivi giornalieri*: fonte vendite, previsione, correzioni promo/traffico/turismo/evento, ore raccomandate, «Applica» per giorno o settimana.
+  - *Archivio annuale ed Excel* invariato.
+- **Orari di apertura in un solo punto** (Regole e presidi + eccezioni per data). I database precedenti vengono migrati all'apertura senza perdere dati; se la Produttività usava orari diversi, il programma propone di trasformarli in eccezioni per quelle date.
+- **Un solo presidio minimo** (Regole e presidi), usato anche dalla Produttività.
+- **Obiettivo per fascia identico** in Produttività, vista giorno della pianificazione e file per Colab.
+- **Barra superiore unica**: settimana con frecce, stato (apre Verifica e pubblica), salvataggio, annulla/ripeti, menu «Altro» per settimana, stampe ed esportazioni, svuota e guida. Eliminati i doppioni («Controllo completo», Regole, Backup, Importa, Impostazioni, Richieste, Zucchetti, ricarica output) e la seconda barra.
+- **Regole e presidi**: elenco degli argomenti con riassunto e un solo editor aperto (da 116 a 36 comandi visibili).
+- Correzioni: «Applica» degli obiettivi giornalieri ignorava promo/traffico/turismo/evento (BUG-010); obiettivo mostrato diverso da quello inviato a Colab (BUG-011); consuntivo parziale confrontato con il budget dell'intera settimana (BUG-012); due minimi di presidio (BUG-013).
+- Le viste classiche restano disponibili («Vista classica» in ogni pagina, «Barra della versione precedente» nel menu Altro) fino al collaudo.
+
 ## 90.0.0 — in sviluppo (non rilasciata)
 ### Fase 6 — revisione completa dell'interfaccia
 - **Pianificazione turni**: una griglia per tutta la settimana (persone × giorni, raggruppate per reparto) con ore, contratto e Δ per persona e totali per giorno. Si scrive direttamente nella cella: «9-13 15-20», «ferie», «mal», «R» per riposo, la lettera del turno standard. Invio salva e scende, Tab va a destra, frecce per muoversi, Canc svuota, Esc annulla. Un valore non valido viene spiegato e non salvato.
