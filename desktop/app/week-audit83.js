@@ -330,7 +330,7 @@ function auditSchedule(){
       if(best>maxCon)pushUnique(errors,makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
     }
     if(hard('cassa_max_ore_persona','soft')){
-      const maxCash=num(db.ore_cassa_max_sett,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
+      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
     }
     if(hard('ore_contrattuali')){
       const daily=num(db.fte,0)/Math.max(1,baseDays);let absDays=0,partialAbs=0,outside=0,closureScale=0;
