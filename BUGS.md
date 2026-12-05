@@ -9,7 +9,7 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | A3 | P1 | CI senza test applicativi | Risolta | PR #3 · workflow `Desktop Test` |
 | B1 | P2 | 4 formule ore divergenti (4ª fascia, mezzanotte, 24:00) | Risolta | Fase 2 · `test_hours_b1.js` |
 | B2 | P2 | Backup protetto solo al primo aggiornamento | Risolta | Fase 2 · `test_fase2_dati.js` |
-| B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale; Fase 5: navigazione (`shell89.js`) e Home (`home89.js`) unificate, Home v68/ux76 rimosse · `ARCHITECTURE.md` |
+| B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale; Fase 5: navigazione e Home unificate; Fase 6: tutte le schermate nel livello UI 90 con fonti uniche (renderer legacy ancora caricati, T-41) · `ARCHITECTURE.md` |
 | B4 | P2 | Due canali di installazione | Risolta: smoke test superato sul runner Windows di GitHub; da collaudare su PC aziendale (T-07) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
 | B5 | P2 | Due parser numerici ("1.420" = 1,42 vs 1420) | Risolta | Fase 2 · `test_fase2_dati.js` |
 | B6 | P2 | 40 h scritto in 6 punti; campo `fte` ambiguo | Risolta | Fase 2 · `test_fase2_dati.js`, `test_c4_b6_ui.js` |
@@ -27,3 +27,6 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | BUG-004 | P2 | Nei primi secondi dopo l'avvio, la costruzione ritardata dei pannelli (`init` v65 → `buildTabs` → `showHome`) riportava alla Home chi aveva già aperto un'altra schermata. Anche il cambio settimana ricostruiva i pannelli forzando la Home. I test esistenti attendevano 4,2 s per aggirarlo | Risolta | Fase 5 · `test_shell89.js` (fallisce senza la correzione) |
 | BUG-005 | P2 | Residuo B5: `stats()` (KPI della pianificazione) leggeva i ricavi con `Number()`: "4.200" × 7 giorni = **29 €** invece di 29.400 €, produttività 0,13 €/h | Risolta | Fase 5 · `test_shell89.js` |
 | BUG-006 | P3 | Tre conteggi diversi delle criticità (664 / 172 / 77): elenco per fascia di 15 min non raggruppato e badge calcolato su uno stato precedente | Risolta | Fase 5 · `test_shell89.js` |
+| BUG-007 | P2 | Orari di apertura salvati in due archivi con valori predefiniti diversi (Regole/controllo: `scheduler_cfg.apertura_gg…`; Produttività: `produttivita.orari_apertura_gg`, che prevale nel fabbisogno). Possono divergere senza avviso | Mitigata (Fase 6): la schermata Regole scrive in entrambi, segnala le differenze e offre «Allinea»; unificazione T-42 | `test_ui90.js` (scrittura nei due archivi) |
+| BUG-008 | P3 | Il campo «presidio minimo» delle regole semplificate scriveva `rules_v61.limiti.presidio_min_default`, mentre controllo ed export leggono `scheduler_cfg.presidio_min_default` | Risolta nella nuova schermata (scrive entrambi); il campo resta errato solo nella Vista classica | `test_ui90.js` |
+| BUG-009 | P2 | Trovato dal nuovo test durante la Fase 6: «Annulla»/«Ripeti» ricostruivano le schede (`buildTabs`) e la nuova griglia passava dalla vista settimana alla vista giorno | Risolta (Fase 6, `ui90-planning.js`) | `test_ui90.js` (annulla/ripeti) |

@@ -9,6 +9,8 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));
  let answer=false;p.on('dialog',d=>{dialogs.push(d.message());answer?d.accept():d.dismiss();});
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__);await p.waitForTimeout(4200);
+ // Campo FTE budget dell'editor dettagliato (Vista classica della Produttività, UI 90): stesso percorso _prod85Input.
+ await p.evaluate(()=>GOPVUI.classic('productivity',true));
  await p.evaluate(()=>{const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];Object.assign(D,{week_start:'2026-12-07',entries:Object.fromEntries(days.map(g=>[g,[]])),turni_db:{'TEST 01':{fte:40,gruppo_presidio:'VENDITA'},'TEST 02':{fte:40,gruppo_presidio:'VENDITA'}},gruppi_presidio:[{nome:'VENDITA',righe:2}]});Object.assign(D.produttivita,{fte_bdg:2,ferie_ore_sett:0,strao_bdg:0});document.getElementById('wkstart').value='2026-12-07';updateWkLbl();setMod();v68ShowDemand('prod');});
  await p.getByRole('button',{name:'Ingressi e presidio',exact:true}).click();
  const fte=p.locator('#p-prod [data-prod-field="fte_bdg"]');

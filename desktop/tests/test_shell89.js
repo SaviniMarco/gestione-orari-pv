@@ -28,13 +28,13 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
 
  // Navigazione per aree a 4 risoluzioni: ogni voce apre il suo pannello, il menu non copre il contenuto.
  const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length).map(x=>({id:x.id,panels:x.panels})));
- a.equal(items.length,10);
+ a.equal(items.length,9);// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
   for(const it of items){await p.locator(`#gopv-nav [data-nav="${it.id}"]`).click();
    await until(p,({id,panels})=>{const on=document.querySelector('#panels>.panel.on')?.id?.slice(2);return panels.includes(on)&&document.querySelector(`#gopv-nav [data-nav="${id}"]`).classList.contains('on');},it);
    const geo=await p.evaluate(()=>({nav:document.getElementById('gopv-nav').getBoundingClientRect().right,panel:document.querySelector('#panels>.panel.on').getBoundingClientRect().left}));
    a.ok(geo.panel>=geo.nav-1,`${w}×${h} ${it.id}: il menu copre il pannello (${geo.nav} > ${geo.panel})`);}
-  console.log(`PASS menu per aree ${w}×${h}: 10 voci aprono il pannello giusto, voce attiva evidenziata, nessuna sovrapposizione`);}
+  console.log(`PASS menu per aree ${w}×${h}: 9 voci aprono il pannello giusto, voce attiva evidenziata, nessuna sovrapposizione`);}
  await p.setViewportSize({width:1366,height:768});await p.locator('#gopv-nav [data-nav="home"]').click();await p.locator('.gopv-home').waitFor();
 
  // Numeri della Home = fonti uniche.

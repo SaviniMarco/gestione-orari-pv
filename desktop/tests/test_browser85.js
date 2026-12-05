@@ -14,6 +14,8 @@ async function stop(){if(child&&!child.killed)await new Promise(r=>{child.once('
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(30000);
 const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
 await page.goto(url);await page.waitForFunction(()=>window.__GOPV_READY__===true);await page.waitForTimeout(4200);
+// Editor dettagliato FTE/ingressi (fte_cons «Da DB», grafico presidio): resta nella Vista classica della Produttività (UI 90, residuo T-43).
+await page.evaluate(()=>GOPVUI.classic('productivity',true));
 await page.evaluate(({days,week})=>{
  const names=Array.from({length:12},(_,i)=>'TEST '+String(i+1).padStart(2,'0'));
  Object.assign(D,{week_start:week,week_status:'bozza',week_status_by_week:{[week]:'bozza'},entries:Object.fromEntries(days.map(g=>[g,[]])),ferie_annuali:{},richieste_ferie:[],gruppi_presidio:[{nome:'VENDITA',righe:12,vincolo_min_attivo:false}],turni_db:Object.fromEntries(names.map((n,i)=>[n,{nome:n,matricola:String(i+1),employee_id:'test-'+i,fte:40,gruppo_presidio:'VENDITA',fless:true,turni:{A:{},B:{},C:{}}}])),_dipOrdine:names});
@@ -64,7 +66,7 @@ await page.evaluate(()=>v68ShowDemand('prod'));await edit('fte_bdg','7,25');awai
 await page.locator('#wkstart').fill(week);await page.locator('#wkstart').dispatchEvent('change');await page.waitForTimeout(250);
 assert.equal((await state()).raw.fte_bdg,9.75);assert.equal((await state()).raw.curva_ingressi.LUN['09:00'],80.5);
 await saved(d=>d.week_start===week&&d.week_archive['2026-12-14']?.productivity85?.fte_bdg===7.25);
-await page.close();await stop();url=await start();const reopened=await browser.newPage();reopened.on('pageerror',e=>errors.push(e.message));await reopened.goto(url);await reopened.waitForFunction(()=>window.__GOPV_READY__===true);await reopened.waitForTimeout(4200);await reopened.evaluate(()=>v68ShowDemand('prod'));await reopened.getByRole('button',{name:'Ingressi e presidio',exact:true}).click();
+await page.close();await stop();url=await start();const reopened=await browser.newPage();reopened.on('pageerror',e=>errors.push(e.message));await reopened.goto(url);await reopened.waitForFunction(()=>window.__GOPV_READY__===true);await reopened.evaluate(()=>GOPVUI.classic('productivity',true));await reopened.waitForTimeout(4200);await reopened.evaluate(()=>v68ShowDemand('prod'));await reopened.getByRole('button',{name:'Ingressi e presidio',exact:true}).click();
 assert.equal(await reopened.locator('[data-prod-field="fte_bdg"]').inputValue(),'9,75');assert.equal(await reopened.locator('[data-g="LUN"][data-ora="09:00"]').inputValue(),'80,5');assert.equal(db().week_archive['2026-12-14'].productivity85.curva_ingressi.LUN['09:00'],999);
 assert.deepEqual(errors,[]);
 console.log('PASS UI/SQLite: cambio settimana, ritorno, arresto e riavvio server, storico differenziato, nessun pageerror');

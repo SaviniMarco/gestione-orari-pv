@@ -13,15 +13,19 @@ const fmt=(n,d=0)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,
 const num=(v,kind)=>{const n=root.GOPV86?.numeric?root.GOPV86.numeric(v,kind):Number(v);return Number.isFinite(n)?n:0;};
 const AREA={PRESIDIO_MINIMO:'Presidio',PRESIDIO_MASSIMO:'Presidio',TARGET_CURVA_HARD:'Presidio',TARGET_REPARTO_HARD:'Reparti',REPARTO_MINIMO:'Reparti',CASSA_MINIMA:'Reparti',FALLBACK_REPARTO_HARD:'Reparti',COMPETENZA_REPARTO:'Reparti',
  ORE_CONTRATTUALI:'Ore',ORE_CASSA_MAX:'Ore',CHIAVI_APERTURA:'Apertura',CHIAVI_CHIUSURA:'Chiusura',RICHIESTE_IN_ATTESA:'Assenze',CALENDARIO_IN_ATTESA:'Assenze',CAMBI_TURNO_IN_ATTESA:'Assenze',
- ASSENZA_VIOLATA:'Assenze',MATRICOLA_MANCANTE:'Anagrafica',SETTIMANA_MANCANTE:'Settimana',ORARIO_INVALIDO:'Orari',FASCIA_INCOMPLETA:'Orari',FASCE_SOVRAPPOSTE:'Orari',RIGA_DUPLICATA:'Orari'};
+ ASSENZA_VIOLATA:'Assenze',MATRICOLA_MANCANTE:'Anagrafica',SETTIMANA_MANCANTE:'Settimana',ORARIO_INVALIDO:'Orari',FASCIA_INCOMPLETA:'Orari',FASCE_SOVRAPPOSTE:'Orari',RIGA_DUPLICATA:'Orari',SEGMENTO_OLTRE_6H:'Orari',TURNO_TROPPO_CORTO:'Orari',TURNO_TROPPO_LUNGO:'Orari',FUORI_APERTURA:'Orari',TURNO_GIORNO_CHIUSO:'Orari',RIPOSO_11H:'Riposi',RIPOSI_MINIMI:'Riposi',GIORNI_CONSECUTIVI:'Riposi',SPEZZATO_SOTTO_6H:'Spezzati',PARTE_SPEZZATO_CORTA:'Spezzati',PAUSA_SPEZZATO_CORTA:'Spezzati',PAUSA_SPEZZATO_LUNGA:'Spezzati',TROPPI_SPEZZATI:'Spezzati'};
 
 /** Dove si risolve una criticità: {label, run} (run = nome funzione + argomenti, eseguibile e testabile). */
-function target(issue,D){const c=issue.code;
+const dayOf=issue=>issue.day&&DAYS.includes(issue.day)?issue.day:String(issue.key||'').split('|').find(x=>DAYS.includes(x))||'';
+function target(issue,D){const c=issue.code;const day=dayOf(issue);
+ const open=g=>({label:'Apri '+g,fn:typeof root.gopvShowDay==='function'?'gopvShowDay':'v68ShowPlanning',args:[g]});
  if(c==='SETTIMANA_MANCANTE')return {label:'Scegli la settimana',fn:'focusWeek',args:[]};
  if(/RICHIESTE_IN_ATTESA|CALENDARIO_IN_ATTESA|CAMBI_TURNO_IN_ATTESA/.test(c))return {label:'Apri assenze',fn:'v68ShowPeople',args:['ferie']};
  if(c==='MATRICOLA_MANCANTE')return {label:'Apri anagrafica',fn:'v68ShowPeople',args:['db']};
- if(issue.day&&DAYS.includes(issue.day))return {label:'Apri '+issue.day,fn:'v68ShowPlanning',args:[issue.day]};
- if(issue.employee){const g=DAYS.find(d=>(D.entries?.[d]||[]).some(r=>r?.dipendente===issue.employee))||'LUN';return {label:'Apri '+g,fn:'v68ShowPlanning',args:[g]};}
+ if(day)return open(day);
+ if(c==='ORE_CONTRATTUALI'&&typeof root.gopvShowWeek==='function')return {label:'Apri la settimana',fn:'gopvShowWeek',args:[]};
+ if(issue.employee){const g=DAYS.find(d=>(D.entries?.[d]||[]).some(r=>r?.dipendente===issue.employee))||'LUN';return open(g);}
+ if(issue.employee===undefined&&D.turni_db?.[String(issue.key||'').split('|')[1]]&&typeof root.gopvOpenPerson==='function')return {label:'Apri scheda',fn:'gopvOpenPerson',args:[String(issue.key).split('|')[1]]};
  return {label:'Apri controllo',fn:'v68ShowFinal',args:['controls']};}
 
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):0;};
@@ -55,7 +59,7 @@ function model(D){
  const presHours=pres.reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
-  planned,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,
+  planned,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
   blocking:issues.filter(x=>x.sev==='blocca').length,pending:issues.filter(x=>x.area==='Assenze').length};}
 
 function nextAction(m){

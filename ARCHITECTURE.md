@@ -31,7 +31,12 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Avvisi e pannello Alert | `app/dock.js` (`GOPVDock`) | area laterale che riserva spazio: nessun avviso copre i comandi |
 | Navigazione principale (aree A–E), ricerca Ctrl+K, impostazioni avanzate | `app/shell89.js` (`GOPVShell`) | chiama le funzioni di schermata esistenti (`v68Show*`); `#tabs` resta nel DOM, nascosta |
 | Home e indicatori della settimana | `app/home89.js` (`GOPVHome.current`) | un solo modello per Home e badge del menu, ricalcolato solo se cambiano i dati; criticità da `week-audit83.js` raggruppate per intervallo |
-| Token grafici e componenti | `app/design89.css` | vedi `DESIGN_SYSTEM.md` |
+| Token grafici e componenti | `app/design89.css`, `app/ui90.css` | vedi `DESIGN_SYSTEM.md` |
+| Schermate (livello UI 90) | `app/ui90-core.js` (`GOPVUI`) + un modulo per sezione | vedi sotto |
+| Testo rapido delle celle e scrittura di un turno | `app/ui90-week-model.js` (`GOPVWeek.parse/writeCell`) | unica funzione che modifica una cella dalla griglia e dalla vista giorno |
+| Copertura per fascia (presenti, minimo, target) | `week-audit83.js` `forState(D).coverage(g)` | stessa regola di `auditSchedule`; la vista giorno aggiunge il fabbisogno teorico della Produttività |
+| Ore dovute per persona | `week-audit83.js` `auditSchedule(...).due` | griglia, anagrafica e Home |
+| Blocchi prima del calcolo Colab | `GOPVColab.blockers` (`ui90-colab.js`) | usata anche da `renderColab` della vista classica |
 
 ## Stato del codice dell'interfaccia (B3)
 `index.html` (≈20.100 righe, 36 blocchi `<script>`) è cresciuto per **patch successive** che ridefiniscono funzioni globali
@@ -45,6 +50,27 @@ analizzatori Zucchetti v59/v60 sovrascritti (C5), titoli finestra da `GOPVVersio
    rimuovono le precedenti, con test che dimostri lo stesso comportamento.
 3. Ordine di estrazione proposto (dipendenze crescenti): navigazione e shell (**fatto**, Fase 5: `shell89.js`, `home89.js`; rimosse le Home v68 `renderHome`/`homeIssues` e ux76 `home`/`summary`) →
    salvataggio/export master (`v63BuildMaster`, `_v62PrepareExportData`) → dashboard → griglia settimanale.
+
+## Livello UI 90 (Fase 6)
+```
+shell89.js (menu, Ctrl+K)  →  v68Show*/switchTab (pannelli esistenti)  →  GOPVUI.mount()
+GOPVUI.mount: trova il pannello attivo, inserisce <section class="ui90"> e nasconde il resto (classe ui90-on;
+              ui90-wrap per Report/Note: contenuto esistente restilizzato); ridisegna solo se cambia la firma dei dati;
+              morph del DOM che conserva focus, selezione e scorrimento.
+Scritture:    GOPVUI.commit(fn) → setMod() (storico annulla/ripeti, salvataggio, settimana modificata) → ridisegno
+```
+| Modulo | Pannelli | Contenuto |
+|---|---|---|
+| `ui90-planning.js` | LUN…DOM | griglia settimanale e vista giorno |
+| `ui90-people.js` | db | elenco + scheda dipendente |
+| `ui90-absences.js` | ferie | matrice del mese, inserimento, approvazione |
+| `ui90-rules.js` | rules | apertura e presidio, reparti, regole dei turni, calcolo |
+| `ui90-productivity.js` | prod | Settimana, Ingressi e fabbisogno, Archivio (sezione 86) |
+| `ui90-colab.js` | colab | 3 passi e storico calcoli |
+| `ui90-publish.js` | controls | stato, esito del controllo, Valida/Pubblica, uscite |
+| `ui90-report.js` | report, pda, note, riep | intestazione e schede sopra i report esistenti |
+Ogni schermata ha «Vista classica» (per schermata, salvata nel browser). Le vecchie schermate sono ancora disegnate
+quando il loro pannello si apre: rimuoverle è T-41.
 
 ## Test
 `desktop/tests/run_all.js` esegue tutta la suite; il workflow `Desktop Test` la esegue su ogni PR (vedi `AGENTS.md`).

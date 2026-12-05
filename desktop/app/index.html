@@ -18336,16 +18336,8 @@ function renderColab(){
   const history=Object.entries(u.solver_history84||{}).filter(([id,r])=>r.week===D.week_start).reverse();
   const historyHtml=history.length?'<div class="v66-help-card"><h3>Storico calcoli della settimana</h3><div style="overflow:auto"><table style="width:100%"><thead><tr><th>Data</th><th>Calcolo</th><th>Esito</th><th>Soluzione</th></tr></thead><tbody>'+history.map(([id,r])=>'<tr><td>'+esc(fmt(r.exported_at||r.imported_at))+'</td><td>'+esc(id.slice(-12))+'</td><td>'+esc(r.status||'In attesa')+'</td><td>'+esc(r.mode||'—')+'</td></tr>').join('')+'</tbody></table></div><button class="v68-btn" onclick="v832OpenSolverArchive()">Apri archivio dei file</button></div>':'';
   const estimate=window.GOPV82.timing(window._v61SolverComplexity?.(),D.scheduler_cfg?.tempo_max_a_min);
-  const blockers=[];
-  if(!D.week_start)blockers.push('Seleziona la settimana.');if(!peopleCount())blockers.push('Inserisci i dipendenti.');if(pending())blockers.push('Gestisci le richieste in attesa.');
-  for(const [name,t] of Object.entries(D.turni_db||{})){
-   let count=0;for(const letter of ['A','B','C'])for(const [g,o] of Object.entries(t.turni?.[letter]||{})){
-    if(!o||![o.e1,o.u1,o.e2,o.u2].some(Boolean))continue;
-    const time=v=>/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v||'');
-    if(!time(o.e1)||!time(o.u1)||o.e1>=o.u1||((o.e2||o.u2)&&(!time(o.e2)||!time(o.u2)||o.e2<o.u1||o.e2>=o.u2)))blockers.push(name+' · '+letter+' '+g+': verifica entrata e uscita.');else count++;
-   }
-   if(!t.fless&&!count)blockers.push(name+': manca un turno fisso. Compila A; B e C sono facoltativi.');
-  }
+  // Controlli prima del calcolo: fonte unica in ui90-colab.js (GOPVColab.blockers), condivisa con la nuova schermata.
+  const blockers=(window.GOPVColab?GOPVColab.blockers(D):[]).map(x=>x.text);
   p.innerHTML=`<section class="p86"><header><div><h2>Genera l’orario della settimana</h2><p>${esc(D.week_start||'Seleziona una settimana')} · ${hasOutput?'Risultato importato':hasInput?'File creato: continua su Colab':'Prepara il file di calcolo'}</p></div></header>
   <article><h3>Prima del calcolo</h3>${blockers.length?'<p class="p86-warn">'+blockers.map(esc).join('<br>')+'</p>':'<p>I controlli finali vengono eseguiti quando crei il file.</p>'}
   <div class="p86-actions"><button onclick="v68ShowPeople('db')">Dipendenti e turni fissi</button><button onclick="v68ShowDemand('rules')">Presidio minimo e reparti</button><button onclick="v66RunPrecheck()">Verifica dati e regole</button></div></article>
@@ -20093,5 +20085,5 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
-<link rel="stylesheet" href="design89.css"><script src="home89.js"></script><script src="shell89.js"></script></body>
+<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script></body>
 </html>

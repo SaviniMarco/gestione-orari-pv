@@ -16,3 +16,10 @@
 | D-12 | 2026-12-05 | Interfaccia: concept A «Aree» + vista giorno (da B) + Ctrl+K e «Da fare» (da C) | Punteggio 30/26/22 e misure in `docs/CONCEPT_UI.md`; introducibile per gradi | rivalutare B se la vista giorno diventa il lavoro principale |
 | D-13 | 2026-12-05 | Shell 89 introdotta come modulo sopra le funzioni di schermata esistenti, non come riscrittura | Vincolo «nessuna riscrittura da zero»; ogni schermata resta raggiungibile e testata | rimuovere `design89.css`/`shell89.js`/`home89.js` dal fondo di `index.html` |
 | D-14 | 2026-12-05 | Ricostruzione pannelli riapre il pannello visibile (via ultimo `switchTab`) invece della Home | BUG-004 | — |
+| D-15 | 2026-12-05 | «Riepilogo settimana» tolto dal menu: turni, ore, contratto e Δ sono nella griglia; la versione stampabile è una scheda di «Report e storico» | Duplicato della nuova griglia (punto 9 della Fase 6) | ripristinare la voce in `shell89.js` (NAV) |
+| D-16 | 2026-12-05 | Livello UI 90: ogni schermata è un modulo `app/ui90-*.js` registrato in `GOPVUI` che disegna sopra il pannello esistente; il contenuto vecchio è nascosto e resta raggiungibile per schermata con «Vista classica» | Ridisegnare tutto senza riscrivere i calcoli né perdere funzioni; reversibile per singola schermata | «Vista classica» (localStorage `gopv90-classic-<id>`) o rimozione degli script `ui90-*` da `index.html` |
+| D-17 | 2026-12-05 | Le nuove schermate scrivono solo dai percorsi esistenti (`setMod` via `GOPVUI.commit`, `v73SaveCalendarEvent`, `_prod85Input`, libro annuale 86, `v63SetWeekStatus`); nessun campo nuovo nel database | Compatibilità dei database e dello storico | — |
+| D-18 | 2026-12-05 | Valida/Pubblica sempre cliccabili: i blocchi e i messaggi restano solo in `v63SetWeekStatus` (e nel server) | Un solo punto di decisione; l'utente vede il motivo del rifiuto invece di un pulsante spento | — |
+| D-19 | 2026-12-05 | Moduli UI 90 come file piatti in `app/` | Il server serve solo file di primo livello; l'installer copia `app\*` | — |
+| D-20 | 2026-12-05 | Versione 90.0.0 | Revisione completa dell'interfaccia | `version.js` |
+

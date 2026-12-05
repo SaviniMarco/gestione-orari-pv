@@ -222,6 +222,7 @@ function auditSchedule(){
   if(pendingSwap.length)pushUnique(errors,makeIssue('CAMBI_TURNO_IN_ATTESA','swap',`${pendingSwap.length} cambi turno ancora in attesa.`,pendingSwap.length));
 
   const perPerson=Object.create(null);
+  const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
   people.forEach(name=>perPerson[name]={hours:0,days:0,splits:0,day:{}});
 
   DAYS70.forEach((g,di)=>{
@@ -351,6 +352,7 @@ function auditSchedule(){
       let target=Math.max(0,num(db.fte,0)-absDays*daily-partialAbs-outside-closureScale);
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
+      due[name]={planned:p.hours,target};
       const delta=Math.abs(p.hours-target);
       if(delta>.26)pushUnique(errors,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${Math.round(p.hours*100)/100}h pianificate, target ${Math.round(target*100)/100}h.`,delta,{employee:name,planned:p.hours,target}));
     }
@@ -386,11 +388,36 @@ function auditSchedule(){
     if(hard('equita_chiusure','soft'))fairnessCheck('chiusure','EQUITA_CHIUSURE','Equità chiusure');
     if(hard('equita_spezzati','soft'))fairnessCheck('spezzati','EQUITA_SPEZZATI','Equità spezzati');
   }
-  return {ok:errors.length===0,errors,warnings,checked_at:new Date().toISOString(),week_start:D.week_start||'',version:V};
+  return {ok:errors.length===0,errors,warnings,due,checked_at:new Date().toISOString(),week_start:D.week_start||'',version:V};
 }
 
 
-return {auditSchedule,contractDays,rowFor};
+/** Copertura per fascia di un giorno, con le stesse regole di auditSchedule (fonte unica per la vista giorno 90).
+ * have = persone che contano nel presidio generale; present = persone in turno (anche escluse dal presidio);
+ * required = minimo obbligatorio; target = target curva (se configurato); max = massimo (se configurato);
+ * groups = {REPARTO:{have,required}} per i reparti con minimo. Giorno chiuso: null. */
+function coverage(g){
+  const c=cfg(),op=opening(g);if(!op)return null;
+  const gran=[15,30].includes(Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)))?Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)):15;
+  const rows=(D.entries?.[g]||[]).filter(e=>e?.dipendente);
+  const activeRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);
+  const def=Math.max(0,Math.round(num(c.presidio_min_default??limits().presidio_min_default,3)));
+  const minOn=hard('presidio_min_generale');
+  const slots=[];
+  for(let sl=op.a;sl<op.b;sl+=gran){
+    const have=activeRows.filter(r=>countsGeneral(r,sl)).length,present=activeRows.filter(r=>covers(r,sl)).length;
+    const required=minOn?Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def))):0;
+    const tr=c.presidio_bdg?.[g]?.[hourKey(sl)],mr=c.presidio_max_fasce?.[g]?.[hourKey(sl)];
+    const groups={};
+    (D.gruppi_presidio||[]).forEach(gd=>{const gn=String(gd.nome||'').trim().toUpperCase(),req=reqGroup(gd,g,sl,op);if(req<=0)return;
+      groups[gn]={required:req,have:activeRows.filter(r=>covers(r,sl)&&groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn)).length};});
+    slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,required,
+      target:tr===undefined||tr===null||tr===''?null:Math.max(0,Math.round(num(tr,0))),
+      max:mr===undefined||mr===null||mr===''?null:Math.max(0,Math.round(num(mr))),groups});
+  }
+  return {day:g,open:op.a,close:op.b,gran,slots};
+}
+return {auditSchedule,coverage,contractDays,rowFor};
 }
 const api={effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;

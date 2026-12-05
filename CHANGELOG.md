@@ -1,5 +1,19 @@
 # CHANGELOG.md
 
+## 90.0.0 — in sviluppo (non rilasciata)
+### Fase 6 — revisione completa dell'interfaccia
+- **Pianificazione turni**: una griglia per tutta la settimana (persone × giorni, raggruppate per reparto) con ore, contratto e Δ per persona e totali per giorno. Si scrive direttamente nella cella: «9-13 15-20», «ferie», «mal», «R» per riposo, la lettera del turno standard. Invio salva e scende, Tab va a destra, frecce per muoversi, Canc svuota, Esc annulla. Un valore non valido viene spiegato e non salvato.
+- **Vista giorno**: turni su linea del tempo e, in alto, la copertura per fascia (presenti, minimo, fabbisogno della produttività), con tabella delle fasce e criticità del giorno. Stessi numeri del controllo.
+- **Budget e produttività** a schede: Settimana (KPI, giorni, budget e consuntivo), Ingressi e fabbisogno, Archivio annuale ed Excel.
+- **Dipendenti e contratti**: elenco con ricerca e scheda modificabile accanto; import Excel e scheda completa restano disponibili.
+- **Ferie e calendario**: matrice del mese per tutte le persone, inserimento rapido, approvazione delle richieste in attesa.
+- **Regole e presidi** in 4 schede: apertura e presidio, reparti, regole dei turni (modalità e limiti sulla stessa riga), calcolo e controlli.
+- **Genera con Colab** in 3 passi con stato e blocchi da risolvere; **Verifica e pubblica** con stato, esito del controllo per area e uscite Zucchetti/stampa/backup.
+- **Report e storico**: intestazione e schede comuni (storico per persona, note, riepilogo stampabile). «Riepilogo settimana» non è più una voce di menu.
+- Ogni sezione ha la stessa intestazione e il pulsante «Vista classica» per tornare alla schermata precedente.
+- Correzioni: orari di apertura e presidio minimo salvati in entrambi i punti letti dal programma (BUG-007, BUG-008); annulla/ripeti non cambia più vista (BUG-009).
+
+
 ## 89.0.0 — in sviluppo (non rilasciata)
 ### Fase 5 — nuova interfaccia (concept A)
 - Menu laterale per aree: A Configurazione, B Pianificazione periodica, C Settimana, D Controllo di gestione, E Amministrazione. Comprimibile; ricerca Ctrl+K di schermate, giorni, persone e azioni.
