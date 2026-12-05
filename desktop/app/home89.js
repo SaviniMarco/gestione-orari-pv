@@ -55,7 +55,7 @@ function model(D){
  const presHours=pres.reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
-  planned,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,
+  planned,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
   blocking:issues.filter(x=>x.sev==='blocca').length,pending:issues.filter(x=>x.area==='Assenze').length};}
 
 function nextAction(m){

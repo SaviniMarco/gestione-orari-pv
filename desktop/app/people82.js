@@ -301,6 +301,7 @@ function open(){
   };
   apply.disabled=true;modal.showModal();
 }
+root.GOPVPeopleExcel&&(root.GOPVPeopleExcel.openImport=open);
 function decorate(){
   const host=document.querySelector('#p-db .dbt');
   if(!host||document.getElementById('people82-tools'))return;

@@ -13,7 +13,7 @@ const NAV=[
  ['',[['home','Settimana in corso','⌂','v68ShowHome',[],['dashboard']]]],
  ['A · Configurazione',[['db','Dipendenti e contratti','👥','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']]]],
  ['B · Pianificazione periodica',[['prod','Budget e produttività','📊','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','📅','v68ShowPeople',['ferie'],['ferie']]]],
- ['C · Settimana',[['planning','Pianificazione turni','▦','v68ShowPlanning',['LUN'],DAYS],['colab','Genera con Colab','⚡','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
+ ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','⚡','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
  ['D · Controllo di gestione',[['riep','Riepilogo settimana','Σ','v68ShowFinal',['riep'],['riep']],['report','Report e storico','📈','v68ShowFinal',['report'],['report','pda']]]],
  ['E · Amministrazione',[['backup','Backup e ripristino','💾','v64OpenDesktop',[],[]],['import','Importa dati','⇪','v76ImportData',[],[]],['settings','Impostazioni','⋯','gopvSettings',[],[]]]]];
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
@@ -27,7 +27,7 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
-function sync(){const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();
+function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();
  for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=it.fn!=='gopvSettings'&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
@@ -40,7 +40,7 @@ function toggleCompact(force){const on=force??!document.body.classList.contains(
 let palSel=0;
 function palItems(){const D=state();const out=ITEMS.map(x=>({t:x.label,s:x.area||'Home',run:()=>call(x.fn,x.args)}));
  out.push({t:'Salva',s:'Azione',run:()=>root.v75Save?.()},{t:'Controllo completo',s:'Azione',run:()=>root.v76Check?.()},{t:'Annulla ultima modifica',s:'Azione',run:()=>document.getElementById('btn-undo')?.click()});
- DAYS.forEach(g=>out.push({t:'Pianificazione '+g,s:'Settimana',run:()=>root.v68ShowPlanning?.(g)}));
+ DAYS.forEach(g=>out.push({t:'Giorno '+g+' (presidi e copertura)',s:'Settimana',run:()=>(root.gopvShowDay||root.v68ShowPlanning)?.(g)}));
  for(const n of Object.keys(D?.turni_db||{}))out.push({t:n,s:'Scheda dipendente',run:()=>{root.v68ShowPeople?.('db');setTimeout(()=>root.openDip?.(n),60);}});return out;}
 function palFilter(q){q=q.trim().toLowerCase();return palItems().filter(x=>!q||(x.t+' '+x.s).toLowerCase().includes(q)).slice(0,10);}
 function openPalette(){if(document.getElementById('gopv-palette'))return;const w=document.createElement('div');w.id='gopv-palette';w.setAttribute('role','dialog');w.setAttribute('aria-label','Cerca');
@@ -73,9 +73,9 @@ function init(){if(!document.getElementById('panels')||typeof root.v68ShowHome!=
  new MutationObserver(sync).observe(document.getElementById('panels'),{subtree:true,attributes:true,attributeFilter:['class'],childList:true});
  sync();badges();
  // Aggiornamento continuo: dopo ogni modifica (debounce) e comunque ogni 1,5 s. Home e badge si ridisegnano solo se i dati cambiano.
- let t;const refresh=()=>{clearTimeout(t);t=setTimeout(()=>{badges();root.GOPVHome?.render();},250);};
+ let t;const refresh=()=>{clearTimeout(t);t=setTimeout(()=>{badges();root.GOPVHome?.render();root.GOPVUI?.refresh();},250);};
  for(const ev of ['input','change','click','keyup'])document.addEventListener(ev,refresh,true);
- setInterval(()=>{badges();root.GOPVHome?.render();},1500);} // aggiornamento continuo: la Home si ridisegna solo se i dati cambiano
+ setInterval(()=>{badges();root.GOPVHome?.render();root.GOPVUI?.refresh();},1500);} // aggiornamento continuo: la Home si ridisegna solo se i dati cambiano
 if(typeof document!=='undefined'){
  // Solo azioni reali dell'utente (isTrusted): servono a restoreMain per non riportarlo alla Home dopo una ricostruzione dei pannelli.
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)root.__gopvUserActed=true;},true);
