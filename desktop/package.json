@@ -1,0 +1,11 @@
+{
+  "name": "gestione-orari-pv-desktop-tests",
+  "private": true,
+  "description": "Solo strumenti di sviluppo e test. Il programma installato non usa npm: gira con il runtime Node incluso nel setup.",
+  "scripts": {
+    "test": "node tests/run_all.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,9 @@
+/* Dock notifiche (A2): colonna laterale che riserva spazio nel layout. */
+:root{--gopv-dock-w:clamp(260px,24vw,360px)}
+#gopv-dock{position:fixed;right:0;top:calc(var(--v76-head,52px) + var(--v76-bar,45px));bottom:0;width:var(--gopv-dock-w);box-sizing:border-box;display:none;flex-direction:column;gap:8px;padding:8px;overflow:auto;background:#eef2f6;border-left:1px solid #d5dde6;z-index:400}
+body.gopv-dock-open #gopv-dock{display:flex}
+body.gopv-dock-open #panels{margin-right:var(--gopv-dock-w)!important;width:auto!important}
+#gopv-dock>.gopv-dock-panel{background:#fff;border:1px solid #d5dde6;border-radius:8px;overflow:visible;flex:0 0 auto}
+#gopv-dock>.gopv-dock-panel>div:first-child{border-radius:8px 8px 0 0}
+#gopv82-toasts:empty{display:none}
+@media print{#gopv-dock{display:none!important}body.gopv-dock-open #panels{margin-right:0!important}}

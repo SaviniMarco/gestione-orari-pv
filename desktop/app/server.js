@@ -14,6 +14,7 @@ const APP_DIR = __dirname;
 const HTML_FILE = path.join(APP_DIR, 'index.html');
 let TOKEN = crypto.randomBytes(24).toString('hex');
 const HOST = '127.0.0.1';
+const SERVER_ONLY = new Set(['server.js','approval83.js','version.js']);
 const STARTED_AT = nowIso();
 let db;
 let lastHeartbeat = Date.now();
@@ -190,7 +191,10 @@ function serve(req,res){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
       return res.end(html);
     }
-    if(['/ux76.js','/ux76.css','/ux77.js','/groups77.js','/issues78.js','/solver79.js','/week-audit83.js','/correttiva82.js','/correttiva82.css','/privacy84.js','/realtime85.js','/productivity86.js','/productivity86.css','/productivity-ui86.js','/workbook86.js','/jszip.min.js','/people82.js'].includes(u.pathname)){res.writeHead(200,{'Content-Type':u.pathname.endsWith('.css')?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store'});return res.end(fs.readFileSync(path.join(APP_DIR,u.pathname.slice(1)),'utf8'));}
+    // Risorse statiche dell'interfaccia: solo file .js/.css della cartella app, senza sottocartelle.
+    // I moduli lato server non vengono mai serviti al browser.
+    const asset=/^\/([a-z0-9][a-z0-9_.-]*)\.(js|css)$/i.exec(u.pathname);
+    if(asset&&!SERVER_ONLY.has(asset[1]+'.'+asset[2])&&fs.existsSync(path.join(APP_DIR,asset[1]+'.'+asset[2]))){res.writeHead(200,{'Content-Type':asset[2]==='css'?'text/css; charset=utf-8':'application/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(fs.readFileSync(path.join(APP_DIR,asset[1]+'.'+asset[2]),'utf8'));}
     if(u.pathname==='/Modello_Dipendenti.xlsx'){
       res.writeHead(200,{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="Modello_Dipendenti.xlsx"','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
       return res.end(fs.readFileSync(path.join(APP_DIR,'Modello_Dipendenti.xlsx')));
