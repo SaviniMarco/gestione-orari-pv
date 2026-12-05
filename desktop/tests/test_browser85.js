@@ -19,7 +19,7 @@ await page.evaluate(()=>GOPVUI.classic('productivity',true));
 await page.evaluate(({days,week})=>{
  const names=Array.from({length:12},(_,i)=>'TEST '+String(i+1).padStart(2,'0'));
  Object.assign(D,{week_start:week,week_status:'bozza',week_status_by_week:{[week]:'bozza'},entries:Object.fromEntries(days.map(g=>[g,[]])),ferie_annuali:{},richieste_ferie:[],gruppi_presidio:[{nome:'VENDITA',righe:12,vincolo_min_attivo:false}],turni_db:Object.fromEntries(names.map((n,i)=>[n,{nome:n,matricola:String(i+1),employee_id:'test-'+i,fte:40,gruppo_presidio:'VENDITA',fless:true,turni:{A:{},B:{},C:{}}}])),_dipOrdine:names});
- Object.assign(D.produttivita,{fte_bdg:8.6,fte_cons:9.75,presidio_min:2,ferie_ore_sett:0,strao_bdg:0,curva_ingressi:{},orari_apertura_gg:{}});
+ Object.assign(D.produttivita,{fte_bdg:8.6,fte_cons:9.75,presidio_min:2,ferie_ore_sett:0,strao_bdg:0,curva_ingressi:{},orari_apertura_gg:{}});D.scheduler_cfg.presidio_min_default=2;// minimo unico (D-21)
  D.scheduler_cfg.chiuso_gg={};
  document.getElementById('wkstart').value=week;updateWkLbl();setMod();v68ShowDemand('prod');
 },{days,week});

@@ -216,3 +216,28 @@
 #p-prod.ui90-legacy #p86 button{border:1px solid var(--ds-acc);background:var(--ds-surface);color:var(--ds-acc);border-radius:var(--ds-radius);padding:5px 11px;font:600 var(--ds-fs) var(--ds-font)}
 
 .u-master .u-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+/* Fase 7 · Regole e presidi: elenco riassuntivo + dettaglio dell'argomento scelto */
+.u-rules{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:1100px){.u-rules{grid-template-columns:1fr}}
+.u-topics{display:flex;flex-direction:column;gap:4px;position:sticky;top:8px}
+.u-topic{display:block;text-align:left;width:100%;border:1px solid var(--ds-line);background:var(--ds-surface);border-radius:var(--ds-radius);padding:8px 12px;cursor:pointer;font:var(--ds-fs-sm)/1.35 var(--ds-font);color:var(--ds-muted)}
+.u-topic b{display:block;color:var(--ds-ink);font-size:var(--ds-fs);margin-bottom:2px}
+.u-topic span b{display:inline;font-size:inherit;color:var(--ds-ink);margin:0;font-weight:600}
+.u-topic:hover{border-color:var(--ds-acc)}
+.u-topic.on{border-color:var(--ds-acc);box-shadow:inset 3px 0 0 var(--ds-acc);background:var(--ds-acc-bg)}
+.u-topic:focus-visible{outline:2px solid var(--ds-acc);outline-offset:1px}
+.u-topic-ed details{margin-top:12px}.u-topic-ed summary{cursor:pointer;font-weight:600;color:var(--ds-acc)}
+/* Fase 7 · Produttività: barra strumenti di scheda, grafico per fascia, moduli a tre colonne */
+.u-card-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 10px}
+.u-card-tools .u-seg button{min-width:44px}
+.u-chart{margin:0 0 10px}.u-chart svg{width:100%;max-height:190px;display:block}
+.u-chart figcaption{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;color:var(--ds-muted);font-size:var(--ds-fs-sm)}
+.u-chart figcaption .lg{margin-right:3px}
+.u-form3{grid-template-columns:repeat(3,minmax(0,220px))!important}
+.u-nowrap{white-space:nowrap}
+.u-chip.warn{background:var(--ds-warn-bg);color:var(--ds-warn);border-color:#f0d3a6}
+.u-tab tr.warn td{background:var(--ds-warn-bg)}
+.u-cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;margin-top:12px}
+@media (max-width:1100px){.u-cols3{grid-template-columns:1fr}}
+.u-cols3 .u-form{grid-template-columns:1fr 1fr}

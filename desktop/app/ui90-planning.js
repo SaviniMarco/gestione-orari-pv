@@ -63,7 +63,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
    c.kind==='abs'?`<span class="u-absbar">${esc(c.text)}</span>`:segs.map(s=>`<span class="u-bar" style="left:${pct(s.from)};width:${w(s.from,s.to)}">${hhmm(s.from)}–${hhmm(s.to)}</span>`).join('')}</div></div>`;};
  const maxV=Math.max(1,...cov.slots.map(s=>Math.max(s.have,s.required,s.need||0,s.target||0)));
  const bars=cov.slots.map(s=>{const hgt=v=>(v/maxV*100).toFixed(1)+'%';const cls=s.short?'bad':s.shortage>.05?'warn':'ok';
-  return `<div class="u-cs ${cls}" style="left:${pct(s.t)};width:${w(s.t,s.t+cov.gran)}" title="${s.time}–${s.until}: presenti ${s.have}, minimo ${s.required}${s.need!=null?', fabbisogno teorico '+fmt(s.need,1):''}${s.target!=null?', target '+s.target:''}"><span class="hv" style="height:${hgt(s.have)}"></span><span class="rq" style="bottom:${hgt(s.required)}"></span>${s.need!=null?`<span class="nd" style="bottom:${hgt(s.need)}"></span>`:''}</div>`;}).join('');
+  return `<div class="u-cs ${cls}" style="left:${pct(s.t)};width:${w(s.t,s.t+cov.gran)}" title="${s.time}–${s.until}: presenti ${s.have}, minimo ${s.required}${s.need!=null?', obiettivo '+fmt(s.need,1):''}${s.target!=null?', target '+s.target:''}"><span class="hv" style="height:${hgt(s.have)}"></span><span class="rq" style="bottom:${hgt(s.required)}"></span>${s.need!=null?`<span class="nd" style="bottom:${hgt(s.need)}"></span>`:''}</div>`;}).join('');
  const byHour=[];for(let h=Math.floor(cov.open/60)*60;h<cov.close;h+=60){const ss=cov.slots.filter(s=>s.t>=h&&s.t<h+60);if(!ss.length)continue;
   byHour.push({h,have:Math.min(...ss.map(s=>s.have)),present:Math.max(...ss.map(s=>s.present)),req:Math.max(...ss.map(s=>s.required)),need:ss[0].need,est:ss[0].est,short:ss.some(s=>s.short)});}
  const issues=(m.issues||[]).filter(x=>x.day===g||String(x.key||'').includes('|'+g));
@@ -71,7 +71,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
  return chips+`<div class="u-day">
  <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span></div>
   <div class="u-tl head"><div class="nm"></div>${axis}</div>
-  <div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>fabbisogno</small></div><div class="tr cv">${bars}</div></div>
+  <div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>obiettivo</small></div><div class="tr cv">${bars}</div></div>
   ${working.map(row).join('')||'<p class="u-empty">Nessun turno in questo giorno.</p>'}
   ${resting.length?`<details class="u-rest"><summary>Senza turno: ${resting.length} ${resting.length===1?'persona':'persone'} (clicca un nome per assegnare un turno)</summary><div class="u-chips">${resting.map(p=>`<button class="ds-btn sec" data-u="edit" data-k="${esc(p.name+'|'+g)}">${esc(p.name)}</button>`).join('')}</div></details>`:''}
  </div>
@@ -79,13 +79,13 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
   <div class="u-card"><h2>Copertura del giorno</h2>
    <div class="u-kv"><span>Fasce sotto il minimo</span><b class="${short?'bad':'ok'}">${short?fmt(short*cov.gran/60,2)+' h':'nessuna'}</b>
    <span>Picco di presenti</span><b>${cov.peak}</b>
-   <span>Fabbisogno teorico non coperto</span><b class="${cov.shortHours>.05?'warn':'ok'}">${cov.shortHours>.05?fmt(cov.shortHours,1)+' h·persona':'nessuno'}</b></div>
-   <p class="u-note">Il presidio pianificato conta solo le persone presenti in turno, quindi non supera mai i presenti. Il fabbisogno teorico (dalla pagina Produttività) può superarli: la differenza è segnalata come mancanza, non nascosta.</p></div>
-  <div class="u-card"><h2>Fasce orarie</h2><table class="u-tab"><thead><tr><th>Ora</th><th class="n" title="Presenti che contano nel presidio (minimo nell’ora)">Pres.</th><th class="n">Min.</th><th class="n" title="Fabbisogno teorico dalla produttività">Fabb.</th><th class="n" title="Fabbisogno teorico meno presenti">Manca</th></tr></thead>
+   <span>Obiettivo non coperto</span><b class="${cov.shortHours>.05?'warn':'ok'}">${cov.shortHours>.05?fmt(cov.shortHours,1)+' h·persona':'nessuno'}</b></div>
+   <p class="u-note">Il presidio pianificato conta solo le persone presenti in turno, quindi non supera mai i presenti. L’obiettivo per fascia (lo stesso della pagina Produttività e del calcolo Colab) può superarli: la differenza è segnalata come mancanza, non nascosta.</p></div>
+  <div class="u-card"><h2>Fasce orarie</h2><table class="u-tab"><thead><tr><th>Ora</th><th class="n" title="Presenti che contano nel presidio (minimo nell’ora)">Pres.</th><th class="n">Min.</th><th class="n" title="Obiettivo per fascia: stesso valore della pagina Produttività e del calcolo Colab">Obiettivo</th><th class="n" title="Obiettivo meno presenti">Manca</th></tr></thead>
    <tbody>${byHour.map(r=>`<tr class="${r.short?'bad':''}"><td>${String(r.h/60).padStart(2,'0')}</td><td class="n">${r.have}</td><td class="n">${r.req}</td><td class="n">${r.need==null?'—':fmt(r.need,1)}</td><td class="n ${r.need!=null&&r.need-r.have>.05?'warn':''}">${r.need==null?'—':r.need-r.have>.05?fmt(r.need-r.have,1):'0'}</td></tr>`).join('')}</tbody></table></div>
   <div class="u-card"><h2>Criticità del giorno <span class="ds-pill ${issues.length?'bozza':'validata'}">${issues.length}</span></h2>${issues.slice(0,8).map(x=>`<div class="u-issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span>${esc(x.message)}</span></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}${issues.length>8?`<p class="u-muted">… altre ${issues.length-8}</p>`:''}</div>
  </div></div>
- <p class="u-hint">Clicca la barra di una persona per modificare il turno (stesso formato della griglia: <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>R</kbd>). La barra «Presidio» mostra ogni fascia: verde coperta, rossa sotto il minimo, arancio sotto il fabbisogno teorico.</p>`;}
+ <p class="u-hint">Clicca la barra di una persona per modificare il turno (stesso formato della griglia: <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>R</kbd>). La barra «Presidio» mostra ogni fascia: verde coperta, rossa sotto il minimo, arancio sotto l’obiettivo.</p>`;}
 
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  if(c.panel&&DAYS.includes(c.panel)&&u.mode==='day')u.day=c.panel;
