@@ -1,0 +1,30 @@
+name: Desktop Windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runtime verificato e compilazione installer
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          New-Item runtime_cache -ItemType Directory -Force
+          Invoke-WebRequest https://nodejs.org/dist/v24.14.0/win-x64/node.exe -OutFile runtime_cache/node.exe
+          if ((Get-FileHash runtime_cache/node.exe).Hash -ne '63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088') { throw 'Hash del runtime errato' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup/desktop.iss
+          if ($LASTEXITCODE) {throw 'Compilazione fallita'}
+      - name: Installa, avvia, aggiorna e disinstalla
+        working-directory: desktop
+        shell: pwsh
+        run: ./setup/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows
+          path: desktop/setup/dist/Gestione-Orari-PV-Setup.exe
+          if-no-files-found: error

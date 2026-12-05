@@ -1,0 +1,319 @@
+{
+  "week_start": "2026-11-23",
+  "config": {
+    "apertura_min": 540,
+    "chiusura_min": 1260,
+    "chiuso_gg": {},
+    "gran_slot": 15,
+    "presidio_min_default": 2,
+    "min_turno_min": 180,
+    "max_turno_min": 480,
+    "tempo_max_a_s": 60,
+    "n_workers": 2,
+    "solver_strategy": {
+      "random_seed": 7,
+      "stop_after_first_solution": true
+    },
+    "freeze_mode": "nessuno"
+  },
+  "gruppi_presidio": [
+    {
+      "nome": "CALZATURE",
+      "righe": 6,
+      "min_persone": 1,
+      "vincolo_min_attivo": true,
+      "solo_cassa": false,
+      "min": 1
+    },
+    {
+      "nome": "ABBIGLIAMENTO",
+      "righe": 6,
+      "min_persone": 1,
+      "vincolo_min_attivo": true,
+      "solo_cassa": false,
+      "min": 1
+    },
+    {
+      "nome": "CASSA",
+      "righe": 6,
+      "min_persone": 1,
+      "vincolo_min_attivo": true,
+      "solo_cassa": true,
+      "min": 1
+    }
+  ],
+  "dipendenti": [
+    {
+      "nome": "PERSONA TEST 01",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 02",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 03",
+      "fte": 20,
+      "gruppo_presidio": "CASSA",
+      "reparti_abilitati": [
+        "CASSA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": true
+    },
+    {
+      "nome": "PERSONA TEST 04",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 05",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 06",
+      "fte": 20,
+      "gruppo_presidio": "CASSA",
+      "reparti_abilitati": [
+        "CASSA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": true
+    },
+    {
+      "nome": "PERSONA TEST 07",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 08",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 09",
+      "fte": 20,
+      "gruppo_presidio": "CASSA",
+      "reparti_abilitati": [
+        "CASSA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": true
+    },
+    {
+      "nome": "PERSONA TEST 10",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 11",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 12",
+      "fte": 20,
+      "gruppo_presidio": "CASSA",
+      "reparti_abilitati": [
+        "CASSA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": true
+    },
+    {
+      "nome": "PERSONA TEST 13",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 14",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 15",
+      "fte": 20,
+      "gruppo_presidio": "CASSA",
+      "reparti_abilitati": [
+        "CASSA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": true
+    },
+    {
+      "nome": "PERSONA TEST 16",
+      "fte": 20,
+      "gruppo_presidio": "CALZATURE",
+      "reparti_abilitati": [
+        "CALZATURE"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    },
+    {
+      "nome": "PERSONA TEST 17",
+      "fte": 20,
+      "gruppo_presidio": "ABBIGLIAMENTO",
+      "reparti_abilitati": [
+        "ABBIGLIAMENTO"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 8,
+      "min_ore_turno": 3,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true,
+      "indennita_cassa": false
+    }
+  ]
+}
