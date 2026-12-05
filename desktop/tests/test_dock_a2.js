@@ -8,7 +8,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__);
- await p.waitForTimeout(4200);await p.getByRole('button',{name:'Configura il negozio',exact:true}).click();await p.locator('#p-db.on').waitFor();await p.locator('#tb-v68-final').click();await p.locator('#p-controls.on').waitFor();await p.getByRole('button',{name:'Pubblica',exact:true}).waitFor();
+ await p.waitForTimeout(4200);await p.getByRole('button',{name:'Configura il negozio',exact:true}).click();await p.locator('#p-db.on').waitFor();await p.locator('#gopv-nav [data-nav="controls"]').click();await p.locator('#p-controls.on').waitFor();await p.getByRole('button',{name:'Pubblica',exact:true}).waitFor();
  await p.evaluate(()=>{
   const many=Array.from({length:30},(_,i)=>({tipo:'presidio',colore:'#c00',msg:'Fascia '+i+': presidio 1/2'}));
   mostraAlertPanel(many,null);alert('Avviso di prova 1');alert('Validazione bloccata: prova');alert('Avviso di prova 3');});

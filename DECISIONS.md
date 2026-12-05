@@ -14,3 +14,5 @@
 | D-10 | 2026-12-05 | Porta 43178 fissa; in caso di conflitto porta temporanea non salvata | C1: la porta casuale salvata cambiava l'origine del profilo Edge | — |
 | D-11 | 2026-12-05 | `/api/settings/*` con elenco chiuso di chiavi e validazione | C7 | — |
 | D-12 | 2026-12-05 | Interfaccia: concept A «Aree» + vista giorno (da B) + Ctrl+K e «Da fare» (da C) | Punteggio 30/26/22 e misure in `docs/CONCEPT_UI.md`; introducibile per gradi | rivalutare B se la vista giorno diventa il lavoro principale |
+| D-13 | 2026-12-05 | Shell 89 introdotta come modulo sopra le funzioni di schermata esistenti, non come riscrittura | Vincolo «nessuna riscrittura da zero»; ogni schermata resta raggiungibile e testata | rimuovere `design89.css`/`shell89.js`/`home89.js` dal fondo di `index.html` |
+| D-14 | 2026-12-05 | Ricostruzione pannelli riapre il pannello visibile (via ultimo `switchTab`) invece della Home | BUG-004 | — |

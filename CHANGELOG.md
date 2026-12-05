@@ -1,6 +1,13 @@
 # CHANGELOG.md
 
 ## 89.0.0 — in sviluppo (non rilasciata)
+### Fase 5 — nuova interfaccia (concept A)
+- Menu laterale per aree: A Configurazione, B Pianificazione periodica, C Settimana, D Controllo di gestione, E Amministrazione. Comprimibile; ricerca Ctrl+K di schermate, giorni, persone e azioni.
+- Nuova Home: persone, ore pianificate e da contratto, assenze, straordinari e ore mancanti, produttività, presidio scoperto, ricavi budget, criticità raggruppate con «Risolvi» che apre la schermata giusta, avanzamento e prossima azione. Si aggiorna da sola quando cambiano i dati.
+- Impostazioni: ore settimanali di un tempo pieno (default 40) modificabili, con ricalcolo FTE.
+- Correzioni: dopo l'avvio o un cambio settimana il programma non riporta più alla Home da solo; i ricavi "4.200" negli indicatori della pianificazione valevano 4,2 € (ora 4.200 €); indicatori senza frasi al posto dei valori; conteggio criticità unico.
+- Design system (`DESIGN_SYSTEM.md`).
+
 ### Fase 4 — concept interfaccia
 - Tre prototipi navigabili con dati sintetici (`desktop/concepts/`, non inclusi nel setup) e valutazione: scelto il concept A «Aree».
 

@@ -29,6 +29,9 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Distribuzione ore su fasce (presidio stimato) | `GOPV86.staffed` (flusso massimo) | non supera le persone presenti nella fascia |
 | Migrazione archivi v0.15 | `app/migration015.js` | |
 | Avvisi e pannello Alert | `app/dock.js` (`GOPVDock`) | area laterale che riserva spazio: nessun avviso copre i comandi |
+| Navigazione principale (aree A–E), ricerca Ctrl+K, impostazioni avanzate | `app/shell89.js` (`GOPVShell`) | chiama le funzioni di schermata esistenti (`v68Show*`); `#tabs` resta nel DOM, nascosta |
+| Home e indicatori della settimana | `app/home89.js` (`GOPVHome.current`) | un solo modello per Home e badge del menu, ricalcolato solo se cambiano i dati; criticità da `week-audit83.js` raggruppate per intervallo |
+| Token grafici e componenti | `app/design89.css` | vedi `DESIGN_SYSTEM.md` |
 
 ## Stato del codice dell'interfaccia (B3)
 `index.html` (≈20.100 righe, 36 blocchi `<script>`) è cresciuto per **patch successive** che ridefiniscono funzioni globali
@@ -40,7 +43,7 @@ analizzatori Zucchetti v59/v60 sovrascritti (C5), titoli finestra da `GOPVVersio
 1. Nessuna nuova patch "vNN" in `index.html`. Nuovo codice = modulo `app/<area>.js` con test.
 2. Quando si tocca una funzione ridefinita più volte, si consolida **l'ultima definizione effettiva** in un modulo e si
    rimuovono le precedenti, con test che dimostri lo stesso comportamento.
-3. Ordine di estrazione proposto (dipendenze crescenti): navigazione e shell (sostituita dalla nuova interfaccia, Fase 5) →
+3. Ordine di estrazione proposto (dipendenze crescenti): navigazione e shell (**fatto**, Fase 5: `shell89.js`, `home89.js`; rimosse le Home v68 `renderHome`/`homeIssues` e ux76 `home`/`summary`) →
    salvataggio/export master (`v63BuildMaster`, `_v62PrepareExportData`) → dashboard → griglia settimanale.
 
 ## Test

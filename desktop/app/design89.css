@@ -1,0 +1,91 @@
+/* Design system 89 — token e componenti della nuova interfaccia (vedi DESIGN_SYSTEM.md).
+ * Regole: testo normale 13.5px, minimo 11.5px; nessun pannello sovrapposto ai comandi;
+ * colori di stato sempre accompagnati da testo o simbolo (mai solo colore). */
+:root{
+ --ds-font:"Segoe UI",system-ui,-apple-system,sans-serif;
+ --ds-fs-xs:11.5px;--ds-fs-sm:12.5px;--ds-fs:13.5px;--ds-fs-md:15px;--ds-fs-lg:19px;--ds-fs-xl:22px;
+ --ds-sp-1:4px;--ds-sp-2:8px;--ds-sp-3:12px;--ds-sp-4:16px;--ds-sp-5:24px;
+ --ds-radius:6px;--ds-radius-lg:10px;
+ --ds-ink:#1d2733;--ds-muted:#5d6b7a;--ds-line:#dde3ea;--ds-bg:#f3f5f8;--ds-surface:#fff;--ds-surface-2:#f8fafc;
+ --ds-brand:#14325c;--ds-acc:#1f5fbf;--ds-acc-bg:#e8f0fb;
+ --ds-ok:#177245;--ds-ok-bg:#e5f4ec;--ds-warn:#8a5200;--ds-warn-bg:#fdf1dc;--ds-bad:#b42318;--ds-bad-bg:#fde8e6;
+ --ds-focus:0 0 0 3px #1f5fbf55;
+ --gopv-nav-w:220px;
+}
+@media (max-width:1279px){:root{--gopv-nav-w:188px}}
+body.gopv-nav-compact{--gopv-nav-w:56px}
+@media (max-width:700px){:root{--gopv-nav-w:56px}#gopv-nav .area,#gopv-nav .lbl{display:none}#gopv-nav button.item{justify-content:center;padding:8px 0}}
+
+/* ---------- Menu laterale per aree (concept A) ---------- */
+body.gopv-shell #tabs{display:none!important}
+body.gopv-shell #panels{margin-left:var(--gopv-nav-w)!important;width:auto!important;min-width:0}
+#gopv-nav{position:fixed;left:0;bottom:0;top:calc(var(--v76-head,52px) + var(--v76-bar,45px));width:var(--gopv-nav-w);z-index:460;
+ background:var(--ds-surface);border-right:1px solid var(--ds-line);overflow-y:auto;overflow-x:hidden;font:var(--ds-fs)/1.4 var(--ds-font);color:var(--ds-ink);padding:6px 0 16px;box-sizing:border-box}
+#gopv-nav .area{margin:10px 14px 3px;font-size:var(--ds-fs-xs);font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ds-muted);line-height:1.3}
+#gopv-nav button.item{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 14px;font:inherit;color:inherit;cursor:pointer;border-left:3px solid transparent;white-space:nowrap}
+#gopv-nav button.item:hover{background:var(--ds-surface-2)}
+#gopv-nav button.item:focus-visible{outline:none;box-shadow:inset var(--ds-focus)}
+#gopv-nav button.item.on{background:var(--ds-acc-bg);border-left-color:var(--ds-acc);color:var(--ds-acc);font-weight:600}
+#gopv-nav .ico{width:20px;text-align:center;flex:none}
+#gopv-nav .lbl{overflow:hidden;text-overflow:ellipsis}
+#gopv-nav .badge{margin-left:auto;background:var(--ds-bad);color:#fff;border-radius:9px;font-size:var(--ds-fs-xs);padding:0 6px;font-weight:700}
+#gopv-nav .tools{border-top:1px solid var(--ds-line);margin-top:10px;padding-top:6px}
+body.gopv-nav-compact #gopv-nav .area,body.gopv-nav-compact #gopv-nav .lbl{display:none}
+body.gopv-nav-compact #gopv-nav button.item{justify-content:center;padding:8px 0}
+body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;transform:translateY(-8px)}
+@media print{#gopv-nav{display:none!important}body.gopv-shell #panels{margin-left:0!important}}
+
+/* ---------- Componenti ---------- */
+.ds-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ds-acc);background:var(--ds-acc);color:#fff;border-radius:var(--ds-radius);padding:6px 12px;font:600 var(--ds-fs)/1.3 var(--ds-font);cursor:pointer;white-space:nowrap}
+.ds-btn.sec{background:var(--ds-surface);color:var(--ds-acc)}
+.ds-btn.link{background:none;border-color:transparent;color:var(--ds-acc);padding:2px 4px}
+.ds-btn:disabled{opacity:.45;cursor:default}.ds-btn:focus-visible{outline:none;box-shadow:var(--ds-focus)}
+.ds-pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:var(--ds-fs-sm);font-weight:700}
+.ds-pill.bozza{background:#fde68a;color:#5b3d00}.ds-pill.validata{background:#bbf7d0;color:#064e3b}.ds-pill.pubblicata{background:#bfdbfe;color:#0b2a5b}
+
+/* ---------- Home ---------- */
+.gopv-home{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:var(--ds-sp-4) var(--ds-sp-5) 40px;max-width:1500px}
+.gopv-home h1{font-size:var(--ds-fs-lg);margin:0 0 2px}
+.gopv-home .sub{color:var(--ds-muted);margin:0 0 var(--ds-sp-3)}
+.gopv-home .head{display:flex;align-items:flex-start;gap:var(--ds-sp-3);flex-wrap:wrap}
+.gopv-home .head .next{margin-left:auto}
+.gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:var(--ds-sp-3);margin-bottom:var(--ds-sp-3)}
+.gopv-home .kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:10px 12px;min-width:0}
+.gopv-home .kpi .l{color:var(--ds-muted);font-size:var(--ds-fs-sm)}
+.gopv-home .kpi .v{font-size:var(--ds-fs-xl);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.gopv-home .kpi .v.na{color:var(--ds-muted)}
+.gopv-home .kpi .d{font-size:var(--ds-fs-sm);color:var(--ds-muted);overflow-wrap:anywhere}
+.gopv-home .kpi .d .bad,.gopv-home .bad{color:var(--ds-bad)}.gopv-home .ok{color:var(--ds-ok)}
+.gopv-home .kpi .d button{font:inherit}
+.gopv-home .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:var(--ds-sp-3)}
+@media (max-width:1180px){.gopv-home .cols{grid-template-columns:1fr}}
+.gopv-home .card{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:12px 14px;min-width:0}
+.gopv-home .card h2{font-size:var(--ds-fs-md);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.gopv-home .issue{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ds-line)}
+.gopv-home .issue:last-child{border-bottom:0}
+.gopv-home .issue .sev{flex:none;font-size:var(--ds-fs-xs);font-weight:700;border-radius:4px;padding:0 6px}
+.gopv-home .sev.blocca{background:var(--ds-bad-bg);color:var(--ds-bad)}.gopv-home .sev.avviso{background:var(--ds-warn-bg);color:var(--ds-warn)}
+.gopv-home .issue .t{min-width:0;overflow-wrap:anywhere}
+.gopv-home .issue .ds-btn{margin-left:auto}
+.gopv-home .more{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin-top:6px}
+.gopv-home .steps{display:flex;margin:4px 0 12px}
+.gopv-home .steps button{flex:1;border:0;border-top:4px solid #e2e7ee;background:none;padding:6px 2px;font:var(--ds-fs-sm) var(--ds-font);color:var(--ds-muted);cursor:pointer}
+.gopv-home .steps button.done{border-color:var(--ds-ok);color:var(--ds-ok)}.gopv-home .steps button.cur{border-color:var(--ds-acc);color:var(--ds-acc);font-weight:700}
+.gopv-home table{border-collapse:collapse;width:100%}.gopv-home th,.gopv-home td{padding:4px 6px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:nowrap}
+.gopv-home th{font-size:var(--ds-fs-sm);color:var(--ds-muted)!important;background:var(--ds-surface-2)!important;font-weight:600;border:0;border-bottom:1px solid var(--ds-line)}.gopv-home td{background:none!important;border-left:0;border-right:0}.gopv-home td.n,.gopv-home th.n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- Palette comandi (Ctrl+K) e impostazioni ---------- */
+#gopv-palette,#gopv-settings{position:fixed;inset:0;background:#0f172a40;z-index:900;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;font:var(--ds-fs)/1.4 var(--ds-font)}
+#gopv-palette .box,#gopv-settings .box{background:var(--ds-surface);border-radius:var(--ds-radius-lg);width:min(560px,92vw);box-shadow:0 18px 50px #0004;overflow:hidden}
+#gopv-palette input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--ds-line);padding:13px 16px;font:var(--ds-fs-md) var(--ds-font);outline:0}
+#gopv-palette .res button{display:flex;gap:8px;width:100%;border:0;background:none;text-align:left;padding:8px 16px;font:inherit;cursor:pointer}
+#gopv-palette .res button.on,#gopv-palette .res button:hover{background:var(--ds-acc-bg)}
+#gopv-palette small{color:var(--ds-muted);margin-left:auto}
+#gopv-settings .box{padding:16px 18px}#gopv-settings h2{font-size:var(--ds-fs-md);margin:0 0 10px}
+#gopv-settings label{display:block;margin:8px 0 4px;font-weight:600}#gopv-settings input{border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 8px;font:inherit;width:110px}
+#gopv-settings .hint{color:var(--ds-muted);font-size:var(--ds-fs-sm)}#gopv-settings .err{color:var(--ds-bad);min-height:18px;font-size:var(--ds-fs-sm)}
+#gopv-settings .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+
+/* ---------- C3: valori KPI mai troncati ---------- */
+.v68-kpi .v{overflow-wrap:anywhere;white-space:normal!important;text-overflow:clip!important}
+.v68-kpi .v.na{color:var(--ds-muted);font-size:var(--ds-fs-md)!important}

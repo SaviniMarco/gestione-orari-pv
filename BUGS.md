@@ -9,14 +9,14 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | A3 | P1 | CI senza test applicativi | Risolta | PR #3 · workflow `Desktop Test` |
 | B1 | P2 | 4 formule ore divergenti (4ª fascia, mezzanotte, 24:00) | Risolta | Fase 2 · `test_hours_b1.js` |
 | B2 | P2 | Backup protetto solo al primo aggiornamento | Risolta | Fase 2 · `test_fase2_dati.js` |
-| B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale, Fase 5 navigazione · `ARCHITECTURE.md` |
-| B4 | P2 | Due canali di installazione | Risolta (da collaudare su Windows reale) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
+| B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale; Fase 5: navigazione (`shell89.js`) e Home (`home89.js`) unificate, Home v68/ux76 rimosse · `ARCHITECTURE.md` |
+| B4 | P2 | Due canali di installazione | Risolta: smoke test superato sul runner Windows di GitHub; da collaudare su PC aziendale (T-07) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
 | B5 | P2 | Due parser numerici ("1.420" = 1,42 vs 1420) | Risolta | Fase 2 · `test_fase2_dati.js` |
 | B6 | P2 | 40 h scritto in 6 punti; campo `fte` ambiguo | Risolta | Fase 2 · `test_fase2_dati.js`, `test_c4_b6_ui.js` |
 | B7 | P2 | Versioni incoerenti | Risolta | Fase 2 · `test_fase2_dati.js` |
 | C1 | P3 | Porta casuale salvata come preferita | Risolta | Fase 2 · `test_fase2_dati.js` |
 | C2 | P3 | Backup giornaliero con data UTC | Risolta | Fase 2 · `test_fase2_dati.js` |
-| C3 | P3 | Testi troncati nelle schede KPI | In corso (Claude) | Fase 5 (nuova interfaccia) |
+| C3 | P3 | Testi troncati nelle schede KPI (frasi al posto dei valori) | Risolta | Fase 5 · `test_shell89.js` |
 | C4 | P3 | Conferma "fuori scala" a ogni tasto; valore rifiutato salvato comunque all'uscita dal campo | Risolta | Fase 2 · `test_c4_b6_ui.js` |
 | C5 | P3 | Analizzatori Zucchetti v59/v60 sovrascritti. **Correzione all'audit:** non erano codice morto: "Scarica CSV controllo" usava ancora v59 (3 fasce) | Risolta | Fase 2 · `test_hours_b1.js`, `test_zucchetti80.js` |
 | C6 | P3 | Prerequisiti dei test non documentati | Risolta | `AGENTS.md`, `tests/run_all.js` |
@@ -24,3 +24,6 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | BUG-001 | P2 | `waitForFunction(async…)` non attende le Promise: due verifiche SQLite nei test erano sempre vere | Risolta | PR #3 |
 | BUG-002 | P3 | Doppia chiusura del pannello Alert generava un errore JavaScript | Risolta | PR #3 · `test_dock_a2.js` |
 | BUG-003 | P3 | Anteprima Zucchetti mostrava solo 3 fasce e intestazione "F4" sulla colonna ore | Risolta | Fase 2 |
+| BUG-004 | P2 | Nei primi secondi dopo l'avvio, la costruzione ritardata dei pannelli (`init` v65 → `buildTabs` → `showHome`) riportava alla Home chi aveva già aperto un'altra schermata. Anche il cambio settimana ricostruiva i pannelli forzando la Home. I test esistenti attendevano 4,2 s per aggirarlo | Risolta | Fase 5 · `test_shell89.js` (fallisce senza la correzione) |
+| BUG-005 | P2 | Residuo B5: `stats()` (KPI della pianificazione) leggeva i ricavi con `Number()`: "4.200" × 7 giorni = **29 €** invece di 29.400 €, produttività 0,13 €/h | Risolta | Fase 5 · `test_shell89.js` |
+| BUG-006 | P3 | Tre conteggi diversi delle criticità (664 / 172 / 77): elenco per fascia di 15 min non raggruppato e badge calcolato su uno stato precedente | Risolta | Fase 5 · `test_shell89.js` |
