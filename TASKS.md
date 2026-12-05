@@ -17,7 +17,7 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-11 | Griglia settimanale: vista giorno con presidio pianificato/teorico (da concept B), modifica rapida «9-13 15-20», colonna nomi con ore/Δ | Claude | In revisione | `claude/fase6-revisione-completa` |
 | T-12 | Rimuovere le attese fisse di 4,2 s dai test browser (non più necessarie dopo BUG-004) | — | Da fare | — |
 | T-10 | Firma digitale del setup (riduce SmartScreen) | — | Da valutare | — |
-| T-40 | Fase 6: revisione completa di tutte le sezioni (UI 90), test, confronto prima/dopo, installer 90.0.0 | Claude | In revisione | `claude/fase6-revisione-completa` |
+| T-40 | Fase 6: revisione completa di tutte le sezioni (UI 90), test, confronto prima/dopo, installer 90.0.0 | Claude | In revisione | `claude/fase6-revisione-completa` · PR #7 |
 | T-41 | Rimuovere i renderer legacy nascosti (griglia v65/v68, liste persone/assenze/regole) dopo il collaudo della 90 | — | Da fare | — |
 | T-42 | Orari di apertura in un solo archivio (oggi `scheduler_cfg.*_gg` e `produttivita.orari_apertura_gg`, BUG-007) con migrazione | — | Da fare | — |
 | T-43 | Produttività: portare nella nuova pagina l'editor dettagliato (FTE consolidato «Da DB», ferie/straordinari settimana, grafico presidio, obiettivi giornalieri) | — | Da fare | — |

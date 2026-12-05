@@ -4,7 +4,7 @@
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
-← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia` ← PR Fase 6 `claude/fase6-revisione-completa` (90.0.0).
+← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia` ← PR #7 `claude/fase6-revisione-completa` (90.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
 
 ## Completato e verificato (test eseguiti in questa sessione, Linux)
@@ -34,8 +34,8 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 - Barra superiore storica (Salva, «Controllo completo», stato) non ancora ridisegnata (T-44).
 
 ## Da dove riprendere (in ordine)
-1. **Collaudo di Marco** sul PC Windows con l'installer della PR Fase 6 (artifact *Desktop Windows*): nuova griglia, vista giorno, assenze, regole (T-45, T-07); un calcolo reale su Colab (T-08).
+1. **Collaudo di Marco** sul PC Windows con l'installer della PR #7 (artifact *Desktop Windows*): nuova griglia, vista giorno, assenze, regole (T-45, T-07); un calcolo reale su Colab (T-08).
 2. **T-41**: rimuovere i renderer legacy nascosti della griglia (v65/v68) dopo il collaudo, con i test UI 90 come rete.
 3. **T-43** editor dettagliato della Produttività nella nuova pagina; **T-42** orari di apertura in un solo archivio.
 4. **B3**: estrazione di `v63BuildMaster` / `_v62PrepareExportData` (T-05); rimozione delle attese fisse nei test (T-12); T-09 soglie prestazioni.
-Le PR sono impilate: si rivedono e si uniscono nell'ordine #1 → #3 → #4 → #5 → #6 → Fase 6. Nessuna è stata unita.
+Le PR sono impilate: si rivedono e si uniscono nell'ordine #1 → #3 → #4 → #5 → #6 → #7. Nessuna è stata unita.
