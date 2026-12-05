@@ -16,7 +16,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVOpening);await p.waitForTimeout(4200);};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90').waitFor();};
+ const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
 
  // 1. Database della versione 89 salvato in SQLite con la copia orari della Produttività; riapertura del programma.
  const store=await p.evaluate(()=>({DOM:GOPVOpening.base(D,'DOM'),SAB:GOPVOpening.base(D,'SAB'),week:D.week_start}));
@@ -88,5 +88,37 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  a.equal(await p.evaluate(()=>JSON.stringify(GOPV86UI.slotTable('*').map(r=>[r.key,r.goal,r.minimum]))),before,'il tentativo di validazione non cambia gli obiettivi');
  await coherence('dopo il tentativo di validazione');
  console.log('PASS coerenza: obiettivo e minimo per fascia identici in Produttività, vista giorno, controllo e file Colab (budget, Applica SAB con promo); validazione respinta con criticità, obiettivi invariati');
+ // 4. Barra superiore unica: un comando per funzione, nessun doppione del menu di sinistra, comandi esistenti.
+ await nav('home');
+ const top=await p.evaluate(()=>{const t=document.getElementById('gopv-top'),vis=e=>!!e.getClientRects().length;
+  const labels=[...t.querySelectorAll('button,summary')].map(b=>(b.getAttribute('aria-label')||b.textContent).trim());
+  return {labels,legacy:[document.querySelector('header'),document.getElementById('v75-tools')].some(vis),missing:[...t.querySelectorAll('[data-fn]')].map(b=>b.dataset.fn).filter(f=>typeof window[f]!=='function'),
+   dup:labels.filter(l=>/Regole|Backup|Importa|Impostazioni|Controllo completo|Richieste\b|Zucchetti|Apri dati/.test(l))};});
+ a.equal(top.legacy,false,'una sola barra visibile');a.deepEqual(top.missing,[],'ogni voce del menu chiama una funzione esistente');a.deepEqual(top.dup,[],'nessun doppione del menu di sinistra');
+ const w0=await p.evaluate(()=>D.week_start);await p.locator('#gopv-top [data-t="next"]').click();
+ await until(p,w=>{const d=new Date(w+'T00:00:00');d.setDate(d.getDate()+7);return D.week_start===d.toISOString().slice(0,10)||D.week_start===d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');},w0,'settimana successiva');
+ a.equal(await p.locator('#gopv-top-wk').innerText(),await p.evaluate(()=>GOPVUI.weekLabel(D)),'etichetta della settimana aggiornata');
+ await p.locator('#gopv-top [data-t="prev"]').click();await until(p,w=>D.week_start===w,w0,'settimana precedente');
+ await p.locator('#gopv-top-state').click();await p.locator('#p-controls.on').waitFor();
+ await p.locator('#gopv-top-more summary').click();await p.locator('#gopv-top [data-t="classic"]').click();
+ a.equal(await p.evaluate(()=>!!document.querySelector('header').getClientRects().length&&!document.getElementById('gopv-top').getClientRects().length),true,'barra precedente ripristinabile');
+ await p.locator('#gopv-top-back').click();a.equal(await p.evaluate(()=>document.body.classList.contains('gopv-top91')),true,'ritorno alla barra nuova');
+ console.log('PASS barra superiore: una sola barra, voci esistenti e senza doppioni, settimana ‹ ›, stato → Verifica e pubblica, barra precedente ripristinabile');
+
+ // 5. Verifica di ogni schermata: pulsanti con un’azione esistente, campi con un nome leggibile, schede e argomenti apribili senza errori.
+ const screens=['home','db','rules','prod','ferie','planning','colab','controls','report'],report=[];
+ for(const id of screens){await nav(id);
+  const tabs=await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on>.ui90 [data-u="tab"],#panels>.panel.on>.ui90 [data-u="topic"]')].map(b=>b.dataset.k));
+  for(const k of [null,...tabs]){if(k)await p.locator(`#panels>.panel.on>.ui90 [data-u="tab"][data-k="${k}"],#panels>.panel.on>.ui90 [data-u="topic"][data-k="${k}"]`).first().click();await delay(120);
+   const r=await p.evaluate(()=>{const box=document.querySelector('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home');if(!box)return null;const vis=e=>!!e.getClientRects().length;
+    const bad=[];for(const b of box.querySelectorAll('button')){if(!vis(b))continue;const u=b.dataset.u;
+     if(u==='go'){const [fn]=JSON.parse(b.dataset.args);if(typeof window[fn]!=='function')bad.push('funzione assente '+fn);}
+     else if(!u&&!b.getAttribute('onclick')&&!b.closest('form,summary,[data-u-det]')&&b.type!=='submit'&&!Object.keys(b.dataset).length)bad.push('pulsante senza azione «'+b.textContent.trim().slice(0,30)+'»');}
+    for(const i of box.querySelectorAll('input,select,textarea')){if(!vis(i)||i.type==='hidden')continue;if(!(i.getAttribute('aria-label')||i.labels?.length||i.title||i.placeholder))bad.push('campo senza nome '+(i.name||i.dataset.num||i.className));}
+    return {bad,buttons:[...box.querySelectorAll('button')].filter(vis).length,fields:[...box.querySelectorAll('input,select')].filter(vis).length};});
+   if(r)report.push({id,k,...r});}}
+ const problems=report.flatMap(r=>r.bad.map(x=>r.id+(r.k?'/'+r.k:'')+': '+x));
+ a.deepEqual(problems,[],'pulsanti e campi verificati');a.ok(report.length>=20,'schermate e schede verificate: '+report.length);
+ console.log('PASS verifica schermate: '+report.length+' viste, '+report.reduce((s,r)=>s+r.buttons,0)+' pulsanti e '+report.reduce((s,r)=>s+r.fields,0)+' campi con azione o nome verificati');
  a.deepEqual(errors,[]);console.log('PASS nessun errore JavaScript');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await b?.close();srv.kill();if(srv.exitCode===null)await new Promise(r=>srv.once('exit',r));fs.rmSync(root,{recursive:true,force:true})});
