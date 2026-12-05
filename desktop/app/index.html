@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="icon" href="../icon.ico">
+<script src="dock.js"></script><script src="migration015.js"></script><link rel="stylesheet" href="dock.css">
 <script src="week-audit83.js"></script>
 <script src="realtime85.js"></script><script src="productivity86.js"></script><link rel="stylesheet" href="productivity86.css">
 <style>#prod85-content input[aria-invalid=true]{outline:2px solid #c62828!important;background:#ffebee!important} #prod85-feedback{font-size:12px;padding:7px;color:#8d4700;white-space:normal}</style>
@@ -675,7 +676,7 @@ header .bh{border-radius:7px!important;font-weight:600!important}
     style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:11px;font-weight:700;flex-shrink:0"
     title="Info">ℹ</button>
 
-  <input type="file" id="fin" accept=".orario,.json" style="display:none" onchange="loadFile(this)">
+  <input type="file" id="fin" accept=".orario,.json,.pvdb" style="display:none" onchange="loadFile(this)">
 </header>
 <div class="tabs" id="tabs"></div>
 <div id="panels"></div>
@@ -7799,7 +7800,9 @@ function loadFile(input){
   const r=new FileReader();
   r.onload=async e=>{
     try{
-      const parsed=JSON.parse(e.target.result);
+      let parsed=JSON.parse(e.target.result);
+      // A1: archivio .pvdb della linea storica v0.15 → stato Desktop (migration015.js)
+      const migrated=window.GOPVMigration015?.convert(parsed);if(migrated)parsed=migrated;
       if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!parsed.entries||typeof parsed.entries!=='object'||!parsed.turni_db||typeof parsed.turni_db!=='object'||Array.isArray(parsed.turni_db))throw new Error('Questo file non contiene dati di Gestione Orari.');
       for(const g of GG)if(parsed.entries[g]!==undefined&&!Array.isArray(parsed.entries[g]))throw new Error('Turni non validi: '+g);
       for(const person of Object.values(parsed.turni_db))if(!person||typeof person!=='object'||Array.isArray(person))throw new Error('Anagrafica non valida.');
@@ -8744,12 +8747,9 @@ function mostraAlertPanel(alerti, richiestePending){
   if(_alertPanel) _alertPanel.remove();
   _alertPanel = document.createElement('div');
   _alertPanel.id = 'alert-panel-main';
-  _alertPanel.style.cssText = [
-    'position:fixed','bottom:60px','right:18px','z-index:9999',
-    'width:420px','max-height:75vh','overflow-y:auto',
-    'background:#fff','border-radius:10px',
-    'box-shadow:0 6px 28px rgba(0,0,0,.3)','font-family:inherit'
-  ].join(';');
+  // A2: il pannello vive nel dock laterale (GOPVDock), che riserva il proprio spazio
+  // nel layout e quindi non copre mai i comandi operativi.
+  _alertPanel.className = 'gopv-dock-panel';
 
   // Header sticky
   const header = document.createElement('div');
@@ -8762,7 +8762,7 @@ function mostraAlertPanel(alerti, richiestePending){
   closeX.innerHTML='✕'; closeX.title='Chiudi';
   closeX.style.cssText='background:rgba(255,255,255,.2);border:none;color:#fff;'
     +'font-size:15px;cursor:pointer;padding:2px 8px;border-radius:4px;font-weight:700';
-  closeX.onclick=()=>{_alertPanel.remove();_alertPanel=null;};
+  closeX.onclick=()=>{_alertPanel?.remove();_alertPanel=null;window.GOPVDock?.sync();};
   header.appendChild(closeX);
   _alertPanel.appendChild(header);
 
@@ -8845,12 +8845,12 @@ function mostraAlertPanel(alerti, richiestePending){
   closeBtn.textContent='Chiudi';
   closeBtn.style.cssText='background:#fff;color:#555;border:1px solid #CCC;border-radius:4px;'
     +'padding:4px 10px;font-size:11px;cursor:pointer';
-  closeBtn.onclick=()=>{_alertPanel.remove();_alertPanel=null;};
+  closeBtn.onclick=()=>{_alertPanel?.remove();_alertPanel=null;window.GOPVDock?.sync();};
   footer.appendChild(recalcBtn);
   footer.appendChild(closeBtn);
   _alertPanel.appendChild(footer);
 
-  document.body.appendChild(_alertPanel);
+  if(window.GOPVDock) GOPVDock.mount(_alertPanel); else document.body.appendChild(_alertPanel);
 }
 
 // ═══════════════════════════════════════════

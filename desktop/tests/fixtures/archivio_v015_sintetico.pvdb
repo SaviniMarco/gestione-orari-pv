@@ -1,0 +1,32 @@
+{
+  "schema_version": 15,
+  "app_version": "0.15.0",
+  "archive_label": "archivio orari",
+  "master": {
+    "_tipo": "master_native",
+    "_native_master": true,
+    "nome_pv": "NEGOZIO TEST",
+    "codice_negozio": "T001",
+    "nome_manager": "MANAGER TEST",
+    "week_start": "",
+    "turni_db": {
+      "ANNA TEST": {"fte": 40, "matricola": "90001", "gruppo_presidio": "VENDITA"},
+      "LUCA TEST": {"fte": 24, "matricola": "90002", "gruppo_presidio": "CASSA"}
+    },
+    "gruppi_presidio": [{"nome": "VENDITA", "righe": 2}, {"nome": "CASSA", "righe": 1}],
+    "ferie_annuali": {"2026": {"ANNA TEST": {"2026-05-19": {"tipo": "ferie", "ore": 8}}}},
+    "entries": {"LUN": [], "MAR": [], "MER": [], "GIO": [], "VEN": [], "SAB": [], "DOM": []}
+  },
+  "weeks": {
+    "2026-05-11": {"week_start": "2026-05-11", "label": "Settimana 20", "updated_at": "2026-05-12T10:00:00Z", "state": {
+      "week_start": "2026-05-11", "week_status": "pubblicata",
+      "turni_db": {"ANNA TEST": {"fte": 40, "matricola": "90001"}},
+      "entries": {"LUN": [{"dipendente": "ANNA TEST", "e1": "09:00", "u1": "13:00", "e2": "14:00", "u2": "18:00"}], "MAR": [], "MER": [], "GIO": [], "VEN": [], "SAB": [], "DOM": []}}},
+    "2026-05-18": {"week_start": "2026-05-18", "label": "Settimana 21", "updated_at": "2026-05-19T10:00:00Z", "state": {
+      "week_start": "2026-05-18",
+      "turni_db": {"ANNA TEST": {"fte": 40, "matricola": "90001"}},
+      "entries": {"LUN": [{"dipendente": "LUCA TEST", "e1": "10:00", "u1": "14:00"}], "MAR": [], "MER": [], "GIO": [], "VEN": [], "SAB": [], "DOM": []}}}
+  },
+  "last_week_start": "2026-05-18",
+  "backups": []
+}

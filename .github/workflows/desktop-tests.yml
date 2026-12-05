@@ -1,0 +1,51 @@
+name: Desktop Test
+# A3: ogni pull request esegue l'intera suite applicativa (unitari, database, browser, solver).
+# Python e OR-Tools sono installati SOLO nel runner per testare il notebook Colab:
+# il programma distribuito non contiene né usa OR-Tools.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-tests.yml']
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop-tests.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dipendenze di test (solo runner)
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          python -m pip install --quiet ortools==9.15.6755 reportlab openpyxl
+      - name: Runtime Windows verificato per il test installer
+        run: |
+          mkdir -p runtime_cache
+          curl -fsSL https://nodejs.org/dist/v24.14.0/win-x64/node.exe -o runtime_cache/node.exe
+          echo "63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088  runtime_cache/node.exe" | sha256sum -c -
+      - name: Suite completa
+        env:
+          GOPV_TEST_PYTHON: python
+          GOPV_REQUIRE_ALL: '1'
+        run: node tests/run_all.js
+      - name: Riepilogo
+        if: always()
+        run: cat tests/results/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: risultati-test-desktop
+          path: desktop/tests/results/

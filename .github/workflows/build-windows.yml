@@ -1,35 +1,23 @@
-name: Build Windows App
-
+name: Legacy v0.15 (solo archivio)
+# A1: linea storica Electron v0.15, conservata come riferimento in legacy/v0.15.
+# Non si compila più automaticamente: l'unica linea attiva è desktop/ (workflow "Desktop Windows").
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-
 jobs:
-  build-windows:
+  build-legacy:
     runs-on: windows-latest
-
+    defaults:
+      run:
+        working-directory: legacy/v0.15
     steps:
-      - name: Scarica codice
-        uses: actions/checkout@v4
-
-      - name: Prepara Node in GitHub
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      - name: Installa componenti in GitHub
-        run: npm install
-
-      - name: Crea programma Windows
-        run: npm run dist:win -- --publish never
-
-      - name: Carica file finali scaricabili
-        uses: actions/upload-artifact@v4
+      - run: npm install
+      - run: npm run dist:win -- --publish never
+      - uses: actions/upload-artifact@v4
         with:
-          name: Gestione-Orari-PV-Windows
-          path: |
-            dist/*.exe
-            dist/*.yml
-            dist/*.blockmap
+          name: LEGACY-v0.15-NON-USARE
+          path: legacy/v0.15/dist/*.exe
           if-no-files-found: error

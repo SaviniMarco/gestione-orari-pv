@@ -133,7 +133,7 @@ async function check(browser,f){
   A.equal(audit.ok,!f.partial,JSON.stringify(audit.errors.slice(0,3)));
   await page.getByRole('button',{name:'Valida',exact:true}).click();
   await page.getByRole('button',{name:'Pubblica',exact:true}).click();
-  if(!f.partial)await page.waitForFunction(async()=>JSON.parse((await GOPVDesktop.loadState()).payload).week_status==='pubblicata');
+  if(!f.partial)await (async()=>{for(let i=0;i<150;i++){if(await page.evaluate(async()=>{return JSON.parse((await GOPVDesktop.loadState()).payload).week_status==='pubblicata'}))return;await new Promise(r=>setTimeout(r,100));}throw new Error('Condizione SQLite non raggiunta');})();
   else A.equal(await page.evaluate(()=>D.week_status),'bozza');
   A.deepEqual(exceptions,[]);
   console.log('PASS '+f.code+' '+f.name+': Excel, SQLite, solver Python, import, archivio, '+(f.partial?'pubblicazione bloccata':'pubblicazione riuscita'));

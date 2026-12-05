@@ -44,14 +44,15 @@ if(typeof module==='object'&&module.exports){module.exports=api;return;}
 root.GOPV82=api;
 function toast(message,persistent=/bloccat|errore|corrott|troncato|sconosciut|annullato|rifiutat|non valid|non leggib/i.test(String(message))){
  if(!document.body){document.addEventListener('DOMContentLoaded',()=>toast(message),{once:true});return;}
- let host=document.getElementById('gopv82-toasts');
+ // A2: gli avvisi stanno nel dock laterale, mai sopra i comandi.
+ let host=root.GOPVDock?root.GOPVDock.toastHost():document.getElementById('gopv82-toasts');
  if(!host){host=document.createElement('div');host.id='gopv82-toasts';host.setAttribute('aria-live','polite');document.body.append(host);}
  if([...host.children].some(el=>el.dataset.message===String(message)))return;
  const item=document.createElement('div'),label=document.createElement('span'),close=document.createElement('button');
  item.dataset.message=String(message);label.textContent=String(message??'');close.type='button';close.textContent='×';close.setAttribute('aria-label','Chiudi avviso');
- close.onclick=()=>item.remove();item.append(label,close);host.append(item);
+ close.onclick=()=>{item.remove();root.GOPVDock?.sync();};item.append(label,close);host.append(item);
  while(host.children.length>3)host.firstElementChild.remove();
- if(!persistent)setTimeout(()=>item.remove(),7000);
+ if(!persistent)setTimeout(()=>{item.remove();root.GOPVDock?.sync();},7000);
 }
 api.toast=toast;
 // Central adapter for the application’s legacy alert calls. Always render plain text.

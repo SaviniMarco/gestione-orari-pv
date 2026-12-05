@@ -1,37 +1,25 @@
-# Gestione Orari PV v0.15
+# Gestione Orari PV
 
-Versione desktop con logica da programma vero:
+Programma per Store Manager: anagrafica e contratti, calendario assenze, produttività e presidi,
+pianificazione settimanale degli orari, generazione su Google Colab, controllo, pubblicazione ed export Zucchetti.
 
-- Menu **File** stile Excel.
-- Archivio unico `.pvdb`.
-- Salvataggio unico: DB + dipendenti + calendario + regole + settimana aperta.
-- Auto-caricamento dell’ultima settimana alla riapertura.
-- Nuova settimana mantenendo DB/regole.
-- Copia settimana su nuova data.
-- Apri settimana salvata con tabella, non numeri manuali.
-- Rinomina, duplica, elimina ed esporta settimane.
-- Backup manuale e ripristino backup.
-- Autosave ogni 60 secondi.
-- Esporta file Solver/Colab.
-- Esporta PDF della schermata corrente.
-- Setup con icona Desktop e cartella dati in Documenti.
+## Linea attiva: `desktop/`
+L'unica linea sviluppata e distribuita è **Gestione Orari PV Desktop** (cartella `desktop/`):
+server locale Node + SQLite, interfaccia nel browser Edge in modalità app, setup Windows Inno per utente.
+La generazione degli orari avviene **solo su Google Colab** (notebook in `desktop/solver/`): sul PC non servono Python né OR-Tools.
 
-## File principali
+| Cosa | Dove |
+|---|---|
+| Codice applicazione | `desktop/app/` |
+| Notebook Colab e motore | `desktop/solver/` |
+| Test (unitari, database, browser, solver) | `desktop/tests/` — `cd desktop && npm install && npm test` |
+| Installer Windows | `desktop/setup/` (workflow "Desktop Windows") |
+| Stato progetto e collaborazione | `PROJECT_STATUS.md`, `AGENTS.md`, `TASKS.md` |
 
-- `Gestione_Orari_PV_Setup_0.15.0.exe`: installer consigliato.
-- `Gestione_Orari_PV_Portable_0.15.0.exe`: piano B senza installazione.
+## Installare
+Scaricare l'artifact **Gestione-Orari-PV-Windows** del workflow "Desktop Windows" e avviare `Gestione-Orari-PV-Setup.exe`.
+Installazione per utente, senza privilegi di amministratore. Dati in `%LOCALAPPDATA%\GestioneOrariPV` (conservati anche dopo la disinstallazione).
 
-## Cartella dati predefinita
-
-`Documenti/Gestione_Orari_PV`
-
-Il file principale sarà:
-
-`Documenti/Gestione_Orari_PV/archivio_orari.pvdb`
-
-Non cancellare questa cartella se vuoi mantenere DB, settimane, storico e backup.
-
-
-NOVITÀ v0.15
-- File > Importa vecchi file JSON: importa master_*.json, db_master.json, orario_*.json, gestione_orari_store.json e vecchi .pvdb.
-- File > Importa cartella vecchi salvataggi: importa tutti i salvataggi vecchi trovati in una cartella.
+## Linea storica v0.15 (Electron)
+Conservata in `legacy/v0.15/` solo come riferimento. Non si compila più automaticamente.
+Per portare un archivio `archivio_orari.pvdb` nella linea Desktop: vedi `docs/MIGRAZIONE_V015.md`.
