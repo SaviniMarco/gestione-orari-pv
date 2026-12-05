@@ -46,6 +46,11 @@ const delay=t=>new Promise(r=>setTimeout(r,t));
    }
    a.deepEqual(errors,[],`${dir} ${w}×${h}: errori JS ${errors.join(' / ')}`);await p.close();}
   console.log(`PASS ${dir}: 7 schermate × 4 risoluzioni senza errori, overflow o comandi fuori schermo`);
+  // Font di ripiego più largo (PC senza Segoe UI, runner Linux, scala 125%): l'intestazione non deve sbordare.
+  {const p=await b.newPage({viewport:{width:1280,height:720}});for(const s of ['home','pianificazione']){await p.goto(`${base}/${dir}/index.html#${s}`);
+   await p.addStyleTag({content:'*{font-family:"DejaVu Sans",Verdana,sans-serif!important}'});await delay(60);
+   const ov=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);a.ok(ov<=0,`${dir} ${s} 1280×720 con font largo: overflow ${ov}px`);}await p.close();}
+  console.log(`PASS ${dir}: nessun overflow a 1280×720 anche con font di ripiego più largo`);
 
   // Modifica in tempo reale, focus, annulla/ripeti (1366×768)
   const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
