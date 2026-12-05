@@ -1,0 +1,76 @@
+{
+  "week_start": "2026-11-23",
+  "config": {
+    "apertura_min": 540,
+    "chiusura_min": 780,
+    "chiuso_gg": {
+      "SAB": true,
+      "DOM": true
+    },
+    "gran_slot": 15,
+    "presidio_min_default": 3,
+    "min_turno_min": 240,
+    "max_turno_min": 360,
+    "tempo_max_a_s": 10,
+    "tempo_probe_a_v72_s": 5,
+    "tempo_fallback_a_v72_s": 5,
+    "n_workers": 1,
+    "solver_strategy": {
+      "random_seed": 42
+    }
+  },
+  "gruppi_presidio": [
+    {
+      "nome": "VENDITA",
+      "min_persone": 3,
+      "righe": 3
+    }
+  ],
+  "dipendenti": [
+    {
+      "nome": "ANNA TEST",
+      "fte": 20,
+      "gruppo_presidio": "VENDITA",
+      "reparti_abilitati": [
+        "VENDITA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 6,
+      "min_ore_turno": 4,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true
+    },
+    {
+      "nome": "LUCA TEST",
+      "fte": 20,
+      "gruppo_presidio": "VENDITA",
+      "reparti_abilitati": [
+        "VENDITA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 6,
+      "min_ore_turno": 4,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true
+    },
+    {
+      "nome": "NICCOL\u00d2 TEST",
+      "fte": 20,
+      "gruppo_presidio": "VENDITA",
+      "reparti_abilitati": [
+        "VENDITA"
+      ],
+      "giorni_lav_contratto": 5,
+      "riposi_min": 2,
+      "max_ore_giorno": 6,
+      "min_ore_turno": 4,
+      "indisponibile_settimana": [],
+      "flessibile": true,
+      "chiusura_come_riposo": true
+    }
+  ]
+}

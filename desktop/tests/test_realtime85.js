@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),{parse,format,allocate}=require('../app/realtime85');
+for(const [input,expected] of [['8,6',8.6],['8.6',8.6],['9,75',9.75],['9.75',9.75],['1.234,56',1234.56],['1,234.56',1234.56],['1\u00a0234,56',1234.56],['',null],['0',0]])assert.equal(parse(input),expected);
+for(const x of ['9,6,5','abc','12x','Infinity','9,'])assert(Number.isNaN(parse(x)));
+assert.equal(format(9.75),'9,75');assert.equal(format(8.6),'8,60');
+const close=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' != '+b);
+const slots=[{key:'a',duration:1,cap:10,weight:10},{key:'b',duration:1,cap:10,weight:30}];
+let r=allocate(slots,10,2);close(r.values.a,3.5);close(r.values.b,6.5);close(r.distributed,10);
+r=allocate(slots,1,2);close(r.distributed,1);assert.equal(r.minimumShort,2);
+r=allocate(slots,30,0);close(r.distributed,20);
+r=allocate([{key:'a',duration:.5,cap:5,weight:null},{key:'b',duration:1,cap:5,weight:0}],4,0);close(r.distributed,4);close(r.values.a,4/1.5);assert.equal(r.missing,1);
+console.log('PASS parser italiano/Excel, dati invalidi e vuoti, pesi 1:3, minimo insufficiente, capacità, fascia frazionaria, conservazione ore');

@@ -1,0 +1,5106 @@
+# v74 memory-rotation certified solver. Compatibile con payload v61-v74; regole configurabili,
+# assenze/indisponibilita protette, permessi orari normalizzati, fallback parziale
+# esplicito e diagnostica delle mancanze.
+
+
+
+import json, math, datetime, copy, time
+from zoneinfo import ZoneInfo
+from collections import defaultdict
+from ortools.sat.python import cp_model
+
+DAYS = ['LUN','MAR','MER','GIO','VEN','SAB','DOM']
+
+
+def _apply_solver_strategy_params(solver, cfg):
+    """v61: applica parametri CP-SAT configurabili in modo sicuro.
+    I campi sconosciuti vengono ignorati per compatibilità con versioni OR-Tools diverse.
+    """
+    strategy = (cfg or {}).get('solver_strategy') or {}
+    def safe_set(attr, value):
+        try:
+            setattr(solver.parameters, attr, value)
+        except Exception:
+            pass
+    if 'random_seed' in strategy:
+        try: safe_set('random_seed', int(strategy.get('random_seed') or 0))
+        except Exception: pass
+    if 'relative_gap_limit' in strategy:
+        try: safe_set('relative_gap_limit', float(strategy.get('relative_gap_limit') or 0.0))
+        except Exception: pass
+    if strategy.get('stop_after_first_feasible') is True or strategy.get('stop_after_first_solution') is True:
+        safe_set('stop_after_first_solution', True)
+    if strategy.get('enable_presolve') is False:
+        safe_set('cp_model_presolve', False)
+    if strategy.get('log_progress') is True:
+        safe_set('log_search_progress', True)
+    return solver
+
+
+def _parse_time(t):
+    if not t:
+        return None
+    hh, mm = map(int, t.split(':'))
+    return hh * 60 + mm
+
+def _fmt_time(m):
+    return f"{m//60:02d}:{m%60:02d}"
+
+def _pattern_slots(p, slots):
+    cov = set()
+    for a, b in [('e1','u1'), ('e2','u2')]:
+        if p.get(a) and p.get(b):
+            s = _parse_time(p[a]); e = _parse_time(p[b])
+            for sl in slots:
+                if s <= sl < e:
+                    cov.add(sl)
+    return frozenset(cov)
+
+def _pattern_minutes(p):
+    tot = 0
+    for a, b in [('e1','u1'), ('e2','u2')]:
+        if p.get(a) and p.get(b):
+            tot += _parse_time(p[b]) - _parse_time(p[a])
+    return tot
+
+def _pattern_split_gap_min(p):
+    """Ritorna la pausa tra fascia 1 e fascia 2, oppure None se non è spezzato."""
+    try:
+        if p.get('e1') and p.get('u1') and p.get('e2') and p.get('u2'):
+            return _parse_time(p['e2']) - _parse_time(p['u1'])
+    except Exception:
+        return None
+    return None
+
+def _pattern_break_ok(p, pausa_min=30, min_part_min=180, max_pause_min=180, no_split_under_6h=True):
+    segs = []
+    for a, b in [('e1','u1'), ('e2','u2')]:
+        if p.get(a) and p.get(b):
+            s = _parse_time(p[a]); e = _parse_time(p[b])
+            if s is not None and e is not None and e > s:
+                segs.append((s, e))
+    if not segs:
+        return True
+    segs = sorted(segs)
+    tot = sum(e - s for s, e in segs)
+    # Nessun blocco continuo puo superare 6h reali.
+    if any((e - s) > 360 for s, e in segs):
+        return False
+    # Se il turno e spezzato, ogni singola parte deve rispettare il minimo configurato
+    # e la pausa deve stare tra pausa minima e pausa massima.
+    if len(segs) >= 2:
+        # Regola hard opzionale: sotto/sino a 6h totali il turno deve essere continuo.
+        # Lo spezzato sotto le 6h non serve a rispettare il CCNL e crea frammentazione inutile.
+        if no_split_under_6h and tot <= 360:
+            return False
+        if min_part_min and any((e - s) < min_part_min for s, e in segs):
+            return False
+        gap = segs[1][0] - segs[0][1]
+        if gap < pausa_min:
+            return False
+        if max_pause_min and max_pause_min > 0 and gap > max_pause_min:
+            return False
+    if tot <= 360:
+        return True
+    # Oltre 6h totali la pausa e obbligatoria.
+    if len(segs) < 2:
+        return False
+    return True
+
+def _to_int(v, default=0):
+    try:
+        if v is None or v == '':
+            return default
+        return int(round(float(v)))
+    except Exception:
+        return default
+
+def _contract_base_days(e):
+    """Giorni contrattuali realmente usati per FT/PT, fissi e flessibili.
+
+    Se il DB contiene ``giorni_lav_contratto`` quel valore è autorevole.
+    In assenza del dato si ricava il valore dai riposi minimi, mantenendo
+    il default operativo di due riposi.
+    """
+    explicit = _to_int((e or {}).get('giorni_lav_contratto'), 0)
+    if explicit > 0:
+        return max(1, min(7, explicit))
+    rest = _to_int((e or {}).get('riposi_min'), 2)
+    return max(1, min(7, 7 - max(0, min(6, rest))))
+
+def _contract_rest_budget(e, base_days=None):
+    """Riposi minimi coerenti con i giorni contrattuali espliciti."""
+    explicit = _to_int((e or {}).get('giorni_lav_contratto'), 0)
+    if explicit > 0:
+        return max(0, 7 - max(1, min(7, explicit)))
+    if base_days is None:
+        base_days = _contract_base_days(e)
+    return max(0, min(6, _to_int((e or {}).get('riposi_min'), 7 - base_days)))
+
+def _effective_split_pause_min(cfg):
+    """Minimo pausa spezzato: mai sotto la pausa CCNL configurata."""
+    cfg = cfg or {}
+    ccnl = max(0, _to_int(cfg.get('pausa_ccnl_min'), 30))
+    split = max(0, _to_int(cfg.get('min_pausa_spezzato_min'), ccnl))
+    return max(ccnl, split)
+
+def _priority_value(cfg, key, default):
+    raw = ((cfg or {}).get('priorita') or {}).get(key, default)
+    try:
+        raw = int(round(float(raw)))
+    except Exception:
+        raw = default
+    return max(1, min(5, raw))
+
+def _effective_priorities(cfg):
+    """Priorità a stelle normalizzate e realmente consumate dall'obiettivo."""
+    return {
+        'copertura_picchi': _priority_value(cfg, 'copertura_picchi', 4),
+        'reparto_nativo': _priority_value(cfg, 'reparto_nativo', 3),
+        'straordinari_equi': _priority_value(cfg, 'straordinari_equi', 3),
+        'rotazione_weekend': _priority_value(cfg, 'rotazione_weekend', 2),
+        'spezzati_picchi': _priority_value(cfg, 'spezzati_picchi', 3),
+        'giorni_critici': _priority_value(cfg, 'giorni_critici', 3),
+    }
+
+def _day_open_range(data, d):
+    cfg = data.get('config', {}) or {}
+    closed = (cfg.get('chiuso_gg') or {}).get(d, False)
+    if closed:
+        return None
+    open_map = cfg.get('apertura_min_gg') or {}
+    close_map = cfg.get('chiusura_min_gg') or {}
+    open_min = _to_int(open_map.get(d, cfg.get('apertura_min')), _to_int(cfg.get('apertura_min'), 9 * 60))
+    close_min = _to_int(close_map.get(d, cfg.get('chiusura_min')), _to_int(cfg.get('chiusura_min'), 21 * 60))
+    if open_min < 0 or close_min < 0 or close_min <= open_min:
+        return None
+    return open_min, close_min
+
+def _build_slot_grid(data):
+    cfg = data.get('config', {}) or {}
+    gran = _to_int(cfg.get('gran_slot', 15), 15)
+    if gran not in (15, 30):
+        gran = 15
+
+    open_ranges = {d: _day_open_range(data, d) for d in DAYS}
+    valid_ranges = [r for r in open_ranges.values() if r]
+    if valid_ranges:
+        open_min = min(r[0] for r in valid_ranges)
+        close_min = max(r[1] for r in valid_ranges)
+    else:
+        open_min = _to_int(cfg.get('apertura_min'), 9 * 60)
+        close_min = _to_int(cfg.get('chiusura_min'), 21 * 60)
+    slots = list(range(open_min, close_min, gran))
+
+    day_slots = {}
+    for d in DAYS:
+        rng = open_ranges.get(d)
+        if not rng:
+            day_slots[d] = set()
+        else:
+            a, b = rng
+            day_slots[d] = {s for s in slots if a <= s < b}
+
+    hard_min_default = _to_int(cfg.get('presidio_min_default', 3), 3)
+    hard_min = {d: {s: 0 for s in slots} for d in DAYS}
+    curve = {d: {s: 0.0 for s in slots} for d in DAYS}
+
+    # Target BDG e minimo HARD sono separati.
+    # Backward compatible: se manca presidio_min_fasce usa _min_default del vecchio payload.
+    min_all = cfg.get('presidio_min_fasce') or data.get('presidio_min') or {}
+    for d in DAYS:
+        raw_target = (data.get('presidio') or {}).get(d, {}) or {}
+        raw_min = (min_all.get(d, {}) if isinstance(min_all, dict) else {}) or {}
+        min_default_day = _to_int(raw_min.get('_min_default', raw_target.get('_min_default', hard_min_default)), hard_min_default)
+        for s in slots:
+            if s not in day_slots[d]:
+                hard_min[d][s] = 0
+                curve[d][s] = 0.0
+                continue
+            hour_key = _fmt_time((s // 60) * 60)
+            min_req = _to_int(raw_min.get(hour_key, min_default_day), min_default_day)
+            val = raw_target.get(hour_key, min_req)
+            try:
+                fval = float(val)
+            except Exception:
+                fval = float(min_req)
+            # Se la curva è 0 o assente in fascia aperta, mantieni almeno il minimo hard della fascia.
+            if fval <= 0:
+                fval = float(min_req)
+            hard_min[d][s] = max(0, int(round(min_req)))
+            curve[d][s] = max(float(hard_min[d][s]), fval)
+    return gran, slots, hard_min, curve, day_slots, open_ranges
+
+
+def _build_slot_max(data, slots, day_slots):
+    """Massimo hard persone per giorno/slot. None = nessun tetto."""
+    cfg = data.get('config', {}) or {}
+    raw_all = cfg.get('presidio_max_fasce') or data.get('presidio_max') or {}
+    slot_max = {d: {s: None for s in slots} for d in DAYS}
+    if not isinstance(raw_all, dict):
+        return slot_max
+    for d in DAYS:
+        raw = raw_all.get(d, {}) or {}
+        for s in slots:
+            if s not in day_slots.get(d, set()):
+                slot_max[d][s] = 0
+                continue
+            hour_key = _fmt_time((s // 60) * 60)
+            val = raw.get(hour_key, None)
+            if val is None or val == '':
+                slot_max[d][s] = None
+                continue
+            try:
+                cap = int(round(float(val)))
+            except Exception:
+                cap = None
+            slot_max[d][s] = None if cap is None else max(0, cap)
+    return slot_max
+
+def _pattern_within_open(p, open_range):
+    if not open_range:
+        return False
+    a_open, b_close = open_range
+    has_segment = False
+    for a, b in [('e1','u1'), ('e2','u2')]:
+        if p.get(a) and p.get(b):
+            s = _parse_time(p[a]); e = _parse_time(p[b])
+            if s is None or e is None or e <= s:
+                return False
+            has_segment = True
+            if s < a_open or e > b_close:
+                return False
+    return has_segment
+
+def _is_weekend_blocked(e, d):
+    return d in ('SAB', 'DOM') and e.get('wk_disponibile') is False
+
+def _closed_days(data):
+    cfg = data.get('config', {}) or {}
+    chiuso = cfg.get('chiuso_gg') or {}
+    return {d for d in DAYS if bool(chiuso.get(d, False))}
+
+def _closure_day_policy(data, d):
+    cfg = data.get('config', {}) or {}
+    per_day = cfg.get('chiusura_policy_gg') or cfg.get('closure_policy_gg') or {}
+    val = (per_day.get(d) or '').strip()
+    if val and val != 'default':
+        return val
+    return (cfg.get('chiusura_policy') or cfg.get('closure_policy') or 'riposo_flag_scala_ore').strip()
+
+def _closure_employee_day_override(data, e, d):
+    """Override puntuale giorno chiuso per dipendente.
+    Valori ammessi: default | riposo | scala.
+    Può arrivare sia già agganciato al dipendente, sia nella matrice config
+    chiusura_dip_policy_gg[giorno][nome].
+    """
+    name = e.get('nome') or ''
+    local = (e.get('chiusura_policy_giorni') or e.get('closure_policy_days') or {})
+    val = (local.get(d) or '').strip().lower()
+    if not val or val == 'default':
+        cfg = data.get('config', {}) or {}
+        matrix = cfg.get('chiusura_dip_policy_gg') or cfg.get('closure_employee_policy_by_day') or {}
+        by_day = matrix.get(d) or {}
+        val = (by_day.get(name) or by_day.get(str(name)) or '').strip().lower()
+    if val in ('riposo', 'rest', 'giorno_riposo'):
+        return True
+    if val in ('scala', 'scala_ore', 'scale', 'scale_hours'):
+        return False
+    return None
+
+def _closure_counts_as_rest_for_employee(data, e, d):
+    override = _closure_employee_day_override(data, e, d)
+    if override is not None:
+        return override
+    policy = _closure_day_policy(data, d)
+    if policy == 'riposo_tutti':
+        return True
+    if policy == 'scala_tutti':
+        return False
+    # Default richiesto: il giorno chiuso conta come riposo solo per i dipendenti flaggati.
+    return bool(e.get('chiusura_come_riposo') or e.get('closure_as_rest'))
+
+def _fixed_expected_closed_minutes(e, d):
+    vals = []
+    db_day = ((e.get('db') or {}).get(d) or {})
+    for patt in db_day.values():
+        p = {k: patt.get(k, '') for k in ['e1', 'u1', 'e2', 'u2']}
+        mins = _pattern_minutes(p)
+        if mins > 0:
+            vals.append(mins)
+    if not vals:
+        return 0
+    return int(round(sum(vals) / len(vals)))
+
+def _closure_adjustment_for_employee(data, e, frozen_days, reason_map, base_daily_hours):
+    closed = _closed_days(data)
+    days = []
+    rest_days = []
+    scaled_days = []
+    scaled_hours = 0.0
+    for d in DAYS:
+        if d in frozen_days or d not in closed:
+            continue
+        # Se esiste già una causale/assenza su quel giorno, non doppio-conteggiare la chiusura.
+        if d in reason_map:
+            continue
+        days.append(d)
+        if _closure_counts_as_rest_for_employee(data, e, d):
+            rest_days.append(d)
+        else:
+            scaled_days.append(d)
+            if e.get('fisso'):
+                mins = _fixed_expected_closed_minutes(e, d)
+                if mins <= 0:
+                    mins = int(round(base_daily_hours * 60))
+                scaled_hours += max(0, mins) / 60.0
+            else:
+                scaled_hours += max(0.0, float(base_daily_hours))
+    return {
+        'days': days,
+        'rest_days': rest_days,
+        'scaled_days': scaled_days,
+        'scaled_hours': round(float(scaled_hours), 4),
+    }
+
+def _day_blocked(e, d, blocked_days=None, frozen_days=None):
+    blocked_days = blocked_days or defaultdict(set)
+    frozen_days = frozen_days or set()
+    name = e.get('nome')
+    return (
+        d in frozen_days
+        or d in (e.get('indisponibile_settimana') or [])
+        or d in blocked_days.get(name, set())
+        or d in (e.get('off_days_fissi') or [])
+        or _is_weekend_blocked(e, d)
+    )
+
+def _employee_group_names(e):
+    vals = []
+    native = (e.get('gruppo_presidio') or '').strip().upper()
+    if native:
+        vals.append(native)
+    for r in e.get('reparti_abilitati') or []:
+        rr = (r or '').strip().upper()
+        if rr:
+            vals.append(rr)
+    return set(vals)
+
+def _employee_can_cover_group(e, group_name):
+    g = (group_name or '').strip().upper()
+    if not g:
+        return False
+    return g in _employee_group_names(e)
+
+def _employee_native_group(e):
+    return (e.get('gruppo_presidio') or '').strip().upper()
+
+def _safe_name_key(v):
+    s = ''.join(ch if ch.isalnum() else '_' for ch in str(v or ''))
+    return (s[:80] or 'X')
+
+def _employee_is_native_for_group(e, group_name):
+    return _employee_native_group(e) == (group_name or '').strip().upper()
+
+def _eligible_for_group(e, gdef):
+    gname = (gdef.get('nome') or '').strip()
+    if not gname:
+        return False
+    solo_cassa = bool(gdef.get('solo_cassa')) or gname.strip().upper() == 'CASSA'
+    if solo_cassa:
+        # Per il gruppo CASSA contano sia indennita_cassa sia appartenenza/abilitazione al gruppo CASSA.
+        # Mantiene retrocompatibilita con il flag indennita, ma supporta il caso operativo: reparto CASSA come gruppo primario.
+        return bool(e.get('indennita_cassa')) or (gname.strip().upper() == 'CASSA' and _employee_can_cover_group(e, gname))
+    if gdef.get('consenti_fallback_reparti') is False:
+        return _employee_is_native_for_group(e, gname)
+    return _employee_can_cover_group(e, gname)
+
+def _group_compact_active(gdef):
+    if gdef.get('escludi'):
+        return False
+    return gdef.get('compact_reparto_attivo', gdef.get('reparto_compattezza_attiva', True)) is not False
+
+def _group_counts_curve(gdef):
+    """
+    True  = il reparto contribuisce al presidio generale / curva ingressi vendita.
+    False = reparto di servizio/back-office: copre solo il suo minimo per fascia o fisso.
+            Gli slot assegnati a questo reparto vengono sottratti dalla copertura generale,
+            così MAGAZZINO/REGIA operativa non fanno finta di coprire la vendita.
+    Retrocompatibilita': se il flag non esiste, il reparto conta nella curva come prima.
+    """
+    if gdef.get('escludi'):
+        return False
+    if 'segue_curva_ingressi' in gdef:
+        return gdef.get('segue_curva_ingressi') is not False
+    if 'conta_curva_ingressi' in gdef:
+        return gdef.get('conta_curva_ingressi') is not False
+    if str(gdef.get('logica_copertura','')).strip().lower() in ('solo_presidio', 'presidio', 'minimo'):
+        return False
+    return True
+
+def _group_reparto_first(gdef):
+    """
+    v57. True = strategia operativa "prima reparto, poi curva".
+    Il minimo/fascia reparto resta hard; questa opzione guida l'ottimizzazione:
+    - evita over-assignment inutile sul reparto oltre il richiesto;
+    - preferisce coprire la richiesta con nativi del reparto;
+    - lascia le ore residue disponibili per curva ingressi o altri reparti abilitati.
+    Retrocompatibilita': default True.
+    """
+    if gdef.get('escludi'):
+        return False
+    if 'priorita_reparto_prima_curva' in gdef:
+        return gdef.get('priorita_reparto_prima_curva') is not False
+    if 'reparto_prima_curva' in gdef:
+        return gdef.get('reparto_prima_curva') is not False
+    return True
+
+def _group_compact_int(gdef, key, default, min_value=0, max_value=10_000):
+    val = _to_int(gdef.get(key), default)
+    return max(min_value, min(max_value, val))
+
+def _group_required_slots(gdef, d, slots, day_slots, open_ranges):
+    return [sl for sl in sorted(day_slots.get(d, set())) if _group_min_for_slot(gdef, d, sl, open_ranges) > 0]
+
+def _group_min_for_slot(group, d, sl, open_ranges):
+    if group.get('vincolo_min_attivo') is False:
+        return 0
+    rng = open_ranges.get(d)
+    if not rng:
+        return 0
+    start = _parse_time(group.get('ore_dal')) if group.get('ore_dal') else rng[0]
+    end = _parse_time(group.get('ore_al')) if group.get('ore_al') else rng[1]
+    if start is None:
+        start = rng[0]
+    if end is None:
+        end = rng[1]
+    if not (start <= sl < end):
+        return 0
+    hour_key = _fmt_time((sl // 60) * 60)
+    pres_ore = group.get('presidio_ore') or {}
+    grid_flag_present = 'presidio_ore_attivo' in group
+    grid_active = bool(group.get('presidio_ore_attivo')) if grid_flag_present else isinstance(pres_ore, dict) and bool(pres_ore)
+    val = None
+    if grid_active and isinstance(pres_ore, dict):
+        day_map = pres_ore.get(d) or {}
+        if isinstance(day_map, dict):
+            val = day_map.get(hour_key)
+        # Nuova logica v31: se la griglia min/ora è attiva, solo le celle >0 creano requisito.
+        # Celle vuote, mancanti o 0 = nessun vincolo per quella fascia.
+        return max(0, _to_int(val, 0))
+    # Griglia OFF: usa il minimo fisso del reparto su tutto l'orario aperto.
+    # Se il flag non esiste nei vecchi JSON, manteniamo il comportamento storico.
+    if val in (None, ''):
+        val = group.get('min', group.get('target', 0))
+    return max(0, _to_int(val, 0))
+
+def _partial_unavailability(data, slots):
+    out = defaultdict(lambda: defaultdict(set))
+    for e in data['dipendenti']:
+        for d, arr in e.get('fasce_orarie_indisp', {}).items():
+            for it in arr:
+                try:
+                    a = _parse_time(it.get('dal')); b = _parse_time(it.get('al'))
+                except Exception:
+                    continue
+                if a is None or b is None or b <= a:
+                    continue
+                for sl in slots:
+                    if a <= sl < b:
+                        out[e['nome']][d].add(sl)
+    return out
+
+
+def _week_context(data):
+    ws = data.get('week_start')
+    frozen_days = set()
+    if not ws:
+        return None, None, frozen_days
+    try:
+        week_start = datetime.date.fromisoformat(ws)
+    except Exception:
+        return None, None, frozen_days
+    cfg = data.get('config') or {}
+    today = datetime.datetime.now(ZoneInfo('Europe/Rome')).date()
+    reference = cfg.get('reference_date')
+    if reference:
+        today = datetime.date.fromisoformat(str(reference))
+    mode = cfg.get('freeze_mode', 'fino_oggi')
+    if mode not in ('nessuno', 'prima_oggi', 'fino_oggi'):
+        raise ValueError('Modalita congelamento giorni non valida: '+str(mode))
+    if mode != 'nessuno' and week_start <= today <= (week_start + datetime.timedelta(days=6)):
+        for i, d in enumerate(DAYS):
+            date = week_start + datetime.timedelta(days=i)
+            if date < today or (mode == 'fino_oggi' and date == today):
+                frozen_days.add(d)
+    return week_start, today, frozen_days
+
+def _row_minutes(row):
+    mins = 0
+    for a, b in [('e1','u1'), ('e2','u2'), ('e3','u3'), ('e4','u4')]:
+        if row.get(a) and row.get(b):
+            mins += max(0, _parse_time(row[b]) - _parse_time(row[a]))
+    if mins <= 0:
+        try:
+            mins = int(round(float(row.get('ore', 0) or 0) * 60))
+        except Exception:
+            mins = 0
+    return mins
+
+
+def _row_slots(row, slots):
+    cov = set()
+    for a, b in [('e1','u1'), ('e2','u2'), ('e3','u3'), ('e4','u4')]:
+        if row.get(a) and row.get(b):
+            try:
+                st = _parse_time(row[a]); en = _parse_time(row[b])
+            except Exception:
+                continue
+            if st is None or en is None or en <= st:
+                continue
+            for sl in slots:
+                if st <= sl < en:
+                    cov.add(sl)
+    return cov
+
+def _manual_rows(data, key):
+    out = defaultdict(list)
+    raw = data.get(key) or {}
+    if isinstance(raw, dict):
+        for d, rows in raw.items():
+            d = (d or '').strip().upper()
+            if d not in DAYS:
+                continue
+            for r in rows or []:
+                if isinstance(r, dict):
+                    out[d].append(r)
+    return out
+
+def _row_identity(d, row):
+    return (
+        d,
+        row.get('nome') or '',
+        row.get('e1') or '', row.get('u1') or '',
+        row.get('e2') or '', row.get('u2') or '',
+        row.get('e3') or '', row.get('u3') or '',
+        row.get('e4') or '', row.get('u4') or '',
+        (row.get('causale') or '').strip().upper(),
+    )
+
+def _existing_state(data, frozen_days=None):
+    ABS_CAUSALI = {'MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA'}
+    WORK_CAUSALI = {'FORMAZIONE'}
+    frozen_days = frozen_days or set()
+    abs_hours = defaultdict(float)
+    blocked_days = defaultdict(set)
+    blocked_reasons = defaultdict(dict)
+    worked_hours_frozen = defaultdict(float)
+    preserved_rows = defaultdict(list)
+    preserved_keys = set()
+    counted_work_keys = set()
+
+    def _preserve(d, row, source):
+        key = _row_identity(d, row)
+        if key in preserved_keys:
+            return
+        rr = dict(row)
+        rr['manual_source'] = source
+        preserved_rows[d].append(rr)
+        preserved_keys.add(key)
+
+    def _count_work_once(d, row, nome, hrs):
+        key = _row_identity(d, row)
+        if key in counted_work_keys:
+            return
+        if hrs > 0:
+            worked_hours_frozen[nome] += hrs
+        counted_work_keys.add(key)
+
+    # 1) Turni esistenti: di default vengono congelati solo nei giorni passati/oggi.
+    for d in DAYS:
+        for row in (data.get('turni_esistenti', {}) or {}).get(d, []) or []:
+            nome = row.get('nome')
+            if not nome:
+                continue
+            caus = (row.get('causale') or '').strip().upper()
+            mins = _row_minutes(row)
+            hrs = mins / 60.0
+            if caus in ABS_CAUSALI:
+                blocked_days[nome].add(d)
+                blocked_reasons[nome][d] = caus
+                if mins > 0:
+                    abs_hours[nome] += hrs
+                if d in frozen_days:
+                    _preserve(d, row, 'frozen')
+                continue
+            if caus in WORK_CAUSALI:
+                blocked_days[nome].add(d)
+                blocked_reasons[nome][d] = caus
+                if d in frozen_days:
+                    _count_work_once(d, row, nome, hrs)
+                    _preserve(d, row, 'frozen')
+                continue
+            # v32: se il dipendente è FISSO e il programma esporta un turno già scritto,
+            # quel turno è rigido anche nei giorni futuri. Questo evita che il solver cambi
+            # A/B/C già scelti dal Direttore.
+            emp_lookup = {ee.get('nome'): ee for ee in data.get('dipendenti', []) if ee.get('nome')}
+            emp = emp_lookup.get(nome)
+            fixed_rigid = (data.get('config') or {}).get('fissi_rigidi', True) is not False
+            if fixed_rigid and emp and emp.get('fisso') and mins > 0:
+                blocked_days[nome].add(d)
+                blocked_reasons[nome][d] = 'TURNO_FISSO_RIGIDO'
+                _count_work_once(d, row, nome, hrs)
+                _preserve(d, row, 'fixed_rigid')
+                continue
+            if d in frozen_days:
+                _count_work_once(d, row, nome, hrs)
+                if mins > 0 or row.get('tipo') == 'causale':
+                    _preserve(d, row, 'frozen')
+
+    # 2) Turni manuali bloccati: valgono sempre, anche su giorni futuri.
+    for d, rows in _manual_rows(data, 'turni_manual_locked').items():
+        for row in rows:
+            nome = row.get('nome')
+            if not nome:
+                continue
+            caus = (row.get('causale') or '').strip().upper()
+            mins = _row_minutes(row)
+            hrs = mins / 60.0
+            blocked_days[nome].add(d)
+            if caus in ABS_CAUSALI:
+                blocked_reasons[nome][d] = caus
+                if mins > 0:
+                    abs_hours[nome] += hrs
+                _preserve(d, row, 'locked')
+                continue
+            if caus in WORK_CAUSALI:
+                blocked_reasons[nome][d] = caus
+                _count_work_once(d, row, nome, hrs)
+                _preserve(d, row, 'locked')
+                continue
+            if mins > 0:
+                blocked_reasons[nome][d] = 'TURNO_MANUALE_BLOCCATO'
+                _count_work_once(d, row, nome, hrs)
+                _preserve(d, row, 'locked')
+            elif row.get('tipo') == 'causale':
+                blocked_reasons[nome][d] = 'CAUSALE_MANUALE_BLOCCATA'
+                _preserve(d, row, 'locked')
+
+    return abs_hours, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows
+
+def _outside_work_hours(e, frozen_days=None):
+    """Ore lavorate fuori PV (es. formazione/corso) da scalare dal monte ore solver.
+    Ritorna (ore, giorni) considerando solo giorni non congelati, perché i giorni passati
+    vengono già contabilizzati come worked_hours_frozen quando presenti nei turni esistenti.
+    """
+    frozen_days = frozen_days or set()
+    m = e.get('ore_lavorate_fuori_pv') or {}
+    total = 0.0
+    days = set()
+    if isinstance(m, dict):
+        for d, h in m.items():
+            d = (d or '').strip().upper()
+            if d in DAYS and d not in frozen_days:
+                try:
+                    hh = float(h or 0)
+                except Exception:
+                    hh = 0.0
+                if hh > 0:
+                    total += hh
+                    days.add(d)
+    return total, days
+
+def _explicit_week_absence_hours(e, frozen_days=None, closed_days=None, reason_map=None, contract_hours=None):
+    """Ritorna le ore di assenza giornaliere esplicite, gia' limitate al monte ore.
+
+    Le indisponibilita pure bloccano il giorno/fascia ma non generano ore.
+    Ferie, malattia, permessi e altre assenze retribuite/scalanti non possono
+    superare il contratto settimanale residuo.
+    """
+    raw = e.get('ore_assenza_per_giorno')
+    if not isinstance(raw, dict):
+        return None, {}
+    frozen_days = frozen_days or set()
+    closed_days = closed_days or set()
+    reason_map = reason_map or {}
+    paid_causes = {
+        'FERIE', 'MALATTIA', 'PERMESSO', 'CONGEDO', 'ASPETTATIVA',
+        'ASSENZA NON RETRIBUITA', 'FESTIVITA'
+    }
+    remaining = max(0.0, float(contract_hours if contract_hours is not None else e.get('fte', 0) or 0))
+    out = {}
+    for day in DAYS:
+        if day in frozen_days or day in closed_days:
+            continue
+        reason = str(reason_map.get(day, '') or '').strip().upper()
+        if reason not in paid_causes:
+            continue
+        try:
+            hours = max(0.0, float(raw.get(day, 0) or 0))
+        except Exception:
+            hours = 0.0
+        hours = min(hours, remaining)
+        out[day] = round(hours, 4)
+        remaining -= hours
+    return round(sum(out.values()), 4), out
+
+def _solver_excluded(e, countable_groups):
+    grp = (e.get('gruppo_presidio') or '').strip().upper()
+    if e.get('in_ferie_settimana'):
+        return True
+    if e.get('escluso_pianificazione') or e.get('escluso_presidio'):
+        return True
+    if grp == 'REGIA':
+        return True
+    if grp and grp not in countable_groups:
+        return True
+    return False
+
+
+
+def _preserved_coverage_maps(data, preserved_rows, slots, countable_groups):
+    emp_by_name = {e.get('nome'): e for e in data.get('dipendenti', []) if e.get('nome')}
+    slot_names = {d: {sl: set() for sl in slots} for d in DAYS}
+    group_slot_names = defaultdict(set)  # key=(GROUP_U, d, sl) -> set(names)
+    curve_slot_names = defaultdict(set)
+
+    gdefs = _coverage_group_defs(data)
+    for d, rows in (preserved_rows or {}).items():
+        if d not in DAYS:
+            continue
+        for row in rows or []:
+            nome = row.get('nome')
+            if not nome:
+                continue
+            if (row.get('causale') or '').strip():
+                continue
+            emp = emp_by_name.get(nome)
+            if not emp or _solver_excluded(emp, countable_groups):
+                continue
+            for sl in _row_slots(row, slots):
+                if sl not in slot_names.get(d, {}):
+                    continue
+                slot_names[d][sl].add(nome)
+                gname = _assigned_group_for_slot(row, emp, sl)
+                gdef = gdefs.get(gname, {})
+                if _group_counts_curve(gdef):
+                    curve_slot_names[(d, sl)].add(nome)
+                if gdef and not gdef.get('escludi') and _eligible_for_group(emp, gdef):
+                    group_slot_names[(gname, d, sl)].add(nome)
+
+    global_count = {d: {sl: len(curve_slot_names[(d, sl)]) for sl in slots} for d in DAYS}
+    group_count = {k: len(v) for k, v in group_slot_names.items()}
+    return global_count, group_count, slot_names, emp_by_name
+
+def _preferred_slot_map(data, slots, frozen_days=None):
+    frozen_days = frozen_days or set()
+    out = defaultdict(set)  # (name,d) -> set(slots)
+    for d, rows in _manual_rows(data, 'turni_manual_preferred').items():
+        if d in frozen_days:
+            continue
+        for row in rows:
+            nome = row.get('nome')
+            if not nome:
+                continue
+            for sl in _row_slots(row, slots):
+                out[(nome, d)].add(sl)
+    return out
+
+
+
+def _blocked_reason_map(e, blocked_reasons=None):
+    blocked_reasons = blocked_reasons or defaultdict(dict)
+    out = {}
+    dettaglio = e.get('dettaglio_indisponibilita') or []
+    for it in dettaglio:
+        d = (it.get('giorno') or '').strip().upper()
+        if d in DAYS:
+            motivo = (it.get('motivo') or 'INDISPONIBILE').strip().upper()
+            out[d] = motivo
+    for d in e.get('indisponibile_settimana', []) or []:
+        d = (d or '').strip().upper()
+        if d in DAYS and d not in out:
+            out[d] = 'INDISPONIBILE'
+    for d, h in (e.get('ore_lavorate_fuori_pv') or {}).items():
+        d = (d or '').strip().upper()
+        try:
+            hh = float(h or 0)
+        except Exception:
+            hh = 0.0
+        if d in DAYS and hh > 0:
+            out[d] = 'FORMAZIONE'
+    for d, caus in (blocked_reasons.get(e['nome'], {}) or {}).items():
+        out[d] = (caus or 'INDISPONIBILE').strip().upper()
+    if e.get('in_ferie_settimana'):
+        for d in DAYS:
+            out.setdefault(d, 'FERIE')
+    return out
+
+def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_groups=None, frozen_days=None, day_slots=None, open_ranges=None, constraint_modes=None):
+    issues = []
+    constraint_modes = constraint_modes or {}
+    mode_general = constraint_modes.get('presidio_min_gen', 'hard')
+    mode_group = constraint_modes.get('presidio_min_rep', 'hard')
+    mode_cash = constraint_modes.get('cassa', 'hard')
+    mode_key_open = constraint_modes.get('chiavi_apertura', 'hard')
+    mode_key_close = constraint_modes.get('chiavi_chiusura', 'hard')
+    blocked_days = blocked_days or defaultdict(set)
+    countable_groups = countable_groups or set()
+    frozen_days = frozen_days or set()
+    day_slots = day_slots or {d: set(slots) for d in DAYS}
+    open_ranges = open_ranges or {d: None for d in DAYS}
+
+    for d in DAYS:
+        if mode_general != 'hard':
+            continue
+        if not day_slots.get(d):
+            continue
+        for sl in slots:
+            if sl not in day_slots[d]:
+                continue
+            eligible = 0
+            for e in data['dipendenti']:
+                if _solver_excluded(e, countable_groups):
+                    continue
+                if _day_blocked(e, d, blocked_days, frozen_days):
+                    continue
+                if sl in partial[e['nome']].get(d, set()):
+                    continue
+                eligible += 1
+            if eligible < hard_min[d][sl]:
+                issues.append({
+                    'tipo': 'PRESIDIO_MIN_GENERALE',
+                    'giorno': d,
+                    'ora': _fmt_time(sl),
+                    'minimo': hard_min[d][sl],
+                    'eligibili': eligible
+                })
+
+    # Precheck gruppi/reparti e cassa: evita timeout su input impossibile.
+    groups = data.get('gruppi_presidio') or []
+    for gdef in groups:
+        gname = (gdef.get('nome') or '').strip()
+        if not gname or gdef.get('escludi'):
+            continue
+        solo_cassa = bool(gdef.get('solo_cassa')) or gname.strip().upper() == 'CASSA'
+        if (solo_cassa and mode_cash != 'hard') or (not solo_cassa and mode_group != 'hard'):
+            continue
+        for d in DAYS:
+            if not day_slots.get(d):
+                continue
+            for sl in slots:
+                if sl not in day_slots[d]:
+                    continue
+                req = _group_min_for_slot(gdef, d, sl, open_ranges)
+                if req <= 0:
+                    continue
+                eligible = 0
+                for e in data['dipendenti']:
+                    if _solver_excluded(e, countable_groups):
+                        continue
+                    if _day_blocked(e, d, blocked_days, frozen_days):
+                        continue
+                    if sl in partial[e['nome']].get(d, set()):
+                        continue
+                    if _eligible_for_group(e, gdef):
+                        eligible += 1
+                if eligible < req:
+                    issues.append({
+                        'tipo': 'PRESIDIO_GRUPPO_CASSA' if solo_cassa else 'PRESIDIO_GRUPPO',
+                        'gruppo': gname,
+                        'giorno': d,
+                        'ora': _fmt_time(sl),
+                        'minimo': req,
+                        'eligibili': eligible
+                    })
+
+    # Precheck chiavi apertura/chiusura. Entra in azione solo se almeno un dipendente ha i flag chiavi.
+    cfg = data.get('config', {}) or {}
+    keys_configured = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in data.get('dipendenti', []))
+    min_ap = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
+    min_ch = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
+    if keys_configured:
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, []))
+            if not ds:
+                continue
+            checks = [
+                ('CHIAVI_APERTURA', min_ap, ds[0], 'chiavi_apertura', mode_key_open),
+                ('CHIAVI_CHIUSURA', min_ch, ds[-1], 'chiavi_chiusura', mode_key_close),
+            ]
+            for tipo, req, sl, flag, key_mode in checks:
+                if key_mode != 'hard':
+                    continue
+                if req <= 0:
+                    continue
+                eligible = 0
+                for e in data['dipendenti']:
+                    if _solver_excluded(e, countable_groups):
+                        continue
+                    if not e.get(flag):
+                        continue
+                    if _day_blocked(e, d, blocked_days, frozen_days):
+                        continue
+                    if sl in partial[e['nome']].get(d, set()):
+                        continue
+                    eligible += 1
+                if eligible < req:
+                    issues.append({'tipo': tipo, 'giorno': d, 'ora': _fmt_time(sl), 'minimo': req, 'eligibili': eligible})
+    return issues
+
+def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
+    cfg = data['config']
+    pausa_min = _effective_split_pause_min(cfg)
+    gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(data)
+    slot_max = _build_slot_max(data, slots, day_slots)
+    week_start_date, today_date, frozen_days = _week_context(data)
+    max_turno_min = max(60, min(1440, _to_int(cfg.get('max_turno_min', 480), 480)))
+    max_turno_slots = max(1, int(math.floor(max_turno_min / gran)))
+    min_turno_slots_default = max(1, int(math.ceil(_to_int(cfg.get('min_turno_min', 180), 180) / gran)))
+    six_hour_slots = max(1, int(math.floor(360 / gran)))
+    break_slots = max(1, int(math.ceil(pausa_min / gran)))
+    min_part_min = _to_int(cfg.get('min_parte_spezzato_min', cfg.get('min_turno_min', 180)), 180)
+    min_segment_slots = max(1, int(math.ceil(min_part_min / gran)))
+    max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
+    split_count_min = _to_int(cfg.get('soglia_conteggio_spezzato_min', 120), 120)
+    max_split_count_week = _to_int(cfg.get('max_spezzati_lunghi_sett', 3), 3)
+    rest_between_min = _to_int(cfg.get('riposo_tra_turni_min', 660), 660)
+    vincoli_cfg = cfg.get('vincoli') or {}
+    rules_v63 = cfg.get('rules_v61') or cfg.get('rules_v63') or {}
+    rule_weights_v63 = rules_v63.get('pesi') or {}
+    rule_limits_v63 = rules_v63.get('limiti') or {}
+    def _mode_v63(name, default='hard'):
+        return str(vincoli_cfg.get(name, default) or default).strip().lower()
+    no_split_under_6h_mode = _mode_v63('no_spezzato_sotto_6h', 'hard')
+    no_split_under_6h_hard = no_split_under_6h_mode == 'hard'
+    ore_contrattuali_mode_v63 = _mode_v63('ore_contrattuali', 'hard')
+    max_ore_giorno_mode_v63 = _mode_v63('max_ore_giorno', 'hard')
+    min_ore_turno_mode_v63 = _mode_v63('min_ore_turno', 'hard')
+    riposo_11h_mode_v63 = _mode_v63('riposo_11h', 'hard')
+    riposi_minimi_mode_v63 = _mode_v63('riposi_minimi', 'hard')
+    riposi_consecutivi_mode_v63 = _mode_v63('riposi_consecutivi', 'soft')
+    max_giorni_consecutivi_mode_v63 = _mode_v63('max_giorni_consecutivi', 'soft')
+    max_spezzati_mode_v63 = _mode_v63('max_spezzati_sett', 'soft')
+    min_parte_spezzato_mode_v63 = _mode_v63('min_parte_spezzato', 'hard')
+    max_pausa_spezzato_mode_v63 = _mode_v63('max_pausa_spezzato', 'hard')
+    presidio_min_mode_v63 = _mode_v63('presidio_min_gen', 'hard')
+    presidio_max_mode_v63 = _mode_v63('presidio_max_gen', 'soft')
+    presidio_target_curve_mode_v63 = _mode_v63('presidio_target_curva', 'soft')
+    presidio_rep_mode_v63 = _mode_v63('presidio_min_rep', 'hard')
+    presidio_target_rep_mode_v63 = _mode_v63('target_rep', 'soft')
+    fallback_rep_mode_v63 = _mode_v63('fallback_reparto', 'soft')
+    cassa_min_mode_v63 = _mode_v63('cassa', 'hard')
+    chiavi_apertura_mode_v63 = _mode_v63('chiavi_apertura', 'hard')
+    chiavi_chiusura_mode_v63 = _mode_v63('chiavi_chiusura', 'hard')
+    cassa_max_mode_v63 = _mode_v63('cassa_max_ore_persona', 'soft')
+    manual_preferred_mode_v63 = _mode_v63('turni_manual_preferred', 'soft')
+    stabilita_mode_v63 = _mode_v63('stabilita_post_pubblicazione', 'soft')
+    fairness_chiusure_mode_v63 = _mode_v63('equita_chiusure', 'soft')
+    fairness_weekend_mode_v63 = _mode_v63('equita_weekend', 'soft')
+    fairness_spezzati_mode_v63 = _mode_v63('equita_spezzati', 'soft')
+    guaranteed_a_mode = bool(cfg.get('a_guaranteed_mode_v72')) and not allow_overtime
+    requested_min = copy.deepcopy(hard_min)
+    requested_max = copy.deepcopy(slot_max)
+    if presidio_min_mode_v63 != 'hard':
+        for d in DAYS:
+            for sl in slots:
+                hard_min[d][sl] = 0
+    if presidio_target_curve_mode_v63 == 'off':
+        for d in DAYS:
+            for sl in slots:
+                curve[d][sl] = float(hard_min[d][sl])
+    if presidio_max_mode_v63 != 'hard':
+        for d in DAYS:
+            for sl in slots:
+                slot_max[d][sl] = None
+    priorities = _effective_priorities(cfg)
+    for d in frozen_days:
+        for sl in slots:
+            hard_min[d][sl] = 0
+            curve[d][sl] = 0.0
+        day_slots[d] = set()
+    # Soluzione B: straordinario equo autorizzato solo come fallback.
+    # Non rilassa riposo 11h, cassa, chiavi, minimi presidio o CCNL: consente solo ore in più.
+    try:
+        overtime_max_h = float(overtime_max_h or 0.0)
+    except Exception:
+        overtime_max_h = 0.0
+    overtime_slots_allowed = max(0, int(round(overtime_max_h * 60.0 / float(gran)))) if allow_overtime else 0
+    partial = _partial_unavailability(data, slots)
+    abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+    preserved_work_days = defaultdict(set)
+    for _d, _rows in (preserved_rows or {}).items():
+        for _r in _rows or []:
+            _n = _r.get('nome') or _r.get('dipendente')
+            _caus = (_r.get('causale') or '').strip().upper()
+            if _n and _caus not in {'MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','INDISPONIBILE'} and _row_minutes(_r) > 0:
+                preserved_work_days[_n].add(_d)
+    countable_groups = {str(g.get('nome','')).strip().upper() for g in (data.get('gruppi_presidio') or []) if not g.get('escludi')}
+    if not countable_groups:
+        countable_groups = {str(e.get('gruppo_presidio','')).strip().upper() for e in data.get('dipendenti', []) if str(e.get('gruppo_presidio','')).strip()}
+
+    # I turni manuali bloccati e i giorni già congelati contano come copertura già presente.
+    # Quindi sottraiamo quella copertura dal fabbisogno residuo che il solver deve generare.
+    locked_global_cov, locked_group_cov, locked_slot_names, emp_by_name_locked = _preserved_coverage_maps(data, preserved_rows, slots, countable_groups)
+    pre_max_issues = []
+    for d in DAYS:
+        for sl in slots:
+            already = int(locked_global_cov.get(d, {}).get(sl, 0) or 0)
+            requested_min[d][sl] = max(0, int(requested_min[d][sl]) - already)
+            if requested_max.get(d, {}).get(sl) is not None:
+                requested_max[d][sl] = max(0, int(requested_max[d][sl]) - already)
+            cap = slot_max.get(d, {}).get(sl)
+            if cap is not None:
+                if already > cap:
+                    pre_max_issues.append({
+                        'tipo': 'PRESIDIO_MAX_SUPERATO_DA_TURNI_BLOCCATI',
+                        'giorno': d,
+                        'ora': _fmt_time(sl),
+                        'massimo': cap,
+                        'gia_bloccati': already
+                    })
+                slot_max[d][sl] = max(0, int(cap) - already)
+            if already > 0:
+                hard_min[d][sl] = max(0, hard_min[d][sl] - already)
+                curve[d][sl] = max(float(hard_min[d][sl]), max(0.0, float(curve[d][sl]) - already))
+            cap_residuo = slot_max.get(d, {}).get(sl)
+            if cap_residuo is not None and cap_residuo < hard_min[d][sl]:
+                pre_max_issues.append({
+                    'tipo': 'PRESIDIO_MAX_INFERIORE_AL_MINIMO',
+                    'giorno': d,
+                    'ora': _fmt_time(sl),
+                    'minimo_residuo': hard_min[d][sl],
+                    'massimo_residuo': cap_residuo
+                })
+
+    pre_issues = pre_max_issues + _precheck(
+        data, slots, hard_min, partial, blocked_days, countable_groups,
+        frozen_days, day_slots, open_ranges,
+        {
+            'presidio_min_gen': presidio_min_mode_v63,
+            'presidio_min_rep': presidio_rep_mode_v63,
+            'cassa': cassa_min_mode_v63,
+            'chiavi_apertura': chiavi_apertura_mode_v63,
+            'chiavi_chiusura': chiavi_chiusura_mode_v63,
+        },
+    )
+
+    if pre_issues:
+        return {
+            'status': 'INFEASIBLE',
+            'reason': 'PRECHECK_HARD_MIN',
+            'precheck_issues': pre_issues,
+            'gran': gran,
+            'slots': slots,
+            'hard_min': hard_min,
+            'curve': curve,
+            'solution': None,
+        }
+
+    active = []
+    excluded = []
+    for e in data['dipendenti']:
+        if _solver_excluded(e, countable_groups):
+            excluded.append(e)
+        else:
+            active.append(e)
+
+    model = cp_model.CpModel()
+    x = {}
+    wd = {}
+    pick = {}
+    starts_by_day = defaultdict(list)
+    overtime_vars = {}
+    split_count_terms = defaultdict(list)
+    split_day_by_emp_day = {}
+    fixed_week_template = {}
+    rule_soft_terms = []
+
+
+    # Decision vars
+    for e in active:
+        name = e['nome']
+        if e.get('fisso'):
+            # v45: dipendente fisso = scelta unica settimanale del template.
+            # Se il solver sceglie A, tutti i giorni lavorati usano A; idem B/C.
+            # REST resta libero per rispettare riposi, ferie, chiusure o indisponibilità.
+            fixed_week_template[name] = {letter: model.NewBoolVar(f'fixedtpl_{name}_{letter}') for letter in ('A','B','C')}
+            model.AddExactlyOne(list(fixed_week_template[name].values()))
+            for d in DAYS:
+                day_opts = []
+                if _day_blocked(e, d, blocked_days, frozen_days) or not day_slots.get(d):
+                    day_opts = [{'label': 'REST', 'minutes': 0, 'cov': frozenset(), 'p': {'e1':'','u1':'','e2':'','u2':''}}]
+                else:
+                    for letter, patt in e.get('db', {}).get(d, {}).items():
+                        p = {k: patt.get(k, '') for k in ['e1','u1','e2','u2']}
+                        mins = _pattern_minutes(p)
+                        if mins <= 0:
+                            continue
+                        if min_ore_turno_mode_v63 == 'hard' and mins < min_turno_slots_default * gran:
+                            continue
+                        if max_ore_giorno_mode_v63 == 'hard' and mins > max_turno_min:
+                            continue
+                        if not _pattern_within_open(p, open_ranges.get(d)):
+                            continue
+                        if not _pattern_break_ok(
+                            p,
+                            pausa_min,
+                            min_part_min if min_parte_spezzato_mode_v63 == 'hard' else 0,
+                            max_pause_min if max_pausa_spezzato_mode_v63 == 'hard' else 24 * 60,
+                            no_split_under_6h_hard,
+                        ):
+                            continue
+                        cov = _pattern_slots(p, sorted(day_slots.get(d, set())))
+                        if cov & partial[name].get(d, set()):
+                            continue
+                        soft_cost = 0
+                        if min_ore_turno_mode_v63 == 'soft' and mins < min_turno_slots_default * gran:
+                            soft_cost += min_turno_slots_default * gran - mins
+                        if max_ore_giorno_mode_v63 == 'soft' and mins > max_turno_min:
+                            soft_cost += mins - max_turno_min
+                        gap = _pattern_split_gap_min(p)
+                        if gap is not None:
+                            seg_minutes = [
+                                _parse_time(p[b]) - _parse_time(p[a])
+                                for a, b in [('e1', 'u1'), ('e2', 'u2')]
+                                if p.get(a) and p.get(b)
+                            ]
+                            if min_parte_spezzato_mode_v63 == 'soft':
+                                soft_cost += sum(max(0, min_part_min - z) for z in seg_minutes)
+                            if max_pausa_spezzato_mode_v63 == 'soft':
+                                soft_cost += max(0, gap - max_pause_min)
+                            if no_split_under_6h_mode == 'soft' and mins <= 360:
+                                soft_cost += 120
+                        day_opts.append({'label': letter, 'minutes': mins, 'cov': cov, 'p': p, 'soft_cost': soft_cost})
+                    day_opts.append({'label': 'REST', 'minutes': 0, 'cov': frozenset(), 'p': {'e1':'','u1':'','e2':'','u2':''}})
+                wd[(name, d)] = model.NewBoolVar(f'wd_{name}_{d}')
+                pick[(name, d)] = []
+                bools = []
+                for idx, opt in enumerate(day_opts):
+                    b = model.NewBoolVar(f'pick_{name}_{d}_{idx}')
+                    letter_opt = str(opt.get('label','')).upper()
+                    if letter_opt in ('A','B','C'):
+                        model.Add(b <= fixed_week_template[name][letter_opt])
+                    pick[(name, d)].append((b, opt))
+                    bools.append(b)
+                    if opt.get('soft_cost', 0) > 0:
+                        rule_soft_terms.append(-max(1, int(round(opt['soft_cost'] / max(1, gran)))) * b)
+                model.AddExactlyOne(bools)
+                model.Add(wd[(name, d)] == sum(b for b, opt in pick[(name, d)] if opt['minutes'] > 0))
+                split_count_terms[name].append(sum(
+                    b for b, opt in pick[(name, d)]
+                    if opt.get('minutes', 0) > 0 and (_pattern_split_gap_min(opt.get('p') or {}) is not None)
+                    and _pattern_split_gap_min(opt.get('p') or {}) >= split_count_min
+                ))
+                split_day_by_emp_day[(name, d)] = split_count_terms[name][-1]
+                for sl in slots:
+                    cover_bools = [b for b, opt in pick[(name, d)] if sl in opt['cov']]
+                    if cover_bools:
+                        var = model.NewBoolVar(f'x_{name}_{d}_{sl}')
+                        model.Add(var == sum(cover_bools))
+                    else:
+                        var = model.NewConstant(0)
+                    x[(name, d, sl)] = var
+        else:
+            min_turno_slots = min_turno_slots_default
+            for d in DAYS:
+                wd[(name, d)] = model.NewBoolVar(f'wd_{name}_{d}')
+                full_unav = _day_blocked(e, d, blocked_days, frozen_days) or not day_slots.get(d)
+                day_vars = []
+                starts = []
+                for idx, sl in enumerate(slots):
+                    if full_unav or sl not in day_slots.get(d, set()) or sl in partial[name].get(d, set()):
+                        var = model.NewConstant(0)
+                    else:
+                        var = model.NewBoolVar(f'x_{name}_{d}_{sl}')
+                        model.Add(var <= wd[(name, d)])
+                    x[(name, d, sl)] = var
+                    day_vars.append(var)
+                    if idx == 0:
+                        st = model.NewBoolVar(f'st_{name}_{d}_{sl}')
+                        model.Add(st == var)
+                    else:
+                        prev = x[(name, d, slots[idx - 1])]
+                        st = model.NewBoolVar(f'st_{name}_{d}_{sl}')
+                        model.Add(var - prev <= st)
+                        model.Add(st <= var)
+                        model.Add(st <= 1 - prev)
+                    starts.append(st)
+                starts_by_day[(name, d)] = starts
+                ends = []
+                for eidx, var_e in enumerate(day_vars):
+                    en = model.NewBoolVar(f'end_{name}_{d}_{slots[eidx]}')
+                    if eidx == len(day_vars) - 1:
+                        model.Add(en == var_e)
+                    else:
+                        nxt = day_vars[eidx + 1]
+                        model.Add(var_e - nxt <= en)
+                        model.Add(en <= var_e)
+                        model.Add(en <= 1 - nxt)
+                    ends.append(en)
+                day_total = sum(day_vars)
+                if full_unav:
+                    model.Add(wd[(name, d)] == 0)
+                max_possible_day = max(1, len(day_slots.get(d, set())))
+                model.Add(day_total >= wd[(name, d)])
+                model.Add(day_total <= wd[(name, d)] * max_possible_day)
+                if max_ore_giorno_mode_v63 == 'hard':
+                    model.Add(day_total <= max_turno_slots)
+                elif max_ore_giorno_mode_v63 == 'soft':
+                    over_day = model.NewIntVar(0, max_possible_day, f'maxday_soft_{_safe_name_key(name)}_{d}')
+                    model.Add(over_day >= day_total - max_turno_slots)
+                    model.Add(over_day >= 0)
+                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('max_ore_giorno', 12), 12)) * over_day)
+                if min_ore_turno_mode_v63 == 'hard':
+                    model.Add(day_total >= wd[(name, d)] * min_turno_slots)
+                elif min_ore_turno_mode_v63 == 'soft':
+                    under_day = model.NewIntVar(0, min_turno_slots, f'minday_soft_{_safe_name_key(name)}_{d}')
+                    model.Add(under_day >= wd[(name, d)] * min_turno_slots - day_total)
+                    model.Add(under_day >= 0)
+                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('min_ore_turno', 10), 10)) * under_day)
+                model.Add(sum(starts) <= 2)
+                is_split_day = model.NewBoolVar(f'is_split_{_safe_name_key(name)}_{d}')
+                model.Add(sum(starts) == wd[(name, d)] + is_split_day)
+
+                # CCNL break > 6h: if total day exceeds 6h, require exactly 2 segments and at least 30' gap
+                need_break = model.NewBoolVar(f'needbreak_{name}_{d}')
+                model.Add(day_total >= six_hour_slots + 1).OnlyEnforceIf(need_break)  # > 6h reale
+                model.Add(day_total <= six_hour_slots).OnlyEnforceIf(need_break.Not())
+                model.Add(sum(starts) == 2).OnlyEnforceIf(need_break)
+                if no_split_under_6h_hard:
+                    # Vincolo hard: sotto/sino a 6h totali il turno deve essere unico, senza pausa/spezzato.
+                    model.Add(sum(starts) <= 1).OnlyEnforceIf(need_break.Not())
+                elif no_split_under_6h_mode == 'soft':
+                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('microturni', 5), 5)) * is_split_day)
+
+                # No continuous segment may exceed 6h, independent of granularity
+                for wstart in range(0, max(0, len(slots) - six_hour_slots)):
+                    model.Add(sum(day_vars[wstart:wstart+six_hour_slots+1]) <= six_hour_slots)
+
+                # Any second segment must start after at least pausa_min real minutes
+                for idx in range(1, len(slots)):
+                    st = starts[idx]
+                    for j in range(0, idx):
+                        gap_min = slots[idx] - (slots[j] + gran)
+                        if 0 <= gap_min < pausa_min:
+                            model.Add(x[(name, d, slots[j])] + st <= 1)
+
+                # Vincoli hard spezzato:
+                # - nessun segmento puo essere piu corto di min_parte_spezzato_min
+                # - la pausa tra due segmenti non puo superare max_pausa_spezzato_min
+                for sidx, st in enumerate(starts):
+                    # durata segmento = end_idx - start_idx + 1 slot.
+                    # Sono vietati tutti gli end che chiuderebbero prima del minimo.
+                    for eidx in range(sidx, min(len(ends), sidx + min_segment_slots - 1)):
+                        if min_parte_spezzato_mode_v63 == 'hard':
+                            model.Add(st + ends[eidx] + is_split_day <= 2)
+                        elif min_parte_spezzato_mode_v63 == 'soft':
+                            bad_short = model.NewBoolVar(f'shortpart_{_safe_name_key(name)}_{d}_{sidx}_{eidx}')
+                            model.Add(bad_short <= st)
+                            model.Add(bad_short <= ends[eidx])
+                            model.Add(bad_short <= is_split_day)
+                            model.Add(bad_short >= st + ends[eidx] + is_split_day - 2)
+                            rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('min_parte_spezzato', 8), 8)) * bad_short)
+                if max_pause_min and max_pause_min > 0:
+                    for eidx, en in enumerate(ends):
+                        for sidx in range(eidx + 1, len(starts)):
+                            gap_min = slots[sidx] - (slots[eidx] + gran)
+                            if gap_min > max_pause_min:
+                                if max_pausa_spezzato_mode_v63 == 'hard':
+                                    model.Add(en + starts[sidx] <= 1)
+                                elif max_pausa_spezzato_mode_v63 == 'soft':
+                                    bad_pause = model.NewBoolVar(f'longpause_{_safe_name_key(name)}_{d}_{eidx}_{sidx}')
+                                    model.Add(bad_pause <= en)
+                                    model.Add(bad_pause <= starts[sidx])
+                                    model.Add(bad_pause >= en + starts[sidx] - 1)
+                                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('max_pausa_spezzato', 8), 8)) * bad_pause)
+
+                # Conteggio hard degli spezzati: conta il giorno solo se la pausa tra due segmenti
+                # è pari o superiore alla soglia configurata (es. 30min, 2h, ecc.).
+                split_pairs = []
+                for eidx, en in enumerate(ends):
+                    for sidx in range(eidx + 1, len(starts)):
+                        gap_min = slots[sidx] - (slots[eidx] + gran)
+                        if gap_min >= split_count_min:
+                            sp = model.NewBoolVar(f'splitcnt_{name}_{d}_{eidx}_{sidx}')
+                            model.Add(sp <= en)
+                            model.Add(sp <= starts[sidx])
+                            model.Add(sp >= en + starts[sidx] - 1)
+                            split_pairs.append(sp)
+                if split_pairs:
+                    split_day = model.NewBoolVar(f'splitday_{name}_{d}')
+                    model.AddMaxEquality(split_day, split_pairs)
+                    split_count_terms[name].append(split_day)
+                    split_day_by_emp_day[(name, d)] = split_day
+                else:
+                    no_split = model.NewConstant(0)
+                    split_count_terms[name].append(no_split)
+                    split_day_by_emp_day[(name, d)] = no_split
+
+    # Riposo minimo tra turni: HARD blocca, SOFT penalizza, OFF disattiva.
+    for e in active:
+        name = e['nome']
+        prev_sunday_end = (data.get('domenica_precedente') or {}).get(name)
+        if riposo_11h_mode_v63 != 'off' and prev_sunday_end not in (None, ''):
+            try:
+                prev_sunday_end = int(prev_sunday_end)
+                for sl in slots:
+                    if sl in day_slots.get('LUN', set()) and (24 * 60 - prev_sunday_end + sl) < rest_between_min:
+                        if riposo_11h_mode_v63 == 'hard':
+                            model.Add(x[(name, 'LUN', sl)] == 0)
+                        else:
+                            rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('riposo_11h', 20), 20)) * x[(name, 'LUN', sl)])
+            except Exception:
+                pass
+        if riposo_11h_mode_v63 == 'off':
+            continue
+        for i in range(len(DAYS) - 1):
+            d1, d2 = DAYS[i], DAYS[i + 1]
+            if not day_slots.get(d1) or not day_slots.get(d2):
+                continue
+            for sl1 in sorted(day_slots[d1]):
+                latest_next_start = rest_between_min - (24 * 60 - (sl1 + gran))
+                if latest_next_start <= 0:
+                    continue
+                for sl2 in sorted(s for s in day_slots[d2] if s < latest_next_start):
+                    if riposo_11h_mode_v63 == 'hard':
+                        model.Add(x[(name, d1, sl1)] + x[(name, d2, sl2)] <= 1)
+                    else:
+                        bad_rest = model.NewBoolVar(f'rest11_soft_{_safe_name_key(name)}_{d1}_{sl1}_{sl2}')
+                        model.Add(bad_rest <= x[(name, d1, sl1)])
+                        model.Add(bad_rest <= x[(name, d2, sl2)])
+                        model.Add(bad_rest >= x[(name, d1, sl1)] + x[(name, d2, sl2)] - 1)
+                        rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('riposo_11h', 20), 20)) * bad_rest)
+
+
+    # Coverage raw: persone fisicamente presenti.
+    # Il presidio generale/curva vendita viene applicato dopo l'assegnazione reparti,
+    # cosi' i reparti marcati come "solo presidio reparto" (es. MAGAZZINO) possono
+    # coprire i propri minimi senza gonfiare la copertura vendita.
+    raw_cover = {}
+    for d in DAYS:
+        for sl in slots:
+            cv = model.NewIntVar(0, len(active), f'raw_cover_{d}_{sl}')
+            model.Add(cv == sum(x[(e['nome'], d, sl)] for e in active))
+            raw_cover[(d, sl)] = cv
+
+    # Vincoli hard gruppi/reparti e cassa minima.
+    # v29: il presidio di reparto non viene più contato in modo generico su x.
+    # Creiamo variabili di assegnazione y(nome,giorno,slot,gruppo): una persona può coprire
+    # al massimo un reparto nello stesso slot. Questo consente anche di esportare note operative
+    # tipo "15:00-21:00 CASSA" quando un dipendente nativo di altro reparto copre la cassa.
+    obj_terms = list(rule_soft_terms)
+    group_assign = {}
+    group_required_keys = set()
+    for gdef in data.get('gruppi_presidio') or []:
+        if gdef.get('escludi'):
+            continue
+        gname = (gdef.get('nome') or '').strip()
+        if not gname:
+            continue
+        gname_u = gname.upper()
+        is_cash_group = bool(gdef.get('solo_cassa')) or gname_u == 'CASSA'
+        group_mode = cassa_min_mode_v63 if is_cash_group else presidio_rep_mode_v63
+        if group_mode == 'off':
+            continue
+        gsafe = _safe_name_key(gname_u)
+        eligible = [e for e in active if _eligible_for_group(e, gdef)]
+        for d in DAYS:
+            if not day_slots.get(d):
+                continue
+            for sl in sorted(day_slots[d]):
+                req = _group_min_for_slot(gdef, d, sl, open_ranges)
+                target_req = max(req, _to_int(gdef.get('target', 0), 0)) if presidio_target_rep_mode_v63 != 'off' else req
+                if req <= 0 and target_req <= 0:
+                    continue
+                locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
+                req = max(0, req - locked_req)
+                target_req = max(0, target_req - locked_req)
+                if req <= 0 and target_req <= 0:
+                    continue
+                if req > 0:
+                    group_required_keys.add((gname_u, d, sl))
+                vars_req = []
+                for emp in eligible:
+                    name = emp['nome']
+                    key = (name, d, sl, gname_u)
+                    if key not in group_assign:
+                        v = model.NewBoolVar(f'y_{_safe_name_key(name)}_{d}_{sl}_{gsafe}')
+                        model.Add(v <= x[(name, d, sl)])
+                        group_assign[key] = v
+                    vars_req.append(group_assign[key])
+                if req > 0 and group_mode == 'hard':
+                    model.Add(sum(vars_req) >= req)
+                elif req > 0 and group_mode == 'soft':
+                    short = model.NewIntVar(0, req, f'gshort_{gsafe}_{d}_{sl}')
+                    model.Add(short >= req - sum(vars_req))
+                    model.Add(short >= 0)
+                    weight_key = 'cassa' if is_cash_group else 'presidio_reparto'
+                    obj_terms.append(-max(1, _to_int(rule_weights_v63.get(weight_key, 10), 10)) * short)
+                if target_req > req and presidio_target_rep_mode_v63 == 'hard':
+                    model.Add(sum(vars_req) >= target_req)
+                elif target_req > req and presidio_target_rep_mode_v63 == 'soft':
+                    short_target = model.NewIntVar(0, target_req, f'gtarget_short_{gsafe}_{d}_{sl}')
+                    model.Add(short_target >= target_req - sum(vars_req))
+                    model.Add(short_target >= 0)
+                    obj_terms.append(-max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
+
+    # v50 — dipendenti nativi di reparti "solo presidio reparto".
+    # Se non sono abilitati ad alcun reparto che segue la curva ingressi, tutti i loro slot
+    # vengono assegnati al loro reparto nativo non-curve e quindi NON contano nel presidio generale.
+    # Se invece sono abilitati anche a reparti vendita/curve, gli slot eccedenti restano disponibili
+    # per coprire altri reparti e possono contribuire alla curva ingressi.
+    _all_gdefs = [g for g in (data.get('gruppi_presidio') or []) if not g.get('escludi') and (g.get('nome') or '').strip()]
+    _gdef_by_name = {(g.get('nome') or '').strip().upper(): g for g in _all_gdefs}
+    _curve_gdefs = [g for g in _all_gdefs if _group_counts_curve(g)]
+    _noncurve_names_tmp = {n for n,g in _gdef_by_name.items() if not _group_counts_curve(g)}
+    requires_group = set()
+    for emp in active:
+        native_g = _employee_native_group(emp)
+        if native_g not in _noncurve_names_tmp:
+            continue
+        curve_alternative = next((g for g in _curve_gdefs if _eligible_for_group(emp, g)), None)
+        requires_group.add(emp['nome'])
+        gsafe = _safe_name_key(native_g)
+        name = emp['nome']
+        for d in DAYS:
+            if not day_slots.get(d):
+                continue
+            for sl in sorted(day_slots[d]):
+                key = (name, d, sl, native_g)
+                if key not in group_assign:
+                    v = model.NewBoolVar(f'y_{_safe_name_key(name)}_{d}_{sl}_{gsafe}_native_nc')
+                    model.Add(v <= x[(name, d, sl)])
+                    group_assign[key] = v
+                if curve_alternative:
+                    alt = _employee_native_group({'gruppo_presidio': curve_alternative['nome']})
+                    alt_key = (name, d, sl, alt)
+                    if alt_key not in group_assign:
+                        group_assign[alt_key] = model.NewBoolVar(f'y_{_safe_name_key(name)}_{d}_{sl}_{_safe_name_key(alt)}_curve')
+
+
+    # Una persona può essere assegnata a un solo reparto per slot.
+    if group_assign:
+        by_emp_slot = defaultdict(list)
+        for (name, d, sl, gname_u), v in group_assign.items():
+            by_emp_slot[(name, d, sl)].append(v)
+        for (name, d, sl), ys in by_emp_slot.items():
+            if name in requires_group:
+                model.Add(sum(ys) == x[(name, d, sl)])
+            else:
+                model.Add(sum(ys) <= x[(name, d, sl)])
+
+    # Objective terms includono anche le penalità delle regole SOFT create sopra.
+
+    # v57 — Priorità "prima reparto, poi curva".
+    # Il vincolo minimo/fascia reparto è già hard. Questa parte non cambia la fattibilità: cambia la qualità
+    # dell'assegnazione. Evita di marcare più persone del necessario su un reparto richiesto e lascia
+    # gli slot eccedenti liberi per la curva ingressi o per altri reparti abilitati.
+    for gdef in data.get('gruppi_presidio') or []:
+        if gdef.get('escludi') or not _group_reparto_first(gdef):
+            continue
+        gname = (gdef.get('nome') or '').strip()
+        if not gname:
+            continue
+        gname_u = gname.upper()
+        eligible_all = [e for e in active if _eligible_for_group(e, gdef)]
+        if not eligible_all:
+            continue
+        native_all = [e for e in eligible_all if _employee_is_native_for_group(e, gname_u)]
+        weight_first = _group_compact_int(gdef, 'peso_reparto_prima_curva', 30, 1, 200)
+        native_priority = priorities['reparto_nativo']
+        prefer_native = gdef.get('preferisci_gruppo_nativo', True) is not False
+        for d in DAYS:
+            if not day_slots.get(d):
+                continue
+            for sl in sorted(day_slots[d]):
+                req0 = _group_min_for_slot(gdef, d, sl, open_ranges)
+                if req0 <= 0:
+                    continue
+                locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
+                req = max(0, req0 - locked_req)
+                if req <= 0:
+                    continue
+                ys = [group_assign[(e['nome'], d, sl, gname_u)] for e in eligible_all if (e['nome'], d, sl, gname_u) in group_assign]
+                if not ys:
+                    continue
+                # Penalità forte su coperture reparto oltre il richiesto. Così le ore residue non restano
+                # inchiodate al reparto, ma possono andare sulla curva generale o su altri reparti abilitati.
+                extra = model.NewIntVar(0, len(ys), f'gfirst_extra_{_safe_name_key(gname_u)}_{d}_{sl}')
+                model.Add(extra >= sum(ys) - req)
+                model.Add(extra >= 0)
+                obj_terms.append(-(weight_first * 20) * extra)
+                if prefer_native and native_all:
+                    nys = [group_assign[(e['nome'], d, sl, gname_u)] for e in native_all if (e['nome'], d, sl, gname_u) in group_assign]
+                    if nys:
+                        obj_terms.append((weight_first * native_priority) * sum(nys))
+
+    # Copertura generale / curva ingressi.
+    # Regola nuova v50:
+    # - reparto con segue_curva_ingressi=True  -> conta nel presidio generale e nella curva target;
+    # - reparto con segue_curva_ingressi=False -> copre solo il proprio presidio reparto;
+    #   gli slot assegnati a quel reparto vengono sottratti dal conteggio generale.
+    non_curve_group_names = {
+        (g.get('nome') or '').strip().upper()
+        for g in (data.get('gruppi_presidio') or [])
+        if (g.get('nome') or '').strip() and not g.get('escludi') and not _group_counts_curve(g)
+    }
+    non_curve_assigned = defaultdict(list)
+    for (name, d, sl, gname_u), v in group_assign.items():
+        if gname_u in non_curve_group_names:
+            non_curve_assigned[(d, sl)].append(v)
+
+    cover = {}
+    for d in DAYS:
+        for sl in slots:
+            cap = slot_max.get(d, {}).get(sl)
+            ub = len(active) if cap is None else min(len(active), int(cap))
+            cv = model.NewIntVar(hard_min[d][sl], ub, f'curve_cover_{d}_{sl}')
+            if non_curve_assigned.get((d, sl)):
+                model.Add(cv == raw_cover[(d, sl)] - sum(non_curve_assigned[(d, sl)]))
+            else:
+                model.Add(cv == raw_cover[(d, sl)])
+            model.Add(cv >= hard_min[d][sl])
+            if presidio_target_curve_mode_v63 == 'hard':
+                model.Add(cv >= max(hard_min[d][sl], int(round(curve[d][sl]))))
+            if cap is not None:
+                model.Add(cv <= int(cap))
+            if presidio_min_mode_v63 == 'soft' and requested_min[d][sl] > 0:
+                req = int(requested_min[d][sl])
+                short = model.NewIntVar(0, req, f'general_short_{d}_{sl}')
+                model.Add(short >= req - cv)
+                model.Add(short >= 0)
+                obj_terms.append(-max(1, _to_int(rule_weights_v63.get('presidio_min', 10), 10)) * short)
+            soft_cap = requested_max.get(d, {}).get(sl)
+            if presidio_max_mode_v63 == 'soft' and soft_cap is not None:
+                over = model.NewIntVar(0, len(active), f'general_over_{d}_{sl}')
+                model.Add(over >= cv - int(soft_cap))
+                model.Add(over >= 0)
+                obj_terms.append(-max(1, _to_int(rule_weights_v63.get('presidio_max', 5), 5)) * over)
+            cover[(d, sl)] = cv
+
+    # Vincoli hard chiavi: almeno N abilitati sul primo e ultimo slot aperto del giorno.
+    # Attivi solo se il DB dipendenti contiene almeno un flag chiavi, per non rendere infeasible vecchi input non configurati.
+    keys_configured = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in active)
+    min_ap_keys = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
+    min_ch_keys = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
+    if keys_configured:
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, []))
+            if not ds:
+                continue
+            if min_ap_keys > 0:
+                eligible = [e for e in active if e.get('chiavi_apertura')]
+                locked_ap = sum(1 for n in locked_slot_names.get(d, {}).get(ds[0], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_apertura'))
+                req_ap = max(0, min_ap_keys - locked_ap)
+                if req_ap > 0:
+                    expr = sum(x[(e['nome'], d, ds[0])] for e in eligible)
+                    if chiavi_apertura_mode_v63 == 'hard':
+                        model.Add(expr >= req_ap)
+                    elif chiavi_apertura_mode_v63 == 'soft':
+                        short = model.NewIntVar(0, req_ap, f'key_open_short_{d}')
+                        model.Add(short >= req_ap - expr);model.Add(short >= 0)
+                        obj_terms.append(-max(1, _to_int(rule_weights_v63.get('chiavi', 9), 9)) * short)
+            if min_ch_keys > 0:
+                eligible = [e for e in active if e.get('chiavi_chiusura')]
+                locked_ch = sum(1 for n in locked_slot_names.get(d, {}).get(ds[-1], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_chiusura'))
+                req_ch = max(0, min_ch_keys - locked_ch)
+                if req_ch > 0:
+                    expr = sum(x[(e['nome'], d, ds[-1])] for e in eligible)
+                    if chiavi_chiusura_mode_v63 == 'hard':
+                        model.Add(expr >= req_ch)
+                    elif chiavi_chiusura_mode_v63 == 'soft':
+                        short = model.NewIntVar(0, req_ch, f'key_close_short_{d}')
+                        model.Add(short >= req_ch - expr);model.Add(short >= 0)
+                        obj_terms.append(-max(1, _to_int(rule_weights_v63.get('chiavi', 9), 9)) * short)
+
+    # v63 — limite ore cassa individuale, configurabile hard/soft/off.
+    if cassa_max_mode_v63 != 'off':
+        cassa_group_names = {(g.get('nome') or '').strip().upper() for g in (data.get('gruppi_presidio') or []) if (g.get('solo_cassa') or (g.get('nome') or '').strip().upper() == 'CASSA')}
+        for emp in active:
+            max_h = float(emp.get('ore_cassa_max_sett', 0) or 0)
+            if max_h <= 0:
+                continue
+            terms = [v for (name,d,sl,gname),v in group_assign.items() if name == emp['nome'] and gname in cassa_group_names]
+            if not terms:
+                continue
+            limit_slots = max(0, int(round(max_h * 60 / gran)))
+            if cassa_max_mode_v63 == 'hard':
+                model.Add(sum(terms) <= limit_slots)
+            else:
+                excess = model.NewIntVar(0, len(terms), f"cash_excess_{_safe_name_key(emp['nome'])}")
+                model.Add(excess >= sum(terms) - limit_slots)
+                model.Add(excess >= 0)
+                obj_terms.append(-max(1, _to_int(rule_weights_v63.get('equita_cassa', 4), 4)) * excess)
+
+    # Weekly hard constraints
+    PLANNED_ABS = {'FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA'}
+    SICKLIKE_ABS = {'MALATTIA'}  # v57: INDISPONIBILITA' blocca giorni/fasce ma NON scala FTE
+    for e in active:
+        name = e['nome']
+        contract_hours = float(e['fte'])
+        base_days = _contract_base_days(e)
+        rest_budget = _contract_rest_budget(e, base_days)
+        base_daily_hours = contract_hours / max(1, base_days)
+
+        past_worked = float(worked_hours_frozen.get(name, 0.0))
+        reason_map = _blocked_reason_map(e, blocked_reasons)
+        closed_future = {d for d in _closed_days(data) if d not in frozen_days}
+
+        # Le assenze inserite su un giorno chiuso non vengono conteggiate due volte:
+        # la chiusura governa il giorno; l'assenza resta solo come dato visivo/report.
+        future_blocked = {d for d in DAYS if d not in frozen_days and d in reason_map and d not in closed_future}
+        planned_count = sum(1 for d in future_blocked if reason_map.get(d) in PLANNED_ABS)
+        sicklike_count = sum(1 for d in future_blocked if reason_map.get(d) in SICKLIKE_ABS)
+
+        closure_adj = _closure_adjustment_for_employee(data, e, frozen_days, reason_map, base_daily_hours)
+        closure_rest_count = len(closure_adj['rest_days'])
+        closure_scaled_hours = float(closure_adj['scaled_hours'])
+        outside_hours, outside_days = _outside_work_hours(e, frozen_days)
+        outside_days = {d for d in outside_days if d not in closed_future}
+        partial_absence_hours = sum(
+            max(0.0, float(v or 0.0))
+            for d, v in (e.get('ore_assenza_parziale') or {}).items()
+            if d in DAYS and d not in frozen_days and d not in closed_future
+        )
+        explicit_absence_hours, explicit_absence_by_day = _explicit_week_absence_hours(
+            e,
+            frozen_days=frozen_days,
+            closed_days=closed_future,
+            reason_map=reason_map,
+            contract_hours=contract_hours,
+        )
+
+        # Regola planner:
+        # - FERIE/PERMESSI contano direttamente come giorni assenza fino ai giorni base lavorabili.
+        # - MALATTIA/INDISPONIBILITA' assorbono prima i riposi residui, poi scalano le ore.
+        # - GIORNO CHIUSO:
+        #   * se policy=dipendente flaggato come riposo => consuma riposo, non scala ore;
+        #   * altrimenti scala ore: per fisso usa la media ore template A/B/C del giorno, per flessibile usa quota proporzionale.
+        planned_abs_days = min(base_days, planned_count)
+        remaining_base_days = max(0, base_days - planned_abs_days)
+        # v44: il minimo riposi resta hard e non viene più assorbito da malattia/indisponibilità.
+        # Le assenze riducono le ore da pianificare; i riposi minimi restano giorni liberi aggiuntivi.
+        sicklike_abs_days = min(remaining_base_days, sicklike_count)
+
+        absence_hours_to_scale = (
+            explicit_absence_hours
+            if explicit_absence_hours is not None
+            else (planned_abs_days + sicklike_abs_days) * base_daily_hours
+        )
+        effective_hours = max(
+            0.0,
+            contract_hours
+            - past_worked
+            - outside_hours
+            - partial_absence_hours
+            - absence_hours_to_scale
+            - closure_scaled_hours
+        )
+        need_slots = int(round(effective_hours * 60 / gran))
+
+        assigned_slots_expr = sum(x[(name, d, sl)] for d in DAYS for sl in slots)
+        # v63: ore contrattuali hard/soft/off.
+        if allow_overtime and overtime_slots_allowed > 0 and effective_hours > 0:
+            ot = model.NewIntVar(0, overtime_slots_allowed, f'overtime_{name}')
+        else:
+            ot = model.NewConstant(0)
+        overtime_vars[name] = ot
+        if guaranteed_a_mode:
+            # A con mancanze: nessuno straordinario e mai oltre il target netto.
+            # Le ore non collocabili restano uno scostamento misurato, non rendono
+            # l'intero modello non fattibile.
+            model.Add(assigned_slots_expr <= need_slots)
+            under = model.NewIntVar(0, max(1, need_slots), f'hours_missing_v72_{_safe_name_key(name)}')
+            model.Add(assigned_slots_expr + under == need_slots)
+            obj_terms.append(-max(25, _to_int(rule_weights_v63.get('ore_contrattuali', 20), 20) * 2) * under)
+        elif ore_contrattuali_mode_v63 == 'hard':
+            model.Add(assigned_slots_expr == need_slots + ot)
+        elif ore_contrattuali_mode_v63 == 'soft':
+            max_dev = max(len(DAYS) * len(slots), need_slots + overtime_slots_allowed)
+            under = model.NewIntVar(0, max_dev, f'hours_under_{_safe_name_key(name)}')
+            over = model.NewIntVar(0, max_dev, f'hours_over_{_safe_name_key(name)}')
+            model.Add(assigned_slots_expr + under == need_slots + ot + over)
+            w = max(1, _to_int(rule_weights_v63.get('ore_contrattuali', 20), 20))
+            obj_terms.append(-w * under)
+            obj_terms.append(-(w + 2) * over)
+        else:
+            # OFF: nessuna uguaglianza al monte ore; restano gli altri vincoli di copertura e disponibilità.
+            pass
+        replan_days = [d for d in DAYS if d not in frozen_days]
+        preserved_workday_count = len(preserved_work_days.get(name, set()))
+        remaining_rest = max(0, rest_budget - closure_rest_count)
+        outside_workday_count = len(outside_days)
+        # v44: vincolo hard esplicito sui riposi minimi. Ferie/malattia/indisponibilità non
+        # possono più "mangiare" i riposi minimi: riducono i giorni pianificabili oltre ai riposi.
+        max_workable_by_calendar = max(0, len(replan_days) - planned_count - sicklike_count - closure_rest_count - outside_workday_count - remaining_rest)
+        max_workable_by_week_rest = max(0, 7 - rest_budget - preserved_workday_count - outside_workday_count)
+        max_workable_days = min(max_workable_by_calendar, max_workable_by_week_rest)
+        work_days_expr = sum(wd[(name, d)] for d in replan_days)
+        if riposi_minimi_mode_v63 == 'hard':
+            model.Add(work_days_expr <= max_workable_days)
+        elif riposi_minimi_mode_v63 == 'soft':
+            excess_days = model.NewIntVar(0, len(replan_days), f'rest_excess_days_{_safe_name_key(name)}')
+            model.Add(excess_days >= work_days_expr - max_workable_days)
+            model.Add(excess_days >= 0)
+            obj_terms.append(-max(1, _to_int(rule_weights_v63.get('riposi_minimi', 12), 12)) * excess_days)
+        capacity_day_slots = max_turno_slots
+        if max_ore_giorno_mode_v63 != 'hard':
+            capacity_day_slots = max([len(day_slots.get(d, set())) for d in replan_days] or [max_turno_slots])
+        min_days_needed = (
+            0
+            if guaranteed_a_mode
+            else (math.ceil(effective_hours / (capacity_day_slots * gran / 60.0))
+                  if effective_hours > 0 and ore_contrattuali_mode_v63 != 'off' else 0)
+        )
+        model.Add(work_days_expr >= min_days_needed)
+        if max_split_count_week >= 0 and split_count_terms.get(name):
+            split_expr = sum(split_count_terms[name])
+            if max_spezzati_mode_v63 == 'hard':
+                model.Add(split_expr <= max_split_count_week)
+            elif max_spezzati_mode_v63 == 'soft':
+                split_excess = model.NewIntVar(0, 7, f'split_excess_{_safe_name_key(name)}')
+                model.Add(split_excess >= split_expr - max_split_count_week)
+                model.Add(split_excess >= 0)
+                obj_terms.append(-max(1, _to_int(rule_weights_v63.get('equita_spezzati', 5), 5)) * split_excess)
+
+    # v63 — massimo giorni consecutivi e riposi consecutivi configurabili.
+    max_consec_v63 = max(1, min(7, _to_int(rule_limits_v63.get('max_giorni_consecutivi', 6), 6)))
+    for emp in active:
+        name = emp['nome']
+        if max_giorni_consecutivi_mode_v63 != 'off' and max_consec_v63 < 7:
+            for start_i in range(0, len(DAYS) - max_consec_v63):
+                terms = [wd[(name, DAYS[j])] for j in range(start_i, start_i + max_consec_v63 + 1)]
+                if max_giorni_consecutivi_mode_v63 == 'hard':
+                    model.Add(sum(terms) <= max_consec_v63)
+                else:
+                    excess = model.NewIntVar(0, 1, f'consec_excess_{_safe_name_key(name)}_{start_i}')
+                    model.Add(excess >= sum(terms) - max_consec_v63)
+                    model.Add(excess >= 0)
+                    obj_terms.append(-max(1, _to_int(rule_weights_v63.get('max_giorni_consecutivi', 8), 8)) * excess)
+        if riposi_consecutivi_mode_v63 != 'off' and int(emp.get('riposi_min', 0) or 0) >= 2:
+            pairs = []
+            for i in range(len(DAYS)-1):
+                rp = model.NewBoolVar(f'restpair_{_safe_name_key(name)}_{i}')
+                model.Add(rp <= 1 - wd[(name, DAYS[i])])
+                model.Add(rp <= 1 - wd[(name, DAYS[i+1])])
+                model.Add(rp >= 1 - wd[(name, DAYS[i])] - wd[(name, DAYS[i+1])])
+                pairs.append(rp)
+            if riposi_consecutivi_mode_v63 == 'hard':
+                model.Add(sum(pairs) >= 1)
+            else:
+                obj_terms.append(max(1, _to_int(rule_weights_v63.get('riposi_consecutivi', 4), 4)) * sum(pairs))
+
+    # Objective: fit each day/slot separately, cap reward at target, penalize over-target and fragmentation
+    # obj_terms è già stato inizializzato prima della logica reparto-prima-curva. Non va resettato qui.
+    transition_terms = []
+
+    # Rotazione template A/B/C per dipendenti fissi.
+    # I fissi restano vincolati ai template del DB; qui aggiungiamo solo una preferenza
+    # per non ripetere sempre lo stesso A/B/C nelle settimane successive.
+    if cfg.get('fixed_template_rotation', True):
+        rot_weight = max(0, _to_int(cfg.get('fixed_template_rotation_weight', 4), 4))
+        recent_penalty = max(0, _to_int(cfg.get('fixed_template_recent_penalty', 10), 10))
+        for e in active:
+            if not e.get('fisso'):
+                continue
+            name = e['nome']
+            st = e.get('storico_anno') or {}
+            counts_all = st.get('template_counts') or {}
+            counts_day = st.get('template_counts_giorno') or {}
+            last_by_day = st.get('ultimo_template_giorno') or {}
+            for d in DAYS:
+                for b, opt in pick.get((name, d), []):
+                    letter = str(opt.get('label','')).upper()
+                    if letter not in ('A','B','C'):
+                        continue
+                    cnt = int((counts_day.get(d, {}) or {}).get(letter, counts_all.get(letter, 0)) or 0)
+                    if rot_weight:
+                        obj_terms.append(-(rot_weight * cnt) * b)
+                    if recent_penalty and str(last_by_day.get(d,'')).upper() == letter:
+                        obj_terms.append(-recent_penalty * b)
+
+    # Turni manuali preferiti: non sono hard, ma pesano nello scoring.
+    manual_pref = _preferred_slot_map(data, slots, frozen_days)
+    pref_weight = _to_int(cfg.get('manual_preferred_weight_slot', 12), 12)
+    effective_pref_mode = 'off' if manual_preferred_mode_v63 == 'off' and stabilita_mode_v63 == 'off' else (
+        'hard' if manual_preferred_mode_v63 == 'hard' or stabilita_mode_v63 == 'hard' else 'soft'
+    )
+    if effective_pref_mode != 'off':
+        active_names = {e['nome'] for e in active}
+        for (name, d), pref_slots in manual_pref.items():
+            if name not in active_names:
+                continue
+            for sl in pref_slots:
+                if (name, d, sl) in x:
+                    if effective_pref_mode == 'hard':
+                        model.Add(x[(name, d, sl)] == 1)
+                    elif pref_weight > 0:
+                        obj_terms.append(pref_weight * x[(name, d, sl)])
+
+    # v63 — fairness storica su chiusure, weekend e spezzati.
+    rot_payload = data.get('rotazioni_v62') or data.get('rotazioni_v63') or {}
+    rot_hist = rot_payload.get('rotazioni_history') or {}
+    current_week = str(data.get('week_start') or '')
+    aggregate = defaultdict(lambda: {'chiusure':0,'sabati':0,'domeniche':0,'weekend':0,'spezzati':0,'cassa_ore':0.0})
+    for wk_key, wk_data in (rot_hist or {}).items():
+        if str(wk_key) == current_week:
+            continue
+        for nm, rv in ((wk_data or {}).get('dipendenti') or {}).items():
+            identity = str(rv.get('employee_id') or nm)
+            aggregate[identity]['chiusure'] += int(rv.get('chiusure',0) or 0)
+            aggregate[identity]['sabati'] += int(rv.get('sabati',0) or 0)
+            aggregate[identity]['domeniche'] += int(rv.get('domeniche',0) or 0)
+            aggregate[identity]['weekend'] += int(rv.get('weekend',0) or 0)
+            aggregate[identity]['spezzati'] += int(rv.get('spezzati',0) or 0)
+            aggregate[identity]['cassa_ore'] += float(rv.get('cassa_ore',0) or 0)
+    history_by_name = {}
+    for emp in active:
+        name = emp['nome']
+        identity = str(emp.get('employee_id') or name)
+        hist = aggregate[identity] if identity in aggregate else aggregate[name]
+        history_by_name[name] = hist
+        if fairness_weekend_mode_v63 == 'soft':
+            w = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * priorities['rotazione_weekend']
+            obj_terms.append(-(hist['sabati'] + 1) * w * wd[(name,'SAB')])
+            obj_terms.append(-(hist['domeniche'] + 1) * w * wd[(name,'DOM')])
+        if fairness_chiusure_mode_v63 == 'soft':
+            w = max(1, _to_int(rule_weights_v63.get('equita_chiusure', 3), 3))
+            for d in DAYS:
+                ds = sorted(day_slots.get(d, []))
+                if ds:
+                    obj_terms.append(-(hist['chiusure'] + 1) * w * x[(name,d,ds[-1])])
+        if fairness_spezzati_mode_v63 == 'soft' and split_count_terms.get(name):
+            w = max(1, _to_int(rule_weights_v63.get('equita_spezzati', 3), 3))
+            obj_terms.append(-(hist['spezzati'] + 1) * w * sum(split_count_terms[name]))
+
+    # Se l'utente sceglie HARD, l'equità è un vincolo reale: storico + settimana
+    # corrente non può differire di più di una occorrenza tra due dipendenti.
+    for i, emp_a in enumerate(active):
+        na = emp_a['nome'];ha = history_by_name.get(na) or {}
+        for emp_b in active[i+1:]:
+            nb = emp_b['nome'];hb = history_by_name.get(nb) or {}
+            if fairness_weekend_mode_v63 == 'hard':
+                for d, key in [('SAB','sabati'),('DOM','domeniche')]:
+                    ea = int(ha.get(key,0) or 0) + wd[(na,d)]
+                    eb = int(hb.get(key,0) or 0) + wd[(nb,d)]
+                    model.Add(ea - eb <= 1);model.Add(eb - ea <= 1)
+            if fairness_chiusure_mode_v63 == 'hard':
+                ca=[];cb=[]
+                for d in DAYS:
+                    ds=sorted(day_slots.get(d,[]))
+                    if ds:
+                        ca.append(x[(na,d,ds[-1])]);cb.append(x[(nb,d,ds[-1])])
+                ea=int(ha.get('chiusure',0) or 0)+sum(ca)
+                eb=int(hb.get('chiusure',0) or 0)+sum(cb)
+                model.Add(ea-eb<=1);model.Add(eb-ea<=1)
+            if fairness_spezzati_mode_v63 == 'hard':
+                ea=int(ha.get('spezzati',0) or 0)+sum(split_count_terms.get(na,[]))
+                eb=int(hb.get('spezzati',0) or 0)+sum(split_count_terms.get(nb,[]))
+                model.Add(ea-eb<=1);model.Add(eb-ea<=1)
+
+    # day-by-day fit. Le stelle "copertura picchi" e "giorni critici"
+    # moltiplicano davvero il valore del target soft, senza toccare i minimi hard.
+    day_target_totals = {
+        d: sum(max(0.0, float(curve[d][sl]) - float(hard_min[d][sl])) for sl in slots)
+        for d in DAYS
+    }
+    positive_day_totals = [v for v in day_target_totals.values() if v > 0]
+    avg_day_target = (sum(positive_day_totals) / len(positive_day_totals)) if positive_day_totals else 0.0
+    for d in DAYS:
+        critical_ratio = 0.0 if avg_day_target <= 0 else max(0.0, (day_target_totals[d] - avg_day_target) / avg_day_target)
+        critical_multiplier = 1 + int(round(critical_ratio * priorities['giorni_critici'] * 3))
+        for sl in slots:
+            target = int(round(curve[d][sl]))
+            extra_target = max(0, target - hard_min[d][sl])
+            max_extra = len(active) - hard_min[d][sl]
+            if max_extra < 0:
+                max_extra = 0
+            extra_cov = model.NewIntVar(0, max_extra, f'extra_{d}_{sl}')
+            model.Add(extra_cov == cover[(d, sl)] - hard_min[d][sl])
+
+            if extra_target > 0:
+                match = model.NewIntVar(0, extra_target, f'match_{d}_{sl}')
+                model.AddMinEquality(match, [extra_cov, extra_target])
+
+                over_max = max(0, max_extra - extra_target)
+                if over_max > 0:
+                    over = model.NewIntVar(0, over_max, f'over_{d}_{sl}')
+                    model.Add(over >= extra_cov - extra_target)
+                else:
+                    over = model.NewConstant(0)
+
+                # Reward matching target, lightly penalize excess beyond target
+                weight = (2 + 2 * priorities['copertura_picchi'] + extra_target) * critical_multiplier
+                obj_terms.append(weight * match)
+                if over_max > 0:
+                    obj_terms.append(-2 * over)
+            else:
+                # On flat slots, avoid overstaffing beyond hard minimum
+                if max_extra > 0:
+                    obj_terms.append(-1 * extra_cov)
+
+    # Spezzati sui picchi: una stella pesa poco, cinque stelle premiano lo
+    # spezzato solo nei giorni con reale differenza tra fascia alta e bassa.
+    for d in DAYS:
+        active_curve = [float(curve[d][sl]) for sl in sorted(day_slots.get(d, set()))]
+        peak_spread = max(0, int(round(max(active_curve) - min(active_curve)))) if active_curve else 0
+        if peak_spread <= 0:
+            continue
+        reward = priorities['spezzati_picchi'] * peak_spread
+        for e in active:
+            split_var = split_day_by_emp_day.get((e['nome'], d))
+            if split_var is not None:
+                obj_terms.append(reward * split_var)
+
+    # Soft reparto: compattezza / continuità del gruppo.
+    # Obiettivo operativo: pochi cambi persona sul reparto, blocchi lunghi, priorità al gruppo nativo.
+    for gdef in data.get('gruppi_presidio') or []:
+        if not _group_compact_active(gdef):
+            continue
+        gname = (gdef.get('nome') or '').strip()
+        if not gname:
+            continue
+        gname_u = gname.upper()
+        min_block_min = _group_compact_int(gdef, 'min_blocco_reparto_min', 300, 0, 8 * 60)
+        min_block_slots = max(0, int(math.ceil(min_block_min / gran))) if min_block_min else 0
+        pref_people = _group_compact_int(gdef, 'max_persone_preferite_giorno', 2, 1, 20)
+        toll_people = _group_compact_int(gdef, 'max_persone_tollerate_giorno', max(pref_people, 3), 1, 20)
+        if toll_people < pref_people:
+            toll_people = pref_people
+        weight = _group_compact_int(gdef, 'peso_compattezza_reparto', 4, 1, 20)
+        fallback_weight = _group_compact_int(gdef, 'peso_fallback_reparto', 6, 0, 30) * priorities['reparto_nativo']
+        prefer_native = gdef.get('preferisci_gruppo_nativo', True) is not False
+        eligible_all = [e for e in active if _eligible_for_group(e, gdef)]
+        native_all = [e for e in eligible_all if _employee_is_native_for_group(e, gname_u)]
+        has_native_pool = len(native_all) > 0
+        for d in DAYS:
+            req_slots = _group_required_slots(gdef, d, slots, day_slots, open_ranges)
+            if presidio_target_rep_mode_v63 != 'off' and _to_int(gdef.get('target', 0), 0) > 0:
+                req_slots = sorted(day_slots.get(d, set()))
+            if not req_slots or not eligible_all:
+                continue
+            workers = []
+            for emp in eligible_all:
+                name = emp['nome']
+                yslots = [group_assign[(name, d, sl, gname_u)] for sl in req_slots if (name, d, sl, gname_u) in group_assign]
+                if not yslots:
+                    continue
+                emp_slots_expr = sum(yslots)
+                works_g = model.NewBoolVar(f'gwork_{_safe_name_key(gname_u)}_{_safe_name_key(name)}_{d}')
+                model.Add(emp_slots_expr <= len(req_slots) * works_g)
+                model.Add(emp_slots_expr >= works_g)
+                workers.append(works_g)
+
+                native = _employee_is_native_for_group(emp, gname_u)
+                if prefer_native and (not native) and has_native_pool:
+                    if fallback_rep_mode_v63 == 'hard':
+                        model.Add(emp_slots_expr == 0)
+                    elif fallback_rep_mode_v63 == 'soft' and fallback_weight > 0:
+                        # Fallback abilitati sì, ma costosi: usali solo se servono.
+                        # Ora la penalità pesa sugli slot davvero assegnati al reparto, non su tutto il turno.
+                        obj_terms.append(-fallback_weight * emp_slots_expr)
+
+                if min_block_slots > 0:
+                    short = model.NewIntVar(0, min_block_slots, f'gshort_{_safe_name_key(gname_u)}_{_safe_name_key(name)}_{d}')
+                    model.Add(short >= min_block_slots * works_g - emp_slots_expr)
+                    model.Add(short >= 0)
+                    obj_terms.append(-(weight * 2) * short)
+
+            if workers:
+                people_count = sum(workers)
+                extra_pref = model.NewIntVar(0, len(workers), f'gextra_pref_{gname_u}_{d}')
+                model.Add(extra_pref >= people_count - pref_people)
+                model.Add(extra_pref >= 0)
+                obj_terms.append(-(weight * 10) * extra_pref)
+                if toll_people > 0:
+                    extra_toll = model.NewIntVar(0, len(workers), f'gextra_toll_{gname_u}_{d}')
+                    model.Add(extra_toll >= people_count - toll_people)
+                    model.Add(extra_toll >= 0)
+                    obj_terms.append(-(weight * 25) * extra_toll)
+
+    # Penalties for fragmented days and too many workdays (especially part-time)
+    for e in active:
+        name = e['nome']
+        if not e.get('fisso'):
+            for d in DAYS:
+                starts = starts_by_day.get((name, d), [])
+                if starts:
+                    transition_terms.extend(starts[1:])  # second segment start is a penalty
+        # Penalizza solo i giorni lavorati in eccesso rispetto al minimo necessario effettivo
+        eff_slots = model.NewIntVar(0, len(DAYS) * len(slots), f'eff_slots_{name}')
+        model.Add(eff_slots == sum(x[(name, d, sl)] for d in DAYS for sl in slots))
+        worked_days = model.NewIntVar(0, 7, f'worked_days_{name}')
+        model.Add(worked_days == sum(wd[(name, d)] for d in DAYS))
+        min_days_needed = model.NewIntVar(0, 7, f'min_days_needed_{name}')
+        day_capacity_for_objective = max_turno_slots if max_ore_giorno_mode_v63 == 'hard' else max(
+            [len(day_slots.get(d, set())) for d in DAYS] or [max_turno_slots]
+        )
+        model.AddDivisionEquality(min_days_needed, eff_slots + day_capacity_for_objective - 1, day_capacity_for_objective)
+        extra_days = model.NewIntVar(0, 7, f'extra_days_{name}')
+        model.Add(extra_days >= worked_days - min_days_needed)
+        model.Add(extra_days >= 0)
+        obj_terms.append(-3 * extra_days)
+
+    if transition_terms:
+        obj_terms.append(-3 * sum(transition_terms))
+
+    # Soluzione B — straordinario equo come scenario opzionale/comparativo.
+    # A resta sempre il riferimento hard. B può usare ore extra solo entro il limite configurato.
+    # Penalità configurabile: abbastanza forte da evitare ore inutili, ma non così alta da impedire
+    # miglioramenti reali della curva presidio quando A è già fattibile ma sottodimensionata sui target.
+    if allow_overtime and overtime_vars:
+        ot_list = list(overtime_vars.values())
+        max_total_ot = max(0, overtime_slots_allowed * len(ot_list))
+        total_ot = model.NewIntVar(0, max_total_ot, 'total_overtime_slots')
+        model.Add(total_ot == sum(ot_list))
+        max_ot = model.NewIntVar(0, overtime_slots_allowed, 'max_overtime_slots')
+        model.AddMaxEquality(max_ot, ot_list)
+        ot_penalty = int(cfg.get('straordinario_b_penalty_slot', 8) or 8)
+        max_ot_penalty = int(cfg.get('straordinario_b_penalty_max', 20) or 20) * priorities['straordinari_equi']
+        ot_penalty = max(0, min(1000, ot_penalty))
+        max_ot_penalty = max(0, min(1000, max_ot_penalty))
+        obj_terms.append(-ot_penalty * total_ot)
+        obj_terms.append(-max_ot_penalty * max_ot)
+
+    model.Maximize(sum(obj_terms))
+
+    solver = cp_model.CpSolver()
+    _limit_key = 'tempo_max_b_s' if allow_overtime else 'tempo_max_a_s'
+    _limit_default = 180 if allow_overtime else 900
+    _time_limit_s = float(max(5.0, float(cfg.get(_limit_key, _limit_default) or _limit_default)))
+    solver.parameters.max_time_in_seconds = _time_limit_s
+    solver.parameters.num_search_workers = int(cfg.get('n_workers', 8) or 8)
+    _apply_solver_strategy_params(solver, cfg)
+
+    status = solver.Solve(model)
+    status_name = solver.StatusName(status)
+
+    if status_name not in ('OPTIMAL', 'FEASIBLE'):
+        return {
+            'status': status_name,
+            'reason': 'SOLVER_NO_SOLUTION',
+            'precheck_issues': pre_issues,
+            'gran': gran,
+            'slots': slots,
+            'hard_min': hard_min,
+            'curve': curve,
+            'solution': None,
+            'runtime_s': solver.WallTime(),
+            'time_limit_s': _time_limit_s,
+            'allow_overtime': bool(allow_overtime),
+            'mode_label': solution_label,
+            'overtime_max_h': overtime_max_h,
+        }
+
+    solution = {'active': {}, 'excluded': [e['nome'] for e in excluded], 'group_assignments': {}, 'fixed_template': {}, 'fixed_template_week': {}}
+    for e in active:
+        name = e['nome']
+        solution['active'][name] = {}
+        solution['group_assignments'][name] = {d: defaultdict(list) for d in DAYS}
+        if e.get('fisso'):
+            solution['fixed_template'][name] = {}
+            chosen_week = ''
+            for _letter, _var in (fixed_week_template.get(name) or {}).items():
+                try:
+                    if solver.Value(_var) == 1:
+                        chosen_week = _letter
+                        break
+                except Exception:
+                    pass
+            solution['fixed_template_week'][name] = chosen_week
+        for d in DAYS:
+            worked_slots = [sl for sl in slots if solver.Value(x[(name, d, sl)]) == 1]
+            solution['active'][name][d] = worked_slots
+            if e.get('fisso'):
+                chosen = 'REST'
+                for b, opt in pick.get((name, d), []):
+                    try:
+                        if solver.Value(b) == 1:
+                            chosen = str(opt.get('label', 'REST')).upper()
+                            break
+                    except Exception:
+                        pass
+                solution['fixed_template'][name][d] = chosen
+    for (name, d, sl, gname_u), v in group_assign.items():
+        try:
+            if solver.Value(v) == 1:
+                solution['group_assignments'].setdefault(name, {}).setdefault(d, defaultdict(list))[gname_u].append(sl)
+        except Exception:
+            pass
+    # Converte defaultdict in dict semplice per serializzazione JSON/diagnostica.
+    for name, per_day in list(solution.get('group_assignments', {}).items()):
+        for d, gm in list(per_day.items()):
+            solution['group_assignments'][name][d] = {g: sorted(v) for g, v in dict(gm).items()}
+    return {
+        'status': status_name,
+        'reason': None,
+        'precheck_issues': pre_issues,
+        'gran': gran,
+        'slots': slots,
+        'hard_min': hard_min,
+        'slot_max': slot_max,
+        'curve': curve,
+        'solution': solution,
+        'runtime_s': solver.WallTime(),
+        'time_limit_s': _time_limit_s,
+        'objective_value': solver.ObjectiveValue(),
+        'allow_overtime': bool(allow_overtime),
+        'mode_label': solution_label,
+        'overtime_max_h': overtime_max_h,
+        'overtime_slots': {n: int(solver.Value(v)) for n, v in overtime_vars.items()} if allow_overtime else {},
+        'overtime_hours': {n: round(int(solver.Value(v)) * gran / 60.0, 2) for n, v in overtime_vars.items()} if allow_overtime else {},
+        'total_overtime_hours': round(sum(int(solver.Value(v)) for v in overtime_vars.values()) * gran / 60.0, 2) if allow_overtime else 0.0,
+    }
+
+def _slots_to_segments(worked_slots, gran):
+    if not worked_slots:
+        return []
+    segs = []
+    start = worked_slots[0]
+    prev = worked_slots[0]
+    for sl in worked_slots[1:]:
+        if sl == prev + gran:
+            prev = sl
+        else:
+            segs.append([start, prev + gran])
+            start = sl
+            prev = sl
+    segs.append([start, prev + gran])
+    return segs[:2]
+
+def _group_assignment_ranges(solve_result, name, d, gran):
+    gm = (((solve_result.get('solution') or {}).get('group_assignments') or {}).get(name) or {}).get(d) or {}
+    ranges = []
+    for gruppo, sls in sorted(gm.items()):
+        for a, b in _slots_to_segments(sorted(sls), gran):
+            ranges.append({'gruppo': gruppo, 'da': _fmt_time(a), 'a': _fmt_time(b)})
+    return ranges
+
+def _nota_reparto_da_ranges(emp, ranges):
+    # v30: la pagina Note deve mostrare le fasce operative di reparto/cassa
+    # anche quando il dipendente è già nativo di quel reparto.
+    valid = [r for r in ranges if (r.get('gruppo') or '').strip().upper() and r.get('da') and r.get('a')]
+    if not valid:
+        return None
+    return ' | '.join(f"{r['da']}-{r['a']} {str(r['gruppo']).strip().upper()}" for r in valid)
+
+def _build_output_v20_base(data, solve_result):
+    now = datetime.datetime.now().isoformat(timespec='seconds')
+    gran = solve_result['gran']
+    out = {
+        'week_start': data['week_start'],
+        'solver_status': solve_result['status'],
+        'generated_at': now,
+        'solver_time_limit_s': float(solve_result.get('time_limit_s', max(5.0, float(data['config'].get('tempo_max_a_s', 900) or 900)))),
+        'solver_solution_mode': solve_result.get('mode_label', 'A'),
+        'straordinario_sbloccato': bool(solve_result.get('allow_overtime', False)),
+        'straordinario_totale_solver_h': round(float(solve_result.get('total_overtime_hours', 0.0) or 0.0), 2),
+        'straordinario_per_dipendente_h': solve_result.get('overtime_hours', {}) or {},
+        'solver_runtime_s': round(float(solve_result.get('runtime_s', 0.0)), 2),
+        'turni': {d: [] for d in DAYS},
+        'stats': {},
+        'warnings': [],
+        'policy': {
+            'presidio_min_gen': 'hard_per_fascia_oraria',
+            'curva_presidio': 'soft_proporzionale_fit_giornaliero',
+            'presidio_min_rep': 'hard_se_configurato',
+            'priorita_reparto_prima_curva': 'soft_lexicographic_quality',
+            'cassa': 'hard_se_configurata',
+            'chiavi': 'hard_apertura_chiusura_se_configurate',
+            'indisponibilita': 'blocca_giorni_fasce_ma_non_aggiunge_ne_scala_ore',
+            'malattia_ferie_permesso_input': 'scalano_solo_le_ore_esplicite_normalizzate; totale_assenze_non_supera_fte',
+            'giorni_lavorati': 'freeze_giorni_passati_e_oggi; ricalcolo_solo_sul_residuo',
+            'pausa_ccnl_30min_oltre_6h': 'hard_dinamico_gran_slot',
+            'riposo_11h': 'hard',
+            'giorni_chiusi_orari_giornalieri': 'hard',
+            'giorni_chiusi_trattamento_ore': data.get('config', {}).get('chiusura_policy', 'riposo_flag_scala_ore'),
+            'giorni_chiusi_matrice_dipendenti': 'supportata: default/riposo/scala per dipendente e giorno',
+            'fit': 'ottimizzazione_per_giorno_e_fascia_non_solo_aggregata',
+            'compattezza_reparto': 'soft_forte: pochi cambi persona, blocchi lunghi, priorita gruppo nativo, fallback penalizzato',
+            'note_reparto_solver': 'output operativo: reparti_assegnati + nota_reparto con fasce orarie per ogni assegnazione reparto/cassa',
+            'soluzione_b_straordinario': 'scenario opzionale/comparativo: A resta disponibile; B aggiunge solo ore extra positive distribuite equamente; nessun altro vincolo hard viene rilassato',
+            'turni_manual_locked': 'hard: turno mantenuto esatto, ore scalate dal residuo, copertura sottratta al fabbisogno',
+            'turni_manual_preferred': 'soft: il solver prova a mantenere gli slot indicati, ma può modificarli se serve per migliorare fattibilità/qualità',
+            'turni_fissi_template_abc': 'dipendente fisso = scelta unica settimanale A/B/C; tutti i giorni lavorati usano lo stesso template scelto, REST resta disponibile per riposi/assenze',
+        'no_spezzato_sotto_6h': 'se hard, un turno fino a 6h totali deve essere continuo: nessuna pausa e nessuno spezzato',
+            'diagnostica_blocchi': 'v33: failure_analysis spiega cause probabili, dipendenti critici, turni bloccati incoerenti ed esempi di correzione'
+        },
+        'diagnostics': {
+            'precheck_hard_min_issues': solve_result.get('precheck_issues', []),
+            'summary': {
+                'precheck_hard_min_issues': len(solve_result.get('precheck_issues', []))
+            }
+        }
+    }
+
+    if solve_result['solution'] is None:
+        out['warnings'].append(f"Nessuna soluzione fattibile trovata: {solve_result['status']}")
+        if not solve_result.get('allow_overtime'):
+            out['warnings'].append('SOLUZIONE_B_DISPONIBILE: puoi rilanciare con straordinario equo autorizzato, se configurato.')
+        return out
+
+    if solve_result.get('allow_overtime') and float(solve_result.get('total_overtime_hours', 0.0) or 0.0) > 0:
+        out['warnings'].append(
+            'SOLUZIONE_B_STRAORDINARIO_EQUO: soluzione trovata usando ore extra autorizzate. Verificare straordinario_per_dipendente_h.'
+        )
+
+    active_sol = solve_result['solution']['active']
+    hard_min = solve_result['hard_min']
+    coverage = {d: {sl: 0 for sl in solve_result['slots']} for d in DAYS}
+    curve_gap_by_day = {d: 0.0 for d in DAYS}
+
+    for name, per_day in active_sol.items():
+        for d, worked_slots in per_day.items():
+            for sl in worked_slots:
+                coverage[d][sl] += 1
+
+    gap_count = 0
+    for d in DAYS:
+        for sl in solve_result['slots']:
+            if coverage[d][sl] < hard_min[d][sl]:
+                gap_count += 1
+            curve_gap_by_day[d] += abs(coverage[d][sl] - float(solve_result['curve'][d][sl]))
+
+    _ws, _td, _frozen = _week_context(data)
+    abs_hours_map, _blocked_days, _blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, _frozen)
+    for e in data['dipendenti']:
+        name = e['nome']
+        total_hours = 0.0
+        worked_days = 0
+        for d in DAYS:
+            preserved = next((prow for prow in preserved_rows.get(d, []) if prow.get('nome') == name), None)
+            if preserved is not None:
+                mins_p = _row_minutes(preserved)
+                row = {
+                    'nome': name,
+                    'e1': preserved.get('e1',''), 'u1': preserved.get('u1',''),
+                    'e2': preserved.get('e2',''), 'u2': preserved.get('u2',''),
+                    'e3': preserved.get('e3',''), 'u3': preserved.get('u3',''),
+                    'e4': preserved.get('e4',''), 'u4': preserved.get('u4',''),
+                    'manual_source': preserved.get('manual_source',''),
+                    'ore': round(mins_p / 60.0, 2),
+                    'tipo': 'turno' if (mins_p > 0 and not (preserved.get('causale') or '').strip()) else ('causale' if preserved.get('causale') else 'riposo'),
+                    'gruppo': preserved.get('gruppo') or e.get('gruppo_presidio', ''),
+                    'indennita_cassa': bool(e.get('indennita_cassa', False)),
+                    'escluso_presidio': bool(e.get('escluso_presidio', False)),
+                    'reparti_assegnati': copy.deepcopy(preserved.get('reparti_assegnati') or []),
+                    'nota_reparto': preserved.get('nota_reparto'),
+                    'causale': preserved.get('causale',''),
+                    'turno': preserved.get('turno',''),
+                    'template_turno': preserved.get('template_turno', preserved.get('turno',''))
+                }
+                out['turni'][d].append(row)
+                if not preserved.get('causale') and mins_p > 0:
+                    total_hours += mins_p / 60.0
+                    worked_days += 1
+                continue
+
+            if name in active_sol:
+                segs = _slots_to_segments(active_sol[name][d], gran)
+                if segs:
+                    worked_days += 1
+                    mins = sum(b - a for a, b in segs)
+                    total_hours += mins / 60.0
+                    _ranges_rep = _group_assignment_ranges(solve_result, name, d, gran)
+                    row = {
+                        'nome': name,
+                        'e1': _fmt_time(segs[0][0]) if len(segs) >= 1 else '',
+                        'u1': _fmt_time(segs[0][1]) if len(segs) >= 1 else '',
+                        'e2': _fmt_time(segs[1][0]) if len(segs) >= 2 else '',
+                        'u2': _fmt_time(segs[1][1]) if len(segs) >= 2 else '',
+                        'ore': round(mins / 60.0, 2),
+                        'tipo': 'turno',
+                        'gruppo': e.get('gruppo_presidio', ''),
+                        'indennita_cassa': bool(e.get('indennita_cassa', False)),
+                        'escluso_presidio': bool(e.get('escluso_presidio', False)),
+                        'reparti_assegnati': _ranges_rep,
+                        'nota_reparto': _nota_reparto_da_ranges(e, _ranges_rep),
+                        'manual_source': '',
+                        'turno': ((((solve_result.get('solution') or {}).get('fixed_template') or {}).get(name) or {}).get(d) if e.get('fisso') else ''),
+                        'template_turno': ((((solve_result.get('solution') or {}).get('fixed_template') or {}).get(name) or {}).get(d) if e.get('fisso') else '')
+                    }
+                else:
+                    row = {'nome': name, 'e1': '', 'u1': '', 'e2': '', 'u2': '', 'ore': 0, 'tipo': 'riposo', 'gruppo': e.get('gruppo_presidio', '')}
+            else:
+                row = {'nome': name, 'e1': '', 'u1': '', 'e2': '', 'u2': '', 'ore': 0, 'tipo': 'riposo', 'gruppo': e.get('gruppo_presidio', '')}
+            out['turni'][d].append(row)
+
+        _reason_map_out = _blocked_reason_map(e, _blocked_reasons)
+        _base_days_out = _contract_base_days(e)
+        _base_daily_out = float(e.get('fte', 0) or 0) / max(1, _base_days_out)
+        _closure_adj_out = _closure_adjustment_for_employee(data, e, _frozen, _reason_map_out, _base_daily_out)
+        _outside_hours_out, _outside_days_out = _outside_work_hours(e, _frozen)
+        _absence_input_out = (
+            _explicit_week_absence_hours(
+                e,
+                frozen_days=_frozen,
+                closed_days={d for d in _closed_days(data) if d not in _frozen},
+                reason_map=_reason_map_out,
+                contract_hours=float(e.get('fte', 0) or 0),
+            )[0]
+            if isinstance(e.get('ore_assenza_per_giorno'), dict)
+            else abs_hours_map.get(name, 0.0)
+        )
+        out['stats'][name] = {
+            'fte': e['fte'],
+            'ore_assenza_input': round(float(_absence_input_out or 0.0), 2),
+            'ore_assegnate': round(total_hours, 2),
+            'giorni_lavorati': worked_days,
+            'ore_fatte_fino_a_oggi': round(float(worked_hours_frozen.get(name, 0.0)), 2),
+            'ore_lavorate_fuori_pv': round(float(_outside_hours_out), 2),
+            'ore_straordinario_solver': round(float((solve_result.get('overtime_hours') or {}).get(name, 0.0) or 0.0), 2),
+            'giorni_lavorati_fuori_pv': sorted(_outside_days_out),
+            'chiusura_giorni_riposo': _closure_adj_out['rest_days'],
+            'chiusura_giorni_scalati': _closure_adj_out['scaled_days'],
+            'ore_scalate_chiusura': round(float(_closure_adj_out['scaled_hours']), 2),
+        }
+
+    total_slots = sum(1 for d in DAYS for sl in solve_result['slots'] if solve_result['hard_min'][d][sl] > 0 or solve_result['curve'][d][sl] > 0) or (len(DAYS) * len(solve_result['slots']))
+    out['stats']['_copertura'] = {
+        'pct_ok': round(100.0 * (total_slots - gap_count) / total_slots, 1),
+        'gap_critici': gap_count,
+        'slot_totali': total_slots
+    }
+    out['stats']['_fit_giornaliero'] = {d: round(curve_gap_by_day[d], 2) for d in DAYS}
+    return out
+
+def _run_scheduler_core(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    cfg = data.get('config', {}) or {}
+    if overtime_max_h is None:
+        overtime_max_h = cfg.get('straordinario_b_max_h', cfg.get('max_straordinario_b_h', 2))
+    result = _solve(
+        data,
+        allow_overtime=bool(allow_overtime),
+        overtime_max_h=float(overtime_max_h or 0),
+        solution_label=solution_label
+    )
+    return _build_output(data, result)
+
+def run_scheduler_con_fallback_straordinario(data, ask=True):
+    """Compatibilità legacy.
+    Esegue A hard. Se A non è fattibile, può proporre B con straordinario equo.
+    Se A è fattibile, restituisce A e segnala che B è generabile come scenario separato.
+    Il notebook v26 gestisce invece A e B come file distinti.
+    """
+    cfg = data.get('config', {}) or {}
+    out_a = run_scheduler(data, allow_overtime=False, solution_label='A_HARD')
+    if out_a.get('solver_status') in ('OPTIMAL', 'FEASIBLE'):
+        if cfg.get('straordinario_b_attivo', True):
+            out_a.setdefault('warnings', []).append(
+                'SOLUZIONE_B_COMPARATIVA_DISPONIBILE: A resta valida; puoi generare anche B con straordinario equo come scenario separato.'
+            )
+        return out_a
+
+    enabled = cfg.get('straordinario_b_attivo', True)
+    if not enabled:
+        out_a.setdefault('warnings', []).append('Soluzione B straordinario non attiva nelle impostazioni HTML.')
+        return out_a
+
+    max_h = float(cfg.get('straordinario_b_max_h', cfg.get('max_straordinario_b_h', 2)) or 0)
+    if max_h <= 0:
+        out_a.setdefault('warnings', []).append('Soluzione B non eseguita: limite straordinario per dipendente = 0h.')
+        return out_a
+
+    proceed = True
+    if ask and cfg.get('straordinario_b_chiedi', True):
+        try:
+            ans = input(
+                f"Soluzione A non trovata ({out_a.get('solver_status')}). "
+                f"Vuoi provare la Soluzione B con straordinario equo fino a {max_h}h per dipendente? [s/N] "
+            ).strip().lower()
+            proceed = ans in ('s','si','sì','y','yes')
+        except Exception:
+            proceed = False
+    if not proceed:
+        out_a.setdefault('warnings', []).append('Soluzione B non eseguita: straordinario non autorizzato.')
+        return out_a
+
+    out_b = run_scheduler(data, allow_overtime=True, overtime_max_h=max_h, solution_label='B_STRAORDINARIO_EQUO')
+    out_b['fallimento_soluzione_A'] = {
+        'solver_status': out_a.get('solver_status'),
+        'warnings': out_a.get('warnings', []),
+        'diagnostics_summary': (out_a.get('diagnostics') or {}).get('summary', {})
+    }
+    if out_b.get('solver_status') in ('OPTIMAL', 'FEASIBLE'):
+        out_b.setdefault('warnings', []).insert(
+            0,
+            f"Soluzione A non fattibile. Applicata soluzione B con straordinario equo max {max_h}h/dipendente."
+        )
+    else:
+        out_b.setdefault('warnings', []).insert(
+            0,
+            f"Anche la soluzione B con straordinario max {max_h}h/dipendente non ha trovato soluzione."
+        )
+    return out_b
+
+def build_confronto_soluzioni(out_a, out_b):
+    """Riepilogo sintetico A/B per il notebook Colab."""
+    def _cop(out):
+        return ((out.get('stats') or {}).get('_copertura') or {})
+    def _fit(out):
+        return ((out.get('stats') or {}).get('_fit_giornaliero') or {})
+    return {
+        'A': {
+            'solver_status': out_a.get('solver_status'),
+            'solver_solution_mode': out_a.get('solver_solution_mode'),
+            'runtime_s': out_a.get('solver_runtime_s'),
+            'copertura': _cop(out_a),
+            'fit_giornaliero': _fit(out_a),
+            'straordinario_totale_h': out_a.get('straordinario_totale_solver_h', 0),
+            'warnings': out_a.get('warnings', []),
+        },
+        'B': None if out_b is None else {
+            'solver_status': out_b.get('solver_status'),
+            'solver_solution_mode': out_b.get('solver_solution_mode'),
+            'runtime_s': out_b.get('solver_runtime_s'),
+            'copertura': _cop(out_b),
+            'fit_giornaliero': _fit(out_b),
+            'straordinario_totale_h': out_b.get('straordinario_totale_solver_h', 0),
+            'straordinario_per_dipendente_h': out_b.get('straordinario_per_dipendente_h', {}),
+            'warnings': out_b.get('warnings', []),
+        }
+    }
+
+def _generate_pdf_report_legacy(result, output_path):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.units import cm
+
+    c = canvas.Canvas(output_path, pagesize=A4)
+    width, height = A4
+    y = height - 2*cm
+
+    def line(txt, dy=0.55*cm, font='Helvetica', size=10):
+        nonlocal y
+        c.setFont(font, size)
+        c.drawString(2*cm, y, txt)
+        y -= dy
+        if y < 2*cm:
+            c.showPage()
+            y = height - 2*cm
+
+    line(f"Presidio Scheduler - Report soluzione settimana {result['week_start']}", font='Helvetica-Bold', size=13)
+    line(f"Stato solver {result['solver_status']}   Runtime (s) {result.get('solver_runtime_s', 0)}   Limite tempo (s) {result.get('solver_time_limit_s', 0)}")
+    line("Presidio min/max gen hard(per fascia)   Curva presidio soft/proporzionale con fit giornaliero   Max 8h hard   Pausa CCNL 30' >6h hard   Freeze <= oggi")
+    if result.get('warnings'):
+        line("Warning / note solver", font='Helvetica-Bold')
+        for w in result['warnings']:
+            line(f"- {w}")
+    diag = result.get('diagnostics', {})
+    summ = diag.get('summary', {})
+    line("Diagnostica", font='Helvetica-Bold')
+    line(f"Issue precheck hard min {summ.get('precheck_hard_min_issues', 0)}")
+    cov = result.get('stats', {}).get('_copertura')
+    if cov:
+        line("Sintesi copertura", font='Helvetica-Bold')
+        line(f"Pct ok {cov['pct_ok']}   Gap critici {cov['gap_critici']}   Slot totali {cov['slot_totali']}")
+    fit = result.get('stats', {}).get('_fit_giornaliero', {})
+    if fit:
+        line("Fit giornaliero (scostamento assoluto vs curva)", font='Helvetica-Bold')
+        for d in DAYS:
+            line(f"{d}: {fit.get(d, 0)}")
+    c.save()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# v21 ENHANCED DIAGNOSTICS + REPORT
+# Questo blocco conserva il solver v20 e aggiunge diagnostica operativa:
+# - precheck più leggibile
+# - audit post-soluzione per copertura, reparti, cassa, chiavi, dipendenti
+# - report PDF esteso
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _diag_round(x, nd=2):
+    try:
+        return round(float(x), nd)
+    except Exception:
+        return x
+
+def _diag_employee_exclusion_reason(e, countable_groups=None):
+    countable_groups = countable_groups or set()
+    grp = (e.get('gruppo_presidio') or '').strip().upper()
+    if e.get('in_ferie_settimana'):
+        return 'FERIE_SETTIMANA'
+    if e.get('escluso_pianificazione'):
+        return 'ESCLUSO_PIANIFICAZIONE'
+    if e.get('escluso_presidio'):
+        return 'ESCLUSO_PRESIDIO'
+    if grp == 'REGIA':
+        return 'REGIA_NON_SOLVER'
+    if grp and countable_groups and grp not in countable_groups:
+        return 'GRUPPO_NON_CONTABILE'
+    return ''
+
+def _diag_segments_from_row(row):
+    segs = []
+    for a,b in [('e1','u1'),('e2','u2'),('e3','u3'),('e4','u4')]:
+        if row.get(a) and row.get(b):
+            try:
+                s = _parse_time(row.get(a)); e = _parse_time(row.get(b))
+                if s is not None and e is not None and e > s:
+                    segs.append((s,e))
+            except Exception:
+                pass
+    return sorted(segs)
+
+def _diag_row_covers(row, minute):
+    for s,e in _diag_segments_from_row(row):
+        if s <= minute < e:
+            return True
+    return False
+
+def _diag_output_rows_by_name_day(output):
+    rows = {}
+    for d, arr in (output.get('turni') or {}).items():
+        for row in arr or []:
+            n = row.get('nome')
+            if n:
+                rows[(n,d)] = row
+    return rows
+
+def _diag_countable_employee_map(data):
+    groups = data.get('gruppi_presidio') or []
+    countable_groups = {(g.get('nome') or '').strip().upper() for g in groups if not g.get('escludi') and (g.get('nome') or '').strip()}
+    if not countable_groups:
+        countable_groups = {(e.get('gruppo_presidio') or '').strip().upper() for e in data.get('dipendenti', []) if (e.get('gruppo_presidio') or '').strip().upper() not in ('','REGIA')}
+    return countable_groups
+
+def _diag_employee_theoretical(data, e, frozen_days=None):
+    frozen_days = frozen_days or set()
+    abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+    name = e.get('nome')
+    contract_hours = float(e.get('fte', 0) or 0)
+    base_days = _contract_base_days(e)
+    rest_budget = _contract_rest_budget(e, base_days)
+    base_daily_hours = contract_hours / max(1, base_days)
+    reason_map = _blocked_reason_map(e, blocked_reasons)
+    closed_future = {d for d in _closed_days(data) if d not in frozen_days}
+    PLANNED_ABS = {'FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA'}
+    SICKLIKE_ABS = {'MALATTIA'}  # v57: INDISPONIBILITA' blocca giorni/fasce ma NON scala FTE
+    future_blocked = {d for d in DAYS if d not in frozen_days and d in reason_map and d not in closed_future}
+    planned_count = sum(1 for d in future_blocked if reason_map.get(d) in PLANNED_ABS)
+    sicklike_count = sum(1 for d in future_blocked if reason_map.get(d) in SICKLIKE_ABS)
+    planned_abs_days = min(base_days, planned_count)
+    remaining_base_days = max(0, base_days - planned_abs_days)
+    sicklike_abs_days = min(remaining_base_days, sicklike_count)
+    closure_adj = _closure_adjustment_for_employee(data, e, frozen_days, reason_map, base_daily_hours)
+    outside_hours, outside_days = _outside_work_hours(e, frozen_days)
+    partial_absence_hours = sum(
+        max(0.0, float(v or 0.0))
+        for d, v in (e.get('ore_assenza_parziale') or {}).items()
+        if d in DAYS and d not in frozen_days and d not in closed_future
+    )
+    explicit_absence_hours, explicit_absence_by_day = _explicit_week_absence_hours(
+        e,
+        frozen_days=frozen_days,
+        closed_days=closed_future,
+        reason_map=reason_map,
+        contract_hours=contract_hours,
+    )
+    past_worked = float(worked_hours_frozen.get(name, 0.0))
+    absence_hours_to_scale = (
+        explicit_absence_hours
+        if explicit_absence_hours is not None
+        else (planned_abs_days + sicklike_abs_days) * base_daily_hours
+    )
+    effective_hours = max(
+        0.0,
+        contract_hours
+        - past_worked
+        - outside_hours
+        - partial_absence_hours
+        - absence_hours_to_scale
+        - float(closure_adj.get('scaled_hours', 0.0))
+    )
+    return {
+        'fte': _diag_round(contract_hours),
+        'base_days': base_days,
+        'base_daily_hours': _diag_round(base_daily_hours),
+        'riposi_min': rest_budget,
+        'past_worked_hours': _diag_round(past_worked),
+        'outside_work_hours': _diag_round(outside_hours),
+        'partial_absence_hours': _diag_round(partial_absence_hours),
+        'explicit_absence_hours': _diag_round(absence_hours_to_scale),
+        'explicit_absence_by_day': explicit_absence_by_day,
+        'outside_work_days': sorted(outside_days),
+        'planned_abs_days': planned_abs_days,
+        'sicklike_block_days': sicklike_count,
+        'sicklike_days_scalate': sicklike_abs_days,
+        'closure_rest_days': closure_adj.get('rest_days', []),
+        'closure_scaled_days': closure_adj.get('scaled_days', []),
+        'closure_scaled_hours': _diag_round(closure_adj.get('scaled_hours', 0.0)),
+        'effective_hours_target': _diag_round(effective_hours),
+        'blocked_reasons': reason_map,
+    }
+
+def _diag_input_validation(data):
+    issues = []
+    cfg = data.get('config', {}) or {}
+    if not data.get('week_start'):
+        issues.append({'severity':'WARN','tipo':'WEEK_START_MANCANTE','messaggio':'Manca week_start: freeze giorni passati non affidabile.'})
+    gran = _to_int(cfg.get('gran_slot', 15), 15)
+    if gran not in (15,30):
+        issues.append({'severity':'ERROR','tipo':'GRAN_SLOT_INVALIDO','messaggio':f'gran_slot={gran}; ammessi solo 15 o 30.'})
+    if not data.get('dipendenti'):
+        issues.append({'severity':'ERROR','tipo':'NESSUN_DIPENDENTE','messaggio':'Nessun dipendente nel JSON input.'})
+    for d in DAYS:
+        rng = _day_open_range(data, d)
+        if (cfg.get('chiuso_gg') or {}).get(d):
+            continue
+        if not rng:
+            issues.append({'severity':'ERROR','tipo':'ORARIO_GIORNO_INVALIDO','giorno':d,'messaggio':'Giorno non chiuso ma apertura/chiusura non valida.'})
+    seen = set()
+    for e in data.get('dipendenti', []) or []:
+        n = (e.get('nome') or '').strip()
+        if not n:
+            issues.append({'severity':'ERROR','tipo':'DIPENDENTE_SENZA_NOME'})
+            continue
+        if n in seen:
+            issues.append({'severity':'ERROR','tipo':'DIPENDENTE_DUPLICATO','dipendente':n})
+        seen.add(n)
+        if float(e.get('fte', 0) or 0) < 0:
+            issues.append({'severity':'ERROR','tipo':'FTE_NEGATIVO','dipendente':n})
+    return issues
+
+def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
+    # Precheck diagnostico puro: non deve leggere parametri della Soluzione B.
+    # La gestione straordinario resta dentro _solve/run_scheduler.
+    partial = _partial_unavailability(data, slots)
+    _ws, _td, frozen_days = _week_context(data)
+    abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+    countable_groups = _diag_countable_employee_map(data)
+    global_issues = []
+    for d in DAYS:
+        for sl in sorted(day_slots.get(d, [])):
+            eligible = []
+            for e in data.get('dipendenti', []) or []:
+                if _solver_excluded(e, countable_groups):
+                    continue
+                if _day_blocked(e, d, blocked_days, frozen_days):
+                    continue
+                if sl in partial[e.get('nome')].get(d, set()):
+                    continue
+                eligible.append(e.get('nome'))
+            req = int(hard_min[d][sl])
+            if len(eligible) < req:
+                global_issues.append({'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
+    group_issues = []
+    for gdef in data.get('gruppi_presidio') or []:
+        gname = (gdef.get('nome') or '').strip()
+        if not gname or gdef.get('escludi'):
+            continue
+        solo_cassa = bool(gdef.get('solo_cassa')) or gname.strip().upper() == 'CASSA'
+        for d in DAYS:
+            for sl in sorted(day_slots.get(d, [])):
+                req = _group_min_for_slot(gdef, d, sl, open_ranges)
+                if req <= 0:
+                    continue
+                eligible = []
+                for e in data.get('dipendenti', []) or []:
+                    if _solver_excluded(e, countable_groups):
+                        continue
+                    if _day_blocked(e, d, blocked_days, frozen_days):
+                        continue
+                    if sl in partial[e.get('nome')].get(d, set()):
+                        continue
+                    if _eligible_for_group(e, gdef):
+                        eligible.append(e.get('nome'))
+                if len(eligible) < req:
+                    group_issues.append({'gruppo':gname,'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
+    key_issues = []
+    cfg = data.get('config', {}) or {}
+    active_key_flags = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in data.get('dipendenti', []) or [])
+    min_ap = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
+    min_ch = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
+    if active_key_flags:
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, []))
+            if not ds:
+                continue
+            ap_ok = []
+            ch_ok = []
+            for e in data.get('dipendenti', []) or []:
+                if _solver_excluded(e, countable_groups) or _day_blocked(e, d, blocked_days, frozen_days):
+                    continue
+                if e.get('chiavi_apertura') and ds[0] not in partial[e.get('nome')].get(d, set()):
+                    ap_ok.append(e.get('nome'))
+                if e.get('chiavi_chiusura') and ds[-1] not in partial[e.get('nome')].get(d, set()):
+                    ch_ok.append(e.get('nome'))
+            if len(ap_ok) < min_ap:
+                key_issues.append({'tipo':'CHIAVI_APERTURA','giorno':d,'ora':_fmt_time(ds[0]),'richiesti':min_ap,'eligibili':len(ap_ok),'deficit':min_ap-len(ap_ok),'nomi_eligibili':ap_ok})
+            if len(ch_ok) < min_ch:
+                key_issues.append({'tipo':'CHIAVI_CHIUSURA','giorno':d,'ora':_fmt_time(ds[-1]),'richiesti':min_ch,'eligibili':len(ch_ok),'deficit':min_ch-len(ch_ok),'nomi_eligibili':ch_ok})
+    return {
+        'global_hard_min_deficits': global_issues,
+        'group_hard_min_deficits': group_issues,
+        'key_precheck_deficits': key_issues,
+        'summary': {
+            'global_hard_min_deficits': len(global_issues),
+            'group_hard_min_deficits': len(group_issues),
+            'key_precheck_deficits': len(key_issues),
+        }
+    }
+
+def _coverage_group_defs(data):
+    return {str(g.get('nome') or '').strip().upper(): g for g in data.get('gruppi_presidio') or []}
+
+
+def _assigned_group_for_slot(row, emp, sl):
+    group = row.get('gruppo') or emp.get('gruppo_presidio') or ''
+    for segment in row.get('reparti_assegnati') or []:
+        if not isinstance(segment, dict):
+            continue
+        start, end = _parse_time(segment.get('da')), _parse_time(segment.get('a'))
+        if start is not None and end is not None and start <= sl < end and segment.get('gruppo'):
+            group = segment['gruppo']
+            break
+    return str(group).strip().upper()
+
+
+def _diag_coverage_from_output(data, output, slots, hard_min, curve, day_slots, open_ranges):
+    rows_by_day = output.get('turni') or {}
+    gdefs = _coverage_group_defs(data)
+    countable_groups = _diag_countable_employee_map(data)
+    emp_by_name = {e.get('nome'): e for e in data.get('dipendenti', []) or []}
+    by_slot = []
+    day_summary = {d:{'slot_aperti':0,'hard_gap_slots':0,'target_gap_slots':0,'hard_gap_tot':0.0,'target_gap_tot':0.0,'over_target_tot':0.0,'actual_person_slots':0.0,'min_required_person_slots':0.0,'target_person_slots':0.0} for d in DAYS}
+    for d in DAYS:
+        for sl in sorted(day_slots.get(d, [])):
+            actual = 0
+            for row in rows_by_day.get(d, []) or []:
+                emp = emp_by_name.get(row.get('nome'), {})
+                if _solver_excluded(emp, countable_groups):
+                    continue
+                group = _assigned_group_for_slot(row, emp, sl)
+                if not row.get('causale') and _diag_row_covers(row, sl) and _group_counts_curve(gdefs.get(group, {})):
+                    actual += 1
+            req = int(hard_min[d][sl])
+            tgt = float(curve[d][sl])
+            gap_hard = max(0, req - actual)
+            gap_tgt = max(0.0, tgt - actual)
+            over_tgt = max(0.0, actual - tgt)
+            rec = {'giorno':d,'ora':_fmt_time(sl),'actual':actual,'minimo':req,'target':_diag_round(tgt),'gap_hard':gap_hard,'gap_target':_diag_round(gap_tgt),'over_target':_diag_round(over_tgt)}
+            by_slot.append(rec)
+            ds = day_summary[d]
+            ds['slot_aperti'] += 1
+            ds['hard_gap_slots'] += 1 if gap_hard > 0 else 0
+            ds['target_gap_slots'] += 1 if gap_tgt > 0 else 0
+            ds['hard_gap_tot'] += gap_hard
+            ds['target_gap_tot'] += gap_tgt
+            ds['over_target_tot'] += over_tgt
+            ds['actual_person_slots'] += actual
+            ds['min_required_person_slots'] += req
+            ds['target_person_slots'] += tgt
+    for d, ds in day_summary.items():
+        slots_open = max(1, ds['slot_aperti'])
+        ds['hard_gap_tot'] = _diag_round(ds['hard_gap_tot'])
+        ds['target_gap_tot'] = _diag_round(ds['target_gap_tot'])
+        ds['over_target_tot'] = _diag_round(ds['over_target_tot'])
+        ds['actual_media'] = _diag_round(ds['actual_person_slots']/slots_open)
+        ds['target_media'] = _diag_round(ds['target_person_slots']/slots_open)
+        ds['min_media'] = _diag_round(ds['min_required_person_slots']/slots_open)
+    top_target_gaps = sorted([r for r in by_slot if r['gap_target'] > 0], key=lambda r:(-r['gap_target'], r['giorno'], r['ora']))[:40]
+    hard_gap_slots = [r for r in by_slot if r['gap_hard'] > 0]
+    return {'day_summary': day_summary, 'top_target_gaps': top_target_gaps, 'hard_gap_slots': hard_gap_slots}
+
+def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges):
+    rows_by_day = output.get('turni') or {}
+    emp_by_name = {e.get('nome'): e for e in data.get('dipendenti', []) or []}
+    countable_groups = _diag_countable_employee_map(data)
+    deficits = []
+    summaries = {}
+    for gdef in data.get('gruppi_presidio') or []:
+        gname = (gdef.get('nome') or '').strip()
+        if not gname or gdef.get('escludi'):
+            continue
+        solo_cassa = bool(gdef.get('solo_cassa')) or gname.upper() == 'CASSA'
+        summ = {'slot_controllati':0,'deficit_slots':0,'deficit_tot':0,'actual_media':0.0,'required_media':0.0}
+        for d in DAYS:
+            for sl in sorted(day_slots.get(d, [])):
+                req = _group_min_for_slot(gdef, d, sl, open_ranges)
+                if req <= 0:
+                    continue
+                actual = 0
+                for row in rows_by_day.get(d, []) or []:
+                    emp = emp_by_name.get(row.get('nome'), {})
+                    if _solver_excluded(emp, countable_groups):
+                        continue
+                    if not _diag_row_covers(row, sl):
+                        continue
+                    if not row.get('causale') and _assigned_group_for_slot(row, emp, sl) == gname.upper() and _eligible_for_group(emp, gdef):
+                        actual += 1
+                deficit = max(0, req - actual)
+                summ['slot_controllati'] += 1
+                summ['actual_media'] += actual
+                summ['required_media'] += req
+                if deficit > 0:
+                    summ['deficit_slots'] += 1
+                    summ['deficit_tot'] += deficit
+                    deficits.append({'gruppo':gname,'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'actual':actual,'deficit':deficit})
+        if summ['slot_controllati']:
+            summ['actual_media'] = _diag_round(summ['actual_media']/summ['slot_controllati'])
+            summ['required_media'] = _diag_round(summ['required_media']/summ['slot_controllati'])
+        summaries[gname] = summ
+    return {'summary_by_group': summaries, 'deficits': sorted(deficits, key=lambda r:(-r['deficit'], r['gruppo'], r['giorno'], r['ora']))}
+
+def _diag_employee_audit(data, output, slots, day_slots, open_ranges):
+    _ws, _td, frozen_days = _week_context(data)
+    countable_groups = _diag_countable_employee_map(data)
+    rows_by_name_day = _diag_output_rows_by_name_day(output)
+    audits = []
+    hard_violations = []
+    for e in data.get('dipendenti', []) or []:
+        name = e.get('nome')
+        theory = _diag_employee_theoretical(data, e, frozen_days)
+        exclusion = _diag_employee_exclusion_reason(e, countable_groups)
+        assigned = 0.0
+        worked_days = 0
+        day_details = {}
+        prev_day_end = None
+        prev_day = None
+        cfg_diag = data.get('config') or {}
+        min_turno_diag = _to_int(cfg_diag.get('min_turno_min', 180), 180)
+        min_part_diag = _to_int(cfg_diag.get('min_parte_spezzato_min', min_turno_diag), min_turno_diag)
+        max_pause_diag = _to_int(cfg_diag.get('max_pausa_spezzato_min', 180), 180)
+        pausa_diag = _effective_split_pause_min(cfg_diag)
+        for d in DAYS:
+            row = rows_by_name_day.get((name,d), {})
+            segs = _diag_segments_from_row(row)
+            mins = sum(b-a for a,b in segs)
+            if mins > 0:
+                assigned += mins/60.0
+                worked_days += 1
+            day_details[d] = {'ore':_diag_round(mins/60.0),'segs':[[_fmt_time(a),_fmt_time(b)] for a,b in segs]}
+            rng = open_ranges.get(d)
+            if segs and not rng:
+                hard_violations.append({'tipo':'TURNO_SU_GIORNO_CHIUSO','dipendente':name,'giorno':d})
+            if rng:
+                for a,b in segs:
+                    if a < rng[0] or b > rng[1]:
+                        hard_violations.append({'tipo':'FUORI_ORARIO_APERTURA','dipendente':name,'giorno':d,'segmento':f'{_fmt_time(a)}-{_fmt_time(b)}'})
+            if d in (e.get('off_days_fissi') or []) and segs:
+                hard_violations.append({'tipo':'OFF_FISSO_LAVORATO','dipendente':name,'giorno':d})
+            if d in (e.get('indisponibile_settimana') or []) and segs:
+                hard_violations.append({'tipo':'GIORNO_INDISPONIBILE_LAVORATO','dipendente':name,'giorno':d})
+            if _is_weekend_blocked(e, d) and segs:
+                hard_violations.append({'tipo':'WEEKEND_NON_DISPONIBILE_LAVORATO','dipendente':name,'giorno':d})
+            if mins > _to_int((data.get('config') or {}).get('max_turno_min', 480), 480) + 1:
+                hard_violations.append({'tipo':'MAX_ORE_GIORNO_SUPERATO','dipendente':name,'giorno':d,'ore':_diag_round(mins/60.0)})
+            for a,b in segs:
+                if b-a > 360:
+                    hard_violations.append({'tipo':'SEGMENTO_CONTINUO_OLTRE_6H','dipendente':name,'giorno':d,'segmento':f'{_fmt_time(a)}-{_fmt_time(b)}'})
+            if mins > 360 and len(segs) < 2:
+                hard_violations.append({'tipo':'PAUSA_MANCANTE_OLTRE_6H','dipendente':name,'giorno':d,'ore':_diag_round(mins/60.0)})
+            if mins > 0 and mins < min_turno_diag:
+                hard_violations.append({'tipo':'TURNO_SOTTO_MINIMO','dipendente':name,'giorno':d,'minuti':mins,'minimo':min_turno_diag})
+            if len(segs) >= 2:
+                for a,b in segs:
+                    if (b-a) < min_part_diag:
+                        hard_violations.append({'tipo':'SEGMENTO_SPEZZATO_SOTTO_MINIMO','dipendente':name,'giorno':d,'segmento':f'{_fmt_time(a)}-{_fmt_time(b)}','minuti':b-a,'minimo':min_part_diag})
+                gap = segs[1][0] - segs[0][1]
+                if gap < pausa_diag:
+                    hard_violations.append({'tipo':'PAUSA_INSUFFICIENTE','dipendente':name,'giorno':d,'pausa_min':gap,'minimo':pausa_diag})
+                if max_pause_diag and max_pause_diag > 0 and gap > max_pause_diag:
+                    hard_violations.append({'tipo':'PAUSA_SPEZZATO_OLTRE_MASSIMO','dipendente':name,'giorno':d,'pausa_min':gap,'massimo':max_pause_diag})
+            if prev_day_end is not None and segs:
+                rest = 24*60 - prev_day_end + segs[0][0]
+                if rest < 11*60:
+                    hard_violations.append({'tipo':'RIPOSO_11H_VIOLATO','dipendente':name,'da_giorno':prev_day,'a_giorno':d,'riposo_min':rest})
+            if segs:
+                prev_day_end = segs[-1][1]
+                prev_day = d
+        target_week = float(theory.get('effective_hours_target',0) or 0) + float((output.get('stats', {}).get(name) or {}).get('ore_fatte_fino_a_oggi', 0) or 0)
+        diff = assigned - target_week
+        audits.append({
+            'dipendente': name,
+            'gruppo': e.get('gruppo_presidio',''),
+            'excluded_reason': exclusion,
+            'fte': theory['fte'],
+            'ore_target_nette': _diag_round(target_week),
+            'ore_target_residue_da_pianificare': theory['effective_hours_target'],
+            'ore_assegnate': _diag_round(assigned),
+            'delta_vs_target': _diag_round(diff),
+            'giorni_lavorati': worked_days,
+            'base_days': theory['base_days'],
+            'planned_abs_days': theory['planned_abs_days'],
+            'sicklike_days_scalate': theory['sicklike_days_scalate'],
+            'closure_scaled_hours': theory['closure_scaled_hours'],
+            'blocked_reasons': theory['blocked_reasons'],
+            'day_details': day_details,
+        })
+    return {'employees': audits, 'hard_violations': hard_violations}
+
+def _diag_recommendations(diag):
+    recs = []
+    status = (diag.get('execution') or {}).get('solver_status')
+    if (diag.get('execution') or {}).get('time_limit_hit'):
+        recs.append('Solver arrivato al limite tempo: soluzione utilizzabile se FEASIBLE, ma non provata ottimale. Aumentare tempo, ridurre gran_slot a 30 solo per test, o allentare target soft.')
+    if status and status not in ('OPTIMAL','FEASIBLE'):
+        recs.append('Nessuna soluzione valida: leggere prima diagnostics.failure_analysis. Le cause sono ordinate per area: precheck, dipendenti/template, turni bloccati, reparti/cassa/chiavi.')
+        fa = diag.get('failure_analysis') or {}
+        for a in (fa.get('azioni_consigliate_prioritarie') or [])[:5]:
+            recs.append('Azione suggerita: ' + str(a))
+    pre = diag.get('precheck_capacity', {})
+    if pre.get('global_hard_min_deficits'):
+        recs.append('Presidio minimo generale troppo hard in alcune fasce: ridurre minimo o aumentare persone disponibili su giorno/ora segnalati.')
+    if pre.get('group_hard_min_deficits'):
+        recs.append('Vincoli reparto/cassa troppo hard: abilitare più dipendenti al reparto o ridurre il minimo per le fasce in deficit.')
+    if pre.get('key_precheck_deficits'):
+        recs.append('Vincolo chiavi critico: verificare flag chiavi apertura/chiusura e disponibilità dei key holder.')
+    cov = diag.get('post_solve_coverage', {})
+    top = cov.get('top_target_gaps') or []
+    if top:
+        worst = top[0]
+        recs.append(f"Gap target principale: {worst['giorno']} {worst['ora']} mancano {worst['gap_target']} persone vs curva soft. Non è hard se presidio minimo è coperto.")
+    emp = diag.get('employee_audit', {})
+    bad_delta = [e for e in emp.get('employees', []) if not e.get('excluded_reason') and abs(float(e.get('delta_vs_target',0) or 0)) >= 0.5]
+    if bad_delta:
+        recs.append('Alcuni dipendenti hanno delta ore vs target netto: controllare assenze/vincoli/giorni lavorabili indicati nella tabella employee audit.')
+    if emp.get('hard_violations'):
+        recs.append('Sono presenti violazioni hard post-soluzione: non importare il planning prima di correggere il vincolo indicato.')
+    if not recs:
+        recs.append('Nessun blocco hard evidente: lavorare su fit curva, weekend e distribuzione qualità turni.')
+    return recs
+
+def _diag_group_compactness_from_output(data, output, slots, day_slots, open_ranges):
+    rows_by_day = output.get('turni') or {}
+    emp_by_name = {e.get('nome'): e for e in data.get('dipendenti', []) or []}
+    out = {'summary_by_group_day': [], 'violations': []}
+    for gdef in data.get('gruppi_presidio') or []:
+        if not _group_compact_active(gdef):
+            continue
+        gname = (gdef.get('nome') or '').strip()
+        if not gname or gdef.get('escludi'):
+            continue
+        gname_u = gname.upper()
+        min_block_min = _group_compact_int(gdef, 'min_blocco_reparto_min', 300, 0, 8 * 60)
+        pref_people = _group_compact_int(gdef, 'max_persone_preferite_giorno', 2, 1, 20)
+        toll_people = _group_compact_int(gdef, 'max_persone_tollerate_giorno', max(pref_people, 3), 1, 20)
+        for d in DAYS:
+            req_slots = _group_required_slots(gdef, d, slots, day_slots, open_ranges)
+            if not req_slots:
+                continue
+            people = []
+            short_blocks = []
+            fallback_people = []
+            for row in rows_by_day.get(d, []) or []:
+                emp = emp_by_name.get(row.get('nome'), {})
+                if not emp:
+                    continue
+                if not _eligible_for_group(emp, gdef):
+                    continue
+                mins = 0
+                for sl in req_slots:
+                    if _diag_row_covers(row, sl):
+                        mins += _to_int((data.get('config') or {}).get('gran_slot', 15), 15)
+                if mins > 0:
+                    people.append(row.get('nome'))
+                    if mins < min_block_min:
+                        short_blocks.append({'nome': row.get('nome'), 'minuti': mins, 'minimo': min_block_min})
+                    if not _employee_is_native_for_group(emp, gname_u):
+                        fallback_people.append(row.get('nome'))
+            rec = {
+                'gruppo': gname,
+                'giorno': d,
+                'persone': len(set(people)),
+                'persone_preferite': pref_people,
+                'persone_tollerate': toll_people,
+                'fallback': sorted(set(fallback_people)),
+                'blocchi_sotto_minimo': short_blocks[:10],
+            }
+            out['summary_by_group_day'].append(rec)
+            if len(set(people)) > toll_people:
+                out['violations'].append({'tipo':'TROPPE_PERSONE_REPARTO','gruppo':gname,'giorno':d,'persone':len(set(people)),'tollerate':toll_people})
+            for sb in short_blocks:
+                out['violations'].append({'tipo':'BLOCCO_REPARTO_CORTO','gruppo':gname,'giorno':d,**sb})
+    return out
+
+
+def _diag_day_label(d):
+    return {
+        'LUN':'lunedì','MAR':'martedì','MER':'mercoledì','GIO':'giovedì',
+        'VEN':'venerdì','SAB':'sabato','DOM':'domenica'
+    }.get(d, d)
+
+def _diag_reject_pattern_reason(p, day_open, partial_slots, slots, min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h=True):
+    mins = _pattern_minutes(p)
+    if mins <= 0:
+        return 'template vuoto'
+    if mins < min_turno_min:
+        return f'turno sotto minimo ({mins} min < {min_turno_min} min)'
+    if mins > max_turno_min:
+        return f'turno sopra massimo ({mins} min > {max_turno_min} min)'
+    if not _pattern_within_open(p, day_open):
+        return 'fuori orario apertura/chiusura del giorno'
+    if not _pattern_break_ok(p, pausa_min, min_part_min, max_pause_min, no_split_under_6h):
+        return 'pausa/spezzato non conforme a regole configurate'
+    cov = _pattern_slots(p, sorted(slots))
+    if cov & set(partial_slots or []):
+        return 'si sovrappone a indisponibilità fascia oraria'
+    return ''
+
+def _diag_subset_reachable(values_by_day, target_slots, max_examples=3):
+    """Ritorna se il target settimanale in slot è raggiungibile e alcuni esempi.
+    values_by_day = [(giorno, [(label, slots, descr), ...]), ...]
+    """
+    states = {0: []}
+    for d, opts in values_by_day:
+        new = {}
+        for total, combo in states.items():
+            for label, sl_count, descr in opts:
+                nt = total + int(sl_count)
+                if nt not in new:
+                    new[nt] = combo + [(d, label, int(sl_count), descr)]
+        # evita esplosione: i totali sono comunque pochi, ma teniamo il dizionario asciutto
+        states = new
+    if target_slots in states:
+        return {'reachable': True, 'examples': [states[target_slots][:]]}
+    totals = sorted(states.keys())
+    below = [t for t in totals if t < target_slots]
+    above = [t for t in totals if t > target_slots]
+    closest = []
+    if below:
+        closest.append(max(below))
+    if above:
+        closest.append(min(above))
+    examples = []
+    for t in closest[:max_examples]:
+        examples.append({'totale_slot': t, 'totale_ore': _diag_round((t * 15) / 60.0), 'combo': states[t]})
+    return {'reachable': False, 'closest_examples': examples, 'reachable_totals_slots': totals[:200]}
+
+def _diag_employee_feasibility(data, slots, day_slots, open_ranges):
+    """Analisi pre-solve per capire perché un singolo dipendente può rendere infeasible.
+    Non sostituisce CP-SAT, ma segnala i casi correggibili: ore nette non raggiungibili,
+    nessun template valido per fissi, troppi blocchi, target superiore alla capacità teorica.
+    """
+    cfg = data.get('config', {}) or {}
+    gran = _to_int(cfg.get('gran_slot', 15), 15)
+    min_turno_min = _to_int(cfg.get('min_turno_min', 180), 180)
+    max_turno_min = max(60, min(1440, _to_int(cfg.get('max_turno_min', 480), 480)))
+    pausa_min = _effective_split_pause_min(cfg)
+    min_part_min = _to_int(cfg.get('min_parte_spezzato_min', min_turno_min), min_turno_min)
+    max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
+    vincoli_cfg = cfg.get('vincoli') or {}
+    no_split_under_6h_hard = str(vincoli_cfg.get('no_spezzato_sotto_6h', 'hard')).lower() == 'hard'
+    min_turno_slots = max(1, int(math.ceil(min_turno_min / gran)))
+    max_turno_slots = max(1, int(math.floor(max_turno_min / gran)))
+    week_start_date, today_date, frozen_days = _week_context(data)
+    abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+    partial = _partial_unavailability(data, slots)
+    countable_groups = _diag_countable_employee_map(data)
+
+    out = {'employees': [], 'critical': [], 'warnings': [], 'examples': []}
+    for e in data.get('dipendenti', []) or []:
+        name = e.get('nome')
+        reason_excl = _diag_employee_exclusion_reason(e, countable_groups)
+        theory = _diag_employee_theoretical(data, e, frozen_days)
+        target_h = float(theory.get('effective_hours_target', 0) or 0)
+        target_slots = int(round(target_h * 60.0 / gran))
+        rec = {
+            'dipendente': name,
+            'gruppo': e.get('gruppo_presidio',''),
+            'fisso': bool(e.get('fisso')),
+            'excluded_reason': reason_excl,
+            'target_ore_nette': _diag_round(target_h),
+            'target_slot': target_slots,
+            'giorni_bloccati': theory.get('blocked_reasons', {}),
+            'giorni_disponibili': [],
+            'giorni_non_utilizzabili': [],
+            'max_ore_teoriche': 0.0,
+            'issues': [],
+            'correzioni_possibili': []
+        }
+        if reason_excl:
+            out['employees'].append(rec)
+            continue
+
+        # Se target è zero non deve lavorare nel residuo; segnaliamo solo se ci sono anomalie evidenti.
+        values_by_day = []
+        max_hours_by_day = {}
+        reject_details = {}
+        for d in DAYS:
+            if d in frozen_days:
+                rec['giorni_non_utilizzabili'].append({'giorno': d, 'motivo': 'giorno già congelato/passato o oggi'})
+                values_by_day.append((d, [('RIPOSO', 0, 'giorno congelato')]))
+                continue
+            if not day_slots.get(d):
+                rec['giorni_non_utilizzabili'].append({'giorno': d, 'motivo': 'PV chiuso / nessuno slot aperto'})
+                values_by_day.append((d, [('RIPOSO', 0, 'PV chiuso')]))
+                continue
+            if _day_blocked(e, d, blocked_days, frozen_days):
+                motivo = (theory.get('blocked_reasons') or {}).get(d, 'bloccato da causale/indisponibilità')
+                rec['giorni_non_utilizzabili'].append({'giorno': d, 'motivo': motivo})
+                values_by_day.append((d, [('RIPOSO', 0, str(motivo))]))
+                continue
+
+            partial_d = partial[name].get(d, set()) if name in partial else set()
+            if e.get('fisso'):
+                opts = [('RIPOSO', 0, 'riposo')]
+                valid_templates = []
+                rejected = []
+                for letter, patt in (e.get('db', {}) or {}).get(d, {}).items():
+                    p = {k: patt.get(k, '') for k in ['e1','u1','e2','u2']}
+                    reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial_d, day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard)
+                    mins = _pattern_minutes(p)
+                    if reason:
+                        if mins > 0:
+                            rejected.append({'turno': letter, 'ore': _diag_round(mins/60.0), 'motivo': reason, 'orario': f"{p.get('e1','')}-{p.get('u1','')} {p.get('e2','')}-{p.get('u2','')}".strip()})
+                    else:
+                        sl_count = int(round(mins / gran))
+                        opts.append((letter, sl_count, f"{p.get('e1','')}-{p.get('u1','')}" + (f" / {p.get('e2','')}-{p.get('u2','')}" if p.get('e2') and p.get('u2') else "")))
+                        valid_templates.append({'turno': letter, 'ore': _diag_round(mins/60.0), 'orario': opts[-1][2]})
+                reject_details[d] = rejected[:8]
+                max_sl = max([o[1] for o in opts] or [0])
+                if max_sl > 0:
+                    rec['giorni_disponibili'].append({'giorno': d, 'max_ore': _diag_round(max_sl*gran/60.0), 'template_validi': valid_templates})
+                else:
+                    rec['giorni_non_utilizzabili'].append({'giorno': d, 'motivo': 'nessun template A/B/C valido'})
+                values_by_day.append((d, opts))
+                max_hours_by_day[d] = max_sl * gran / 60.0
+            else:
+                possible_slots = sorted(set(day_slots.get(d,set())) - set(partial_d))
+                max_sl = min(max_turno_slots, len(possible_slots))
+                if max_sl < min_turno_slots:
+                    max_sl = 0
+                    rec['giorni_non_utilizzabili'].append({'giorno': d, 'motivo': 'slot disponibili inferiori al turno minimo'})
+                else:
+                    rec['giorni_disponibili'].append({'giorno': d, 'max_ore': _diag_round(max_sl*gran/60.0)})
+                # Per i flessibili usiamo una lista prudente di durate raggiungibili: 0 o da min a max.
+                opts = [('RIPOSO', 0, 'riposo')]
+                for slc in range(min_turno_slots, max_sl + 1):
+                    opts.append((f'{_diag_round(slc*gran/60.0)}h', slc, 'durata flessibile'))
+                values_by_day.append((d, opts))
+                max_hours_by_day[d] = max_sl * gran / 60.0
+
+        # Stima giorni lavorabili massimi come nel modello, per evitare capacità fittizia su 7 giorni.
+        base_days = _contract_base_days(e)
+        rest_budget = _contract_rest_budget(e, base_days)
+        reason_map = theory.get('blocked_reasons') or {}
+        closed_future = {d for d in _closed_days(data) if d not in frozen_days}
+        planned_count = sum(1 for d in DAYS if d not in frozen_days and d in reason_map and d not in closed_future and reason_map.get(d) in {'FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA'})
+        sicklike_count = sum(1 for d in DAYS if d not in frozen_days and d in reason_map and d not in closed_future and reason_map.get(d) in {'MALATTIA'})
+        closure_rest_count = len(theory.get('closure_rest_days') or [])
+        outside_days_count = len([d for d in theory.get('outside_work_days') or [] if d not in closed_future])
+        replan_days = [d for d in DAYS if d not in frozen_days]
+        remaining_rest = max(0, rest_budget - closure_rest_count)  # v57: malattia/assenze non mangiano riposi; indisponibilita' non scala FTE
+        max_workable_days = max(0, len(replan_days) - planned_count - closure_rest_count - outside_days_count - remaining_rest)
+
+        top_days = sorted(max_hours_by_day.items(), key=lambda kv: kv[1], reverse=True)[:max_workable_days]
+        max_h = sum(h for d,h in top_days)
+        rec['max_giorni_lavorabili_residui'] = max_workable_days
+        rec['max_ore_teoriche'] = _diag_round(max_h)
+        rec['giorni_usati_per_capacita_teorica'] = [{'giorno':d,'max_ore':_diag_round(h)} for d,h in top_days]
+
+        if target_h > max_h + 1e-6:
+            deficit = target_h - max_h
+            issue = {
+                'tipo': 'ORE_TARGET_SUPERIORI_CAPACITA',
+                'dipendente': name,
+                'target_ore': _diag_round(target_h),
+                'max_ore_teoriche': _diag_round(max_h),
+                'deficit_ore': _diag_round(deficit)
+            }
+            rec['issues'].append(issue)
+            rec['correzioni_possibili'].extend([
+                f"ridurre ore residue di {name} di almeno {_diag_round(deficit)}h con ferie/formazione/permesso o giorno chiuso che scala ore",
+                "aumentare giorni lavorabili o togliere un blocco/indisponibilità",
+                "autorizzare Soluzione B con straordinario se il problema è di copertura generale, non di singolo dipendente"
+            ])
+            out['critical'].append(issue)
+
+        # Esattezza del monte ore: causa tipica per fissi/template A/B/C.
+        # Per non esplodere sui flessibili, limitiamo DP quando le combinazioni sono troppe.
+        if target_slots > 0 and (e.get('fisso') or len(values_by_day) <= 7):
+            try:
+                reach = _diag_subset_reachable(values_by_day, target_slots)
+                if not reach.get('reachable'):
+                    issue = {
+                        'tipo': 'MONTE_ORE_ESATTO_NON_RAGGIUNGIBILE',
+                        'dipendente': name,
+                        'target_ore': _diag_round(target_h),
+                        'target_slot': target_slots,
+                        'esempi_vicini': reach.get('closest_examples', [])[:4]
+                    }
+                    if e.get('fisso'):
+                        issue['dettaglio_template_respinti'] = {d: v for d,v in reject_details.items() if v}
+                    rec['issues'].append(issue)
+                    rec['correzioni_possibili'].extend([
+                        "aggiungere/modificare template A/B/C con durata coerente al monte ore residuo",
+                        "rendere il dipendente flessibile per questa settimana",
+                        "bloccare manualmente un turno e rilanciare il solver sul residuo",
+                        "verificare riposi minimi, giornate bloccate e formazione/permessi"
+                    ])
+                    out['critical'].append(issue)
+                    out['examples'].append({'dipendente': name, 'tipo': 'combinazioni_orarie_vicine', 'esempi': reach.get('closest_examples', [])[:3]})
+            except Exception as ex:
+                rec['warnings'].append(f'analisi raggiungibilità non completata: {ex}')
+
+        # Fissi senza template validi.
+        if e.get('fisso') and target_h > 0 and not any((gd.get('template_validi') for gd in rec.get('giorni_disponibili', []))):
+            issue = {'tipo': 'FISSO_SENZA_TEMPLATE_VALIDI', 'dipendente': name, 'target_ore': _diag_round(target_h)}
+            rec['issues'].append(issue)
+            rec['correzioni_possibili'].extend([
+                "compilare almeno un turno A/B/C valido nei giorni lavorabili",
+                "controllare che A/B/C rispettino orari apertura, minimo turno, pausa e max turno",
+                "se il dipendente non deve essere fisso, impostarlo flessibile nel DB"
+            ])
+            out['critical'].append(issue)
+
+        out['employees'].append(rec)
+
+    # Dedup raccomandazioni critiche leggibili.
+    out['critical'] = out['critical'][:80]
+    out['examples'] = out['examples'][:20]
+    return out
+
+def _diag_manual_locked_rest_conflicts(data, slots):
+    """Controlla conflitti evidenti su turni congelati/manual locked: riposo 11h e formato turno."""
+    cfg = data.get('config', {}) or {}
+    gran = _to_int(cfg.get('gran_slot', 15), 15)
+    rest_between_min = _to_int(cfg.get('riposo_tra_turni_min', 660), 660)
+    vincoli_cfg = cfg.get('vincoli') or {}
+    no_split_under_6h_mode = str(vincoli_cfg.get('no_spezzato_sotto_6h', 'hard')).lower()
+    no_split_under_6h_hard = no_split_under_6h_mode == 'hard'
+    min_turno_min = _to_int(cfg.get('min_turno_min', 180), 180)
+    max_turno_min = max(60, min(1440, _to_int(cfg.get('max_turno_min', 480), 480)))
+    pausa_min = _effective_split_pause_min(cfg)
+    min_part_min = _to_int(cfg.get('min_parte_spezzato_min', min_turno_min), min_turno_min)
+    max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
+    week_start_date, today_date, frozen_days = _week_context(data)
+    _abs, _bd, _br, _wh, preserved_rows = _existing_state(data, frozen_days)
+    out = {'violations': [], 'by_employee': {}}
+    rows_by_name_day = defaultdict(dict)
+    for d, rows in preserved_rows.items():
+        for r in rows:
+            if r.get('nome'):
+                rows_by_name_day[r.get('nome')][d] = r
+    for name, per_day in rows_by_name_day.items():
+        detail = []
+        for d, row in per_day.items():
+            mins = _row_minutes(row)
+            if mins <= 0:
+                continue
+            segs = _diag_segments_from_row(row)
+            if mins < min_turno_min:
+                out['violations'].append({'tipo':'TURNO_BLOCCATO_SOTTO_MINIMO','dipendente':name,'giorno':d,'minuti':mins,'minimo':min_turno_min})
+            if mins > max_turno_min:
+                out['violations'].append({'tipo':'TURNO_BLOCCATO_SOPRA_MASSIMO','dipendente':name,'giorno':d,'minuti':mins,'massimo':max_turno_min})
+            if not _pattern_break_ok({k:row.get(k,'') for k in ['e1','u1','e2','u2']}, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard):
+                out['violations'].append({'tipo':'TURNO_BLOCCATO_PAUSA_NON_CONFORME','dipendente':name,'giorno':d,'orario':str([[ _fmt_time(a), _fmt_time(b)] for a,b in segs])})
+            if segs:
+                detail.append((DAYS.index(d), d, segs[0][0], segs[-1][1]))
+        detail = sorted(detail)
+        for i in range(len(detail)-1):
+            _, d1, _s1, end1 = detail[i]
+            _, d2, start2, _e2 = detail[i+1]
+            gap = 24*60 - end1 + start2
+            if DAYS.index(d2) == DAYS.index(d1)+1 and gap < rest_between_min:
+                out['violations'].append({'tipo':'RIPOSO_11H_TRA_TURNI_BLOCCATI','dipendente':name,'giorni':f'{d1}->{d2}','riposo_min':gap,'minimo':rest_between_min})
+        out['by_employee'][name] = [{'giorno':d,'inizio':_fmt_time(s),'fine':_fmt_time(e)} for _,d,s,e in detail]
+    return out
+
+def _diag_failure_analysis(data, solve_result, slots, hard_min, day_slots, open_ranges):
+    """Blocco diagnostico specifico per errore/INFEASIBLE/UNKNOWN.
+    Obiettivo: dare al Direttore azioni concrete da provare, non solo 'infeasible'.
+    """
+    status = solve_result.get('status')
+    analysis = {
+        'status': status,
+        'reason': solve_result.get('reason'),
+        'lettura': '',
+        'cause_probabili': [],
+        'azioni_consigliate_prioritarie': [],
+        'dettagli': {},
+        'esempi_correzione': []
+    }
+    if status in ('OPTIMAL','FEASIBLE'):
+        analysis['lettura'] = 'Soluzione valida trovata. Questa sezione resta di controllo preventivo.'
+    elif status == 'UNKNOWN':
+        analysis['lettura'] = 'Il solver si è fermato senza soluzione valida entro il tempo o per limite interno. Non è prova matematica di impossibilità: controllare i blocchi sotto e aumentare tempo solo dopo averli esclusi.'
+    else:
+        analysis['lettura'] = 'Nessuna soluzione valida trovata. Le cause sotto sono ordinate per probabilità/impatto operativo.'
+
+    emp_feas = _diag_employee_feasibility(data, slots, day_slots, open_ranges)
+    locked_conf = _diag_manual_locked_rest_conflicts(data, slots)
+    analysis['dettagli']['employee_feasibility'] = emp_feas
+    analysis['dettagli']['turni_bloccati'] = locked_conf
+
+    pre = solve_result.get('precheck_issues') or []
+    if pre:
+        analysis['cause_probabili'].append({'area':'PRECHECK HARD', 'problema':'uno o più minimi sono superiori agli eleggibili disponibili', 'righe': pre[:50]})
+        analysis['azioni_consigliate_prioritarie'].append('Correggere prima i PRECHECK HARD: ridurre il minimo nella fascia indicata o rendere disponibili/abilitati più dipendenti.')
+    if emp_feas.get('critical'):
+        analysis['cause_probabili'].append({'area':'DIPENDENTI / MONTE ORE', 'problema':'alcuni dipendenti non riescono a raggiungere esattamente il monte ore netto con vincoli/template attuali', 'righe': emp_feas.get('critical')[:40]})
+        analysis['azioni_consigliate_prioritarie'].append('Controllare i dipendenti in employee_feasibility. Se FISSO, aggiungere/modificare template A/B/C o renderlo flessibile per la settimana.')
+    if locked_conf.get('violations'):
+        analysis['cause_probabili'].append({'area':'TURNI BLOCCATI / FISSI RIGIDI', 'problema':'turni manuali o fissi bloccati violano riposo/minimi/pausa', 'righe': locked_conf.get('violations')[:40]})
+        analysis['azioni_consigliate_prioritarie'].append('Sbloccare o correggere i turni manuali/fissi indicati: il solver non può modificarli.')
+    # Analisi gruppi e chiavi dal precheck diagnostico più evoluto.
+    cap = _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges)
+    analysis['dettagli']['capacity_precheck_esteso'] = cap
+    if cap.get('global_hard_min_deficits'):
+        analysis['cause_probabili'].append({'area':'PRESIDIO GENERALE', 'problema':'minimo generale superiore a teste disponibili in fascia', 'righe': cap.get('global_hard_min_deficits')[:30]})
+        analysis['azioni_consigliate_prioritarie'].append('Abbassare il presidio minimo generale nelle fasce con deficit oppure togliere blocchi/assenze da quelle fasce.')
+    if cap.get('group_hard_min_deficits'):
+        analysis['cause_probabili'].append({'area':'REPARTI / CASSA', 'problema':'minimo reparto/cassa superiore agli abilitati disponibili', 'righe': cap.get('group_hard_min_deficits')[:30]})
+        analysis['azioni_consigliate_prioritarie'].append('Per il reparto in deficit: ridurre minimi per fascia, abilitare più persone nel DB o attivare fallback reparti aggiuntivi.')
+    if cap.get('key_precheck_deficits'):
+        analysis['cause_probabili'].append({'area':'CHIAVI', 'problema':'non ci sono abbastanza persone con chiavi su apertura/chiusura', 'righe': cap.get('key_precheck_deficits')[:30]})
+        analysis['azioni_consigliate_prioritarie'].append('Verificare flag chiavi apertura/chiusura nel DB o ridurre il numero minimo chiavi richiesto.')
+
+    # Esempi di correzione pratici.
+    for ex in emp_feas.get('examples', [])[:5]:
+        analysis['esempi_correzione'].append({
+            'tipo': 'dipendente_monte_ore',
+            'dipendente': ex.get('dipendente'),
+            'messaggio': 'Esempi vicini di combinazione ore: se il target non è raggiungibile, aggiungi un template o modifica durata/riposo.',
+            'esempi': ex.get('esempi')
+        })
+    if not analysis['azioni_consigliate_prioritarie']:
+        if status == 'UNKNOWN':
+            analysis['azioni_consigliate_prioritarie'].extend([
+                'Aumentare tempo massimo A, ma solo dopo aver verificato che non ci siano turni bloccati incoerenti.',
+                'Provare temporaneamente gran_slot=30 per capire se il problema è complessità e non vincolo impossibile.',
+                'Ridurre vincoli soft: compattezza reparto, persone ideali/tollerate, target curva troppo aggressivo.'
+            ])
+        elif status not in ('OPTIMAL','FEASIBLE'):
+            analysis['azioni_consigliate_prioritarie'].extend([
+                'Controllare fissi rigidi e turni bloccati: sono la causa più frequente quando i precheck non segnalano deficit.',
+                'Verificare dipendenti fissi senza template A/B/C validi o con monte ore non raggiungibile.',
+                'Lanciare Soluzione B solo se il problema è mancanza di ore complessive; non risolve ferie/chiavi/cassa o template impossibili.'
+            ])
+        else:
+            analysis['azioni_consigliate_prioritarie'].append('Nessuna azione bloccante: usare le altre sezioni solo come controllo qualità.')
+
+    # Dedup mantenendo ordine.
+    seen = set()
+    cleaned = []
+    for a in analysis['azioni_consigliate_prioritarie']:
+        if a not in seen:
+            cleaned.append(a); seen.add(a)
+    analysis['azioni_consigliate_prioritarie'] = cleaned[:20]
+    return analysis
+
+
+def _enhanced_diagnostics(data, output, solve_result):
+    try:
+        gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(data)
+    except Exception:
+        # fallback minimo, non deve mai bloccare l'export
+        gran = _to_int((data.get('config') or {}).get('gran_slot',15), 15)
+        slots = solve_result.get('slots') or []
+        hard_min = solve_result.get('hard_min') or {d:{} for d in DAYS}
+        curve = solve_result.get('curve') or {d:{} for d in DAYS}
+        day_slots = {d:set(slots) for d in DAYS}
+        open_ranges = {d:None for d in DAYS}
+    limit = float(output.get('solver_time_limit_s', 0) or 0)
+    runtime = float(output.get('solver_runtime_s', 0) or 0)
+    status = output.get('solver_status')
+    countable_groups = _diag_countable_employee_map(data)
+    excluded = []
+    active = []
+    for e in data.get('dipendenti', []) or []:
+        reason = _diag_employee_exclusion_reason(e, countable_groups)
+        rec = {'nome':e.get('nome'),'gruppo':e.get('gruppo_presidio',''),'reason':reason}
+        if reason:
+            excluded.append(rec)
+        else:
+            active.append(rec)
+    diag = {
+        'version': 'v57_indisponibilita_non_scala_fte_reparto_first',
+        'execution': {
+            'solver_status': status,
+            'runtime_s': _diag_round(runtime),
+            'time_limit_s': _diag_round(limit),
+            'time_limit_hit': bool(limit and runtime >= max(0.0, limit - 1.0)),
+            'is_optimal': status == 'OPTIMAL',
+            'feasible_not_optimal': status == 'FEASIBLE',
+            'message': (
+                'FEASIBLE = soluzione trovata ma non dimostrata ottimale.'
+                if status == 'FEASIBLE'
+                else (
+                    'OPTIMAL = soluzione ottima provata.'
+                    if status == 'OPTIMAL'
+                    else (
+                        'PARTIAL = Soluzione A utilizzabile con mancanze dichiarate.'
+                        if status == 'PARTIAL'
+                        else 'Nessuna soluzione valida trovata.'
+                    )
+                )
+            ),
+            'solution_mode': output.get('solver_solution_mode', 'A'),
+            'straordinario_sbloccato': bool(output.get('straordinario_sbloccato', False)),
+            'straordinario_totale_h': output.get('straordinario_totale_solver_h', 0),
+            'straordinario_per_dipendente_h': output.get('straordinario_per_dipendente_h', {}),
+        },
+        'input_summary': {
+            'week_start': data.get('week_start'),
+            'dipendenti_totali': len(data.get('dipendenti', []) or []),
+            'dipendenti_attivi_solver': len(active),
+            'dipendenti_esclusi_solver': len(excluded),
+            'esclusi': excluded,
+            'gruppi_presidio': [g.get('nome') for g in data.get('gruppi_presidio', []) or []],
+            'giorni_chiusi': [d for d in DAYS if not day_slots.get(d)],
+            'gran_slot': gran,
+            'slot_aperti_totali': sum(len(day_slots.get(d,set())) for d in DAYS),
+        },
+        'input_validation': _diag_input_validation(data),
+        'precheck_original': solve_result.get('precheck_issues', []),
+        'precheck_capacity': _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges),
+    }
+    diag['failure_analysis'] = _diag_failure_analysis(data, solve_result, slots, hard_min, day_slots, open_ranges)
+    diag['post_solve_coverage'] = _diag_coverage_from_output(data, output, slots, hard_min, curve, day_slots, open_ranges) if output.get('turni') else {}
+    diag['post_solve_groups'] = _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges) if output.get('turni') else {}
+    diag['post_solve_group_compactness'] = _diag_group_compactness_from_output(data, output, slots, day_slots, open_ranges) if output.get('turni') else {}
+    diag['employee_audit'] = _diag_employee_audit(data, output, slots, day_slots, open_ranges) if output.get('turni') else {'employees': [], 'hard_violations': []}
+    diag['summary'] = {
+        'input_validation_issues': len(diag['input_validation']),
+        'precheck_original_issues': len(diag.get('precheck_original') or []),
+        'precheck_global_deficits': len(diag['precheck_capacity'].get('global_hard_min_deficits') or []),
+        'precheck_group_deficits': len(diag['precheck_capacity'].get('group_hard_min_deficits') or []),
+        'precheck_key_deficits': len(diag['precheck_capacity'].get('key_precheck_deficits') or []),
+        'postsolve_hard_gap_slots': len((diag.get('post_solve_coverage') or {}).get('hard_gap_slots') or []),
+        'postsolve_group_deficits': len((diag.get('post_solve_groups') or {}).get('deficits') or []),
+        'postsolve_employee_hard_violations': len((diag.get('employee_audit') or {}).get('hard_violations') or []),
+        'postsolve_group_compactness_violations': len((diag.get('post_solve_group_compactness') or {}).get('violations') or []),
+        'failure_employee_critical': len((((diag.get('failure_analysis') or {}).get('dettagli') or {}).get('employee_feasibility') or {}).get('critical') or []),
+        'failure_locked_turn_violations': len((((diag.get('failure_analysis') or {}).get('dettagli') or {}).get('turni_bloccati') or {}).get('violations') or []),
+        'failure_probable_causes': len((diag.get('failure_analysis') or {}).get('cause_probabili') or []),
+    }
+    diag['recommendations'] = _diag_recommendations(diag)
+    return diag
+
+def _build_output(data, solve_result):
+    out = _build_output_v20_base(data, solve_result)
+    diag = _enhanced_diagnostics(data, out, solve_result)
+    out['diagnostics'] = diag
+    # warning operativo: FEASIBLE + timeout = non è errore, ma indica ottimizzazione incompleta
+    if diag.get('execution', {}).get('time_limit_hit') and out.get('solver_status') == 'FEASIBLE':
+        out.setdefault('warnings', []).append('TIME_LIMIT_HIT_FEASIBLE: soluzione trovata ma non dimostrata ottimale; il fit curva può migliorare con più tempo o vincoli meno stretti.')
+    if diag.get('summary', {}).get('postsolve_employee_hard_violations', 0) > 0:
+        out.setdefault('warnings', []).append('POSTSOLVE_HARD_VIOLATIONS: controllare diagnostics.employee_audit.hard_violations prima di importare.')
+    if diag.get('summary', {}).get('postsolve_hard_gap_slots', 0) > 0:
+        out.setdefault('warnings', []).append('HARD_COVERAGE_GAPS: presidio minimo non coperto in alcune fasce.')
+    if diag.get('summary', {}).get('postsolve_group_compactness_violations', 0) > 0:
+        out.setdefault('warnings', []).append('GROUP_COMPACTNESS_WARNINGS: alcuni reparti hanno troppi cambi persona o blocchi sotto il minimo preferito.')
+    return out
+
+def _generate_pdf_report_v45_base(result, output_path):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.units import cm
+
+    c = canvas.Canvas(output_path, pagesize=A4)
+    width, height = A4
+    y = height - 1.5*cm
+    left = 1.4*cm
+    max_chars = 118
+
+    def page():
+        nonlocal y
+        c.showPage()
+        y = height - 1.5*cm
+
+    def line(txt='', dy=0.43*cm, font='Helvetica', size=8.5):
+        nonlocal y
+        if y < 1.4*cm:
+            page()
+        txt = str(txt)
+        c.setFont(font, size)
+        # wrap grezzo per evitare tagli laterali
+        parts = []
+        while len(txt) > max_chars:
+            cut = txt.rfind(' ', 0, max_chars)
+            if cut <= 20:
+                cut = max_chars
+            parts.append(txt[:cut])
+            txt = txt[cut:].lstrip()
+        parts.append(txt)
+        for p in parts:
+            if y < 1.4*cm:
+                page()
+                c.setFont(font, size)
+            c.drawString(left, y, p)
+            y -= dy
+
+    def title(txt):
+        line(txt, dy=0.58*cm, font='Helvetica-Bold', size=12)
+
+    def subtitle(txt):
+        line('', dy=0.15*cm)
+        line(txt, dy=0.48*cm, font='Helvetica-Bold', size=9.5)
+
+    def kv(label, value):
+        line(f"{label}: {value}")
+
+    diag = result.get('diagnostics', {}) or {}
+    summ = diag.get('summary', {}) or {}
+    exe = diag.get('execution', {}) or {}
+
+    title(f"Presidio Scheduler - Report diagnostico settimana {result.get('week_start','')}")
+    kv("Stato solver", result.get('solver_status'))
+    kv("Runtime / limite", f"{result.get('solver_runtime_s',0)}s / {result.get('solver_time_limit_s',0)}s")
+    kv("Interpretazione", exe.get('message', ''))
+    if exe.get('time_limit_hit'):
+        line("ATTENZIONE: tempo limite raggiunto. FEASIBLE non significa errore, ma soluzione non provata ottimale.", font='Helvetica-Bold')
+
+    subtitle("1. Executive summary")
+    for k in ['input_validation_issues','precheck_original_issues','precheck_global_deficits','precheck_group_deficits','precheck_key_deficits','postsolve_hard_gap_slots','postsolve_group_deficits','postsolve_employee_hard_violations']:
+        kv(k, summ.get(k,0))
+    for r in diag.get('recommendations', []) or []:
+        line(f"- {r}")
+
+    subtitle("2. Input e perimetro solver")
+    ins = diag.get('input_summary', {}) or {}
+    kv("Dipendenti totali", ins.get('dipendenti_totali'))
+    kv("Dipendenti attivi nel solver", ins.get('dipendenti_attivi_solver'))
+    kv("Dipendenti esclusi dal solver", ins.get('dipendenti_esclusi_solver'))
+    kv("Granularita slot", ins.get('gran_slot'))
+    kv("Giorni chiusi", ', '.join(ins.get('giorni_chiusi') or []) or 'nessuno')
+    if ins.get('esclusi'):
+        line("Esclusi principali:")
+        for e in (ins.get('esclusi') or [])[:25]:
+            line(f"  - {e.get('nome')} | {e.get('gruppo')} | {e.get('reason')}")
+
+    subtitle("3. Precheck hard prima del solver")
+    pre = diag.get('precheck_capacity', {}) or {}
+    kv("Deficit presidio generale", len(pre.get('global_hard_min_deficits') or []))
+    for r in (pre.get('global_hard_min_deficits') or [])[:25]:
+        line(f"- GENERALE {r['giorno']} {r['ora']}: richiesti {r['richiesti']}, eligibili {r['eligibili']}, deficit {r['deficit']}")
+    kv("Deficit reparto/cassa", len(pre.get('group_hard_min_deficits') or []))
+    for r in (pre.get('group_hard_min_deficits') or [])[:35]:
+        line(f"- {r['gruppo']} {r['giorno']} {r['ora']}: richiesti {r['richiesti']}, eligibili {r['eligibili']}, deficit {r['deficit']}")
+    kv("Deficit chiavi", len(pre.get('key_precheck_deficits') or []))
+    for r in (pre.get('key_precheck_deficits') or [])[:20]:
+        line(f"- {r['tipo']} {r['giorno']} {r['ora']}: richiesti {r['richiesti']}, eligibili {r['eligibili']}, deficit {r['deficit']}")
+
+    subtitle("4. Diagnostica blocchi / correzioni suggerite")
+    fa = diag.get('failure_analysis', {}) or {}
+    if fa:
+        line(f"Lettura: {fa.get('lettura','')}")
+        acts = fa.get('azioni_consigliate_prioritarie') or []
+        if acts:
+            line("Azioni prioritarie:")
+            for a in acts[:12]:
+                line(f"  - {a}")
+        causes = fa.get('cause_probabili') or []
+        if causes:
+            line("Cause probabili principali:")
+            for c in causes[:8]:
+                line(f"  - {c.get('area')}: {c.get('problema')}")
+        empcrit = ((((fa.get('dettagli') or {}).get('employee_feasibility') or {}).get('critical')) or [])
+        if empcrit:
+            line("Dipendenti critici:")
+            for r in empcrit[:20]:
+                line(f"  - {r.get('dipendente')}: {r.get('tipo')} | target {r.get('target_ore','')}h | deficit {r.get('deficit_ore','')}")
+        lockedv = ((((fa.get('dettagli') or {}).get('turni_bloccati') or {}).get('violations')) or [])
+        if lockedv:
+            line("Turni bloccati/fissi rigidi critici:")
+            for r in lockedv[:20]:
+                line(f"  - {r}")
+        exs = fa.get('esempi_correzione') or []
+        if exs:
+            line("Esempi di correzione:")
+            for ex in exs[:6]:
+                line(f"  - {ex.get('dipendente')}: {ex.get('messaggio')}")
+    else:
+        line("Nessuna diagnostica blocchi disponibile.")
+
+    subtitle("5. Copertura post-soluzione")
+    cov = diag.get('post_solve_coverage', {}) or {}
+    ds = cov.get('day_summary', {}) or {}
+    for d in DAYS:
+        s = ds.get(d, {})
+        line(f"{d}: hard_gap_slots={s.get('hard_gap_slots',0)} | target_gap_tot={s.get('target_gap_tot',0)} | over_target_tot={s.get('over_target_tot',0)} | media actual/target={s.get('actual_media',0)}/{s.get('target_media',0)}")
+    top = cov.get('top_target_gaps') or []
+    if top:
+        line("Peggiori gap vs curva soft:")
+        for r in top[:30]:
+            line(f"  - {r['giorno']} {r['ora']}: actual {r['actual']} / target {r['target']} | gap {r['gap_target']} | minimo {r['minimo']}")
+
+    subtitle("6. Reparti / cassa post-soluzione")
+    grp = diag.get('post_solve_groups', {}) or {}
+    for g, s in (grp.get('summary_by_group') or {}).items():
+        line(f"{g}: slot={s.get('slot_controllati',0)} | deficit_slots={s.get('deficit_slots',0)} | media actual/richiesta={s.get('actual_media',0)}/{s.get('required_media',0)}")
+    if grp.get('deficits'):
+        line("Deficit reparto/cassa:")
+        for r in grp.get('deficits', [])[:35]:
+            line(f"  - {r['gruppo']} {r['giorno']} {r['ora']}: actual {r['actual']} / richiesti {r['richiesti']} | deficit {r['deficit']}")
+
+    subtitle("7. Audit dipendenti")
+    ea = diag.get('employee_audit', {}) or {}
+    for e in (ea.get('employees') or []):
+        note = f" | escluso={e.get('excluded_reason')}" if e.get('excluded_reason') else ""
+        line(f"{e.get('dipendente')}: fte {e.get('fte')} | target netto {e.get('ore_target_nette')} | assegnate {e.get('ore_assegnate')} | delta {e.get('delta_vs_target')} | gg lav {e.get('giorni_lavorati')}{note}")
+        if e.get('blocked_reasons'):
+            br = ', '.join([f"{k}:{v}" for k,v in (e.get('blocked_reasons') or {}).items()])
+            line(f"    blocchi: {br}")
+    if ea.get('hard_violations'):
+        subtitle("8. Violazioni hard post-soluzione")
+        for v in ea.get('hard_violations', [])[:80]:
+            line(f"- {v}")
+    else:
+        subtitle("8. Violazioni hard post-soluzione")
+        line("Nessuna violazione hard rilevata dal controllo post-soluzione.")
+
+    c.save()
+
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# v46 — DIAGNOSTICA ERRORE PRECISA PRIMA DEL SOLVE
+# Obiettivo: se Colab va in errore o il solver è infeasible/unknown, il file
+# solver_diagnostics.json deve dire esattamente dove correggere:
+# - input/orari/formati
+# - calendario/causali/turni manuali bloccati
+# - riposi minimi
+# - template fissi A/B/C
+# - spezzati/pausa <=6h
+# - presidio generale min/max
+# - reparti/cassa/chiavi
+# ─────────────────────────────────────────────────────────────────────────────
+
+import traceback as _v46_traceback
+
+_V46_VERSION = 'v50_reparti_curva_o_solo_presidio'
+
+
+def _v46_issue(severity, area, tipo, messaggio, **extra):
+    rec = {
+        'severity': severity,
+        'area': area,
+        'tipo': tipo,
+        'messaggio': messaggio,
+    }
+    rec.update({k: v for k, v in extra.items() if v is not None})
+    return rec
+
+
+def _v46_is_time_value_ok(v):
+    if v is None or v == '':
+        return True, None
+    s = str(v).strip()
+    if ':' not in s:
+        return False, 'manca il separatore :; formato richiesto HH:MM'
+    parts = s.split(':')
+    if len(parts) != 2:
+        return False, 'formato orario non valido; usare HH:MM'
+    try:
+        hh = int(parts[0]); mm = int(parts[1])
+    except Exception:
+        return False, 'ore/minuti non numerici; usare HH:MM'
+    if hh < 0 or hh > 47:
+        return False, 'ora fuori range 00-47'
+    if mm < 0 or mm > 59:
+        return False, 'minuti fuori range 00-59'
+    return True, None
+
+
+def _v46_time_to_min_safe(v):
+    ok, reason = _v46_is_time_value_ok(v)
+    if not ok or v in (None, ''):
+        return None
+    s = str(v).strip()
+    hh, mm = map(int, s.split(':'))
+    return hh * 60 + mm
+
+
+def _v46_validate_time_field(issues, area, context, field, value, required=False):
+    if value in (None, ''):
+        if required:
+            issues.append(_v46_issue('ERROR', area, 'ORARIO_MANCANTE', f'Campo orario obbligatorio mancante: {field}', campo=field, valore=value, **context))
+        return
+    ok, reason = _v46_is_time_value_ok(value)
+    if not ok:
+        issues.append(_v46_issue('ERROR', area, 'ORARIO_FORMATO_INVALIDO', f'Orario non valido nel campo {field}: {value}. {reason}', campo=field, valore=value, **context))
+
+
+def _v46_segment_issues(p, context, cfg):
+    issues = []
+    pausa_min = _effective_split_pause_min(cfg)
+    min_part_min = _to_int(cfg.get('min_parte_spezzato_min', cfg.get('min_turno_min', 180)), 180)
+    max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
+    no_split_under_6h = str((cfg.get('vincoli') or {}).get('no_spezzato_sotto_6h', 'hard')).lower() == 'hard'
+
+    segs = []
+    for a, b in [('e1','u1'), ('e2','u2'), ('e3','u3'), ('e4','u4')]:
+        av = p.get(a); bv = p.get(b)
+        if av and not bv:
+            issues.append(_v46_issue('ERROR', 'DATI ORARI', 'SEGMENTO_INCOMPLETO', f'{a} compilato ma {b} vuoto.', campo=a, valore=av, **context))
+            continue
+        if bv and not av:
+            issues.append(_v46_issue('ERROR', 'DATI ORARI', 'SEGMENTO_INCOMPLETO', f'{b} compilato ma {a} vuoto.', campo=b, valore=bv, **context))
+            continue
+        if av and bv:
+            s = _v46_time_to_min_safe(av); e = _v46_time_to_min_safe(bv)
+            if s is None or e is None:
+                continue
+            if e <= s:
+                issues.append(_v46_issue('ERROR', 'DATI ORARI', 'USCITA_PRIMA_DI_ENTRATA', f'Uscita {bv} non successiva a entrata {av}.', entrata=av, uscita=bv, **context))
+                continue
+            segs.append((s, e, a, b))
+    if len(segs) >= 2:
+        segs = sorted(segs)
+        total = sum(e - s for s, e, _, _ in segs)
+        gap = segs[1][0] - segs[0][1]
+        if no_split_under_6h and total <= 360:
+            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'SPEZZATO_SOTTO_6H_VIETATO', 'Turno spezzato con totale <=6h: vietato dalla regola hard.', ore_totali=round(total/60,2), pausa_min=gap, **context))
+        if gap < pausa_min:
+            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PAUSA_INSUFFICIENTE', 'Pausa tra due fasce inferiore al minimo configurato.', pausa_min=gap, minimo=pausa_min, **context))
+        if max_pause_min and max_pause_min > 0 and gap > max_pause_min:
+            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PAUSA_SUPERA_MASSIMO', 'Pausa/spezzato superiore al massimo configurato.', pausa_min=gap, massimo=max_pause_min, **context))
+        if min_part_min:
+            for s, e, a, b in segs[:2]:
+                if e - s < min_part_min:
+                    issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PARTE_SPEZZATO_SOTTO_MINIMO', 'Una parte dello spezzato è inferiore al minimo configurato.', segmento=f'{_fmt_time(s)}-{_fmt_time(e)}', minuti=e-s, minimo=min_part_min, **context))
+    return issues
+
+
+def _v46_validate_input_schema(data):
+    issues = []
+    cfg = data.get('config', {}) or {}
+    if not isinstance(data, dict):
+        return [_v46_issue('ERROR', 'DATI MANCANTI', 'JSON_NON_OGGETTO', 'Il file caricato non è un JSON oggetto valido.')]
+    if not data.get('week_start'):
+        issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'WEEK_START_MANCANTE', 'Manca week_start nel JSON.'))
+    else:
+        try:
+            datetime.date.fromisoformat(str(data.get('week_start')))
+        except Exception:
+            issues.append(_v46_issue('ERROR', 'DATI CALENDARIO', 'WEEK_START_INVALIDO', 'week_start non è in formato YYYY-MM-DD.', valore=data.get('week_start')))
+    if not isinstance(cfg, dict) or not cfg:
+        issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'CONFIG_MANCANTE', 'Manca il blocco config.'))
+    if not isinstance(data.get('dipendenti'), list) or not data.get('dipendenti'):
+        issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'DIPENDENTI_MANCANTI', 'Manca la lista dipendenti.'))
+
+    # Orari apertura/chiusura per giorno, se presenti come stringhe.
+    for map_name in ['apertura_gg', 'chiusura_gg']:
+        m = cfg.get(map_name) or {}
+        if isinstance(m, dict):
+            for d, v in m.items():
+                if d not in DAYS:
+                    issues.append(_v46_issue('WARN', 'DATI CALENDARIO', 'GIORNO_NON_STANDARD', f'Chiave giorno non standard in {map_name}: {d}', giorno=d, campo=map_name))
+                _v46_validate_time_field(issues, 'DATI CALENDARIO', {'giorno': d, 'campo_mappa': map_name}, map_name, v, required=False)
+    for d in DAYS:
+        if (cfg.get('chiuso_gg') or {}).get(d):
+            continue
+        a = (cfg.get('apertura_min_gg') or {}).get(d, cfg.get('apertura_min'))
+        b = (cfg.get('chiusura_min_gg') or {}).get(d, cfg.get('chiusura_min'))
+        try:
+            ai = int(round(float(a))); bi = int(round(float(b)))
+            if bi <= ai:
+                issues.append(_v46_issue('ERROR', 'DATI CALENDARIO', 'APERTURA_CHIUSURA_INCOERENTI', 'Chiusura non successiva ad apertura.', giorno=d, apertura_min=a, chiusura_min=b))
+        except Exception:
+            issues.append(_v46_issue('ERROR', 'DATI CALENDARIO', 'APERTURA_MINUTI_INVALIDA', 'Apertura/chiusura in minuti non numerica.', giorno=d, apertura_min=a, chiusura_min=b))
+
+    # Config numeriche base.
+    for k in ['min_turno_min','max_turno_min','pausa_ccnl_min','max_spezzati_lunghi_sett','soglia_conteggio_spezzato_min','presidio_min_default']:
+        if k in cfg:
+            try:
+                float(cfg.get(k))
+            except Exception:
+                issues.append(_v46_issue('ERROR', 'CONFIG SCHEDULER', 'VALORE_NUMERICO_INVALIDO', f'Config {k} non numerica.', campo=k, valore=cfg.get(k)))
+
+    seen = set()
+    for e in data.get('dipendenti', []) or []:
+        nome = (e.get('nome') or '').strip()
+        if not nome:
+            issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'DIPENDENTE_SENZA_NOME', 'Dipendente senza nome.'))
+            continue
+        if nome in seen:
+            issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'DIPENDENTE_DUPLICATO', 'Nome dipendente duplicato.', dipendente=nome))
+        seen.add(nome)
+        if e.get('fte') in (None, ''):
+            issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'FTE_MANCANTE', 'FTE mancante.', dipendente=nome))
+        else:
+            try:
+                if float(e.get('fte')) < 0:
+                    issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'FTE_NEGATIVO', 'FTE negativo.', dipendente=nome, fte=e.get('fte')))
+            except Exception:
+                issues.append(_v46_issue('ERROR', 'DATI MANCANTI', 'FTE_INVALIDO', 'FTE non numerico.', dipendente=nome, fte=e.get('fte')))
+        for d in e.get('indisponibile_settimana') or []:
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'DATI CALENDARIO', 'INDISPONIBILITA_GIORNO_INVALIDO', 'Giorno indisponibilità non valido.', dipendente=nome, giorno=d))
+        for d, arr in (e.get('fasce_orarie_indisp') or {}).items():
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'DATI CALENDARIO', 'FASCIA_INDISP_GIORNO_INVALIDO', 'Giorno fascia indisponibilità non valido.', dipendente=nome, giorno=d))
+            for idx, it in enumerate(arr or []):
+                ctx = {'dipendente': nome, 'giorno': d, 'indice': idx, 'origine': 'fasce_orarie_indisp'}
+                _v46_validate_time_field(issues, 'DATI CALENDARIO', ctx, 'dal', it.get('dal'), required=True)
+                _v46_validate_time_field(issues, 'DATI CALENDARIO', ctx, 'al', it.get('al'), required=True)
+                issues.extend(_v46_segment_issues({'e1': it.get('dal'), 'u1': it.get('al')}, ctx, cfg))
+
+        # DB turni A/B/C.
+        for d, daydb in (e.get('db') or {}).items():
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'DB TURNI', 'DB_GIORNO_INVALIDO', 'Giorno DB turni non valido.', dipendente=nome, giorno=d))
+            for letter, patt in (daydb or {}).items():
+                ctx = {'dipendente': nome, 'giorno': d, 'turno': letter, 'origine': 'db_turni'}
+                for field in ['e1','u1','e2','u2','e3','u3','e4','u4']:
+                    _v46_validate_time_field(issues, 'DB TURNI', ctx, field, (patt or {}).get(field), required=False)
+                # Nel DB turni segnaliamo qui solo errori di formato.
+                # Le regole operative hard (pause, spezzato <=6h, fuori apertura)
+                # vengono valutate nella diagnostica template fissi, tenendo conto
+                # di ferie/indisponibilità e monte ore netto.
+
+    # Turni esistenti/manual locked/preferred.
+    for source_name in ['turni_esistenti', 'turni_manual_locked', 'turni_manual_preferred']:
+        blob = data.get(source_name) or {}
+        if not isinstance(blob, dict):
+            issues.append(_v46_issue('ERROR', 'CALENDARIO/TURNI BLOCCATI', 'BLOCCO_TURNI_NON_VALIDO', f'{source_name} non è una mappa giorno->righe.', origine=source_name))
+            continue
+        for d, rows in blob.items():
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'CALENDARIO/TURNI BLOCCATI', 'GIORNO_TURNO_INVALIDO', f'Giorno non valido in {source_name}.', giorno=d, origine=source_name))
+            for idx, row in enumerate(rows or []):
+                nome = row.get('nome') or row.get('dipendente') or ''
+                ctx = {'dipendente': nome, 'giorno': d, 'indice': idx, 'origine': source_name}
+                for field in ['e1','u1','e2','u2','e3','u3','e4','u4']:
+                    _v46_validate_time_field(issues, 'CALENDARIO/TURNI BLOCCATI', ctx, field, row.get(field), required=False)
+                issues.extend(_v46_segment_issues({k: row.get(k, '') for k in ['e1','u1','e2','u2','e3','u3','e4','u4']}, ctx, cfg))
+
+    # Gruppi presidio: orari e minimi.
+    for idx, g in enumerate(data.get('gruppi_presidio') or []):
+        nome = (g.get('nome') or '').strip()
+        ctx = {'gruppo': nome, 'indice': idx, 'origine': 'gruppi_presidio'}
+        _v46_validate_time_field(issues, 'REPARTI/GRUPPI', ctx, 'ore_dal', g.get('ore_dal'), required=False)
+        _v46_validate_time_field(issues, 'REPARTI/GRUPPI', ctx, 'ore_al', g.get('ore_al'), required=False)
+        for d, daymap in (g.get('presidio_ore') or {}).items():
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'GRUPPO_GIORNO_INVALIDO', 'Giorno non valido nella griglia reparto.', gruppo=nome, giorno=d))
+            if isinstance(daymap, dict):
+                for ora, val in daymap.items():
+                    ok, reason = _v46_is_time_value_ok(ora)
+                    if not ok:
+                        issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'ORA_GRIGLIA_REPARTO_INVALIDA', f'Ora griglia reparto non valida: {ora}. {reason}', gruppo=nome, giorno=d, ora=ora))
+                    if val not in (None, ''):
+                        try:
+                            if float(val) < 0:
+                                issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'MIN_REPARTO_NEGATIVO', 'Minimo reparto negativo.', gruppo=nome, giorno=d, ora=ora, valore=val))
+                        except Exception:
+                            issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'MIN_REPARTO_NON_NUMERICO', 'Minimo reparto non numerico.', gruppo=nome, giorno=d, ora=ora, valore=val))
+
+    return issues
+
+
+def _v46_validate_presidio_min_max(data):
+    issues = []
+    cfg = data.get('config', {}) or {}
+    min_all = cfg.get('presidio_min_fasce') or data.get('presidio_min') or {}
+    max_all = cfg.get('presidio_max_fasce') or data.get('presidio_max') or {}
+    target_all = data.get('presidio') or {}
+    default_min = _to_int(cfg.get('presidio_min_default', 0), 0)
+    for d in DAYS:
+        min_day = (min_all.get(d) if isinstance(min_all, dict) else {}) or {}
+        max_day = (max_all.get(d) if isinstance(max_all, dict) else {}) or {}
+        tgt_day = (target_all.get(d) if isinstance(target_all, dict) else {}) or {}
+        hours = set(min_day.keys()) | set(max_day.keys()) | set(tgt_day.keys())
+        for h in sorted([x for x in hours if not str(x).startswith('_')]):
+            ok, reason = _v46_is_time_value_ok(h)
+            if not ok:
+                issues.append(_v46_issue('ERROR', 'PRESIDIO MIN/MAX', 'ORA_PRESIDIO_INVALIDA', f'Ora presidio non valida: {h}. {reason}', giorno=d, ora=h))
+                continue
+            min_val_raw = min_day.get(h, min_day.get('_min_default', default_min))
+            max_val_raw = max_day.get(h, '')
+            for label, val in [('minimo', min_val_raw), ('massimo', max_val_raw)]:
+                if val in (None, ''):
+                    continue
+                try:
+                    if float(val) < 0:
+                        issues.append(_v46_issue('ERROR', 'PRESIDIO MIN/MAX', 'PRESIDIO_NEGATIVO', f'Presidio {label} negativo.', giorno=d, ora=h, valore=val))
+                except Exception:
+                    issues.append(_v46_issue('ERROR', 'PRESIDIO MIN/MAX', 'PRESIDIO_NON_NUMERICO', f'Presidio {label} non numerico.', giorno=d, ora=h, valore=val))
+            try:
+                if max_val_raw not in (None, ''):
+                    mn = int(round(float(min_val_raw if min_val_raw not in (None, '') else default_min)))
+                    mx = int(round(float(max_val_raw)))
+                    if mx < mn:
+                        issues.append(_v46_issue('ERROR', 'PRESIDIO MIN/MAX', 'MASSIMO_INFERIORE_AL_MINIMO', 'Massimo presidio inferiore al minimo nella stessa fascia.', giorno=d, ora=h, minimo=mn, massimo=mx))
+            except Exception:
+                pass
+    return issues
+
+
+def _v46_validate_fixed_week_templates(data, slots, day_slots, open_ranges):
+    issues = []
+    cfg = data.get('config', {}) or {}
+    min_turno_min = _to_int(cfg.get('min_turno_min', 180), 180)
+    max_turno_min = max(60, min(1440, _to_int(cfg.get('max_turno_min', 480), 480)))
+    pausa_min = _effective_split_pause_min(cfg)
+    min_part_min = _to_int(cfg.get('min_parte_spezzato_min', min_turno_min), min_turno_min)
+    max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
+    no_split_under_6h = str((cfg.get('vincoli') or {}).get('no_spezzato_sotto_6h', 'hard')).lower() == 'hard'
+    _ws, _td, frozen_days = _week_context(data)
+    try:
+        abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+        partial = _partial_unavailability(data, slots)
+    except Exception as ex:
+        return [_v46_issue('ERROR', 'CALENDARIO/TURNI BLOCCATI', 'ERRORE_LETTURA_STATO_ESISTENTE', 'Errore mentre leggevo calendario/turni esistenti.', dettaglio=str(ex))]
+    for e in data.get('dipendenti', []) or []:
+        if not e.get('fisso'):
+            continue
+        nome = e.get('nome')
+        letters = {'A': {'giorni_validi': [], 'minuti': 0, 'scarti': []}, 'B': {'giorni_validi': [], 'minuti': 0, 'scarti': []}, 'C': {'giorni_validi': [], 'minuti': 0, 'scarti': []}}
+        for d in DAYS:
+            if d in frozen_days or not day_slots.get(d) or _day_blocked(e, d, blocked_days, frozen_days):
+                continue
+            db_day = (e.get('db') or {}).get(d) or {}
+            for letter in ['A','B','C']:
+                patt = db_day.get(letter) or {}
+                p = {k: patt.get(k, '') for k in ['e1','u1','e2','u2']}
+                if not any(p.values()):
+                    letters[letter]['scarti'].append({'giorno': d, 'motivo': 'template vuoto/mancante'})
+                    continue
+                reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial[nome].get(d, set()) if nome in partial else set(), day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h)
+                mins = 0
+                try:
+                    mins = _pattern_minutes(p)
+                except Exception:
+                    reason = 'orario template non leggibile'
+                if reason:
+                    letters[letter]['scarti'].append({'giorno': d, 'motivo': reason, 'orario': f"{p.get('e1','')}-{p.get('u1','')} {p.get('e2','')}-{p.get('u2','')}".strip()})
+                else:
+                    letters[letter]['giorni_validi'].append(d)
+                    letters[letter]['minuti'] += mins
+        target_h = None
+        try:
+            target_h = float(_diag_employee_theoretical(data, e, frozen_days).get('effective_hours_target', 0) or 0)
+        except Exception:
+            try:
+                target_h = float(e.get('fte') or 0)
+            except Exception:
+                target_h = None
+        # Se il dipendente è interamente coperto da ferie/malattia/assenza o target netto 0,
+        # non deve avere template settimanale valido per questa settimana.
+        if target_h is not None and target_h <= 0.01:
+            continue
+        usable = [l for l, rec in letters.items() if rec['minuti'] > 0]
+        if not usable:
+            issues.append(_v46_issue('ERROR', 'TEMPLATE FISSI A/B/C', 'FISSO_SENZA_TEMPLATE_SETTIMANALE_VALIDO', 'Dipendente fisso senza nessun template A/B/C utilizzabile nella settimana.', dipendente=nome, target_ore=round(float(target_h or 0),2), dettagli=letters))
+            continue
+        if target_h and target_h > 0:
+            max_letter_h = max((rec['minuti'] for rec in letters.values()), default=0) / 60.0
+            if max_letter_h + 0.01 < target_h:
+                issues.append(_v46_issue('ERROR', 'TEMPLATE FISSI A/B/C', 'FISSO_MONTE_ORE_NON_RAGGIUNGIBILE_CON_TEMPLATE_UNICO', 'Con la regola A/B/C settimanale unica il dipendente non raggiunge il monte ore netto.', dipendente=nome, target_ore=round(target_h,2), max_ore_template_unico=round(max_letter_h,2), dettagli=letters))
+    return issues
+
+
+def _v46_validate_riposi_hard(data):
+    issues = []
+    cfg = data.get('config', {}) or {}
+    max_turno_h = max(1.0, min(24.0, float(_to_int(cfg.get('max_turno_min', 480), 480)) / 60.0))
+    _ws, _td, frozen_days = _week_context(data)
+    try:
+        abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
+    except Exception as ex:
+        return [_v46_issue('ERROR', 'RIPOSI MINIMI', 'ERRORE_LETTURA_TURNI_PER_RIPOSI', 'Errore nel leggere turni/causali per calcolo riposi.', dettaglio=str(ex))]
+    for e in data.get('dipendenti', []) or []:
+        nome = e.get('nome')
+        if not nome or e.get('escluso_pianificazione'):
+            continue
+        riposi_min = _to_int(e.get('riposi_min', 1), 1)
+        max_work_days = max(0, 7 - riposi_min)
+        locked_work_days = set()
+        for d, rows in (preserved_rows or {}).items():
+            for row in rows or []:
+                if (row.get('nome') or row.get('dipendente')) == nome and _row_minutes(row) > 0:
+                    locked_work_days.add(d)
+        if len(locked_work_days) > max_work_days:
+            issues.append(_v46_issue('ERROR', 'RIPOSI MINIMI', 'TURNI_BLOCCATI_SUPERANO_RIPOSI_MINIMI', 'I turni già bloccati fanno lavorare più giorni di quelli consentiti dai riposi minimi.', dipendente=nome, riposi_min=riposi_min, max_giorni_lavorabili=max_work_days, giorni_lavoro_bloccati=sorted(locked_work_days)))
+        try:
+            target_h = float(_diag_employee_theoretical(data, e, frozen_days).get('effective_hours_target', 0) or 0)
+        except Exception:
+            target_h = float(e.get('fte') or 0)
+        max_hours_by_rest = max_work_days * max_turno_h
+        if target_h > max_hours_by_rest + 0.01:
+            issues.append(_v46_issue('ERROR', 'RIPOSI MINIMI', 'ORE_TARGET_INCOMPATIBILI_CON_RIPOSI_MINIMI', 'Monte ore netto superiore alla capacità massima rispettando i riposi minimi.', dipendente=nome, riposi_min=riposi_min, target_ore=round(target_h,2), max_ore_con_riposi=round(max_hours_by_rest,2), max_turno_giornaliero_h=max_turno_h))
+    return issues
+
+
+def _v46_preflight_diagnostics(data):
+    diag = {
+        'version': _V46_VERSION,
+        'critical_errors': [],
+        'warnings': [],
+        'areas': {},
+        'summary': {},
+        'capacity_precheck': {},
+        'employee_feasibility': {},
+        'manual_locked_conflicts': {},
+        'recommendations': []
+    }
+    issues = []
+    try:
+        issues.extend(_v46_validate_input_schema(data))
+        issues.extend(_v46_validate_presidio_min_max(data))
+    except Exception as ex:
+        issues.append(_v46_issue('ERROR', 'DIAGNOSTICA', 'ERRORE_PREFLIGHT_SCHEMA', 'Errore nella diagnostica input schema.', dettaglio=str(ex)))
+
+    has_format_errors = any(i.get('severity') == 'ERROR' and i.get('tipo') in {'ORARIO_FORMATO_INVALIDO','SEGMENTO_INCOMPLETO','USCITA_PRIMA_DI_ENTRATA','APERTURA_MINUTI_INVALIDA','APERTURA_CHIUSURA_INCOERENTI'} for i in issues)
+    if not has_format_errors:
+        try:
+            gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(data)
+            issues.extend(_v46_validate_fixed_week_templates(data, slots, day_slots, open_ranges))
+            issues.extend(_v46_validate_riposi_hard(data))
+            cap = _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges)
+            diag['capacity_precheck'] = cap
+            for r in cap.get('global_hard_min_deficits') or []:
+                issues.append(_v46_issue('ERROR', 'PRESIDIO GENERALE', 'PRESIDIO_MINIMO_NON_COPRIBILE', 'Minimo presidio generale superiore agli eligibili nella fascia.', giorno=r.get('giorno'), ora=r.get('ora'), richiesti=r.get('richiesti'), eligibili=r.get('eligibili'), deficit=r.get('deficit'), nomi_eligibili=r.get('nomi_eligibili')))
+            for r in cap.get('group_hard_min_deficits') or []:
+                issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'PRESIDIO_REPARTO_NON_COPRIBILE', 'Minimo reparto/cassa superiore agli eligibili nella fascia.', gruppo=r.get('gruppo'), giorno=r.get('giorno'), ora=r.get('ora'), richiesti=r.get('richiesti'), eligibili=r.get('eligibili'), deficit=r.get('deficit'), nomi_eligibili=r.get('nomi_eligibili')))
+            for r in cap.get('key_precheck_deficits') or []:
+                issues.append(_v46_issue('ERROR', 'CHIAVI', 'CHIAVI_NON_COPRIBILI', 'Richiesta chiavi non copribile nella fascia.', tipo_chiavi=r.get('tipo'), giorno=r.get('giorno'), ora=r.get('ora'), richiesti=r.get('richiesti'), eligibili=r.get('eligibili'), deficit=r.get('deficit'), nomi_eligibili=r.get('nomi_eligibili')))
+            try:
+                diag['employee_feasibility'] = _diag_employee_feasibility(data, slots, day_slots, open_ranges)
+                for r in (diag['employee_feasibility'].get('critical') or []):
+                    issues.append(_v46_issue('ERROR', 'DIPENDENTI / MONTE ORE', 'DIPENDENTE_NON_FATTIBILE', 'Dipendente con combinazione ore/template non fattibile secondo precheck.', dipendente=r.get('dipendente'), dettagli=r))
+            except Exception as ex:
+                issues.append(_v46_issue('WARN', 'DIPENDENTI / MONTE ORE', 'ERRORE_DIAGNOSTICA_DIPENDENTI', 'Errore nella diagnostica dipendenti.', dettaglio=str(ex)))
+            try:
+                diag['manual_locked_conflicts'] = _diag_manual_locked_rest_conflicts(data, slots)
+                for r in (diag['manual_locked_conflicts'].get('violations') or []):
+                    issues.append(_v46_issue('ERROR', 'CALENDARIO/TURNI BLOCCATI', 'TURNO_BLOCCATO_INCOERENTE', 'Turno bloccato/manuale/fisso viola un vincolo hard.', dettagli=r))
+            except Exception as ex:
+                issues.append(_v46_issue('WARN', 'CALENDARIO/TURNI BLOCCATI', 'ERRORE_DIAGNOSTICA_TURNI_BLOCCATI', 'Errore nella diagnostica turni bloccati.', dettaglio=str(ex)))
+        except Exception as ex:
+            issues.append(_v46_issue('ERROR', 'DIAGNOSTICA', 'ERRORE_PREFLIGHT_CAPACITA', 'Errore nella diagnostica capacità/pre-solve.', dettaglio=str(ex), traceback=_v46_traceback.format_exc(limit=6)))
+    else:
+        diag['recommendations'].append('Correggere prima gli orari in formato non valido: finché un campo non è HH:MM il solver non deve partire.')
+
+    # Il preflight deve rispettare le stesse modalità HARD/SOFT/OFF del modello.
+    # Le analisi restano visibili, ma una regola SOFT/OFF non può impedire l'avvio.
+    vin = (data.get('config', {}) or {}).get('vincoli') or {}
+    def mode_pre(name, default='hard'):
+        return str(vin.get(name, default) or default).strip().lower()
+    groups_by_name = {
+        str(g.get('nome','')).strip().upper(): g
+        for g in (data.get('gruppi_presidio') or [])
+    }
+    for it in issues:
+        if it.get('severity') != 'ERROR':
+            continue
+        area, tipo = it.get('area',''), it.get('tipo','')
+        relax = False
+        if area == 'RIPOSI MINIMI' and (
+            mode_pre('riposi_minimi') != 'hard' or mode_pre('max_ore_giorno') != 'hard'
+        ):
+            relax = True
+        elif area == 'DIPENDENTI / MONTE ORE' and (
+            mode_pre('ore_contrattuali') != 'hard'
+            or mode_pre('max_ore_giorno') != 'hard'
+            or mode_pre('min_ore_turno') != 'hard'
+            or mode_pre('riposi_minimi') != 'hard'
+            or mode_pre('min_parte_spezzato') != 'hard'
+            or mode_pre('max_pausa_spezzato') != 'hard'
+            or mode_pre('no_spezzato_sotto_6h') != 'hard'
+        ):
+            relax = True
+        elif area == 'TEMPLATE FISSI A/B/C' and any(
+            mode_pre(k) != 'hard'
+            for k in ('max_ore_giorno','min_ore_turno','min_parte_spezzato','max_pausa_spezzato','no_spezzato_sotto_6h')
+        ):
+            relax = True
+        elif area == 'PRESIDIO GENERALE' and mode_pre('presidio_min_gen') != 'hard':
+            relax = True
+        elif area == 'REPARTI/GRUPPI':
+            gd = groups_by_name.get(str(it.get('gruppo','')).strip().upper(), {})
+            is_cash = bool(gd.get('solo_cassa')) or str(it.get('gruppo','')).strip().upper() == 'CASSA'
+            relax = mode_pre('cassa' if is_cash else 'presidio_min_rep') != 'hard'
+        elif area == 'CHIAVI':
+            key_type = str(it.get('tipo_chiavi') or tipo).upper()
+            relax = (
+                ('APERTURA' in key_type and mode_pre('chiavi_apertura') != 'hard')
+                or ('CHIUSURA' in key_type and mode_pre('chiavi_chiusura') != 'hard')
+            )
+        elif area == 'PRESIDIO MIN/MAX' and tipo == 'MASSIMO_INFERIORE_AL_MINIMO':
+            relax = mode_pre('presidio_max_gen', 'soft') != 'hard' or mode_pre('presidio_min_gen') != 'hard'
+        elif area == 'CALENDARIO/TURNI BLOCCATI' and tipo == 'TURNO_BLOCCATO_INCOERENTE':
+            relax = any(
+                mode_pre(k) != 'hard'
+                for k in ('riposo_11h','max_ore_giorno','min_ore_turno','min_parte_spezzato','max_pausa_spezzato')
+            )
+        if relax:
+            it['severity'] = 'WARN'
+            it['modalita_regola'] = 'SOFT/OFF: diagnostica non bloccante'
+
+    by_area = defaultdict(list)
+    for it in issues:
+        by_area[it.get('area','ALTRO')].append(it)
+    diag['areas'] = {k: v for k, v in by_area.items()}
+    diag['critical_errors'] = [i for i in issues if i.get('severity') == 'ERROR']
+    diag['warnings'] = [i for i in issues if i.get('severity') != 'ERROR']
+    diag['summary'] = {
+        'critical_errors': len(diag['critical_errors']),
+        'warnings': len(diag['warnings']),
+        'by_area': {k: {'errors': sum(1 for x in v if x.get('severity') == 'ERROR'), 'warnings': sum(1 for x in v if x.get('severity') != 'ERROR')} for k, v in diag['areas'].items()}
+    }
+    if diag['critical_errors']:
+        # Raccomandazioni ordinate per impatto operativo.
+        areas = diag['summary']['by_area']
+        if areas.get('DATI ORARI') or areas.get('DB TURNI') or areas.get('CALENDARIO/TURNI BLOCCATI'):
+            diag['recommendations'].append('Correggere i campi orario indicati: dipendente/giorno/turno/campo/valore sono riportati nel dettaglio.')
+        if areas.get('PRESIDIO GENERALE') or areas.get('PRESIDIO MIN/MAX'):
+            diag['recommendations'].append('Controllare presidio min/max per giorno e fascia: se min > eligibili o max < min, il modello è impossibile.')
+        if areas.get('REPARTI/GRUPPI'):
+            diag['recommendations'].append('Controllare minimi reparto/cassa per fascia e abilitazioni dipendenti nel DB.')
+        if areas.get('TEMPLATE FISSI A/B/C'):
+            diag['recommendations'].append('Per i fissi: compilare A/B/C coerenti oppure rendere flessibile il dipendente nella settimana.')
+        if areas.get('RIPOSI MINIMI'):
+            diag['recommendations'].append('Ridurre turni bloccati o monte ore, oppure aumentare giorni lavorabili: riposi_min è hard.')
+    else:
+        diag['recommendations'].append('Preflight senza errori critici: se il solver fallisce, guardare failure_analysis e employee_feasibility.')
+    return diag
+
+
+def _v46_input_error_output(data, preflight, solution_label='A'):
+    critical = preflight.get('critical_errors') or []
+    fa = {
+        'status': 'INPUT_ERROR',
+        'reason': 'PREFLIGHT_CRITICAL_ERRORS',
+        'lettura': 'Il solver non è stato avviato perché il JSON contiene errori bloccanti. Correggere le righe indicate e riesportare il file.',
+        'cause_probabili': [],
+        'azioni_consigliate_prioritarie': preflight.get('recommendations', []),
+        'dettagli': {'preflight': preflight},
+        'esempi_correzione': []
+    }
+    for area, rows in (preflight.get('areas') or {}).items():
+        errs = [r for r in rows if r.get('severity') == 'ERROR']
+        if errs:
+            fa['cause_probabili'].append({'area': area, 'problema': f'{len(errs)} errore/i bloccante/i', 'righe': errs[:50]})
+    return {
+        'week_start': data.get('week_start',''),
+        'solver_status': 'INPUT_ERROR',
+        'solver_solution_mode': solution_label,
+        'solver_runtime_s': 0,
+        'solver_time_limit_s': 0,
+        'straordinario_sbloccato': False,
+        'straordinario_totale_solver_h': 0,
+        'turni': {d: [] for d in DAYS},
+        'stats': {},
+        'warnings': ['INPUT_ERROR: il solver non è partito. Leggi solver_diagnostics.json -> preflight.critical_errors.'],
+        'diagnostics': {
+            'version': _V46_VERSION,
+            'execution': {
+                'solver_status': 'INPUT_ERROR',
+                'message': 'Errore input prima del solve. Nessuna soluzione calcolata.',
+                'is_feasible': False,
+                'is_optimal': False,
+                'time_limit_hit': False,
+            },
+            'summary': preflight.get('summary', {}),
+            'preflight': preflight,
+            'failure_analysis': fa,
+            'recommendations': preflight.get('recommendations', [])
+        }
+    }
+
+
+def _v46_exception_output(data, ex, preflight=None, solution_label='A'):
+    tb = _v46_traceback.format_exc(limit=12)
+    msg = str(ex)
+    return {
+        'week_start': data.get('week_start','') if isinstance(data, dict) else '',
+        'solver_status': 'RUNTIME_ERROR',
+        'solver_solution_mode': solution_label,
+        'solver_runtime_s': 0,
+        'solver_time_limit_s': 0,
+        'straordinario_sbloccato': False,
+        'straordinario_totale_solver_h': 0,
+        'turni': {d: [] for d in DAYS},
+        'stats': {},
+        'warnings': [f'RUNTIME_ERROR: {msg}. Leggi solver_diagnostics.json -> failure_analysis.dettagli.traceback.'],
+        'diagnostics': {
+            'version': _V46_VERSION,
+            'execution': {
+                'solver_status': 'RUNTIME_ERROR',
+                'message': 'Errore tecnico durante il solve o la diagnostica. Il traceback è salvato nei dettagli.',
+                'is_feasible': False,
+                'is_optimal': False,
+                'time_limit_hit': False,
+            },
+            'summary': {'runtime_error': 1, 'critical_errors': len((preflight or {}).get('critical_errors') or [])},
+            'preflight': preflight or {},
+            'failure_analysis': {
+                'status': 'RUNTIME_ERROR',
+                'reason': type(ex).__name__,
+                'lettura': 'Errore tecnico intercettato: ora non si perde più nel traceback di Colab. Usa dettagli.traceback e gli eventuali errori preflight per correggere.',
+                'cause_probabili': [{'area': 'ERRORE TECNICO', 'problema': msg}],
+                'azioni_consigliate_prioritarie': [
+                    'Aprire solver_diagnostics.json e cercare failure_analysis.dettagli.traceback.',
+                    'Se nel preflight ci sono ORARIO_FORMATO_INVALIDO o template incoerenti, correggere prima quelli.',
+                    'Se il traceback punta a un campo dati, controllare dipendente/giorno/turno indicato nel preflight.'
+                ],
+                'dettagli': {'exception_type': type(ex).__name__, 'exception_message': msg, 'traceback': tb},
+                'esempi_correzione': []
+            },
+            'recommendations': ['Errore runtime intercettato: non usare il traceback Colab, usare solver_diagnostics.json.']
+        }
+    }
+
+
+_run_scheduler_v45_base = _run_scheduler_core
+
+def _run_scheduler_v46(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    preflight = None
+    try:
+        preflight = _v46_preflight_diagnostics(data)
+        if preflight.get('critical_errors'):
+            return _v46_input_error_output(data, preflight, solution_label=solution_label)
+        out = _run_scheduler_v45_base(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+        # Innesta sempre il preflight anche quando il solve parte, così resta auditabile.
+        out.setdefault('diagnostics', {})['preflight'] = preflight
+        out.setdefault('diagnostics', {})['version'] = _V46_VERSION
+        out.setdefault('diagnostics', {}).setdefault('summary', {})['preflight_critical_errors'] = 0
+        out.setdefault('diagnostics', {}).setdefault('summary', {})['preflight_warnings'] = len(preflight.get('warnings') or [])
+        if out.get('solver_status') not in ('OPTIMAL', 'FEASIBLE'):
+            # Rendi più visibili i dettagli di capacità anche quando CP-SAT torna INFEASIBLE.
+            fa = out.setdefault('diagnostics', {}).setdefault('failure_analysis', {})
+            fa.setdefault('dettagli', {})['preflight'] = preflight
+        return out
+    except Exception as ex:
+        return _v46_exception_output(data if isinstance(data, dict) else {}, ex, preflight=preflight, solution_label=solution_label)
+
+
+
+def generate_pdf_report(result, output_path):
+    # Report speciale per input/runtime error: deve contenere subito le righe da correggere.
+    if result.get('solver_status') in ('INPUT_ERROR', 'RUNTIME_ERROR'):
+        from reportlab.lib.pagesizes import A4
+        from reportlab.pdfgen import canvas
+        from reportlab.lib.units import cm
+        c = canvas.Canvas(output_path, pagesize=A4)
+        width, height = A4
+        y = height - 1.5*cm
+        left = 1.5*cm
+        def page():
+            nonlocal y
+            c.showPage(); y = height - 1.5*cm
+        def line(txt, size=9, bold=False, dy=0.45*cm, max_chars=105):
+            nonlocal y
+            if y < 1.4*cm:
+                page()
+            c.setFont('Helvetica-Bold' if bold else 'Helvetica', size)
+            txt = str(txt)
+            while len(txt) > max_chars:
+                cut = txt.rfind(' ', 0, max_chars)
+                if cut < 20: cut = max_chars
+                c.drawString(left, y, txt[:cut]); y -= dy
+                txt = txt[cut:].lstrip()
+                if y < 1.4*cm: page(); c.setFont('Helvetica-Bold' if bold else 'Helvetica', size)
+            c.drawString(left, y, txt); y -= dy
+        diag = result.get('diagnostics') or {}
+        pre = diag.get('preflight') or {}
+        line(f"Presidio Scheduler - Diagnostica errore settimana {result.get('week_start','')}", size=13, bold=True, dy=0.65*cm)
+        line(f"Stato: {result.get('solver_status')}", bold=True)
+        line('Il solver non ha prodotto una soluzione. Correggere le righe sotto e riesportare il JSON.', bold=True)
+        line('Sintesi: ' + json.dumps(pre.get('summary', diag.get('summary', {})), ensure_ascii=False))
+        line('Azioni prioritarie:', bold=True)
+        for r in diag.get('recommendations', []) or []:
+            line('- ' + r)
+        line('Errori bloccanti principali:', bold=True)
+        for i, err in enumerate((pre.get('critical_errors') or [])[:120], 1):
+            line(f"{i}. [{err.get('area')}] {err.get('tipo')} | {err.get('messaggio')} | dettaglio={{{', '.join(f'{k}={v}' for k,v in err.items() if k not in ('severity','area','tipo','messaggio'))}}}")
+        if result.get('solver_status') == 'RUNTIME_ERROR':
+            fa = diag.get('failure_analysis') or {}
+            det = fa.get('dettagli') or {}
+            line('Errore runtime:', bold=True)
+            line(det.get('exception_message',''))
+            line('Traceback salvato nel JSON diagnostico.', bold=True)
+        c.save()
+        return
+    return _generate_pdf_report_v45_base(result, output_path)
+
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v63 CONSOLIDAMENTO — normalizzazione regole e payload v62/v63
+# ═══════════════════════════════════════════════════════════════════════
+_V63_SOLVER_VERSION = 'v80_COPERTURA_REPARTI'
+_run_scheduler_v63_base = _run_scheduler_v46
+
+def _v63_mode(v, default='hard'):
+    v = str(v or default).strip().lower()
+    return v if v in ('hard','soft','off') else default
+
+def _v63_prepare_data(data):
+    d = copy.deepcopy(data or {})
+    cfg = d.setdefault('config', {})
+    rules = cfg.get('rules_v61') or cfg.get('rules_v63') or d.get('rules_v61') or {}
+    modes = rules.get('vincoli') or {}
+    # Regole di sicurezza non rilassabili: un'assenza approvata o una formazione
+    # fuori PV non può diventare copertura per effetto di un click SOFT/OFF.
+    for safety_rule in ('indisponibilita','ferie_malattia_permessi','formazione_fuori_pv'):
+        modes[safety_rule] = 'hard'
+    limits = rules.get('limiti') or {}
+    cfg['rules_v61'] = rules
+    vin = cfg.setdefault('vincoli', {})
+    mapping = {
+        'ore_contrattuali':'ore_contrattuali','max_ore_giorno':'max_ore_giorno',
+        'min_ore_turno':'min_ore_turno','riposo_11h':'riposo_11h','riposi_minimi':'riposi_minimi',
+        'riposi_consecutivi':'riposi_consecutivi','max_giorni_consecutivi':'max_giorni_consecutivi',
+        'no_spezzato_sotto_6h':'no_spezzato_sotto_6h','max_spezzati_sett':'max_spezzati_sett',
+        'min_parte_spezzato':'min_parte_spezzato','max_pausa_spezzato':'max_pausa_spezzato',
+        'presidio_min_generale':'presidio_min_gen','presidio_max_generale':'presidio_max_gen',
+        'presidio_target_curva':'presidio_target_curva','presidio_min_reparto':'presidio_min_rep',
+        'presidio_target_reparto':'target_rep','fallback_reparto':'fallback_reparto',
+        'cassa_min':'cassa','cassa_max_ore_persona':'cassa_max_ore_persona',
+        'chiavi_apertura':'chiavi_apertura','chiavi_chiusura':'chiavi_chiusura',
+        'turni_manual_locked':'turni_manual_locked','turni_manual_preferred':'turni_manual_preferred',
+        'equita_chiusure':'equita_chiusure','equita_weekend':'equita_weekend','equita_spezzati':'equita_spezzati',
+        'stabilita_post_pubblicazione':'stabilita_post_pubblicazione'
+    }
+    for src,dst in mapping.items():
+        if src in modes:
+            vin[dst] = _v63_mode(modes[src], 'soft' if src.startswith('equita_') else 'hard')
+    # Limiti numerici realmente trasferiti al modello.
+    if 'max_ore_giorno' in limits: cfg['max_turno_min'] = int(round(float(limits['max_ore_giorno'])*60))
+    if 'min_ore_turno' in limits: cfg['min_turno_min'] = int(round(float(limits['min_ore_turno'])*60))
+    if 'min_parte_spezzato_h' in limits: cfg['min_parte_spezzato_min'] = int(round(float(limits['min_parte_spezzato_h'])*60))
+    if 'min_pausa_spezzato_h' in limits: cfg['min_pausa_spezzato_min'] = int(round(float(limits['min_pausa_spezzato_h'])*60))
+    if 'max_pausa_spezzato_h' in limits: cfg['max_pausa_spezzato_min'] = int(round(float(limits['max_pausa_spezzato_h'])*60))
+    if 'pausa_ccnl_min' in limits: cfg['pausa_ccnl_min'] = int(limits['pausa_ccnl_min'])
+    if 'max_spezzati_sett' in limits: cfg['max_spezzati_lunghi_sett'] = int(limits['max_spezzati_sett'])
+    if 'riposo_tra_turni_h' in limits: cfg['riposo_tra_turni_min'] = int(round(float(limits['riposo_tra_turni_h'])*60))
+    if 'apertura_min_chiavi' in limits: cfg['apertura_min_chiavi'] = int(limits['apertura_min_chiavi'])
+    if 'chiusura_min_chiavi' in limits: cfg['chiusura_min_chiavi'] = int(limits['chiusura_min_chiavi'])
+    # OFF: neutralizza il relativo hard constraint senza alterare gli altri.
+    if _v63_mode(modes.get('riposo_11h'),'hard') == 'off': cfg['riposo_tra_turni_min'] = 0
+    if _v63_mode(modes.get('max_pausa_spezzato'),'hard') == 'off': cfg['max_pausa_spezzato_min'] = 24*60
+    if _v63_mode(modes.get('min_parte_spezzato'),'hard') == 'off': cfg['min_parte_spezzato_min'] = max(15,int(cfg.get('gran_slot',15) or 15))
+    if _v63_mode(modes.get('max_spezzati_sett'),'soft') == 'off': cfg['max_spezzati_lunghi_sett'] = 7
+    if _v63_mode(modes.get('chiavi_apertura'),'hard') == 'off': cfg['apertura_min_chiavi'] = 0
+    if _v63_mode(modes.get('chiavi_chiusura'),'hard') == 'off': cfg['chiusura_min_chiavi'] = 0
+    if _v63_mode(modes.get('presidio_min_generale'),'hard') == 'off':
+        cfg['presidio_min_default'] = 0
+        cfg['presidio_min_fasce'] = {day:{} for day in DAYS}
+        d['presidio_min'] = {day:{} for day in DAYS}
+    if _v63_mode(modes.get('presidio_min_reparto'),'hard') == 'off':
+        for g in d.get('gruppi_presidio') or []:
+            if not (g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA'):
+                g['min'] = 0; g['min_persone'] = 0; g['presidio_ore'] = {}; g['vincolo_min_attivo'] = False
+    if _v63_mode(modes.get('cassa_min'),'hard') == 'off':
+        for g in d.get('gruppi_presidio') or []:
+            if g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA':
+                g['min'] = 0; g['min_persone'] = 0; g['presidio_ore'] = {}; g['vincolo_min_attivo'] = False
+    if _v63_mode(modes.get('riposi_minimi'),'hard') == 'off':
+        for emp in d.get('dipendenti') or []: emp['riposi_min'] = 0
+    if _v63_mode(modes.get('indisponibilita'),'hard') == 'off':
+        d['fasce_orarie_indisp'] = {}; d['indisponibilita_settimana'] = {}
+        for emp in d.get('dipendenti') or []: emp['indisponibile_settimana'] = []; emp['fasce_orarie_indisp'] = {}
+    locked_mode = _v63_mode(modes.get('turni_manual_locked'),'hard')
+    if locked_mode == 'soft':
+        preferred = copy.deepcopy(d.get('turni_manual_preferred') or {})
+        for day, rows in (d.get('turni_manual_locked') or {}).items():
+            preferred.setdefault(day, []).extend(copy.deepcopy(rows or []))
+        d['turni_manual_preferred'] = preferred
+        d['turni_manual_locked'] = {}
+    elif locked_mode == 'off':
+        # OFF significa davvero ignorare il lock: non deve diventare neppure una
+        # preferenza implicita. Le preferenze esplicite restano invece intatte.
+        d['turni_manual_locked'] = {}
+    cfg['v63_effective_modes'] = {k:_v63_mode(v,'soft' if k.startswith('equita_') else 'hard') for k,v in modes.items()}
+
+    # v69: i driver promozioni/traffico/turismo/eventi modificano il target SOFT
+    # per singolo giorno. Il presidio minimo HARD resta separato e non viene ridotto.
+    # Se il payload non contiene i fattori giornalieri, resta valida la compatibilità
+    # v68 con un unico fattore settimanale.
+    try:
+        weekly_factor = float(cfg.get('demand_factor_v68', cfg.get('demand_factor_v67', 1.0)) or 1.0)
+    except Exception:
+        weekly_factor = 1.0
+    weekly_factor = max(0.50, min(2.00, weekly_factor))
+    raw_daily = cfg.get('demand_factors_daily_v69') or {}
+    daily_factors = {}
+    for day in DAYS:
+        try:
+            day_factor = float(raw_daily.get(day, weekly_factor) or weekly_factor)
+        except Exception:
+            day_factor = weekly_factor
+        daily_factors[day] = max(0.50, min(2.00, day_factor))
+    for day, values in (d.get('presidio') or {}).items():
+        if not isinstance(values, dict):
+            continue
+        factor = daily_factors.get(day, weekly_factor)
+        if abs(factor - 1.0) <= 1e-9:
+            continue
+        for key, value in list(values.items()):
+            if key == '_min_default':
+                continue
+            try:
+                values[key] = round(max(0.0, float(value) * factor), 3)
+            except Exception:
+                pass
+    cfg['demand_factor_effective_v68'] = weekly_factor
+    cfg['demand_factors_daily_effective_v69'] = daily_factors
+    cfg['demand_drivers_effective_v68'] = copy.deepcopy(cfg.get('demand_drivers_v68') or cfg.get('demand_drivers_v67') or {})
+    cfg['demand_drivers_daily_effective_v69'] = copy.deepcopy(cfg.get('demand_drivers_daily_v69') or {})
+    cfg['wfm_calibration_effective_v69'] = copy.deepcopy(cfg.get('wfm_calibration_v69') or {})
+    d['solver_engine_version'] = _V63_SOLVER_VERSION
+    return d
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    prepared = _v63_prepare_data(data)
+    out = _run_scheduler_v63_base(prepared, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    out['solver_engine_version'] = _V63_SOLVER_VERSION
+    out.setdefault('diagnostics', {})['v63_effective_modes'] = (prepared.get('config') or {}).get('v63_effective_modes', {})
+    out.setdefault('diagnostics', {})['rotazioni_v63_loaded'] = bool(prepared.get('rotazioni_v62') or prepared.get('rotazioni_v63'))
+    out.setdefault('diagnostics', {})['demand_factor_effective_v68'] = (prepared.get('config') or {}).get('demand_factor_effective_v68', 1.0)
+    out.setdefault('diagnostics', {})['demand_factors_daily_effective_v69'] = (prepared.get('config') or {}).get('demand_factors_daily_effective_v69', {})
+    out.setdefault('diagnostics', {})['demand_drivers_effective_v68'] = (prepared.get('config') or {}).get('demand_drivers_effective_v68', {})
+    out.setdefault('diagnostics', {})['demand_drivers_daily_effective_v69'] = (prepared.get('config') or {}).get('demand_drivers_daily_effective_v69', {})
+    out.setdefault('diagnostics', {})['wfm_calibration_effective_v69'] = (prepared.get('config') or {}).get('wfm_calibration_effective_v69', {})
+    out.setdefault('diagnostics', {})['priorita_effettive_v71'] = _effective_priorities(prepared.get('config') or {})
+    out.setdefault('diagnostics', {})['min_pausa_spezzato_effettiva_min_v71'] = _effective_split_pause_min(prepared.get('config') or {})
+    return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v72 — SOLUZIONE A SEMPRE DISPONIBILE E ORE ASSENZA NORMALIZZATE
+# ═══════════════════════════════════════════════════════════════════════
+
+def _v72_date_for_day(week_start, day):
+    try:
+        base = datetime.date.fromisoformat(str(week_start))
+        return (base + datetime.timedelta(days=DAYS.index(day))).isoformat()
+    except Exception:
+        return ''
+
+
+def _v72_calendar_events_current_week(data, employee_name):
+    calendar = data.get('calendar_v63') or data.get('calendar_v62') or {}
+    years = calendar.get('ferie_annuali') or {}
+    out = {}
+    for day in DAYS:
+        key = _v72_date_for_day(data.get('week_start'), day)
+        if not key:
+            continue
+        event = ((years.get(key[:4]) or {}).get(employee_name) or {}).get(key)
+        if isinstance(event, dict):
+            out[day] = event
+    return out
+
+
+_V73_PARTIAL_PAID_TYPES = {'PERMESSO_ORE', 'PERMESSO_PARZIALE'}
+_V73_PARTIAL_BLOCK_TYPES = {'INDISP_ORARIA', 'VINCOLO_PIANIF'}
+
+
+def _v73_time_range(item):
+    if not isinstance(item, dict):
+        return None
+    try:
+        start = _parse_time(item.get('dal'))
+        end = _parse_time(item.get('al'))
+    except Exception:
+        return None
+    if start is None or end is None or end <= start:
+        return None
+    return start, end
+
+
+def _v73_ranges_from_event(event):
+    if not isinstance(event, dict):
+        return []
+    raw = event.get('fasce_orarie')
+    if not isinstance(raw, list) or not raw:
+        raw = (
+            [{'dal': event.get('fascia_dal'), 'al': event.get('fascia_al')}]
+            if event.get('fascia_dal') or event.get('fascia_al')
+            else []
+        )
+    out = []
+    for item in raw:
+        parsed = _v73_time_range(item)
+        if parsed is not None:
+            out.append((parsed[0], parsed[1], str(item.get('tipo') or event.get('tipo') or '').lower()))
+    return out
+
+
+def _v73_merge_ranges(ranges):
+    normalized = sorted(
+        [(int(a), int(b), str(kind or '').lower()) for a, b, kind in ranges if b > a],
+        key=lambda item: (item[0], item[1], item[2]),
+    )
+    merged = []
+    for start, end, kind in normalized:
+        if merged and merged[-1][2] == kind and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end), kind)
+        else:
+            merged.append((start, end, kind))
+    return merged
+
+
+def _v73_is_partial_calendar_event(event):
+    if not isinstance(event, dict):
+        return False, False
+    raw_type = str(event.get('tipo', '') or '').strip().upper()
+    request_kind = str(event.get('tipo_richiesta', '') or '').strip().lower()
+    has_range = bool(_v73_ranges_from_event(event))
+    approved_request = raw_type == 'PERM.RICHIES.' and str(
+        event.get('stato', '') or ''
+    ).strip().lower() in ('approvato', 'approvata', 'approved')
+    paid = (
+        raw_type in _V73_PARTIAL_PAID_TYPES
+        or (raw_type == 'PERMESSO' and (has_range or request_kind not in ('', 'giorno')))
+        or (approved_request and (has_range or request_kind not in ('', 'giorno')))
+    )
+    blocked_only = raw_type in _V73_PARTIAL_BLOCK_TYPES
+    return paid or blocked_only, paid
+
+
+def _v73_normalize_partial_events(data):
+    """Normalizza ogni evento orario in una sola struttura consumabile dal solver.
+
+    - permesso orario: blocca la fascia e riduce il monte ore della sua durata;
+    - indisponibilita/vincolo orario: blocca la fascia e riduce zero ore;
+    - fascia mancante o non valida: blocco prudenziale della giornata e warning,
+      così un vecchio JSON sporco non può produrre un turno incompatibile.
+    """
+    warnings = []
+    top_ranges = {}
+    top_partial_hours = {}
+    for employee in data.get('dipendenti') or []:
+        name = employee.get('nome')
+        if not name:
+            continue
+        by_day = defaultdict(list)
+        invalid_days = {}
+        valid_partial_days = set()
+
+        # Mantiene e valida le fasce già trasferite dal programma.
+        for day, items in (employee.get('fasce_orarie_indisp') or {}).items():
+            day = str(day or '').strip().upper()
+            if day not in DAYS:
+                continue
+            for item in items or []:
+                parsed = _v73_time_range(item)
+                if parsed is None:
+                    invalid_days[day] = str((item or {}).get('tipo') or 'FASCIA_ORARIA').upper()
+                    continue
+                by_day[day].append((parsed[0], parsed[1], str((item or {}).get('tipo') or '').lower()))
+
+        # Il calendario annuale è autoritativo anche per vecchi export incompleti.
+        events = _v72_calendar_events_current_week(data, name)
+        for day, event in events.items():
+            is_partial, paid = _v73_is_partial_calendar_event(event)
+            if not is_partial:
+                continue
+            ranges = _v73_ranges_from_event(event)
+            if not ranges:
+                invalid_days[day] = (
+                    'PERMESSO_ORARIO_SENZA_FASCIA' if paid else 'INDISPONIBILITA_ORARIA_SENZA_FASCIA'
+                )
+                continue
+            kind = 'permesso_ore' if paid else str(event.get('tipo') or 'indisp_oraria').lower()
+            by_day[day].extend((start, end, kind) for start, end, _ in ranges)
+            valid_partial_days.add(day)
+
+        normalized_ranges = {}
+        partial_hours = {}
+        remaining_contract = max(0.0, float(employee.get('fte', 0) or 0))
+        for day in DAYS:
+            merged = _v73_merge_ranges(by_day.get(day, []))
+            if merged:
+                normalized_ranges[day] = [
+                    {
+                        'dal': _fmt_time(start),
+                        'al': _fmt_time(end),
+                        'tipo': kind or 'indisp_oraria',
+                        'ore': round((end - start) / 60.0, 4) if 'permesso' in kind else 0,
+                    }
+                    for start, end, kind in merged
+                ]
+                paid_minutes = sum(end - start for start, end, kind in merged if 'permesso' in kind)
+                if paid_minutes > 0:
+                    hours = min(remaining_contract, paid_minutes / 60.0)
+                    partial_hours[day] = round(hours, 4)
+                    remaining_contract -= hours
+
+        # Ore già dichiarate senza una fascia valida: non inventare un orario,
+        # ma conserva le ore entro contratto e blocca prudentemente il giorno.
+        existing_hours = employee.get('ore_assenza_parziale') or {}
+        for day in DAYS:
+            if day in partial_hours:
+                continue
+            try:
+                hours = max(0.0, float(existing_hours.get(day, 0) or 0))
+            except Exception:
+                hours = 0.0
+            if hours > 0:
+                hours = min(hours, remaining_contract)
+                partial_hours[day] = round(hours, 4)
+                remaining_contract -= hours
+
+        if invalid_days:
+            blocked = set(employee.get('indisponibile_settimana') or [])
+            details = list(employee.get('dettaglio_indisponibilita') or [])
+            known_details = {
+                (str(item.get('giorno', '')).upper(), str(item.get('motivo', '')).upper())
+                for item in details if isinstance(item, dict)
+            }
+            for day, reason in invalid_days.items():
+                blocked.add(day)
+                if (day, reason) not in known_details:
+                    details.append({'giorno': day, 'motivo': reason})
+                warnings.append({
+                    'tipo': 'FASCIA_ORARIA_INVALIDA_BLOCCO_GIORNATA',
+                    'dipendente': name,
+                    'giorno': day,
+                    'motivo': reason,
+                })
+            employee['indisponibile_settimana'] = sorted(blocked, key=DAYS.index)
+            employee['dettaglio_indisponibilita'] = details
+
+        if valid_partial_days:
+            employee['indisponibile_settimana'] = [
+                day for day in (employee.get('indisponibile_settimana') or [])
+                if day not in valid_partial_days
+            ]
+            employee['dettaglio_indisponibilita'] = [
+                item for item in (employee.get('dettaglio_indisponibilita') or [])
+                if str((item or {}).get('giorno', '') or '').strip().upper() not in valid_partial_days
+            ]
+
+        employee['fasce_orarie_indisp'] = normalized_ranges
+        employee['ore_assenza_parziale'] = partial_hours
+        top_ranges[name] = copy.deepcopy(normalized_ranges)
+        top_partial_hours[name] = copy.deepcopy(partial_hours)
+
+    data['fasce_orarie_indisp'] = top_ranges
+    data['ore_assenza_parziale'] = top_partial_hours
+    data['v73_partial_event_normalization'] = warnings
+    return data
+
+
+def _v72_reason_map_raw(employee, calendar_events=None):
+    out = {}
+    type_map = {
+        'FERIE': 'FERIE',
+        'MALATTIA': 'MALATTIA',
+        'PERMESSO': 'PERMESSO',
+        'PERMESSO_GIORNATA': 'PERMESSO',
+        'CONGEDO': 'CONGEDO',
+        'ASPETTATIVA': 'ASPETTATIVA',
+        'ASSENZA': 'ASSENZA NON RETRIBUITA',
+        'ALTRO': 'ASSENZA NON RETRIBUITA',
+        'FESTIVITA': 'FESTIVITA',
+        'FORMAZIONE': 'FORMAZIONE',
+        'INDISP_GIORNATA': 'INDISPONIBILE',
+        'INDISPONIBILE': 'INDISPONIBILE',
+    }
+    for item in employee.get('dettaglio_indisponibilita') or []:
+        day = str(item.get('giorno', '') or '').strip().upper()
+        reason = str(item.get('motivo', '') or '').strip().upper()
+        if day in DAYS:
+            out[day] = type_map.get(reason, reason or 'INDISPONIBILE')
+    for day in employee.get('indisponibile_settimana') or []:
+        day = str(day or '').strip().upper()
+        if day in DAYS:
+            out.setdefault(day, 'INDISPONIBILE')
+    for day, event in (calendar_events or {}).items():
+        raw_type = str(event.get('tipo', '') or '').strip().upper()
+        if raw_type == 'PERM.RICHIES.':
+            status = str(event.get('stato', '') or '').strip().lower()
+            if status not in ('approvato', 'approvata', 'approved'):
+                continue
+            request_kind = str(event.get('tipo_richiesta', '') or '').strip().lower()
+            if _v73_ranges_from_event(event) or request_kind not in ('', 'giorno'):
+                continue
+            raw_type = 'PERMESSO'
+        if raw_type == 'PERMESSO' and (
+            _v73_ranges_from_event(event)
+            or str(event.get('tipo_richiesta', '') or '').strip().lower() not in ('', 'giorno')
+        ):
+            continue
+        if raw_type in ('INDISP_ORARIA', 'PERMESSO_PARZIALE', 'PERMESSO_ORE', 'VINCOLO_PIANIF'):
+            continue
+        out[day] = type_map.get(raw_type, raw_type or out.get(day, 'INDISPONIBILE'))
+    for day, hours in (employee.get('ore_lavorate_fuori_pv') or {}).items():
+        try:
+            if day in DAYS and float(hours or 0) > 0:
+                out[day] = 'FORMAZIONE'
+        except Exception:
+            pass
+    return out
+
+
+def _v72_normalize_absence_hours(data):
+    """Crea una sola fonte ore per ferie/malattia/permessi.
+
+    Il budget di assenza e' il contratto meno formazione e permessi parziali.
+    Una settimana 40h non puo' quindi diventare 48h.
+    """
+    paid_causes = {
+        'FERIE', 'MALATTIA', 'PERMESSO', 'CONGEDO', 'ASPETTATIVA',
+        'ASSENZA NON RETRIBUITA', 'FESTIVITA'
+    }
+    top_level = {}
+    for employee in data.get('dipendenti') or []:
+        name = employee.get('nome')
+        if not name:
+            continue
+        try:
+            contract = max(0.0, float(employee.get('fte', 0) or 0))
+        except Exception:
+            contract = 0.0
+        base_days = max(1, _contract_base_days(employee))
+        daily = contract / base_days if contract > 0 else 0.0
+        events = _v72_calendar_events_current_week(data, name)
+        reasons = _v72_reason_map_raw(employee, events)
+        outside = sum(max(0.0, float(v or 0)) for v in (employee.get('ore_lavorate_fuori_pv') or {}).values())
+        partial = sum(max(0.0, float(v or 0)) for v in (employee.get('ore_assenza_parziale') or {}).values())
+        budget = max(0.0, contract - outside - partial)
+
+        records = []
+        for day in DAYS:
+            if reasons.get(day) not in paid_causes:
+                continue
+            event = events.get(day) or {}
+            try:
+                raw_hours = max(0.0, float(event.get('ore', daily) if event else daily))
+            except Exception:
+                raw_hours = daily
+            records.append((day, raw_hours))
+
+        normalized = {}
+        raw_total = sum(hours for _, hours in records)
+        if len(records) >= base_days and raw_total > budget + 1e-6:
+            # Settimana intera: distribuzione coerente col contratto, non 8h x 6.
+            remaining = budget
+            for day, _ in records:
+                value = min(daily, remaining) if remaining > 0 else 0.0
+                normalized[day] = round(value, 4)
+                remaining -= value
+        else:
+            remaining = budget
+            for day, raw_hours in records:
+                value = min(raw_hours, remaining) if remaining > 0 else 0.0
+                normalized[day] = round(value, 4)
+                remaining -= value
+
+        employee['ore_assenza_per_giorno'] = normalized
+        top_level[name] = copy.deepcopy(normalized)
+    data['ore_assenza_per_giorno'] = top_level
+    return data
+
+
+def _v72_sanitize_input(data):
+    clean = copy.deepcopy(data or {})
+    clean['solver_engine_version'] = _V63_SOLVER_VERSION
+    _v73_normalize_partial_events(clean)
+    _v72_normalize_absence_hours(clean)
+    warnings = []
+    employees = {e.get('nome'): e for e in clean.get('dipendenti') or [] if e.get('nome')}
+    reasons = {
+        name: _v72_reason_map_raw(emp, _v72_calendar_events_current_week(clean, name))
+        for name, emp in employees.items()
+    }
+    absence_causes = {
+        'MALATTIA', 'FERIE', 'PERMESSO', 'CONGEDO', 'ASPETTATIVA',
+        'ASSENZA NON RETRIBUITA', 'FESTIVITA', 'FORMAZIONE', 'INDISPONIBILE'
+    }
+
+    for field in ('turni_esistenti', 'turni_manual_locked', 'turni_manual_preferred'):
+        source = clean.get(field) or {}
+        normalized_days = {}
+        for day in DAYS:
+            rows = []
+            for original in source.get(day, []) or []:
+                row = copy.deepcopy(original)
+                name = row.get('nome') or row.get('dipendente')
+                if not name:
+                    continue
+                row['data'] = _v72_date_for_day(clean.get('week_start'), day)
+                cause = str(row.get('causale', '') or '').strip().upper()
+                blocked_reason = (reasons.get(name) or {}).get(day, '')
+                has_times = _row_minutes(row) > 0
+
+                if cause in absence_causes and has_times:
+                    for key in ('e1', 'u1', 'e2', 'u2', 'e3', 'u3', 'e4', 'u4'):
+                        row[key] = ''
+                    row['ore'] = 0
+                    row['tipo'] = 'causale'
+                    warnings.append({
+                        'tipo': 'ORARIO_RIMOSSO_DA_CAUSALE',
+                        'dipendente': name,
+                        'giorno': day,
+                        'causale': cause,
+                        'origine': field,
+                    })
+                    has_times = False
+
+                if blocked_reason and blocked_reason != 'TURNO_MANUALE_BLOCCATO' and has_times:
+                    # Il calendario/indisponibilita e' autoritativo: un turno non
+                    # puo' sopravvivere sotto un'assenza o un blocco giornata.
+                    warnings.append({
+                        'tipo': 'TURNO_RIMOSSO_DA_INDISPONIBILITA',
+                        'dipendente': name,
+                        'giorno': day,
+                        'motivo': blocked_reason,
+                        'origine': field,
+                    })
+                    continue
+                rows.append(row)
+            if rows:
+                normalized_days[day] = rows
+        clean[field] = normalized_days
+
+    clean['v72_input_sanitization'] = warnings
+    return clean
+
+
+def _v72_prepare_guaranteed_a(clean_data):
+    relaxed = copy.deepcopy(clean_data)
+    cfg = relaxed.setdefault('config', {})
+    rules = cfg.setdefault('rules_v61', {})
+    modes = rules.setdefault('vincoli', {})
+    for key in (
+        'ore_contrattuali', 'presidio_min_generale', 'presidio_min_reparto',
+        'cassa_min', 'chiavi_apertura', 'chiavi_chiusura'
+    ):
+        modes[key] = 'soft'
+    modes['presidio_target_curva'] = 'soft'
+    modes['presidio_target_reparto'] = 'soft'
+    cfg['a_guaranteed_mode_v72'] = True
+    original_limit = float(cfg.get('tempo_max_a_s', 900) or 900)
+    fallback_limit = float(cfg.get('tempo_a_garantita_v72_s', 120) or 120)
+    cfg['tempo_max_a_s'] = max(5.0, min(original_limit, fallback_limit))
+    strategy = cfg.setdefault('solver_strategy', {})
+    strategy['stop_after_first_solution'] = False
+    strategy['stop_after_first_feasible'] = False
+    return _v63_prepare_data(relaxed)
+
+
+def _v72_emergency_partial(prepared, strict_status):
+    gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(prepared)
+    countable_groups = {
+        str(g.get('nome', '') or '').strip().upper()
+        for g in (prepared.get('gruppi_presidio') or [])
+        if not g.get('escludi') and str(g.get('nome', '') or '').strip()
+    }
+    if not countable_groups:
+        countable_groups = {
+            str(e.get('gruppo_presidio', '') or '').strip().upper()
+            for e in (prepared.get('dipendenti') or [])
+            if str(e.get('gruppo_presidio', '') or '').strip()
+        }
+    active_names = [
+        e.get('nome') for e in (prepared.get('dipendenti') or [])
+        if e.get('nome') and not _solver_excluded(e, countable_groups)
+    ]
+    excluded_names = [
+        e.get('nome') for e in (prepared.get('dipendenti') or [])
+        if e.get('nome') and _solver_excluded(e, countable_groups)
+    ]
+    solution = {
+        'active': {name: {day: [] for day in DAYS} for name in active_names},
+        'excluded': excluded_names,
+        'group_assignments': {name: {day: {} for day in DAYS} for name in active_names},
+        'fixed_template': {},
+        'fixed_template_week': {},
+    }
+    solve_result = {
+        'status': 'PARTIAL',
+        'reason': 'A_EMERGENCY_CON_MANCANZE',
+        'precheck_issues': [],
+        'gran': gran,
+        'slots': slots,
+        'hard_min': hard_min,
+        'curve': curve,
+        'solution': solution,
+        'runtime_s': 0.0,
+        'time_limit_s': 0.0,
+        'allow_overtime': False,
+        'mode_label': 'A_CON_MANCANZE_EMERGENZA',
+        'overtime_max_h': 0.0,
+    }
+    out = _build_output(prepared, solve_result)
+    out.setdefault('warnings', []).append(
+        f'SOLUZIONE_A_EMERGENZA: il modello ottimizzato non ha restituito turni ({strict_status}); '
+        'salvata comunque A con tutte le mancanze esplicite.'
+    )
+    return out
+
+
+def _v72_collect_shortages(prepared, out):
+    diag = out.get('diagnostics') or {}
+    coverage = (diag.get('post_solve_coverage') or {}).get('hard_gap_slots') or []
+    groups = (diag.get('post_solve_groups') or {}).get('deficits') or []
+    employees = []
+    for item in ((diag.get('employee_audit') or {}).get('employees') or []):
+        if item.get('excluded_reason'):
+            continue
+        delta = float(item.get('delta_vs_target', 0) or 0)
+        if abs(delta) >= 0.25:
+            employees.append({
+                'dipendente': item.get('dipendente'),
+                'ore_target': item.get('ore_target_nette'),
+                'ore_assegnate': item.get('ore_assegnate'),
+                'ore_mancanti': round(max(0.0, -delta), 2),
+                'ore_eccedenti': round(max(0.0, delta), 2),
+            })
+    hard_violations = (diag.get('employee_audit') or {}).get('hard_violations') or []
+    return {
+        'presidio': {
+            'fasce_con_mancanza': len(coverage),
+            'ore_persona_mancanti': round(sum(float(x.get('gap_hard', 0) or 0) for x in coverage) * (
+                float((prepared.get('config') or {}).get('gran_slot', 15) or 15) / 60.0
+            ), 2),
+            'dettaglio': coverage[:120],
+        },
+        'reparti_cassa': {
+            'fasce_con_mancanza': len(groups),
+            'dettaglio': groups[:120],
+        },
+        'ore_dipendenti': {
+            'dipendenti_con_scostamento': len(employees),
+            'dettaglio': employees,
+        },
+        'violazioni_sicurezza_legali': {
+            'totale': len(hard_violations),
+            'dettaglio': hard_violations[:120],
+        },
+        'totale_segnalazioni': len(coverage) + len(groups) + len(employees) + len(hard_violations),
+    }
+
+
+def _v79_real_coverage(original, out):
+    if not out.get('turni'):
+        return out
+    gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(original)
+    diag = out.setdefault('diagnostics', {})
+    coverage = _diag_coverage_from_output(original, out, slots, hard_min, curve, day_slots, open_ranges)
+    groups = _diag_group_coverage_from_output(original, out, slots, day_slots, open_ranges)
+    diag['post_solve_coverage'] = coverage
+    diag['post_solve_groups'] = groups
+    total = sum(x.get('slot_aperti', 0) for x in coverage.get('day_summary', {}).values())
+    gap = len(coverage.get('hard_gap_slots') or [])
+    out.setdefault('stats', {})['_copertura'] = {
+        'pct_ok': round(100.0*(total-gap)/total, 1) if total else 100.0,
+        'gap_critici': gap, 'slot_totali': total,
+        'fonte': 'riconteggio_su_vincoli_originali_v80'
+    }
+    summary = diag.setdefault('summary', {})
+    summary['postsolve_hard_gap_slots'] = gap
+    summary['postsolve_group_deficits'] = len(groups.get('deficits') or [])
+    return out
+
+
+def _v72_decorate(prepared, out, strict_status=None, fallback_used=False):
+    out['solver_engine_version'] = _V63_SOLVER_VERSION
+    out['solver_input_id'] = prepared.get('solver_input_id') or prepared.get('input_id') or ''
+    out['app_input_version'] = prepared.get('app_version') or ''
+    out['solution_a_always_v72'] = True
+    out['solution_a_always_v73'] = True
+    out['rotation_memory_v74'] = True
+    out['strict_solver_status'] = strict_status
+    out['a_con_mancanze'] = bool(fallback_used)
+    out.setdefault('diagnostics', {})['v63_effective_modes'] = (prepared.get('config') or {}).get('v63_effective_modes', {})
+    out.setdefault('diagnostics', {})['v72_input_sanitization'] = prepared.get('v72_input_sanitization') or []
+    out.setdefault('diagnostics', {})['v73_partial_event_normalization'] = prepared.get('v73_partial_event_normalization') or []
+    out.setdefault('diagnostics', {})['solver_input_id'] = out['solver_input_id']
+    out.setdefault('diagnostics', {})['rotazioni_v63_loaded'] = bool(prepared.get('rotazioni_v62') or prepared.get('rotazioni_v63'))
+    out.setdefault('diagnostics', {})['demand_factor_effective_v68'] = (prepared.get('config') or {}).get('demand_factor_effective_v68', 1.0)
+    out.setdefault('diagnostics', {})['demand_factors_daily_effective_v69'] = (prepared.get('config') or {}).get('demand_factors_daily_effective_v69', {})
+    out.setdefault('diagnostics', {})['priorita_effettive_v72'] = _effective_priorities(prepared.get('config') or {})
+    out.setdefault('diagnostics', {})['min_pausa_spezzato_effettiva_min_v72'] = _effective_split_pause_min(prepared.get('config') or {})
+    out['mancanze'] = _v72_collect_shortages(prepared, out) if out.get('turni') else {
+        'totale_segnalazioni': 1,
+        'errore': 'Nessun planning prodotto',
+    }
+    if not fallback_used and out.get('solver_status') in ('OPTIMAL', 'FEASIBLE'):
+        cfg = prepared.get('config') or {}
+        vin = cfg.get('vincoli') or {}
+        d = out.get('diagnostics') or {}
+        groups = _coverage_group_defs(prepared)
+        hard_group_gap = any(
+            _v63_mode(vin.get('cassa' if (groups.get(x['gruppo'].upper(), {}).get('solo_cassa') or x['gruppo'].upper() == 'CASSA') else 'presidio_min_rep'), 'hard') == 'hard'
+            for x in (d.get('post_solve_groups') or {}).get('deficits', [])
+        )
+        hard_curve_gap = _v63_mode(vin.get('presidio_min_gen'), 'hard') == 'hard' and bool((d.get('post_solve_coverage') or {}).get('hard_gap_slots'))
+        if hard_group_gap or hard_curve_gap:
+            out['solver_status'] = 'PARTIAL'
+            execution = d.setdefault('execution', {})
+            execution.update(solver_status='PARTIAL', is_optimal=False, message='Il ricontrollo ha trovato fasce sotto un minimo obbligatorio.')
+            out.setdefault('warnings', []).append(execution['message'])
+    if fallback_used:
+        out['solver_solution_mode'] = (
+            'A_CON_MANCANZE'
+            if out.get('solver_status') in ('OPTIMAL', 'FEASIBLE')
+            else 'A_CON_MANCANZE_EMERGENZA'
+        )
+        if out.get('mancanze', {}).get('totale_segnalazioni', 0) > 0:
+            out['solver_status'] = 'PARTIAL'
+            out.setdefault('diagnostics', {}).setdefault('execution', {})['solver_status'] = 'PARTIAL'
+            out['diagnostics']['execution']['message'] = 'PARTIAL = Soluzione A disponibile con mancanze dichiarate.'
+        out.setdefault('warnings', []).insert(
+            0,
+            'SOLUZIONE_A_CON_MANCANZE: nessuno straordinario; assenze e indisponibilita rispettate; '
+            'controllare il blocco "mancanze" prima di pubblicare.'
+        )
+    return out
+
+
+_run_scheduler_v71_public = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    """v72: A viene sempre restituita.
+
+    1) prova breve con tutti i vincoli richiesti;
+    2) se non trova una soluzione, passa automaticamente ad A con mancanze;
+    3) se anche CP-SAT non restituisce una soluzione entro il limite, crea A
+       emergenza esplicita invece di lasciare l'utente senza file.
+
+    Assenze, indisponibilita, chiusure e limiti di sicurezza non vengono mai
+    trasformati in ore lavorate.
+    """
+    clean = _v72_sanitize_input(data)
+    is_solution_a = (not allow_overtime) and str(solution_label or 'A').upper().startswith('A')
+
+    if not is_solution_a:
+        prepared = _v63_prepare_data(clean)
+        out = _run_scheduler_v63_base(
+            prepared,
+            allow_overtime=allow_overtime,
+            overtime_max_h=overtime_max_h,
+            solution_label=solution_label,
+        )
+        _v79_real_coverage(prepared, out)
+        return _v72_decorate(prepared, out, strict_status=out.get('solver_status'), fallback_used=False)
+
+    strict_prepared = _v63_prepare_data(clean)
+    strict_cfg = strict_prepared.setdefault('config', {})
+    original_limit = max(5.0, float(strict_cfg.get('tempo_max_a_s', 900) or 900))
+    fallback_reserve = min(120.0, original_limit * 0.2)
+    probe_limit = float(strict_cfg.get('tempo_probe_a_v72_s', original_limit - fallback_reserve) or original_limit)
+    strict_cfg['tempo_max_a_s'] = max(5.0, min(original_limit, probe_limit))
+    started = time.monotonic()
+    strict = _run_scheduler_v63_base(
+        strict_prepared,
+        allow_overtime=False,
+        overtime_max_h=0.0,
+        solution_label='A_COMPLETA',
+    )
+    strict_status = strict.get('solver_status')
+    if strict_status in ('OPTIMAL', 'FEASIBLE') and strict.get('turni'):
+        _v79_real_coverage(strict_prepared, strict)
+        return _v72_decorate(strict_prepared, strict, strict_status=strict_status, fallback_used=False)
+
+    fallback_input = copy.deepcopy(clean)
+    remaining = max(5.0, original_limit - (time.monotonic()-started))
+    fallback_input.setdefault('config', {})['tempo_a_garantita_v72_s'] = min(remaining, fallback_reserve)
+    guaranteed = _v72_prepare_guaranteed_a(fallback_input)
+    partial = _run_scheduler_v63_base(
+        guaranteed,
+        allow_overtime=False,
+        overtime_max_h=0.0,
+        solution_label='A_CON_MANCANZE',
+    )
+    if partial.get('solver_status') not in ('OPTIMAL', 'FEASIBLE') or not partial.get('turni'):
+        partial = _v72_emergency_partial(guaranteed, strict_status or partial.get('solver_status'))
+    _v79_real_coverage(strict_prepared, partial)
+    result = _v72_decorate(guaranteed, partial, strict_status=strict_status, fallback_used=True)
+    result.setdefault('diagnostics', {}).setdefault('execution', {})['is_optimal'] = result.get('solver_status') == 'OPTIMAL'
+    return result
