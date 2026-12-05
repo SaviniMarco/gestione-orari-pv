@@ -8,13 +8,11 @@ const out=path.join(dir,'results');fs.mkdirSync(out,{recursive:true});
 const files=fs.readdirSync(dir).filter(f=>/^test_.*\.(js|py)$/.test(f)&&f.includes(filter)).sort();
 function hasPythonDeps(){const r=spawnSync(py,['-c','import ortools,reportlab,openpyxl'],{encoding:'utf8'});return r.status===0;}
 const pyOk=files.some(f=>f.endsWith('.py'))&&hasPythonDeps();
-const runtime=fs.existsSync(path.join(root,'runtime_cache','node.exe'));
 const results=[];
 for(const f of files){
  const started=Date.now();let skip=null;
  if(f.endsWith('.py')&&!pyOk)skip='Python con ortools, reportlab e openpyxl non disponibile (GOPV_TEST_PYTHON)';
  if(["test_multinegozio832.js","test_browser86.js"].includes(f)&&!hasPythonDeps())skip="richiede Python con ortools, reportlab e openpyxl (GOPV_TEST_PYTHON)";
- if(f==='test_installer.js'&&!runtime)skip='richiede runtime_cache/node.exe verificato';
  if(skip){results.push({file:f,status:'SKIP',reason:skip,ms:0});console.log('SKIP',f,'—',skip);continue;}
  const cmd=f.endsWith('.py')?[py,[path.join('tests',f)]]:[process.execPath,['--no-warnings',path.join('tests',f)]];
  const r=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});

@@ -1,0 +1,26 @@
+# BUGS.md — Anomalie
+
+Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID audit (A1…C7) da `AUDIT_CLAUDE.md` (PR #2).
+
+| ID | Priorità | Descrizione | Stato | PR / test |
+|---|---|---|---|---|
+| A1 | P1 | Due linee di prodotto; build di `main` produceva la v0.15 con lo stesso nome di artifact; `.pvdb` non importabile | Risolta | PR #3 · `test_migration015.js` |
+| A2 | P1 | Pannello Alert (z-index 9999) copriva "Pubblica" | Risolta | PR #3 · `test_dock_a2.js`, `test_multinegozio832.js` |
+| A3 | P1 | CI senza test applicativi | Risolta | PR #3 · workflow `Desktop Test` |
+| B1 | P2 | 4 formule ore divergenti (4ª fascia, mezzanotte, 24:00) | Risolta | Fase 2 · `test_hours_b1.js` |
+| B2 | P2 | Backup protetto solo al primo aggiornamento | Risolta | Fase 2 · `test_fase2_dati.js` |
+| B3 | P2 | Architettura a patch sovrapposte | In corso (Claude) | Fase 2 parziale, Fase 5 navigazione · `ARCHITECTURE.md` |
+| B4 | P2 | Due canali di installazione | Risolta (da collaudare su Windows reale) | Fase 2 · `test_fase2_dati.js`, `setup/smoke.ps1` (CI Windows) |
+| B5 | P2 | Due parser numerici ("1.420" = 1,42 vs 1420) | Risolta | Fase 2 · `test_fase2_dati.js` |
+| B6 | P2 | 40 h scritto in 6 punti; campo `fte` ambiguo | Risolta | Fase 2 · `test_fase2_dati.js`, `test_c4_b6_ui.js` |
+| B7 | P2 | Versioni incoerenti | Risolta | Fase 2 · `test_fase2_dati.js` |
+| C1 | P3 | Porta casuale salvata come preferita | Risolta | Fase 2 · `test_fase2_dati.js` |
+| C2 | P3 | Backup giornaliero con data UTC | Risolta | Fase 2 · `test_fase2_dati.js` |
+| C3 | P3 | Testi troncati nelle schede KPI | In corso (Claude) | Fase 5 (nuova interfaccia) |
+| C4 | P3 | Conferma "fuori scala" a ogni tasto; valore rifiutato salvato comunque all'uscita dal campo | Risolta | Fase 2 · `test_c4_b6_ui.js` |
+| C5 | P3 | Analizzatori Zucchetti v59/v60 sovrascritti. **Correzione all'audit:** non erano codice morto: "Scarica CSV controllo" usava ancora v59 (3 fasce) | Risolta | Fase 2 · `test_hours_b1.js`, `test_zucchetti80.js` |
+| C6 | P3 | Prerequisiti dei test non documentati | Risolta | `AGENTS.md`, `tests/run_all.js` |
+| C7 | P3 | `/api/settings/set` senza whitelist | Risolta | Fase 2 · `test_fase2_dati.js` |
+| BUG-001 | P2 | `waitForFunction(async…)` non attende le Promise: due verifiche SQLite nei test erano sempre vere | Risolta | PR #3 |
+| BUG-002 | P3 | Doppia chiusura del pannello Alert generava un errore JavaScript | Risolta | PR #3 · `test_dock_a2.js` |
+| BUG-003 | P3 | Anteprima Zucchetti mostrava solo 3 fasce e intestazione "F4" sulla colonna ore | Risolta | Fase 2 |

@@ -1,19 +1,9 @@
 (function(root){
 'use strict';
-function parse(value){
- if(typeof value==='number')return Number.isFinite(value)?value:NaN;
- let s=String(value??'').trim().replace(/[\u00a0\u202f]/g,' ');
- if(s.includes(' ')){if(!/^[+-]?\d{1,3}(?: \d{3})+(?:[,.]\d+)?$/.test(s))return NaN;s=s.replace(/ /g,'');}
- if(!s)return null;
- if(s.includes(',')&&s.includes('.')){
-  const decimal=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.';
-  const group=decimal===','?'.':',';
-  const parts=s.split(decimal);
-  if(parts.length!==2||!new RegExp('^[+-]?\\d{1,3}(?:'+(group==='.'?'\\.':',')+'\\d{3})+$').test(parts[0]))return NaN;
-  s=parts[0].split(group).join('')+'.'+parts[1];
- }else s=s.replace(',','.');
- return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)&&Number.isFinite(Number(s))?Number(s):NaN;
-}
+// B5: un solo riconoscimento dei numeri, quello di productivity86.js (GOPV86.numeric).
+// parse() resta come alias per i chiamanti esistenti: numeri decimali, formato automatico it/en.
+function numeric(){const g=typeof module==='object'&&module.exports?require('./productivity86'):root.GOPV86;return g.numeric;}
+function parse(value,kind='decimal'){return numeric()(value,kind);}
 const formatters=new Map();
 function format(v,min=2,max=10){
  if(v==null)return '';

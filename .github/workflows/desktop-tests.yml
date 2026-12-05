@@ -31,11 +31,6 @@ jobs:
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
           python -m pip install --quiet ortools==9.15.6755 reportlab openpyxl
-      - name: Runtime Windows verificato per il test installer
-        run: |
-          mkdir -p runtime_cache
-          curl -fsSL https://nodejs.org/dist/v24.14.0/win-x64/node.exe -o runtime_cache/node.exe
-          echo "63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088  runtime_cache/node.exe" | sha256sum -c -
       - name: Suite completa
         env:
           GOPV_TEST_PYTHON: python

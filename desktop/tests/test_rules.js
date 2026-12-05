@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync('app/index.html','utf8');
 const blocks=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];for(const [i,b]of blocks.entries())new vm.Script(b[2],{filename:'script '+i});
 let passed=0;function test(name,fn){fn();passed++;console.log('PASS '+name);}
-const ctx={console,Date,Math,JSON,Number,String,Map,Set,Object,Array,alert:()=>{},setTimeout:()=>{},document:{readyState:'loading',addEventListener:()=>{}},D:{}};ctx.window=ctx;ctx.addEventListener=()=>{};vm.createContext(ctx);vm.runInContext(fs.readFileSync('app/week-audit83.js','utf8'),ctx);vm.runInContext(blocks.find(x=>x[1].includes('v70-hard-validation-js'))[2],ctx);
+const ctx={console,Date,Math,JSON,Number,String,Map,Set,Object,Array,alert:()=>{},setTimeout:()=>{},document:{readyState:'loading',addEventListener:()=>{}},D:{}};ctx.window=ctx;ctx.addEventListener=()=>{};vm.createContext(ctx);vm.runInContext(fs.readFileSync('app/hours.js','utf8'),ctx);vm.runInContext(fs.readFileSync('app/week-audit83.js','utf8'),ctx);vm.runInContext(blocks.find(x=>x[1].includes('v70-hard-validation-js'))[2],ctx);
 const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 function base(){ctx.D={week_start:'2026-09-28',entries:Object.fromEntries(days.map(g=>[g,[]])),turni_db:{'TEST UNO':{employee_id:'t1',matricola:'001',fte:20,giorni_lav_contratto:5,riposi_min:2,gruppo_presidio:'VENDITA'}},scheduler_cfg:{apertura:'09:00',chiusura:'19:00',presidio_min_fasce:0,rules_v61:{vincoli:{presidio_min_generale:'off',reparti_min:'off',cassa_min:'off',riposo_settimanale:'off',max_spezzati_sett:'off',zucchetti_matricola:'off'}}},gruppi_presidio:[]};for(const g of days.slice(0,5))ctx.D.entries[g]=[{dipendente:'TEST UNO',e1:'09:00',u1:'13:00'}];return ctx.D;}
 const audit=()=>ctx.v70AuditScheduleHard(false);const has=c=>audit().errors.some(x=>x.code===c);
@@ -36,7 +36,7 @@ vm.runInContext(html.slice(start,end),ctx);
 test('Output di un altro calcolo respinto',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-2'}),false);});
 test('Output di un’altra settimana respinto',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-10-05'}),false);});
 test('Output corrispondente accettato',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-09-28'}),true);});
-const core={causaleInfo:()=>({ore:true}),isCausaleWeek:()=>true,causaleWeekInfo:()=>({ore:true})};vm.createContext(core);
+const core={causaleInfo:()=>({ore:true}),isCausaleWeek:()=>true,causaleWeekInfo:()=>({ore:true})};vm.createContext(core);vm.runInContext(fs.readFileSync('app/hours.js','utf8'),core);
 vm.runInContext(html.slice(html.indexOf('const pt=s=>'),html.indexOf('function localDateKey'))+html.slice(html.indexOf('function oreEff(entry){'),html.indexOf('// Ore del turno originale')),core);
 test('Quattro fasce conteggiate anche per causale week',()=>{assert.equal(core.oreEff({e1:'09:00',u1:'10:00',e2:'11:00',u2:'12:00',e3:'13:00',u3:'14:00',e4:'15:00',u4:'16:00'}),4);});
 test('Ora 12:99 non entra nel calcolo ore',()=>{assert.equal(core.oreEff({e1:'09:00',u1:'12:99'}),0);});
