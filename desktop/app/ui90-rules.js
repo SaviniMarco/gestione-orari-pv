@@ -134,7 +134,7 @@ const HINT={orari:'Orario standard del negozio per giorno della settimana.',pres
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
  const rules=Object.values(RULES).flat(),hard=rules.filter(r=>get(D,r[0])==='hard').length;
  return `<div class="u-page">${U.head({title:'Regole e presidi',sub:`${hard} regole obbligatorie · ${(D.gruppi_presidio||[]).length} reparti · valgono per il controllo dei turni e per il calcolo Colab`,
-  actions:`<button class="ds-btn sec" data-u="reset" title="Ripristina i valori consigliati delle regole dei turni">Valori consigliati</button><button class="ds-btn sec" ${U.go('v664RulesHelp')}>Come funziona</button>${U.classicLink()}`})}
+  actions:`${U.moreActions('Impostazioni delle regole',`<button class="ds-btn sec" data-u="reset" title="Ripristina i valori consigliati delle regole dei turni">Valori consigliati</button><button class="ds-btn sec" ${U.go('v664RulesHelp')}>Come funziona</button>${U.classicLink()}`)}`})}
  <div class="u-rules">
   <nav class="u-topics" aria-label="Argomenti">${all.map(([k,l,s])=>`<button type="button" class="u-topic ${k===cur[0]?'on':''}" aria-current="${k===cur[0]?'true':'false'}" data-u="topic" data-k="${k}"><b>${esc(l)}</b><span>${s}</span></button>`).join('')}</nav>
   <section class="u-card u-topic-ed" aria-label="${esc(cur[1])}"><h2>${esc(cur[1])}</h2><p class="u-muted" style="margin:-4px 0 10px">${esc(HINT[cur[0]])}</p>

@@ -99,10 +99,15 @@ function status(D){return D.week_status_by_week?.[D.week_start]||D.week_status||
 function head({title,sub='',actions='',tabs=''}){return `<div class="u-head"><div class="u-title"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="u-actions">${actions}</div></div>${tabs}`;}
 function kpi(label,value,detail='',tone=''){return `<div class="u-kpi ${tone}"><div class="l">${label}</div><div class="v">${value}</div>${detail?`<div class="d">${detail}</div>`:''}</div>`;}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
+if(typeof document!=='undefined'){
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=e.target.closest?.('.u-more-actions[open]');if(m){m.open=false;m.querySelector('summary').focus();}});
+ document.addEventListener('click',e=>{for(const m of document.querySelectorAll('.u-more-actions[open]'))if(!m.contains(e.target)||e.target.closest?.('button,a'))m.open=false;});
+}
+function moreActions(label,html){return '<details class="u-more-actions"><summary>'+esc(label)+'</summary><div>'+html+'</div></details>';}
 function classicLink(){return `<button type="button" class="ds-btn link u-classic" data-u="classic" title="Mostra la schermata della versione precedente (stessi dati)">Vista classica</button>`;}
 function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,head,kpi,seg,pill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,seg,pill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

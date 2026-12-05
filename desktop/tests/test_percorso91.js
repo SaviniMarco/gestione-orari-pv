@@ -1,0 +1,12 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),a=require('node:assert/strict'),{spawn}=require('node:child_process'),{chromium}=require('playwright');
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'pv91-'));fs.mkdirSync(path.join(tmp,'Documents'));const proc=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:tmp,LOCALAPPDATA:tmp,USERPROFILE:tmp},stdio:'ignore'});let browser;
+(async()=>{let svc;for(let i=0;i<100&&!svc;i++){await new Promise(r=>setTimeout(r,100));try{svc=JSON.parse(fs.readFileSync(path.join(tmp,'GestioneOrariPV','server.json')))}catch{}}
+browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});const p=await browser.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+svc.port);await p.waitForFunction(()=>window.__GOPV_READY__);await p.waitForTimeout(3000);
+for(const [fn,id] of [['v68ShowPeople','db'],['v68ShowPeople','ferie'],['v68ShowDemand','prod'],['v68ShowDemand','rules'],['v68ShowPlanning','LUN'],['v68ShowFinal','colab'],['v68ShowFinal','controls'],...['riep','report','note','pda'].map(k=>['v68ShowFinal',k])]){
+await p.evaluate(([f,k])=>window[f](k),[fn,id]);const page=p.locator('#p-'+id+'.on .ui90:visible');await page.waitFor({timeout:6000});const menu=page.locator('.u-more-actions>summary');if(await menu.count()){await menu.click();a(await page.locator('.u-more-actions[open] [data-u="classic"]').isVisible());await menu.click();}
+const missing=await page.locator('[data-u=go]').evaluateAll(xs=>xs.map(el=>JSON.parse(el.dataset.args)[0]).filter(f=>f!=='focusWeek'&&typeof window[f]!=='function'));a.deepEqual(missing,[],'comandi '+id);
+if(id==='prod'){await page.locator('[data-u=tab][data-k=traffic]').click();await page.locator('[data-u=day][data-k=LUN]').click();const btn=page.locator('[data-u=slot-details]');await btn.click();a.equal(await btn.getAttribute('aria-expanded'),'true');a(await page.locator('#u-slots th.extra-slot').first().isVisible());await btn.click();a(!(await page.locator('#u-slots th.extra-slot').first().isVisible()));}
+if(id==='controls')a(await page.getByRole('button',{name:'Pubblica',exact:true}).isDisabled()); console.log('PASS '+id+' · '+await page.locator('button').count()+' pulsanti nel pannello');}
+a.deepEqual(errors,[]);
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();proc.kill();});

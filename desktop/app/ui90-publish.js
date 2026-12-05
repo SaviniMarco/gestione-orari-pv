@@ -15,9 +15,9 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  const areas={};for(const x of iss){const a=areas[x.area]=areas[x.area]||{b:0,w:0};x.sev==='blocca'?a.b++:a.w++;}
  const steps=[['bozza','Bozza','turni in preparazione'],['validata','Validata','controllata e consolidata nello storico'],['pubblicata','Pubblicata','orario comunicato']];
  const cur=st==='modificata'?0:Math.max(0,steps.findIndex(s=>s[0]===st));
- const canVal=!block.length&&m.rows>0&&st!=='validata'&&st!=='pubblicata',canPub=st==='validata';
+ const canVal=!block.length&&m.rows>0&&st!=='validata'&&st!=='pubblicata',canPub=st==='validata'&&!block.length&&m.rows>0;
  const show=c.all?block:block.slice(0,10);
- return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`,actions:`<button class="ds-btn sec" ${U.go('v76Check')}>Controllo completo (dettaglio)</button>${U.classicLink()}`})}
+ return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`,actions:`${U.moreActions('Dettagli del controllo',`<button class="ds-btn sec" ${U.go('v76Check')}>Controllo completo (dettaglio)</button>${U.classicLink()}`)}`})}
  <div class="u-steps" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
  <div class="u-cols"><div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} bloccanti</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>
@@ -25,12 +25,12 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
   <div class="u-chips" style="margin-bottom:8px">${Object.entries(areas).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])).map(([a,n])=>`<span class="u-chip ${n.b?'bad':'warn'}">${esc(a)}: ${n.b?n.b+' bloccanti':''}${n.b&&n.w?' · ':''}${n.w?n.w+' avvisi':''}</span>`).join('')}</div>
   ${show.map(x=>`<div class="u-issue"><span class="sev blocca">Blocca</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${U.go(x.go.fn,x.go.args)}>${esc(x.go.label)} <span aria-hidden="true">→</span></button></div>`).join('')||(m.rows?'<p class="ok">✓ Nessuna criticità bloccante: la settimana può essere validata.</p>':'')}
   ${block.length>show.length?`<button class="ds-btn link" data-u="all">Mostra tutte le ${block.length} criticità bloccanti</button>`:''}
-  ${warn.length?`<details style="margin-top:8px"><summary>${warn.length} avvisi (non bloccano)</summary>${warn.slice(0,40).map(x=>`<div class="u-issue"><span class="sev avviso">Avviso</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span></div>`).join('')}</details>`:''}</div>
+  ${warn.length?`<details style="margin-top:8px"><summary>${warn.length} avvisi (non bloccano)</summary>${warn.map(x=>`<div class="u-issue"><span class="sev avviso">Avviso</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span></div>`).join('')}</details>`:''}</div>
  <div><div class="u-card"><h2>Stato della settimana</h2>
   <div class="u-kv"><span>Ore pianificate</span><b>${fmt(m.planned,1)} h</b><span>Persone in turno</span><b>${m.worked??'—'} / ${m.headcount??'—'}</b><span>Presidio minimo</span><b class="${m.presHours?'bad':'ok'}">${m.presHours?fmt(m.presHours,1)+' h scoperte':'coperto'}</b></div>
-  <div class="u-chips" style="margin-top:12px">
-   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata" title="${block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
-   <button class="ds-btn ${canPub?'':'sec'}" data-u="status" data-k="pubblicata" title="${canPub?'Segna l’orario come comunicato':'Richiede una settimana validata e senza criticità bloccanti'}">Pubblica</button>
+  <p class="u-note">${!m.rows?'Inserisci almeno un turno per validare.':block.length?'Correggi i problemi bloccanti prima di validare o pubblicare.':st==='pubblicata'?'Orario pubblicato.':canPub?'Settimana validata: puoi pubblicare.':'Controlla i turni, poi valida la settimana.'}</p><div class="u-chips" style="margin-top:12px">
+   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata" ${canVal?'':'disabled'} title="${block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
+   <button class="ds-btn ${canPub?'':'sec'}" data-u="status" data-k="pubblicata" ${canPub?'':'disabled'} title="${canPub?'Segna l’orario come comunicato':'Richiede una settimana validata e senza criticità bloccanti'}">Pubblica</button>
    ${st!=='bozza'?`<button class="ds-btn sec" data-u="status" data-k="bozza">Riporta in bozza</button>`:''}
    <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
   <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
