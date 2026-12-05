@@ -4,7 +4,7 @@
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
-← `claude/concept-ui` ← `claude/nuova-interfaccia`. Il branch più avanzato contiene tutto il lavoro precedente.
+← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia`. Il branch più avanzato contiene tutto il lavoro precedente.
 
 ## Completato e verificato (test eseguiti in questa sessione, Linux)
 - Fase 1 (A1–A3): 35/35 test.
@@ -21,4 +21,4 @@
 2. **T-11 griglia settimanale** (concept A + vista giorno del concept B): modulo `app/grid89.js` con test, al posto delle patch v65/v68 sulla griglia (T-06).
 3. **B3**: estrazione di `v63BuildMaster` / `_v62PrepareExportData` (T-05); rimozione delle attese fisse nei test (T-12).
 4. **T-09**: test automatico delle prestazioni con soglie (le misure attuali sono in `TEST_REPORT.md`).
-Le PR sono impilate: si rivedono e si uniscono nell'ordine #1 → #3 → #4 → #5 → Fase 5. Nessuna è stata unita.
+Le PR sono impilate: si rivedono e si uniscono nell'ordine #1 → #3 → #4 → #5 → #6. Nessuna è stata unita.
