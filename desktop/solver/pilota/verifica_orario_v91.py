@@ -50,6 +50,15 @@ def group_at(row, emp, sl, explicit_only=False):
     return None if explicit_only else (str((emp or {}).get('gruppo_presidio') or '').strip().upper() or None)
 
 
+def forced_at(row, sl):
+    """v92: reparto della copertura assegnata dal direttore (reparti_assegnati con forzata) alla fascia, oppure ''."""
+    for r in (row or {}).get('reparti_assegnati') or []:
+        a, b = tm(r.get('da')), tm(r.get('a'))
+        if r.get('forzata') and a is not None and b is not None and a <= sl < b:
+            return str(r.get('gruppo') or '').strip().upper()
+    return ''
+
+
 def can_cover(emp, g):
     skills = {str(x).strip().upper() for x in [emp.get('gruppo_presidio')] + list(emp.get('reparti_abilitati') or []) if x}
     return (g in skills) or (g == 'CASSA' and bool(emp.get('indennita_cassa')))
@@ -215,6 +224,12 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             gcount = {}
             for n, r in present:
                 e = emps[n]
+                fg = forced_at(r, sl)
+                if fg:  # copertura assegnata dal direttore: conta anche se fuori presidio o non abilitato
+                    gcount[fg] = gcount.get(fg, 0) + 1
+                    if fg in curve_groups or fg not in gdefs:
+                        general += 1
+                    continue
                 g = group_at(r, e, sl)
                 if e.get('escluso_presidio') or e.get('escluso_pianificazione') or str(e.get('gruppo_presidio', '')).upper() == 'REGIA':
                     continue
