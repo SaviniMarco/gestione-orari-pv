@@ -13,7 +13,7 @@ try:
  # nessuna soluzione entro il 35% (UNKNOWN): orario con mancanze per il 25% (675 s), poi ripartenza completa.
  calls.clear();e._run_scheduler_v63_base=lambda data,**kw:(calls.append((data['config']['tempo_max_a_s'],data['config'].get('_v91_first_tier_cap_s'))),{'solver_status':'UNKNOWN'})[1]
  d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;out=e.run_scheduler(d)
- assert abs(calls[1][0]-675)<1e-6 and calls[1][1] is None,calls;assert out['solver_solution_mode']=='A_CON_MANCANZE_EMERGENZA',out.get('solver_solution_mode')
+ assert abs(calls[1][0]-675)<1e-6 and calls[1][1] is None,calls;assert out['solver_solution_mode']=='NESSUNA_PROPOSTA' and out['esito_v93']['importabile'] is False,out.get('solver_solution_mode')  # D-49: prima A_CON_MANCANZE_EMERGENZA (griglia vuota)
  # modalita' storica a somma pesata: invariata (2580 + riserva 120).
  calls.clear();d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;d['config']['solver_strategy']={'obiettivo':'pesato'};e.run_scheduler(d)
  assert calls[0][0]==2580,calls;assert calls[1][0]<=120,calls

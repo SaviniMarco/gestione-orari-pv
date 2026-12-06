@@ -15,11 +15,14 @@ const pad=n=>String(n).padStart(2,'0');
 function clock(t,end){t=String(t).trim();let m=/^(\d{1,2})(?:[:.,](\d{2}))?$/.exec(t)||/^(\d{2})(\d{2})$/.exec(t);if(!m)return null;
  const h=+m[1],n=+(m[2]||0);if(n>59)return null;if(end&&h===24&&n===0)return '24:00';if(h>23)return null;return pad(h)+':'+pad(n);}
 
-/** Testo rapido di una cella → {kind:'shift',segs:[[e,u]…]} | {kind:'abs',causale} | {kind:'clear'} | {error}.
- *  Esempi: "9-13 15-20", "9:30-14", "ferie", "mal", "R" (riposo, cella vuota), "A" (turno standard A della persona). */
+/** Testo rapido di una cella → {kind:'shift',segs:[[e,u]…]} | {kind:'abs',causale} | {kind:'rest'} | {kind:'clear'} | {error}.
+ *  Esempi: "9-13 15-20", "9:30-14", "ferie", "mal", "R" (riposo deciso: Colab lo rispetta), "-" o cella vuota
+ *  (giorno libero da pianificare: Colab può assegnare un turno), "A" (turno standard A della persona).
+ *  Fase 10 (D-51): prima «R» svuotava la cella e Colab poteva farci lavorare la persona. */
 function parse(text,opt={}){
  const raw=String(text??'').trim();
- if(!raw||/^(r|riposo|-|—|x)$/i.test(raw))return {kind:'clear'};
+ if(/^(r|riposo)$/i.test(raw))return {kind:'rest'};
+ if(!raw||/^(-|—|x)$/i.test(raw))return {kind:'clear'};
  for(const [c,re] of ABS_WORDS)if(re.test(raw)&&!/\d/.test(raw))return {kind:'abs',causale:c};
  const extra=(opt.causali||[]).find(c=>c&&raw.length>=3&&String(c).toUpperCase().startsWith(raw.toUpperCase()));
  if(extra&&!/\d/.test(raw))return {kind:'abs',causale:String(extra).toUpperCase()};
@@ -43,7 +46,7 @@ function text(row,sep='–'){if(!row)return '';const c=String(row.causale||'').t
  if(c)return c;const t=String(row.turno||'').trim();return t&&ABS.test(t)?t:'';}
 const clockOf=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 /** Testo per modificare la cella (forma lunga, ripristinabile con parse). */
-function editText(row){if(!row)return '';const segs=H().segments(row);if(segs.length)return segs.map(s=>short(clockOf(s.from))+'-'+short(clockOf(s.to))).join(' ');return String(row.causale||'').trim();}
+function editText(row){if(!row)return '';if(row.riposo_esplicito&&!H().rowMinutes(row)&&!String(row.causale||'').trim())return 'R';const segs=H().segments(row);if(segs.length)return segs.map(s=>short(clockOf(s.from))+'-'+short(clockOf(s.to))).join(' ');return String(row.causale||'').trim();}
 function kindOf(row){if(!row)return 'off';if(H().rowMinutes(row)>0)return ABS.test(String(row.causale||''))?'mix':'work';
  if(ABS.test(String(row.causale||''))||ABS.test(String(row.turno||'')))return 'abs';if(row.e1||row.u1)return 'bad';return 'off';}
 
@@ -64,7 +67,9 @@ function writeCell(D,name,g,parsed){
  for(const i of [1,2,3,4]){row['e'+i]='';row['u'+i]='';}
  if(parsed.kind==='shift'){parsed.segs.forEach(([e,u],i)=>{row['e'+(i+1)]=e;row['u'+(i+1)]=u;});if(ABS.test(String(row.causale||'')))row.causale='';row.turno=parsed.code||'';}
  else if(parsed.kind==='abs'){row.causale=parsed.causale;row.turno='';}
+ else if(parsed.kind==='rest'){row.causale='';row.turno='';row.solver_mode='locked';row.riposo_esplicito=true;}
  else{row.causale='';row.turno='';row.solver_mode='auto';}
+ if(parsed.kind!=='rest')delete row.riposo_esplicito;
  return row;}
 
 /** Modello settimana: persone (ore per giorno, dovute, Δ), totali per giorno, criticità. */

@@ -4,7 +4,7 @@
 
 
 
-import json, math, datetime, copy, time
+import json, math, datetime, copy, time, threading
 from zoneinfo import ZoneInfo
 from collections import defaultdict
 from ortools.sat.python import cp_model
@@ -101,6 +101,43 @@ class _V91FirstSolution(cp_model.CpSolverSolutionCallback):
             self.t = time.monotonic()
 
 
+def _v93_solve_first(model, cfg, planned_s, max_s):
+    """v93: ricerca della PRIMA soluzione di un calcolo. Il livello ha la sua quota di tempo (planned_s), ma se a fine
+    quota non ha ancora nessuna soluzione continua a cercare fino a max_s invece di arrendersi; appena ne trova una
+    oltre la quota si ferma e lascia il tempo ai livelli successivi. Prima (v91) si fermava sempre a planned_s:
+    misurato su un organico sintetico da 10 persone, a 10 s la prima soluzione arrivava a ~6 s ma il livello ne aveva
+    3,5 -> orario vuoto (docs/AUDIT_EQUITA_ROTAZIONI.md, AE-13)."""
+    planned_s = max(1.0, float(planned_s))
+    max_s = max(planned_s, float(max_s))
+    solver = _v91_new_solver(cfg, max_s)
+    first = _V91FirstSolution()
+    t0 = time.monotonic()
+    done = threading.Event()
+
+    # Se la prima soluzione arriva oltre la quota, la si migliora ancora per una breve finestra (meta' della quota,
+    # almeno 2 s): la prima soluzione di CP-SAT e' spesso molto povera (poche persone con turni).
+    window = max(2.0, 0.5 * planned_s)
+
+    def _watch():
+        while not done.wait(0.05):
+            if first.t is not None and time.monotonic() - t0 >= max(planned_s, first.t - t0 + window):
+                try:
+                    solver.StopSearch()
+                except Exception:
+                    pass
+                return
+
+    watcher = None
+    if max_s > planned_s + 0.5:
+        watcher = threading.Thread(target=_watch, daemon=True)
+        watcher.start()
+    try:
+        st = solver.StatusName(solver.Solve(model, first))
+    finally:
+        done.set()
+    return solver, st, first
+
+
 def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
     """Risolve i livelli in ordine. Restituisce (solver con la soluzione migliore, stato, rapporto)."""
     strategy = (cfg or {}).get('solver_strategy') or {}
@@ -135,9 +172,15 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
             slice_s = min(max(slice_s, remaining * 0.8), float(first_cap_s))  # prima soluzione: piu' tempo, ma lascia la riserva
         expr = sum(terms)
         model.Maximize(expr)
-        solver = _v91_new_solver(cfg, max(1.0, slice_s))
-        first = _V91FirstSolution() if best_solver is None else None
-        st = solver.StatusName(solver.Solve(model, first) if first else solver.Solve(model))
+        first = None
+        if best_solver is None:
+            # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
+            # l'eventuale tempo di garanzia, pur di non restituire un orario vuoto.
+            max_first = slice_s if first_cap_s else remaining + max(0.0, float((cfg or {}).get('_v93_extra_prima_soluzione_s', 0) or 0))
+            solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
+        else:
+            solver = _v91_new_solver(cfg, max(1.0, slice_s))
+            st = solver.StatusName(solver.Solve(model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
@@ -952,6 +995,9 @@ def _existing_state(data, frozen_days=None):
             elif row.get('tipo') == 'causale':
                 blocked_reasons[nome][d] = 'CAUSALE_MANUALE_BLOCCATA'
                 _preserve(d, row, 'locked')
+            else:
+                # v93 (D-51): riposo deciso dal direttore («R» nella griglia): il giorno resta bloccato (riposo).
+                blocked_reasons[nome][d] = 'RIPOSO_MANUALE_BLOCCATO'
 
     return abs_hours, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows
 
@@ -1230,6 +1276,72 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                     issues.append({'tipo': tipo, 'giorno': d, 'ora': _fmt_time(sl), 'minimo': req, 'eligibili': eligible})
     return issues
 
+def _v93_reference_year(week_start):
+    try:
+        d = datetime.date.fromisoformat(str(week_start)[:10])
+    except Exception:
+        return None
+    return (d - datetime.timedelta(days=d.weekday()) + datetime.timedelta(days=3)).year
+
+
+def _v93_history_week_ok(wk_key, current_week):
+    wk, cur = str(wk_key or '')[:10], str(current_week or '')[:10]
+    if not cur:
+        return wk != cur
+    try:
+        dw, dc = datetime.date.fromisoformat(wk), datetime.date.fromisoformat(cur)
+    except Exception:
+        return False
+    dw -= datetime.timedelta(days=dw.weekday()); dc -= datetime.timedelta(days=dc.weekday())
+    return dw < dc and _v93_reference_year(dw.isoformat()) == _v93_reference_year(dc.isoformat())
+
+
+_V93_TOLLERANZA_AP_CH_MIN = 15
+
+
+def _v93_close_slot(ds, gran):
+    """Quarto d'ora che un turno deve coprire per essere una CHIUSURA (fine >= chiusura - 15'): stessa definizione
+    del programma (app/rotation93.js). ds = fasce del giorno ordinate."""
+    if not ds:
+        return None
+    target = ds[-1] + gran - _V93_TOLLERANZA_AP_CH_MIN - gran
+    return target if target in ds else ds[-1]
+
+
+def _v93_shift_flags(segs, open_m, close_m, split_min):
+    if not segs:
+        return {'apertura': False, 'chiusura': False, 'spezzato': False}
+    gaps = [segs[i + 1][0] - segs[i][1] for i in range(len(segs) - 1)]
+    return {'apertura': segs[0][0] <= open_m + _V93_TOLLERANZA_AP_CH_MIN,
+            'chiusura': segs[-1][1] >= close_m - _V93_TOLLERANZA_AP_CH_MIN,
+            'spezzato': bool(gaps) and max(gaps) >= split_min}
+
+
+def _v93_manual_week_counts(data, preserved_rows, blocked_days, frozen_days, day_slots, split_count_min):
+    emp = {e.get('nome'): e for e in (data.get('dipendenti') or []) if e.get('nome')}
+    gran = _to_int((data.get('config') or {}).get('gran_slot', 15), 15)
+    out = {}
+    for d, rows in (preserved_rows or {}).items():
+        ds = sorted(day_slots.get(d) or [])
+        if d not in DAYS or not ds:
+            continue
+        for r in rows or []:
+            n = r.get('nome')
+            if not n or n not in emp or str(r.get('causale') or '').strip() or _row_minutes(r) <= 0:
+                continue
+            if not _day_blocked(emp[n], d, blocked_days, frozen_days):
+                continue  # giorno con variabili del motore: gia' contato dal modello
+            segs = _diag_segments_from_row(r)
+            c = out.setdefault(n, {'aperture': 0, 'chiusure': 0, 'spezzati': 0, 'sabati': 0, 'domeniche': 0, 'giorni': []})
+            fl = _v93_shift_flags(segs, ds[0], ds[-1] + gran, split_count_min)
+            c['aperture'] += int(fl['apertura'])
+            c['chiusure'] += int(fl['chiusura'])
+            c['spezzati'] += int(fl['spezzato'])
+            c['sabati'] += int(d == 'SAB'); c['domeniche'] += int(d == 'DOM')
+            c['giorni'].append(d)
+    return out
+
+
 def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     cfg = data['config']
     v91_rules_used = {}  # v91 (T-50): valori delle regole realmente usati nel modello, riportati nell'output
@@ -1322,6 +1434,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     countable_groups = {str(g.get('nome','')).strip().upper() for g in (data.get('gruppi_presidio') or []) if not g.get('escludi')}
     if not countable_groups:
         countable_groups = {str(e.get('gruppo_presidio','')).strip().upper() for e in data.get('dipendenti', []) if str(e.get('gruppo_presidio','')).strip()}
+    # v93 (D-52): turni gia' fissati nella settimana (inseriti a mano e bloccati, fissi rigidi, giorni congelati).
+    # Contano UNA volta nei contatori della settimana con la stessa definizione dei turni calcolati (apertura =
+    # copre il primo quarto d'ora di apertura, chiusura = copre l'ultimo, spezzato = pausa >= soglia di conteggio).
+    manual_counts_v93 = _v93_manual_week_counts(data, preserved_rows, blocked_days, frozen_days, day_slots, split_count_min)
 
     # I turni manuali bloccati e i giorni già congelati contano come copertura già presente.
     # Quindi sottraiamo quella copertura dal fabbisogno residuo che il solver deve generare.
@@ -2081,12 +2197,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                               "e massimo ore al giorno). Correggere il turno bloccato, le assenze o il contratto."),
             })
         if max_split_count_week >= 0 and split_count_terms.get(name):
+            # v93: gli spezzati gia' fissati nella settimana occupano il tetto settimanale (contati una volta).
+            split_manual = int(manual_counts_v93.get(name, {}).get('spezzati', 0))
             split_expr = sum(split_count_terms[name])
             if max_spezzati_mode_v63 == 'hard':
-                model.Add(split_expr <= max_split_count_week)
+                model.Add(split_expr <= max(0, max_split_count_week - split_manual))
             elif max_spezzati_mode_v63 == 'soft':
-                split_excess = model.NewIntVar(0, 7, f'split_excess_{_safe_name_key(name)}')
-                model.Add(split_excess >= split_expr - max_split_count_week)
+                split_excess = model.NewIntVar(0, 14, f'split_excess_{_safe_name_key(name)}')
+                model.Add(split_excess >= split_expr + split_manual - max_split_count_week)
                 model.Add(split_excess >= 0)
                 obj_t1.append(-max(1, _to_int(rule_weights_v63.get('equita_spezzati', 5), 5)) * split_excess)
 
@@ -2187,7 +2305,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     current_week = str(data.get('week_start') or '')
     aggregate = defaultdict(lambda: {'chiusure':0,'sabati':0,'domeniche':0,'weekend':0,'spezzati':0,'cassa_ore':0.0})
     for wk_key, wk_data in (rot_hist or {}).items():
-        if str(wk_key) == current_week:
+        # v93 (D-53): solo settimane PRECEDENTI dello stesso anno di riferimento della settimana pianificata
+        # (anno del giovedi', ISO 8601). Prima si sommava tutto, anni passati e settimane future comprese (AE-04).
+        if not _v93_history_week_ok(wk_key, current_week):
             continue
         for nm, rv in ((wk_data or {}).get('dipendenti') or {}).items():
             identity = str(rv.get('employee_id') or nm)
@@ -2201,7 +2321,13 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     for emp in active:
         name = emp['nome']
         identity = str(emp.get('employee_id') or name)
-        hist = aggregate[identity] if identity in aggregate else aggregate[name]
+        hist = dict(aggregate[identity] if identity in aggregate else aggregate[name])
+        # v93: i turni fissati di QUESTA settimana si sommano allo storico (pesi invariati): chi ha gia' uno
+        # spezzato/sabato/domenica/chiusura fissato a mano «costa» di piu' per un altro dello stesso tipo.
+        mc = manual_counts_v93.get(name) or {}
+        for key in ('sabati', 'domeniche', 'chiusure', 'spezzati'):
+            hist[key] = int(hist.get(key, 0) or 0) + int(mc.get(key, 0) or 0)
+        hist['weekend'] = int(hist.get('weekend', 0) or 0) + int(mc.get('sabati', 0) or 0) + int(mc.get('domeniche', 0) or 0)
         history_by_name[name] = hist
         if fairness_weekend_mode_v63 == 'soft':
             w = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * priorities['rotazione_weekend']
@@ -2211,8 +2337,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             w = max(1, _to_int(rule_weights_v63.get('equita_chiusure', 3), 3))
             for d in DAYS:
                 ds = sorted(day_slots.get(d, []))
-                if ds:
-                    obj_t3.append(-(hist['chiusure'] + 1) * w * x[(name,d,ds[-1])])
+                if ds and (name, d, _v93_close_slot(ds, gran)) in x:
+                    obj_t3.append(-(hist['chiusure'] + 1) * w * x[(name,d,_v93_close_slot(ds, gran))])
         if fairness_spezzati_mode_v63 == 'soft' and split_count_terms.get(name):
             w = max(1, _to_int(rule_weights_v63.get('equita_spezzati', 3), 3))
             obj_t3.append(-(hist['spezzati'] + 1) * w * sum(split_count_terms[name]))
@@ -2232,8 +2358,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 ca=[];cb=[]
                 for d in DAYS:
                     ds=sorted(day_slots.get(d,[]))
-                    if ds:
-                        ca.append(x[(na,d,ds[-1])]);cb.append(x[(nb,d,ds[-1])])
+                    if ds and (na, d, _v93_close_slot(ds, gran)) in x and (nb, d, _v93_close_slot(ds, gran)) in x:
+                        ca.append(x[(na,d,_v93_close_slot(ds, gran))]);cb.append(x[(nb,d,_v93_close_slot(ds, gran))])
                 ea=int(ha.get('chiusure',0) or 0)+sum(ca)
                 eb=int(hb.get('chiusure',0) or 0)+sum(cb)
                 model.Add(ea-eb<=1);model.Add(eb-ea<=1)
@@ -2454,6 +2580,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         model, [(1, obj_t1), (2, obj_t2), (3, obj_t3)], cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
     lex_report['regole_applicate'] = v91_rules_used
+    lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
     lex_report['punto_di_partenza_slot'] = _hinted
 
     if status_name not in ('OPTIMAL', 'FEASIBLE'):
@@ -5630,19 +5757,31 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
                 diag['percorso_v91'] = 'completo dopo ripartenza dall\'orario con mancanze'
                 _v91_primo_completo(res, strict2, started, original_limit)
                 return res
-        if partial.get('solver_status') not in ('OPTIMAL', 'FEASIBLE') or not partial.get('turni'):
-            partial = _v72_emergency_partial(g_prep, strict_status or partial.get('solver_status'))
-        _v79_real_coverage(strict_prepared, partial)
-        result = _v72_decorate(g_prep, partial, strict_status=strict_status, fallback_used=True)
-        result['solver_engine_build'] = _V91_ENGINE_BUILD
-        result.setdefault('diagnostics', {}).setdefault('execution', {})['is_optimal'] = result.get('solver_status') == 'OPTIMAL'
-        _v91_attach_attempt(result, strict, strict_prepared, started)
-        result['diagnostics']['percorso_v91'] = 'orario con mancanze: la ricerca completa non ha trovato soluzioni neppure ripartendo da esso'
-        return result
+        if partial.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and partial.get('turni'):
+            _v79_real_coverage(strict_prepared, partial)
+            result = _v72_decorate(g_prep, partial, strict_status=strict_status, fallback_used=True)
+            result['solver_engine_build'] = _V91_ENGINE_BUILD
+            result.setdefault('diagnostics', {}).setdefault('execution', {})['is_optimal'] = result.get('solver_status') == 'OPTIMAL'
+            _v91_attach_attempt(result, strict, strict_prepared, started)
+            result['diagnostics']['percorso_v91'] = 'orario con mancanze: la ricerca completa non ha trovato soluzioni neppure ripartendo da esso'
+            result['diagnostics']['v93_tentativi'] = {'completo': strict_status, 'con_mancanze': partial.get('solver_status')}
+            return result
+        # v93: nessun orario con mancanze nella quota del 25%: si prosegue con il ripiego standard (tempo restante
+        # + tempo di garanzia) invece di restituire subito un orario vuoto.
+        remaining = max(5.0, original_limit - (time.monotonic() - started))
     fcfg = fallback_input.setdefault('config', {})
     # v91: se la ricerca completa si chiude presto (impossibile dimostrato), la soluzione con mancanze
     # riceve tutto il tempo rimasto e non solo la riserva del 20%.
     fcfg['tempo_a_garantita_v72_s'] = remaining if hier else min(remaining, fallback_reserve)
+    if is_solution_a and strict_status != 'INPUT_ERROR':
+        # v93: tempo di garanzia. Se a fine tempo l'orario con mancanze non ha ancora una prima soluzione, la ricerca
+        # prosegue al massimo per questi secondi (predefinito: meta' del tempo impostato, tra 10 e 120 s) e si ferma
+        # appena trova un orario. Meglio un orario con mancanze dichiarate qualche secondo dopo che una griglia vuota.
+        try:
+            grace = float(fcfg.get('tempo_garanzia_v93_s'))
+        except Exception:
+            grace = min(120.0, max(10.0, original_limit * 0.5))
+        fcfg['_v93_extra_prima_soluzione_s'] = max(0.0, grace)
     if not is_solution_a:
         fcfg['tempo_b_garantita_v91_s'] = remaining
     guaranteed = _v72_prepare_guaranteed_a(fallback_input)
@@ -5659,7 +5798,13 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
             res['solver_engine_build'] = _V91_ENGINE_BUILD
             _v91_attach_attempt(res, strict, strict_prepared, started)
             return res
-        partial = _v72_emergency_partial(guaranteed, strict_status or partial.get('solver_status'))
+        partial_status = partial.get('solver_status')
+        partial = _v72_emergency_partial(guaranteed, strict_status or partial_status)
+        partial.setdefault('diagnostics', {})['v93_tentativi'] = {'completo': strict_status, 'con_mancanze': partial_status}
+        _pf = ((strict.get('diagnostics') or {}).get('preflight') or {}).get('critical_errors') or []
+        partial['diagnostics']['v93_errori_bloccanti'] = _pf[:200]
+    else:
+        partial.setdefault('diagnostics', {})['v93_tentativi'] = {'completo': strict_status, 'con_mancanze': partial.get('solver_status')}
     _v79_real_coverage(strict_prepared, partial)
     result = _v72_decorate(guaranteed, partial, strict_status=strict_status, fallback_used=True)
     if not is_solution_a:
@@ -5719,4 +5864,173 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         _lim = (data.get('config') or {}).get('tempo_max_a_s' if not allow_overtime else 'tempo_max_b_s')
         out['diagnostics'].setdefault('primo_orario_completo_v91', {'secondi': None, 'tempo_impostato_s': _lim,
                                                                     'tempo_totale_s': out['diagnostics'].get('tempo_totale_v91_s')})
+    return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v93 — ESITO DEL CALCOLO (D-49): un orario vuoto non e' mai una «soluzione con mancanze»
+# ═══════════════════════════════════════════════════════════════════════
+# esito_v93.codice:
+#   COMPLETO          orario con tutti i vincoli richiesti
+#   PARZIALE          orario con turni effettivi e mancanze dichiarate (utilizzabile dopo controllo)
+#   NESSUNA_PROPOSTA  nessun turno trovato entro il tempo: NON e' prova che manchino persone
+#   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
+#   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
+# Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
+_V93_ENGINE_BUILD = 'v93.0'
+_V93_REGOLE_MANUALI = {
+    'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
+    'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
+    'TURNO_BLOCCATO_PAUSA_NON_CONFORME': 'pausa o parti dello spezzato fuori dalle regole (pausa, durata minima delle parti, spezzato fino a 6 h)',
+    'RIPOSO_11H_TRA_TURNI_BLOCCATI': 'meno di {minimo_h} h di riposo tra due turni ({riposo_h} h tra {giorni})',
+    'SPEZZATO_SOTTO_6H_VIETATO': 'spezzato con totale fino a 6 h: vietato dalla regola «nessuno spezzato fino a 6 h»',
+}
+
+
+def _v93_manual_rows(data, nome, giorno):
+    out = []
+    for key in ('turni_manual_locked', 'turni_esistenti'):
+        for r in ((data.get(key) or {}).get(giorno) or []):
+            if r.get('nome') == nome and _row_minutes(r) > 0:
+                fasce = ' / '.join(f"{a}-{b}" for a, b in (_diag_segments_from_row_hm(r)))
+                if fasce and fasce not in out:
+                    out.append(fasce)
+    return ', '.join(out)
+
+
+def _diag_segments_from_row_hm(row):
+    return [(_fmt_time(a), _fmt_time(b)) for a, b in _diag_segments_from_row(row)]
+
+
+def _v93_manual_conflicts(data, errors):
+    """Errori bloccanti dovuti a turni inseriti a mano/bloccati: persona, giorno, fascia, regola da correggere."""
+    out, seen = [], set()
+    for err in errors or []:
+        det = err.get('dettagli') if isinstance(err.get('dettagli'), dict) else err
+        tipo = det.get('tipo') or err.get('tipo')
+        if err.get('tipo') not in ('TURNO_BLOCCATO_INCOERENTE', 'SPEZZATO_SOTTO_6H_VIETATO'):
+            continue
+        if err.get('tipo') == 'SPEZZATO_SOTTO_6H_VIETATO' and err.get('origine') not in ('turni_manual_locked', 'turni_esistenti'):
+            continue
+        nome = det.get('dipendente') or err.get('dipendente')
+        giorni = det.get('giorno') or err.get('giorno') or det.get('giorni') or ''
+        key = (tipo, nome, giorni)
+        if key in seen:
+            continue
+        seen.add(key)
+        vals = {'minimo_h': round((det.get('minimo') or 0) / 60.0, 2), 'massimo_h': round((det.get('massimo') or 0) / 60.0, 2),
+                'riposo_h': round((det.get('riposo_min') or 0) / 60.0, 2), 'giorni': str(giorni).replace('->', ' e ')}
+        regola = _V93_REGOLE_MANUALI.get(tipo, err.get('messaggio') or str(tipo)).format(**vals)
+        fasce = ' · '.join(f"{g} {_v93_manual_rows(data, nome, g)}" for g in str(giorni).split('->') if g in DAYS)
+        out.append({'persona': nome, 'giorno': str(giorni).replace('->', '-'), 'fascia': fasce, 'regola': regola, 'tipo': tipo})
+    return out
+
+
+def _v93_counts(out):
+    people, gen_people, hours, gen_hours = set(), set(), 0.0, 0.0
+    for d in DAYS:
+        for r in ((out.get('turni') or {}).get(d) or []):
+            if not r.get('nome') or str(r.get('causale') or '').strip():
+                continue
+            m = _row_minutes(r)
+            if m <= 0:
+                continue
+            people.add(r['nome']); hours += m / 60.0
+            if not r.get('manual_source'):
+                gen_people.add(r['nome']); gen_hours += m / 60.0
+    return people, gen_people, hours, gen_hours
+
+
+def _v93_esito(data, out, is_a):
+    diag = out.setdefault('diagnostics', {})
+    status = out.get('solver_status')
+    mode = str(out.get('solver_solution_mode') or '')
+    tent = diag.get('v93_tentativi') or {}
+    strict = out.get('strict_solver_status') or tent.get('completo') or status
+    people, gen_people, hours, gen_hours = _v93_counts(out)
+    cop = (out.get('stats') or {}).get('_copertura') or {}
+    manc = out.get('mancanze') or {}
+    scoperture = {
+        'fasce_sotto_minimo_negozio': int(((manc.get('presidio') or {}).get('fasce_con_mancanza')) or cop.get('gap_critici') or 0),
+        'fasce_sotto_minimo_reparti_cassa': int(((manc.get('reparti_cassa') or {}).get('fasce_con_mancanza')) or 0),
+        'ore_persona_mancanti_negozio': float(((manc.get('presidio') or {}).get('ore_persona_mancanti')) or 0.0),
+    }
+    primo = (diag.get('primo_orario_completo_v91') or {}).get('secondi')
+    errors = diag.get('v93_errori_bloccanti') or ((diag.get('preflight') or {}).get('critical_errors')) or []
+    conflitti = _v93_manual_conflicts(data, errors) if errors else []
+    full = status in ('OPTIMAL', 'FEASIBLE') and not out.get('a_con_mancanze') and mode in ('A_COMPLETA', 'A', 'B', 'B_COMPLETA') or (
+        status in ('OPTIMAL', 'FEASIBLE') and not is_a and not mode.endswith('CON_MANCANZE'))
+    # Orario con mancanze utilizzabile: turni calcolati, oppure (ricerca con mancanze conclusa) solo turni fissati.
+    has_partial = bool(gen_people) or (bool(people) and tent.get('con_mancanze') in ('OPTIMAL', 'FEASIBLE'))
+    if status == 'RUNTIME_ERROR':
+        code, msg = 'ERRORE_TECNICO', 'Errore tecnico del calcolo: nessun orario. Inviare il file diagnostico; l\'orario presente non viene toccato.'
+    elif conflitti:
+        code = 'IMPOSSIBILE'
+        msg = ('Uno o piu\' turni inseriti a mano non rispettano una regola: il calcolo non e\' stato eseguito. '
+               'Correggere il turno indicato (o la regola) e ricalcolare.')
+    elif status == 'INPUT_ERROR' or (strict == 'INPUT_ERROR' and not has_partial):
+        code, msg = 'IMPOSSIBILE', 'Dati della settimana non coerenti: correggere gli errori indicati e ricalcolare.'
+    elif full and gen_people | people:
+        code, msg = 'COMPLETO', 'Orario completo: tutti i vincoli richiesti sono rispettati.'
+    elif full:
+        code, msg = 'COMPLETO', 'Orario completo.'
+    elif has_partial:
+        code = 'PARZIALE'
+        if strict in ('INFEASIBLE', 'INPUT_ERROR'):
+            msg = ('Orario parziale con turni effettivi e mancanze dichiarate. L\'orario completo e\' dimostrato impossibile '
+                   'con le regole e le persone di questa settimana: vedere le mancanze.')
+        else:
+            msg = ('Orario parziale con turni effettivi e mancanze dichiarate. L\'orario completo non e\' stato trovato nel '
+                   'tempo disponibile: NON e\' dimostrato che manchino persone; con piu\' tempo puo\' migliorare.')
+    else:
+        partial_status = tent.get('con_mancanze')
+        if partial_status == 'INFEASIBLE':
+            code, msg = 'IMPOSSIBILE', ('Nessun orario possibile neppure accettando mancanze: alcune regole obbligatorie della '
+                                       'settimana sono in contrasto tra loro (vedere la diagnostica).')
+        elif partial_status in ('MODEL_INVALID',):
+            code, msg = 'ERRORE_TECNICO', 'Errore tecnico del modello: nessun orario.'
+        else:
+            code, msg = 'NESSUNA_PROPOSTA', ('Nessun orario trovato entro il tempo disponibile. Non e\' dimostrato che manchino '
+                                             'persone: aumentare il tempo di calcolo e ripetere. L\'orario presente non viene toccato.')
+    importabile = code in ('COMPLETO', 'PARZIALE')
+    esito = {
+        'codice': code,
+        'messaggio': msg,
+        'importabile': importabile,
+        'completo_impossibile_dimostrato': strict in ('INFEASIBLE', 'INPUT_ERROR') or code == 'IMPOSSIBILE',
+        'stato_ricerca_completa': strict,
+        'stato_ricerca_con_mancanze': tent.get('con_mancanze'),
+        'persone_con_turno': len(people),
+        'persone_con_turno_calcolato': len(gen_people),
+        'ore_assegnate': round(hours, 2),
+        'ore_assegnate_calcolate': round(gen_hours, 2),
+        'scoperture': scoperture,
+        'primo_orario_completo_s': primo,
+        'tempo_totale_s': diag.get('tempo_totale_v91_s'),
+        'conflitti_turni_manuali': conflitti,
+    }
+    out['esito_v93'] = esito
+    out['solver_engine_build'] = _V93_ENGINE_BUILD
+    if not importabile:
+        # Un orario vuoto non viene mai presentato come soluzione: modalita' e stato dicono cosa e' successo.
+        out['solver_solution_mode'] = code
+        out['solver_status'] = {'NESSUNA_PROPOSTA': 'UNKNOWN', 'IMPOSSIBILE': 'INFEASIBLE' if status != 'INPUT_ERROR' else 'INPUT_ERROR',
+                                'ERRORE_TECNICO': status if status in ('RUNTIME_ERROR', 'MODEL_INVALID') else 'RUNTIME_ERROR'}[code]
+        out['a_con_mancanze'] = False
+        warns = [w for w in (out.get('warnings') or []) if not str(w).startswith(('SOLUZIONE_A_CON_MANCANZE', 'SOLUZIONE_A_EMERGENZA'))]
+        out['warnings'] = [f'{code}: {msg}'] + [f"TURNO_MANUALE_NON_CONFORME: {c['persona']} {c['giorno']} {c['fascia']}: {c['regola']}" for c in conflitti] + warns
+    return out
+
+
+_run_scheduler_v91_public = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    is_a = (not allow_overtime) and str(solution_label or 'A').upper().startswith('A')
+    out = _run_scheduler_v91_public(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    if isinstance(out, dict):
+        try:
+            _v93_esito(data if isinstance(data, dict) else {}, out, is_a)
+        except Exception as ex:  # la classificazione non deve mai far perdere l'orario calcolato
+            out.setdefault('diagnostics', {})['esito_v93_errore'] = repr(ex)
     return out

@@ -27,6 +27,53 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 10 — `claude/fase10-esiti-manuali` (esiti, turni manuali, importazione sicura) — sandbox Linux, dati sintetici
+Suite completa (`GOPV_TEST_PYTHON=<venv> node tests/run_all.js`, 2026-12-06, seconda esecuzione dopo le correzioni sotto):
+**51 PASS, 1 FAIL, 0 SKIP**. Il FAIL è `test_regole91.py` (stabilità turni: 82% contro soglia 85%); rieseguito da solo: **8/8 PASS (91%
+contro 80%)**. La misura varia anche con il motore di partenza (`73865ea`): 89% e 81% in due esecuzioni, contro 97% e 98% del motore
+nuovo nelle stesse condizioni → variabilità preesistente, soglia non modificata.
+Prima esecuzione della suite: 46 PASS, 6 FAIL. Correzioni fatte dopo (tutte con test di regressione):
+- `test_multinegozio832.js` (Z403, 1 persona con minimo 2) e `test_solver79.py` (magazzino con soli turni bloccati): il motore dava
+  IMPOSSIBILE anche quando l'orario con mancanze esisteva → ora PARZIALE (difetto reale del nuovo esito, corretto);
+- `test_browser82.js`: un risultato «A» dichiarato completo dal motore precedente senza turni calcolati veniva rifiutato → ora importabile;
+- `test_motore91.py`, `test_pilota91.py`: build del motore `v93.0` (prima `v91.1_PILOTA`);
+- `test_solver79.py` (esito con il motore simulato senza soluzione) e `test_ui90_model.js` («R»): aggiornati al comportamento nuovo (D-49, D-51).
+Test nuovi:
+- `test_esiti93.py` (6): turno manuale spezzato da 6 h → IMPOSSIBILE in 0,1 s con persona, giorno, fascia e regola, nessun turno calcolato;
+  classificazione (vuoto → NESSUNA_PROPOSTA, dimostrato → IMPOSSIBILE, errore → ERRORE_TECNICO, con turni → PARZIALE); org10 2027-01-04
+  a 8 s PARZIALE 9 persone 190 h, a 20 s COMPLETO 10 persone 254 h (prima soluzione completa 6,1 s); «R» rispettato; tetto 1 spezzato
+  obbligatorio con spezzato manuale → 1 spezzato in settimana; storico e definizioni.
+- `test_esiti93.js` (5): moduli `outcome93.js`, `rotation93.js`, «R», conflitti manuali nel controllo.
+- `test_esiti93_ui.js` (7, programma reale + SQLite + Chromium): tre risultati senza orario (NESSUNA_PROPOSTA, griglia d'emergenza del
+  motore precedente, IMPOSSIBILE con turno manuale) → finestra con motivo, orario invariato, nessuna scelta sostituisci/conserva, nessun
+  backup d'importazione; **dopo la riapertura del programma l'orario è identico in memoria e nel database**; PARZIALE con turni importato;
+  «R» → riposo bloccato nel file per Colab; turno a mano BIANCHI LUCA MAR 09:00-12:00 / 14:00-17:00 segnalato nel controllo, senza «Crea il
+  file comunque».
+
+Prova ripetibile tempo breve / normale (`tests/audit_equita/esiti.py org10 0,1,5,6,8 10,15,60`, organico sintetico da 10, settimane
+dell'audit, eseguite in sequenza senza altri calcoli; JSON in `tests/audit_equita/esiti_org10_*.json`):
+
+| Settimana | Tempo | Motore precedente (`73865ea`) | Motore fase 10 |
+|---|---|---|---|
+| 2027-01-04 | 10 / 15 / 60 s | completo ×3 (prima completa 5,4-7,8 s) | COMPLETO ×3, 10 persone, 254 h (5,6-5,9 s) |
+| 2027-01-11 | 10 / 15 / 60 s | completo ×3 | COMPLETO ×3, 10 persone, 268 h |
+| 2027-02-08 | 10 s | **vuoto: 0 persone, 260 fasce sotto minimo** | PARZIALE: 10 persone, 206,5 h, 6 fasce sotto minimo |
+| 2027-02-08 | 15 s | **vuoto** | PARZIALE: 10 persone, 214,5 h, 4 fasce |
+| 2027-02-08 | 60 s | completo | COMPLETO, 268 h (6,8 s) |
+| 2027-02-15 | 10 s | **vuoto** | PARZIALE: 10 persone, 201,8 h, 16 fasce |
+| 2027-02-15 | 15 s | **vuoto** | PARZIALE: 10 persone, 200,5 h, 18 fasce |
+| 2027-02-15 | 60 s | completo | COMPLETO, 254 h (6,8 s) |
+| 2027-03-01 | 10 s | **vuoto** | PARZIALE: 10 persone, 208,2 h, 2 fasce |
+| 2027-03-01 | 15 / 60 s | completo ×2 | COMPLETO ×2, 254 h (6,0-6,1 s) |
+
+Sintesi: tempi brevi (10-15 s) → motore precedente 5 griglie vuote su 10, motore nuovo 0 su 10 (6 complete, 4 parziali con 10 persone);
+a 60 s entrambi completi su 5/5. Il tempo totale del motore nuovo resta entro il tempo impostato + 6,2 s (tempo di garanzia).
+Limite: alcune settimane a 15 s restano parziali anche se da sole trovano l'orario completo in ~7 s (la prima ricerca ha ancora un tetto
+al 35% prima del ripiego); con tempo normale sono complete.
+Spezzato manuale (scenario S1, 30 s): MARIO riceve ancora 2-3 spezzati in settimana se il tetto non è obbligatorio: il conteggio è corretto
+ma l'equità pesa poco (AE-10, pesi invariati per scelta).
+Non verificato: Colab reale (checklist in `docs/AUDIT_EQUITA_ROTAZIONI.md` §24, T-58), PC Windows con database reale.
+
 ## Fase 9 — `claude/fase9-fattibilita-coperture` (controllo fattibilità e coperture del direttore) — sandbox Linux, dati sintetici
 Suite completa (`GOPV_TEST_PYTHON=<venv> npm test`, 2026-12-06): **48 PASS, 0 FAIL, 0 SKIP**. `test_coperture92_ui.js` (creato durante
 l'esecuzione della suite) eseguito a parte: **4/4 PASS**. Dopo la suite è cambiata solo una regola CSS di `coperture92.js` (centratura della

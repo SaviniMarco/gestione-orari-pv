@@ -396,3 +396,37 @@ Stima: +5-15% sul tempo al primo orario completo; da misurare con `primo_orario_
 6. **Pilota Forlì**: 4 settimane reali su Colab, lettura del cruscotto con lo Store Manager.
 
 Ogni passo su branch e PR dedicati, nessun merge senza approvazione.
+
+## 23. Fase 10 — correzioni fatte (branch `claude/fase10-esiti-manuali`)
+
+| ID | Stato dopo la fase 10 | Dove |
+|---|---|---|
+| AE-01 | **Parziale.** I turni fissati sono contati una volta in aperture, chiusure, spezzati, sabati e domeniche (storico + tetto settimanale spezzati). I pesi dell'equità non sono cambiati: a livello qualità il riequilibrio resta debole (AE-10). Con «max spezzati a settimana» obbligatorio il tetto include lo spezzato manuale (misurato) | motore `_v93_manual_week_counts`, D-52 |
+| AE-02 | **Corretto con una scelta esplicita:** «R» nella cella = riposo deciso, bloccato per Colab; la cella vuota resta un giorno che il calcolo può usare | `ui90-week-model.js`, export, D-51 |
+| AE-03 | **Corretto:** turno a mano non conforme segnalato prima di Colab (persona, giorno, fascia, regola) e, se arriva a Colab, esito IMPOSSIBILE con la stessa tabella; nessuna griglia vuota importabile | `feasibility92.js`, `coverage92.js`, motore `_v93_esito`, D-54 |
+| AE-04 | **Corretto:** storico solo delle settimane precedenti dello stesso anno di riferimento | motore `_v93_history_week_ok`, D-53 |
+| AE-06 | **Corretto:** anno della settimana (giovedì), non del PC | `index.html` `_schCalcolaStoricoAnno` + `rotation93.js` |
+| AE-07 | **Corretto:** definizione unica (apertura ≤ apertura+15', chiusura ≥ chiusura−15', spezzato pausa ≥ soglia) per turni manuali e calcolati, programma e motore | `rotation93.js`, `_v93_shift_flags` |
+| AE-13 | **Corretto:** il secondo passaggio non si ferma alla sua quota senza orario (tempo di garanzia); nessuna griglia d'emergenza vuota; esiti distinti. Il primo passaggio resta al 35%: a 15 s alcune settimane escono parziali anche se l'orario completo si trova in ~7 s | motore `_v93_solve_first`, D-49 |
+| AE-05, 08, 09, 10, 11, 14 | Non toccati (fase equità successiva, criterio C) | — |
+
+Effetti da sapere:
+- gli orari calcolati possono cambiare leggermente rispetto alla 91: lo storico è più corto a inizio anno e le chiusure sono riconosciute
+  con 15 minuti di tolleranza (prima: solo l'ultimo quarto d'ora);
+- a gennaio non c'è storico dell'anno precedente: l'equità annuale riparte;
+- la cella «R» oggi si vede come «riposo» (uguale alla cella vuota): la resa grafica distinta è nel file della PR #9 (T-59).
+
+## 24. Checklist Colab reale — fase 10 (5 minuti) — **DA VERIFICARE** (non eseguita)
+
+Usare il notebook di questo branch, una settimana di prova (non pubblicare).
+1. Prima cella: titolo/versione caricati senza errori; nel risultato `solver_engine_build` = `v93.0`.
+2. Settimana normale: alla fine della cella 4 compare «ESITO A: COMPLETO» (o PARZIALE) con persone con turno, ore e «primo orario
+   completo dopo X s»; riga finale «Esito A … importabile nel programma: si».
+3. Tempo volutamente basso (es. 5 s) su una settimana grande: l'esito NON è un orario vuoto «con mancanze»; se esce «NESSUNA_PROPOSTA»
+   il messaggio invita ad aumentare il tempo (non ad abbassare il presidio) e nello ZIP c'è `esito_A.json`.
+4. Un turno a mano non conforme (es. spezzato 9-12 / 14-17 con la regola «nessuno spezzato fino a 6 h»): il programma lo segnala già nel
+   «Controllo prima di Colab»; se il file viene creato lo stesso da una versione precedente, Colab stampa «TURNO INSERITO A MANO DA
+   CORREGGERE» con persona, giorno, fascia e regola.
+5. Importare nel programma il risultato del punto 3 o 4: finestra «L'orario presente non è stato modificato»; chiudere e riaprire il
+   programma: l'orario è identico. Una «R» in griglia: nel risultato quella persona non lavora quel giorno.
+Riportare in TASKS (T-58) solo l'esito, senza nomi.
