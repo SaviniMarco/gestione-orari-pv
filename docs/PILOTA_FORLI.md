@@ -65,6 +65,10 @@ restano ferie, assenze, causali e i turni con il **lucchetto messo esplicitament
 
 ## Come leggere il risultato
 
+- **«Primo orario completo dopo X s (tempo impostato Y s)»** (stampato dopo la soluzione A e in cima a
+  `confronto_pilota.md`): se X è molto sotto Y il tempo impostato è più che sufficiente; se dice «Orario completo NON
+  trovato», leggere i motivi prima di aumentare il tempo. Annotare X nel resoconto. Il calcolo può durare fino a circa
+  5 s più del tempo impostato.
 - **Righe stampate dal motore** (prima della tabella): «Orario completo non possibile: …» dà il motivo se v91 ha
   dovuto lasciare buchi; «Impostazione NON applicata dal motore: …» elenca le opzioni della pagina Regole che il
   motore non usa (es. «Tipo di calcolo» diverso da «Calcolo completo»).
@@ -98,7 +102,7 @@ Solo se la A lascia **una mancanza precisa** (fascia e reparto indicati nelle co
 Incolla nel resoconto (o in un commento alla PR #10) **solo**:
 - la tabella di `confronto_pilota.md` (ha solo numeri);
 - il numero di correzioni per tipo (minimo negozio / reparto / regole / ore), **senza i nomi** delle persone;
-- tempo impiegato, tipo di Colab (gratuito / Pro), tempo A e potenza impostati;
+- secondi del «Primo orario completo», tempo impiegato, tipo di Colab (gratuito / Pro), tempo A e potenza impostati;
 - le righe «Orario completo non possibile» e «Impostazione NON applicata», se presenti;
 - un giudizio del responsabile: l'orario v91 sarebbe stato utilizzabile? Quanto tempo per correggerlo?
 

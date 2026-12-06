@@ -615,6 +615,15 @@ def problemi_markdown(probs, titolo='Problemi e dove correggere'):
     return '\n'.join(lines) + '\n'
 
 
+def primo_completo_testo(out):
+    """Riga leggibile: dopo quanti secondi e' arrivato il primo orario completo (diagnostics del motore v91.1)."""
+    pc = (out.get('diagnostics') or {}).get('primo_orario_completo_v91') or {}
+    lim, tot = pc.get('tempo_impostato_s'), pc.get('tempo_totale_s')
+    if pc.get('secondi') is not None:
+        return f"Primo orario completo dopo {pc['secondi']:g} s (tempo impostato {_fmt(lim)} s, calcolo durato {_fmt(tot)} s)"
+    return f"Orario completo NON trovato entro il tempo impostato ({_fmt(lim)} s, calcolo durato {_fmt(tot)} s)"
+
+
 def stampa_problemi(probs, etichetta, massimo=20):
     if not probs:
         print(f'{etichetta}: nessun problema (minimi, reparti, chiavi, ore e regole rispettati).', flush=True)
@@ -705,6 +714,8 @@ def confronta(data, out_v91, out_b=None):
     return {'avviso': AVVISO_PILOTA, 'build_confronto': PILOTA_BUILD, 'week_start': data.get('week_start'),
             'motore': out_v91.get('solver_engine_build'), 'modo_v91': out_v91.get('solver_solution_mode'),
             'tempo_v91_s': (out_v91.get('diagnostics') or {}).get('tempo_totale_v91_s'),
+            'primo_orario_completo': primo_completo_testo(out_v91),
+            'primo_orario_completo_s': ((out_v91.get('diagnostics') or {}).get('primo_orario_completo_v91') or {}).get('secondi'),
             'sintesi': sol, 'fasce': fasce, 'reparti': reps, 'persone': persone,
             'persona_giorni_diversi': diversi, 'correzioni_v91': correzioni}
 
@@ -732,6 +743,7 @@ def report_markdown(c):
     cols = list(c['sintesi'])
     lines = [f"# {c['avviso']}", '', f"Settimana {c['week_start']} · confronto {c['build_confronto']} · motore {c['motore']} · "
              f"orario v91: {c['modo_v91']} in {c['tempo_v91_s']} s", '',
+             c.get('primo_orario_completo', ''), '',
              'Stesso input per i due orari; v91 calcolato da zero (senza i turni scritti a mano); stesso verificatore.', '',
              '| Voce | ' + ' | '.join(cols) + ' |', '|---|' + '---|' * len(cols)]
     for k, lab in VOCI:

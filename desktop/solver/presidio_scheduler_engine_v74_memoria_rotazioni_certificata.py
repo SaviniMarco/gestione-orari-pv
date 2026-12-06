@@ -88,6 +88,19 @@ def _v91_set_hint_from(model, solver):
         return False
 
 
+class _V91FirstSolution(cp_model.CpSolverSolutionCallback):
+    """Registra l'istante (time.monotonic) della prima soluzione: nel modello con tutti i vincoli richiesti la prima
+    soluzione e' il primo orario completo. Solo lettura: non cambia la ricerca."""
+
+    def __init__(self):
+        super().__init__()
+        self.t = None
+
+    def on_solution_callback(self):
+        if self.t is None:
+            self.t = time.monotonic()
+
+
 def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
     """Risolve i livelli in ordine. Restituisce (solver con la soluzione migliore, stato, rapporto)."""
     strategy = (cfg or {}).get('solver_strategy') or {}
@@ -99,7 +112,9 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
         model.Maximize(sum(t for _, terms in tiers for t in terms) if tiers else 0)
         cap = time_limit_s if not first_cap_s else min(time_limit_s, float(first_cap_s))
         solver = _v91_new_solver(cfg, cap)
-        st = solver.StatusName(solver.Solve(model))
+        first = _V91FirstSolution()
+        st = solver.StatusName(solver.Solve(model, first))
+        report['prima_soluzione_t'] = first.t
         report['livelli'].append({'livello': 'unico', 'stato': st, 'tempo_s': round(solver.WallTime(), 2)})
         report['tempo_s'] = round(time.monotonic() - started, 2)
         report['valore_finale'] = solver.ObjectiveValue() if st in ('OPTIMAL', 'FEASIBLE') else None
@@ -121,7 +136,10 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
         expr = sum(terms)
         model.Maximize(expr)
         solver = _v91_new_solver(cfg, max(1.0, slice_s))
-        st = solver.StatusName(solver.Solve(model))
+        first = _V91FirstSolution() if best_solver is None else None
+        st = solver.StatusName(solver.Solve(model, first) if first else solver.Solve(model))
+        if first is not None:
+            report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
         if st in ('OPTIMAL', 'FEASIBLE'):
             value = int(round(solver.Value(expr)))
@@ -5450,6 +5468,18 @@ def _v91_strict_reasons(strict):
     return out
 
 
+def _v91_primo_completo(result, solved, started, limit_s):
+    """diagnostics.primo_orario_completo_v91: dopo quanti secondi (dall'inizio del calcolo) e' arrivato il primo
+    orario completo, sul tempo impostato. Assente se l'orario completo non e' stato trovato."""
+    t = ((solved or {}).get('ottimizzazione_v91') or {}).get('prima_soluzione_t')
+    diag = result.setdefault('diagnostics', {})
+    diag['primo_orario_completo_v91'] = {
+        'secondi': round(max(0.0, t - started), 1) if t else None,
+        'tempo_impostato_s': round(float(limit_s), 1),
+        'tempo_totale_s': diag.get('tempo_totale_v91_s'),
+    }
+
+
 def _v91_attach_attempt(result, strict, strict_prepared, started):
     diag = result.setdefault('diagnostics', {})
     diag['tentativo_completo_v91'] = {
@@ -5512,6 +5542,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         res = _v72_decorate(strict_prepared, strict, strict_status=strict_status, fallback_used=False)
         res['solver_engine_build'] = _V91_ENGINE_BUILD
         res.setdefault('diagnostics', {})['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
+        _v91_primo_completo(res, strict, started, original_limit)
         return res
     if not is_solution_a and not hier:
         # comportamento storico della B: nessun ripiego.
@@ -5543,6 +5574,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
                 diag = res.setdefault('diagnostics', {})
                 diag['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
                 diag['percorso_v91'] = 'completo dopo ripartenza dall\'orario con mancanze'
+                _v91_primo_completo(res, strict2, started, original_limit)
                 return res
         if partial.get('solver_status') not in ('OPTIMAL', 'FEASIBLE') or not partial.get('turni'):
             partial = _v72_emergency_partial(g_prep, strict_status or partial.get('solver_status'))
@@ -5629,4 +5661,8 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
                                   solution_label=solution_label)
     if isinstance(out, dict):
         out.setdefault('diagnostics', {})['impostazioni_non_applicate_v91'] = _v91_impostazioni_non_applicate(data)
+        (out.get('ottimizzazione_v91') or {}).pop('prima_soluzione_t', None)  # istante interno, gia' convertito
+        _lim = (data.get('config') or {}).get('tempo_max_a_s' if not allow_overtime else 'tempo_max_b_s')
+        out['diagnostics'].setdefault('primo_orario_completo_v91', {'secondi': None, 'tempo_impostato_s': _lim,
+                                                                    'tempo_totale_s': out['diagnostics'].get('tempo_totale_v91_s')})
     return out

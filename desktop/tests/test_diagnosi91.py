@@ -5,7 +5,8 @@ Eseguito dalla cartella desktop: python tests/test_diagnosi91.py
 2) errore inserito a mano (turno in un giorno di assenza) -> problema con persona/giorno, perche' e pagina da correggere;
 3) cassa insufficiente -> primo problema = motivo del motore su CASSA, da correggere in «Abilitato alla cassa»;
 4) turni bloccati incoerenti -> motivo sulla persona, da correggere nei turni bloccati di «Pianificazione turni»;
-5) ogni problema ha sempre i quattro campi compilati e il file markdown li riporta.
+5) tempo del primo orario completo registrato (assente se impossibile);
+6) ogni problema ha sempre i quattro campi compilati e il file markdown li riporta.
 """
 import copy, importlib.util, pathlib, sys
 
@@ -39,7 +40,10 @@ assert out['solver_solution_mode'] == 'A_COMPLETA', f"atteso A_COMPLETA su org10
 probs = ver.diagnosi(data, out)
 assert probs == [], f'orario completo: attesi 0 problemi, trovati {len(probs)}: {probs[:3]}'
 assert 'Nessun problema' in ver.problemi_markdown(probs)
-print('PASS orario completo: nessun problema segnalato')
+pc = out['diagnostics']['primo_orario_completo_v91']
+assert pc['secondi'] is not None and 0 < pc['secondi'] <= pc['tempo_totale_s'] + 0.1, f'tempo del primo orario completo non valido: {pc}'
+assert pc['tempo_impostato_s'] == 40 and 'prima_soluzione_t' not in out.get('ottimizzazione_v91', {}), pc
+print(f"PASS orario completo: nessun problema segnalato; {ver.primo_completo_testo(out)}")
 
 # 2) errore inserito: la stessa persona risulta indisponibile in un giorno in cui l'orario la fa lavorare
 day, row = next((g, r) for g in e.DAYS for r in out['turni'].get(g, []) if r.get('nome') and r.get('e1') and not r.get('causale'))
@@ -64,6 +68,8 @@ assert first['tipo'] == 'Orario completo non trovato' and 'CASSA' in first['perc
 assert 'Abilitato alla cassa' in first['dove_correggere'], first
 assert any(pr['tipo'] == 'Minimo reparto CASSA scoperto' for pr in probs), [pr['tipo'] for pr in probs]
 check_fields(probs, 'cassa insufficiente')
+pc = out['diagnostics']['primo_orario_completo_v91']
+assert pc['secondi'] is None and 'NON trovato' in ver.primo_completo_testo(out), f'orario completo impossibile ma tempo registrato: {pc}'
 print(f"PASS cassa insufficiente: {len(probs)} problemi; primo: {first['perche'][:90]}... -> {first['dove_correggere']}")
 
 # 4) turni bloccati incoerenti
