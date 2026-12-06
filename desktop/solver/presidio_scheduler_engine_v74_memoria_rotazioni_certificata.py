@@ -1042,10 +1042,22 @@ def _preserved_coverage_maps(data, preserved_rows, slots, countable_groups):
             if (row.get('causale') or '').strip():
                 continue
             emp = emp_by_name.get(nome)
-            if not emp or _solver_excluded(emp, countable_groups):
+            has_forced = any(isinstance(sg, dict) and sg.get('forzata') for sg in row.get('reparti_assegnati') or [])
+            if (not emp or _solver_excluded(emp, countable_groups)) and not has_forced:
                 continue
             for sl in _row_slots(row, slots):
                 if sl not in slot_names.get(d, {}):
+                    continue
+                fg = _v92_forced_group(row, sl)
+                if fg:
+                    # v92: copertura assegnata dal direttore -> presenza fissa nel reparto indicato
+                    slot_names[d][sl].add(nome)
+                    if _group_counts_curve(gdefs.get(fg, {})):
+                        curve_slot_names[(d, sl)].add(nome)
+                    if gdefs.get(fg) and not gdefs[fg].get('escludi'):
+                        group_slot_names[(fg, d, sl)].add(nome)
+                    continue
+                if not emp or _solver_excluded(emp, countable_groups):
                     continue
                 slot_names[d][sl].add(nome)
                 gname = _assigned_group_for_slot(row, emp, sl)
@@ -1103,8 +1115,9 @@ def _blocked_reason_map(e, blocked_reasons=None):
             out.setdefault(d, 'FERIE')
     return out
 
-def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_groups=None, frozen_days=None, day_slots=None, open_ranges=None, constraint_modes=None):
+def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_groups=None, frozen_days=None, day_slots=None, open_ranges=None, constraint_modes=None, locked_group_cov=None):
     issues = []
+    locked_group_cov = locked_group_cov or {}
     constraint_modes = constraint_modes or {}
     mode_general = constraint_modes.get('presidio_min_gen', 'hard')
     mode_group = constraint_modes.get('presidio_min_rep', 'hard')
@@ -1171,6 +1184,8 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                         continue
                     if _eligible_for_group(e, gdef):
                         eligible += 1
+                # v92: turni bloccati e coperture assegnate dal direttore contano gia' nel reparto
+                eligible += int(locked_group_cov.get((gname.strip().upper(), d, sl), 0) or 0)
                 if eligible < req:
                     issues.append({
                         'tipo': 'PRESIDIO_GRUPPO_CASSA' if solo_cassa else 'PRESIDIO_GRUPPO',
@@ -1352,6 +1367,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             'chiavi_apertura': chiavi_apertura_mode_v63,
             'chiavi_chiusura': chiavi_chiusura_mode_v63,
         },
+        locked_group_cov=locked_group_cov,
     )
 
     if pre_issues:
@@ -3127,6 +3143,19 @@ def _coverage_group_defs(data):
     return {str(g.get('nome') or '').strip().upper(): g for g in data.get('gruppi_presidio') or []}
 
 
+def _v92_forced_group(row, sl):
+    """v92: reparto della «copertura assegnata dal direttore» (segmento reparti_assegnati con forzata=True) alla
+    fascia, oppure ''. Conta nel presidio anche se la persona e' fuori presidio o non abilitata al reparto."""
+    if (row or {}).get('causale'):
+        return ''
+    for segment in (row or {}).get('reparti_assegnati') or []:
+        if isinstance(segment, dict) and segment.get('forzata') and segment.get('gruppo'):
+            start, end = _parse_time(segment.get('da')), _parse_time(segment.get('a'))
+            if start is not None and end is not None and start <= sl < end:
+                return str(segment['gruppo']).strip().upper()
+    return ''
+
+
 def _assigned_group_for_slot(row, emp, sl):
     group = row.get('gruppo') or emp.get('gruppo_presidio') or ''
     for segment in row.get('reparti_assegnati') or []:
@@ -3151,6 +3180,10 @@ def _diag_coverage_from_output(data, output, slots, hard_min, curve, day_slots, 
             actual = 0
             for row in rows_by_day.get(d, []) or []:
                 emp = emp_by_name.get(row.get('nome'), {})
+                fg = _v92_forced_group(row, sl) if _diag_row_covers(row, sl) else ''
+                if fg:
+                    actual += 1 if _group_counts_curve(gdefs.get(fg, {})) else 0
+                    continue
                 if _solver_excluded(emp, countable_groups):
                     continue
                 group = _assigned_group_for_slot(row, emp, sl)
@@ -3205,9 +3238,13 @@ def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges
                 actual = 0
                 for row in rows_by_day.get(d, []) or []:
                     emp = emp_by_name.get(row.get('nome'), {})
-                    if _solver_excluded(emp, countable_groups):
-                        continue
                     if not _diag_row_covers(row, sl):
+                        continue
+                    fg = _v92_forced_group(row, sl)
+                    if fg:
+                        actual += 1 if fg == gname.upper() else 0
+                        continue
+                    if _solver_excluded(emp, countable_groups):
                         continue
                     if not row.get('causale') and _assigned_group_for_slot(row, emp, sl) == gname.upper() and _eligible_for_group(emp, gdef):
                         actual += 1
