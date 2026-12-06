@@ -25,7 +25,7 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-45 | Collaudo della 90.0.0 su PC Windows reale (griglia, vista giorno, assenze, regole, pubblicazione) | Marco | Da fare | — |
 | T-46 | Collaudo della 91.0.0 su PC Windows reale (Produttività, orari e minimo unici, barra superiore, database reale 89/90) | Marco | Da fare | — |
 | T-47 | Fase 7: completamento della riprogettazione (Produttività, orari, barra, Regole, coerenza dati, test, installer 91.0.0) | Claude | In revisione | `claude/fase7-completamento` |
-| T-48 | Fase 8: revisione del motore Colab (v91 gerarchico), benchmark sintetici 7/10/15/25/40, diagnostica, B con mancanze, Money Time, mappa regole | Claude | In revisione | `claude/fase8-motore-colab` |
+| T-48 | Fase 8: revisione del motore Colab (v91 gerarchico), benchmark sintetici 7/10/15/25/40, diagnostica, B con mancanze, Money Time, mappa regole | Claude | In revisione | `claude/fase8-motore-colab` · PR #10 |
 | T-49 | PR #9 (Codex, interfaccia, base `claude/fase8-motore-colab`): prima dell'unione ripristinare D-18 (Valida/Pubblica sempre cliccabili, blocco solo in `v63SetWeekStatus`) oppure aggiornare D-18 e il suggerimento «verrà respinta con il dettaglio»; ribasare su `main` o unire dopo la Fase 8 | Codex | Da decidere (Marco) | PR #9 |
 | T-50 | Decidere se applicare `min_riposi_ft/pt`, il peso `fallback_reparto`, `stabilita_turni` e `solver_strategy.mode` (oggi non letti dal motore, vedi `docs/MOTORE_V91_REGOLE.md`) | Marco | Da decidere | — |
 | T-51 | Collaudo del motore v91 su Colab reale con dati del negozio (tempi e qualità su 2 vCPU reali) | Marco | Da fare | — |
