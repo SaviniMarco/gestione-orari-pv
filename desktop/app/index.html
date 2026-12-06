@@ -15593,6 +15593,15 @@ function _schHandlePaste(ev){
 }
 
 // ── EXPORT JSON PER COLAB ──
+// Fase 8: fasce Money Time (>=80% del picco ingressi del giorno, stessa regola della Produttività) inviate al motore Colab.
+function _schMoneyTimeExport(){
+  const out={};
+  try{
+    if(!window.GOPV86UI||typeof GOPV86UI.slotTable!=='function')return out;
+    ['LUN','MAR','MER','GIO','VEN','SAB','DOM'].forEach(g=>{(GOPV86UI.slotTable(g)||[]).forEach(r=>{if(r.moneyTime&&r.hour)(out[g]??={})[r.hour]=true;});});
+  }catch(_){return {};}
+  return out;
+}
 function _schExportJSON(){
   const cfg=window.GOPVWeekAudit?.effectiveConfig(D,_schCfg())||_schCfg();
   window._v61EnsureRules?.();
@@ -15638,6 +15647,8 @@ function _schExportJSON(){
     week_start: D.week_start||'',
     domenica_precedente: _domPrecData,
     config:{
+      money_time: _schMoneyTimeExport(),
+      ore_full_time: (window.GOPV86?.fullTimeHours ? window.GOPV86.fullTimeHours(D) : 40),
       apertura: cfg.apertura||'09:00',
       chiusura: cfg.chiusura||'21:00',
       apertura_min: apMin,

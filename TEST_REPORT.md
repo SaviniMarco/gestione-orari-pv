@@ -27,6 +27,89 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 8 — `claude/fase8-motore-colab` (motore Colab v91) — sandbox Linux, dati sintetici
+
+**Suite completa** `node tests/run_all.js` sul motore del commit `6688163` (stesso motore del benchmark):
+**43 PASS, 0 FAIL, 0 SKIP**. Nuovo `test_motore91.py` (7 controlli, 122 s, solver reale):
+- cassa insufficiente: motivo esplicito, A con mancanze, 0 violazioni;
+- turno bloccato incoerente: motivo per dipendente, B con mancanze entro il tetto, 0 violazioni;
+- caso fattibile: completo, 0 violazioni, controllo del programma senza errori;
+- BUG-014;
+- Money Time;
+- limite ore cassa;
+- modalità pesata.
+
+`test_solver79.py` (10 controlli) aggiornato alla nuova ripartizione del tempo: prima soluzione completa entro il 35%, poi orario con mancanze 25% e ripartenza. `test_notebook84.py`: notebook eseguito localmente (upload/download simulati), cella 2 identica al motore.
+
+**Benchmark originale contro v91** (stessi input sintetici, stessi tempi, 2 core per prova, 2 worker CP-SAT, mai sugli stessi core):
+tabelle complete, condizioni, concordanza dei controlli e risposte in **`docs/BENCHMARK_FASE8.md`**; metriche in
+`desktop/tests/bench/risultati_fase8/`. Sintesi (soluzione A):
+
+| Scenario (tempo) | Originale | v91 |
+|---|---|---|
+| org07 (120 s) | con mancanze: minimo 90,1%, cassa 75,7%, fabbisogno 85,8% | **completo** in 20,8 s: minimo 100%, cassa 100%, fabbisogno 89,0% |
+| org10 (120 s) | completo in 6,4 s; fabbisogno 78,5%, Money Time 81,0% | completo in 4,4 s; fabbisogno 78,4%, Money Time 85,7% |
+| org15 (180 s, 3 seed) | completo 0/3; minimo 75,0–88,8% | completo 1/3; minimo 94,1–100% |
+| org15 (900 s, 1 prova) | reparti 99,26%: non completo | **completo** |
+| org25 (240 s) | reparti/cassa scoperti (98,3%); fabbisogno 78,5% | **completo** in 13,4 s; fabbisogno 84,4%, Money Time 83,4% |
+| org40 (300 s) | reparti/cassa scoperti (98,2%); fabbisogno 85,1% | **completo** in 30,6 s; fabbisogno 93,6%, Money Time 93,2% |
+| B org40 (300 s) | **nessun orario** | completo; fabbisogno 96,1% con 28,5 h di straordinario |
+| cassa insufficiente / turno bloccato incoerente (60 s) | con mancanze, nessun motivo; minimo 89,5% / 86,9% | con mancanze, **motivo scritto**; minimo 99,3% / 100% |
+
+In tutte le prove dei due motori: 0 violazioni di assenze, indisponibilità, chiusure, riposi, durata turni e pause
+(verificatore indipendente). Il controllo del programma (`week-audit83.js`) concorda fascia per fascia con il verificatore.
+
+### T-50 e versione pilota v91.1 (2026-12-06, sandbox Linux, dati sintetici)
+
+Suite completa `node tests/run_all.js` sul codice del commit `0b555b7`: **45 PASS, 0 FAIL, 0 SKIP** (`test_regole91.py` 213 s, `test_pilota91.py` 84 s, `test_motore91.py` 125 s).
+Nuovi test (OR-Tools 9.15.6755):
+- `test_regole91.py` (8 controlli, ~3,5 min): riposi FT (regola 2 > contratto 6 giorni → massimo 5 giorni nel modello e
+  nell'orario; «Verifica e pubblica» segnala RIPOSI_MINIMI su 6 giorni e non lo segnala con regola 1), riposi PT e OFF,
+  stabilità turni (turno preferito mantenuto al 94% con peso 10 contro 56–81% con peso 0 su org10; al livello 3 era
+  56% contro 62%: per questo la preferenza è tornata al livello 2), peso reparto abituale (generale applicato, valore
+  del reparto diverso da 6 prevale), passo straordinario B 30' (valori 0,5/1,5/2 h), riposi consecutivi preferiti = no,
+  impostazioni di strategia non applicate elencate nell'output.
+- `test_pilota91.py` (3 controlli, ~1,5 min): cella del notebook identica al verificatore, input «da zero» (tolti i turni
+  manuali, restano causali e lucchetti espliciti), notebook reale in modalità `CONFRONTO_PILOTA` con ZIP
+  `PILOTA_NON_IMPORTARE_…` senza file importabili e numeri del manuale riproducibili col verificatore. L'orario
+  «manuale» del test è a sua volta un calcolo v91 da 40 s: lo scarto Money Time che stampa (80,5% contro 73,8%) misura
+  solo la variabilità tra due calcoli brevi su 2 core, non la qualità.
+- Verificatore spostato in `solver/pilota/verifica_orario_v91.py`: rivalutati 16 orari salvati del benchmark, risultati
+  identici al verificatore precedente.
+
+### Diagnosi «perché e dove correggere» (2026-12-06, sandbox Linux, dati sintetici)
+- `test_diagnosi91.py` (4 controlli): orario completo org10 → 0 problemi; turno in un giorno di indisponibilità inserito
+  apposta → LAVORO_IN_ASSENZA con persona e giorno, da correggere in «Pianificazione turni» / «Ferie e calendario»;
+  cassa insufficiente (org07) → primo problema il motivo CASSA, da correggere in «Abilitato alla cassa»; turni bloccati
+  incoerenti (org10) → motivo sulla persona, da correggere nei turni bloccati. Ogni problema ha i quattro campi.
+- `test_pilota91.py`: lo ZIP pilota contiene anche `problemi_e_correzioni.md/.json`.
+- `test_regole91.py`: controlli 1–2 (riposi FT/PT) spostati da org07 a 25 s a org10 a 40 s (org07 era al limite del
+  tempo); messaggi di errore con valore atteso e trovato.
+- `test_regole91.py` controllo 3 (stabilità turni) **fallito una volta** nella suite: turno preferito singolo mantenuto al
+  62,5% (atteso ≥ 75%). Causa: in 40 s su 2 core il livello «fabbisogno» finisce FEASIBLE, non OPTIMAL, e un singolo
+  turno può spostarsi di 30'. Il controllo ora misura il caso reale (turni della settimana precedente preferiti per tutti,
+  932 quarti d'ora): tre misure peso 10 / peso 0 = 94/72, 91/82, 99/86 %; soglie ≥ 85% e ≥ +3 punti. Limite: la
+  stabilità resta una preferenza, non una garanzia sul singolo turno.
+- Verificatore: 16 orari salvati rivalutati, metriche identiche; unica differenza la nuova voce `chiavi_mancanti_dettaglio`.
+- Tempo del primo orario completo (D-44): org10 a 40 s → «Primo orario completo dopo 5,5 s»; cassa insufficiente →
+  «Orario completo NON trovato» (controlli in `test_diagnosi91.py`, `test_pilota91.py`).
+- Suite completa sul codice del commit `128b086`: **46 PASS, 0 FAIL, 0 SKIP** (sandbox Linux). Due esecuzioni
+  precedenti sullo stesso giorno (prima della correzione del controllo stabilità) avevano dato 45 PASS / 1 FAIL su
+  `test_regole91.py` controllo 3, e il CI su `23c7ecb` è fallito sullo stesso controllo (92% contro 89%): il controllo
+  resta sensibile al tempo di calcolo (vedi sopra); la correzione sul motore (turni preferiti come punto di partenza) è
+  proposta e non ancora approvata.
+
+**Il benchmark sopra si riferisce al motore `6688163`.** Con la T-50 la soluzione A sugli scenari sintetici ha lo stesso
+modello (contratti già con ≥ 2 riposi, nessun turno preferito, peso reparto invariato a 6); la **B cambia**: lo
+straordinario va a passi di 30' (impostazione 0,5 h della pagina) invece di 15'. Non rieseguito: la prossima misura è la
+prova pilota su Colab reale (T-51, `docs/PILOTA_FORLI.md`).
+
+**Limiti.**
+- Nessuna prova su Google Colab reale, nessun dato reale. I tempi sono misurati su 2 core in sandbox.
+- org15 dipende dal seed a 180 s.
+- Le prove a 900 s sono una per motore.
+- Ore contrattuali nette lette dall'audit del motore (stessa regola per entrambi).
+
 ## Fase 7 — `claude/fase7-completamento` (91.0.0) — `node tests/run_all.js`
 **42 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22, Chromium Playwright, Python con OR-Tools 9.15.6755). Test nuovo: `test_fase7.js`.
 | Verifica | Come (eseguita) | Esito |

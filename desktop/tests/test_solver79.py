@@ -3,12 +3,22 @@ p=next(pathlib.Path('solver').glob('*.py'));sp=importlib.util.spec_from_file_loc
 base=json.loads(pathlib.Path('tests/fixtures/base_3_sintetico.json').read_text());base['config']['freeze_mode']='nessuno';base['config']['tempo_max_a_s']=10;base['config'].pop('tempo_probe_a_v72_s',None)
 calls=[];orig=e._run_scheduler_v63_base
 def fake(data,**kw):
- calls.append(data['config']['tempo_max_a_s']);return {'solver_status':'INFEASIBLE'}
+ calls.append((data['config']['tempo_max_a_s'],data['config'].get('_v91_first_tier_cap_s')));return {'solver_status':'INFEASIBLE'}
 e._run_scheduler_v63_base=fake
 try:
- d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;e.run_scheduler(d);assert calls[0]==2580,calls;assert calls[1]<=120,calls
+ # v91 (gerarchico, predefinito): la ricerca completa ha tutto il tempo ma la PRIMA soluzione deve arrivare entro 2580 s;
+ # se l'orario completo e' impossibile, la soluzione con mancanze riceve tutto il tempo rimasto.
+ d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;e.run_scheduler(d)
+ assert calls[0][0]==2700 and abs(calls[0][1]-945)<1e-6,calls;assert calls[1][0]>=2690 and calls[1][1] is None,calls
+ # nessuna soluzione entro il 35% (UNKNOWN): orario con mancanze per il 25% (675 s), poi ripartenza completa.
+ calls.clear();e._run_scheduler_v63_base=lambda data,**kw:(calls.append((data['config']['tempo_max_a_s'],data['config'].get('_v91_first_tier_cap_s'))),{'solver_status':'UNKNOWN'})[1]
+ d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;out=e.run_scheduler(d)
+ assert abs(calls[1][0]-675)<1e-6 and calls[1][1] is None,calls;assert out['solver_solution_mode']=='A_CON_MANCANZE_EMERGENZA',out.get('solver_solution_mode')
+ # modalita' storica a somma pesata: invariata (2580 + riserva 120).
+ calls.clear();d=copy.deepcopy(base);d['config']['tempo_max_a_s']=2700;d['config']['solver_strategy']={'obiettivo':'pesato'};e.run_scheduler(d)
+ assert calls[0][0]==2580,calls;assert calls[1][0]<=120,calls
 finally:e._run_scheduler_v63_base=orig
-print('PASS budget 2700: ricerca completa 2580 e riserva 120 (inoltro parametri simulato)')
+print('PASS budget 2700: prima soluzione completa entro 945 s (35%), poi orario con mancanze 675 s e ripartenza; se impossibile, tutto il tempo al ripiego; modalita pesata invariata (inoltro parametri simulato)')
 for mode,expected in [('nessuno',set()),('prima_oggi',{'LUN','MAR'}),('fino_oggi',{'LUN','MAR','MER'})]:
  d=copy.deepcopy(base);d['week_start']='2026-11-16';d['config'].update(freeze_mode=mode,reference_date='2026-11-18');assert e._week_context(d)[2]==expected
 print('PASS congelamento esplicito e data di riferimento')

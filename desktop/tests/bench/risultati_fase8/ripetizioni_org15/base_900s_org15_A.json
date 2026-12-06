@@ -1,0 +1,153 @@
+{
+ "stato": "PARTIAL",
+ "modalita": "A_COMPLETA",
+ "copertura_minima_pct": 100.0,
+ "fasce_sotto_minimo": 0,
+ "copertura_reparti_pct": 99.26,
+ "fasce_reparto_sotto_minimo": 9,
+ "reparti": {
+  "CALZATURE": 100.0,
+  "ABBIGLIAMENTO": 97.04,
+  "ATTREZZI": 100.0,
+  "CASSA": 100.0
+ },
+ "copertura_fabbisogno_pct": 85.89,
+ "copertura_money_time_pct": 80.43,
+ "persone_fascia_oltre_fabbisogno": 24,
+ "scarto_fabbisogno_persone_fascia": 260,
+ "dipendenti_ore_esatte_pct": 100.0,
+ "scarto_ore_totale_h": 0.0,
+ "ore_mancanti_h": 0.0,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.1056,
+ "equita_chiusure_dev_std": 0.1561,
+ "equita_spezzati_dev_std": 0.0627,
+ "correlazione_weekend_storico_vs_settimana": -0.235,
+ "spezzati_conteggiati": 8,
+ "giorni_in_due_parti": 33,
+ "cambi_reparto_nel_turno": 25,
+ "chiavi_mancanti": 0,
+ "minimo_ore_fascia_scoperte_h": 0.0,
+ "minimo_ore_persona_mancanti_h": 0.0,
+ "reparti_ore_fascia_scoperte_h": {
+  "ABBIGLIAMENTO": 2.25
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "ABBIGLIAMENTO": 2.25
+ },
+ "fabbisogno_ore_persona_mancanti_h": 59.0,
+ "money_time_ore_persona_mancanti_h": 40.5,
+ "fabbisogno_ore_persona_coperte_h": 359.0,
+ "dipendenti_ore_entro_tetto_pct": 100.0,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 30.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 08 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 09 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 10 SINTETICO": {
+   "contratto_netto_h": 22.0,
+   "assegnate_h": 22.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 11 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 12 SINTETICO": {
+   "contratto_netto_h": 37.0,
+   "assegnate_h": 37.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 13 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 15 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 11,
+ "aperture_quota_dev_std": 0.3265,
+ "chiusure_quota_dev_std": 0.2769,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 95.11,
+ "tempo_totale_s": 781.66,
+ "tempo_prima_soluzione_s": 522.06,
+ "chiamate_cp_sat": [
+  {
+   "status": "FEASIBLE",
+   "wall_s": 780.06
+  }
+ ],
+ "versione_motore": "v80_COPERTURA_REPARTI",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "condizioni": {
+  "sha_scenario": "dc635025f40f2353",
+  "sha_motore": "fbb99c0b21b57c8d",
+  "limite_s": 900.0,
+  "n_workers": 2,
+  "seed": "predefinito CP-SAT",
+  "core_assegnati": [
+   2,
+   3
+  ],
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "python": "3.13.18",
+  "ortools": "9.15.6755",
+  "b_parte_da_a": false
+ },
+ "scenario": "org15",
+ "motore": "motore_base.py",
+ "limite_s": 900.0,
+ "soluzione": "A"
+}

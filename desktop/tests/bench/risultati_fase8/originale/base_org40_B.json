@@ -1,0 +1,322 @@
+{
+ "stato": "UNKNOWN",
+ "modalita": "B_STRAORDINARIO_EQUO",
+ "copertura_minima_pct": 0.0,
+ "fasce_sotto_minimo": 304,
+ "copertura_reparti_pct": 0.0,
+ "fasce_reparto_sotto_minimo": 1932,
+ "reparti": {
+  "CALZATURE": 0.0,
+  "ABBIGLIAMENTO": 0.0,
+  "ATTREZZI": 0.0,
+  "TECNICO": 0.0,
+  "BAMBINO": 0.0,
+  "CASSA": 0.0,
+  "MAGAZZINO": 0.0
+ },
+ "copertura_fabbisogno_pct": 0.0,
+ "copertura_money_time_pct": 0.0,
+ "persone_fascia_oltre_fabbisogno": 0,
+ "scarto_fabbisogno_persone_fascia": 4104,
+ "dipendenti_ore_esatte_pct": 0.0,
+ "scarto_ore_totale_h": 987.0,
+ "ore_mancanti_h": 987.0,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.0,
+ "equita_chiusure_dev_std": 0.0,
+ "equita_spezzati_dev_std": 0.0,
+ "correlazione_weekend_storico_vs_settimana": null,
+ "spezzati_conteggiati": 0,
+ "giorni_in_due_parti": 0,
+ "cambi_reparto_nel_turno": 0,
+ "chiavi_mancanti": 14,
+ "minimo_ore_fascia_scoperte_h": 76.0,
+ "minimo_ore_persona_mancanti_h": 612.0,
+ "reparti_ore_fascia_scoperte_h": {
+  "CALZATURE": 76.0,
+  "ABBIGLIAMENTO": 76.0,
+  "ATTREZZI": 76.0,
+  "TECNICO": 76.0,
+  "BAMBINO": 76.0,
+  "CASSA": 76.0,
+  "MAGAZZINO": 27.0
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "CALZATURE": 76.0,
+  "ABBIGLIAMENTO": 76.0,
+  "ATTREZZI": 76.0,
+  "TECNICO": 76.0,
+  "BAMBINO": 76.0,
+  "CASSA": 152.0,
+  "MAGAZZINO": 27.0
+ },
+ "fabbisogno_ore_persona_mancanti_h": 1026.0,
+ "money_time_ore_persona_mancanti_h": 507.0,
+ "fabbisogno_ore_persona_coperte_h": 0.0,
+ "dipendenti_ore_entro_tetto_pct": 0.0,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -32.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -20.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  },
+  "DIPENDENTE 08 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 09 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 10 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -18.0
+  },
+  "DIPENDENTE 11 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 12 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -32.0
+  },
+  "DIPENDENTE 13 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -20.0
+  },
+  "DIPENDENTE 14 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 15 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  },
+  "DIPENDENTE 16 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  },
+  "DIPENDENTE 17 SINTETICO": {
+   "contratto_netto_h": 37.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -37.0
+  },
+  "DIPENDENTE 18 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 19 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 20 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 21 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -20.0
+  },
+  "DIPENDENTE 22 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 23 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  },
+  "DIPENDENTE 24 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 25 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 26 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 27 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 28 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 29 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -20.0
+  },
+  "DIPENDENTE 30 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 31 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  },
+  "DIPENDENTE 32 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 33 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -40.0
+  },
+  "DIPENDENTE 34 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -30.0
+  },
+  "DIPENDENTE 35 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -24.0
+  },
+  "DIPENDENTE 37 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -20.0
+  },
+  "DIPENDENTE 39 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 0.0,
+   "scarto_h": -16.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 0,
+ "aperture_quota_dev_std": 0.0,
+ "chiusure_quota_dev_std": 0.0,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 10.0,
+ "tempo_totale_s": 304.3,
+ "tempo_prima_soluzione_s": null,
+ "chiamate_cp_sat": [
+  {
+   "status": "UNKNOWN",
+   "wall_s": 300.1
+  }
+ ],
+ "versione_motore": "v80_COPERTURA_REPARTI",
+ "scenario": "org40",
+ "motore": "motore_base.py",
+ "limite_s": 300.0,
+ "soluzione": "B",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "sha_scenario": "544be587a9f0cea2",
+ "controllo_programma": {
+  "errori": {
+   "PRESIDIO_MINIMO": 304,
+   "REPARTO_MINIMO": 1628,
+   "CASSA_MINIMA": 304,
+   "CHIAVI_APERTURA": 7,
+   "CHIAVI_CHIUSURA": 7,
+   "ORE_CONTRATTUALI": 37
+  },
+  "avvisi": {},
+  "dettaglio": [
+   "LUN 09:00: presidio 0/8.",
+   "LUN 09:00: CALZATURE 0/1.",
+   "LUN 09:00: ABBIGLIAMENTO 0/1.",
+   "LUN 09:00: ATTREZZI 0/1.",
+   "LUN 09:00: TECNICO 0/1.",
+   "LUN 09:00: BAMBINO 0/1.",
+   "LUN 09:00: CASSA 0/2.",
+   "LUN 09:00: MAGAZZINO 0/1.",
+   "LUN 09:15: presidio 0/8.",
+   "LUN 09:15: CALZATURE 0/1.",
+   "LUN 09:15: ABBIGLIAMENTO 0/1.",
+   "LUN 09:15: ATTREZZI 0/1.",
+   "LUN 09:15: TECNICO 0/1.",
+   "LUN 09:15: BAMBINO 0/1.",
+   "LUN 09:15: CASSA 0/2.",
+   "LUN 09:15: MAGAZZINO 0/1.",
+   "LUN 09:30: presidio 0/8.",
+   "LUN 09:30: CALZATURE 0/1.",
+   "LUN 09:30: ABBIGLIAMENTO 0/1.",
+   "LUN 09:30: ATTREZZI 0/1.",
+   "LUN 09:30: TECNICO 0/1.",
+   "LUN 09:30: BAMBINO 0/1.",
+   "LUN 09:30: CASSA 0/2.",
+   "LUN 09:30: MAGAZZINO 0/1.",
+   "LUN 09:45: presidio 0/8.",
+   "LUN 09:45: CALZATURE 0/1.",
+   "LUN 09:45: ABBIGLIAMENTO 0/1.",
+   "LUN 09:45: ATTREZZI 0/1.",
+   "LUN 09:45: TECNICO 0/1.",
+   "LUN 09:45: BAMBINO 0/1.",
+   "LUN 09:45: CASSA 0/2.",
+   "LUN 09:45: MAGAZZINO 0/1.",
+   "LUN 10:00: presidio 0/8.",
+   "LUN 10:00: CALZATURE 0/1.",
+   "LUN 10:00: ABBIGLIAMENTO 0/1.",
+   "LUN 10:00: ATTREZZI 0/1.",
+   "LUN 10:00: TECNICO 0/1.",
+   "LUN 10:00: BAMBINO 0/1.",
+   "LUN 10:00: CASSA 0/2.",
+   "LUN 10:00: MAGAZZINO 0/1."
+  ]
+ }
+}

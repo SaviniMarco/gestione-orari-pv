@@ -1,0 +1,156 @@
+{
+ "stato": "PARTIAL",
+ "modalita": "A_CON_MANCANZE",
+ "copertura_minima_pct": 90.13,
+ "fasce_sotto_minimo": 30,
+ "copertura_reparti_pct": 75.66,
+ "fasce_reparto_sotto_minimo": 74,
+ "reparti": {
+  "CASSA": 75.66
+ },
+ "copertura_fabbisogno_pct": 85.75,
+ "copertura_money_time_pct": 80.69,
+ "persone_fascia_oltre_fabbisogno": 34,
+ "scarto_fabbisogno_persone_fascia": 148,
+ "dipendenti_ore_esatte_pct": 85.71,
+ "scarto_ore_totale_h": 2.0,
+ "ore_mancanti_h": 2.0,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.1407,
+ "equita_chiusure_dev_std": 0.1437,
+ "equita_spezzati_dev_std": 0.0632,
+ "correlazione_weekend_storico_vs_settimana": 0.662,
+ "spezzati_conteggiati": 3,
+ "giorni_in_due_parti": 17,
+ "cambi_reparto_nel_turno": 0,
+ "chiavi_mancanti": 3,
+ "minimo_ore_fascia_scoperte_h": 7.5,
+ "minimo_ore_persona_mancanti_h": 8.0,
+ "reparti_ore_fascia_scoperte_h": {
+  "CASSA": 18.5
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "CASSA": 18.5
+ },
+ "fabbisogno_ore_persona_mancanti_h": 28.5,
+ "money_time_ore_persona_mancanti_h": 19.5,
+ "fabbisogno_ore_persona_coperte_h": 171.5,
+ "dipendenti_ore_entro_tetto_pct": 85.71,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 38.0,
+   "scarto_h": -2.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 30.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 12.0,
+   "assegnate_h": 12.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 5,
+ "aperture_quota_dev_std": 0.33,
+ "chiusure_quota_dev_std": 0.2382,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 86.68,
+ "tempo_totale_s": 120.83,
+ "tempo_prima_soluzione_s": 100.44,
+ "chiamate_cp_sat": [
+  {
+   "status": "UNKNOWN",
+   "wall_s": 96.02
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 23.33
+  }
+ ],
+ "versione_motore": "v80_COPERTURA_REPARTI",
+ "scenario": "org07",
+ "motore": "motore_base.py",
+ "limite_s": 120.0,
+ "soluzione": "A",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "sha_scenario": "bbd9617278339399",
+ "controllo_programma": {
+  "errori": {
+   "CASSA_MINIMA": 74,
+   "PRESIDIO_MINIMO": 30,
+   "CHIAVI_CHIUSURA": 3,
+   "ORE_CONTRATTUALI": 1
+  },
+  "avvisi": {},
+  "dettaglio": [
+   "LUN 09:00: CASSA 0/1.",
+   "LUN 09:15: CASSA 0/1.",
+   "LUN 09:30: CASSA 0/1.",
+   "LUN 09:45: CASSA 0/1.",
+   "LUN 10:00: CASSA 0/1.",
+   "LUN 10:15: CASSA 0/1.",
+   "LUN 10:30: CASSA 0/1.",
+   "LUN 10:45: CASSA 0/1.",
+   "LUN 11:00: CASSA 0/1.",
+   "LUN 11:15: CASSA 0/1.",
+   "LUN 11:30: CASSA 0/1.",
+   "LUN 16:30: presidio 1/2.",
+   "LUN 16:30: CASSA 0/1.",
+   "LUN 16:45: presidio 1/2.",
+   "LUN 16:45: CASSA 0/1.",
+   "LUN 18:00: presidio 1/2.",
+   "LUN 18:15: presidio 1/2.",
+   "LUN 18:30: presidio 1/2.",
+   "LUN 18:45: presidio 1/2.",
+   "LUN 19:00: presidio 1/2.",
+   "LUN 19:15: presidio 1/2.",
+   "LUN 19:30: presidio 1/2.",
+   "LUN 19:45: presidio 1/2.",
+   "LUN: chiavi chiusura 0/1.",
+   "MAR 19:45: presidio 1/2.",
+   "MER 09:00: presidio 1/2.",
+   "MER 09:15: presidio 1/2.",
+   "MER 19:45: presidio 0/2.",
+   "MER 19:45: CASSA 0/1.",
+   "MER: chiavi chiusura 0/1.",
+   "GIO 09:00: presidio 1/2.",
+   "GIO 09:15: presidio 1/2.",
+   "VEN 09:00: presidio 1/2.",
+   "VEN 09:00: CASSA 0/1.",
+   "VEN 09:15: presidio 1/2.",
+   "VEN 09:15: CASSA 0/1.",
+   "VEN 09:30: presidio 1/2.",
+   "VEN 09:30: CASSA 0/1.",
+   "VEN 09:45: presidio 1/2.",
+   "VEN 09:45: CASSA 0/1."
+  ]
+ }
+}

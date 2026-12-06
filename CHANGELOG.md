@@ -1,6 +1,21 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 8 — motore Colab v91 (solo motore, notebook, export e test; interfaccia invariata)
+- **Obiettivi in ordine di priorità** invece di un'unica somma pesata: prima obblighi (minimi negozio/reparto/cassa, ore, riposi, chiavi), poi fabbisogno commerciale con **Money Time a peso doppio**, poi qualità (continuità di reparto, spezzati, equità, preferenze). La modalità precedente resta selezionabile (`solver_strategy.obiettivo = "pesato"`).
+- **Diagnostica**: prima del calcolo il motore verifica se le ore disponibili bastano (per persona, reparto, cassa, presidio) e, se l'orario completo è impossibile, lo dice con il motivo (es. «CASSA: servono 68 ore … al massimo 62»). Il notebook stampa i motivi; sono salvati in `diagnostics.tentativo_completo_v91`.
+- **Tempi**: la prima soluzione completa è attesa entro il 35% del tempo; se non arriva il motore prepara l'orario con mancanze e riparte da quello per cercare l'orario completo. Se l'orario completo è dimostrato impossibile, la soluzione con mancanze riceve tutto il tempo residuo.
+- **Soluzione B**: parte dalla A; se l'orario completo con straordinario non arriva, produce «B con mancanze» (lo straordinario resta sempre entro il tetto autorizzato) invece di nessun orario.
+- **Continuità**: l'obiettivo di reparto oltre il minimo diventa una preferenza (livello 3), niente più frammenti di reparto da 15 minuti; nessun premio agli spezzati che non aggiungono copertura.
+- **Export**: il file per Colab include le fasce Money Time (`config.money_time`, stessa regola della Produttività).
+- **Regole**: il limite generale «Massimo ore cassa settimanali» della pagina Regole ora è applicato da motore e controllo (0 = nessun limite, come scritto nella pagina).
+- Correzioni: fasce di reparto oltre la seconda perse nell'output (BUG-014); nessuna spiegazione e nessuna B quando l'orario completo non era possibile (BUG-015); limite ore cassa generale ignorato (BUG-016).
+- **Regole effettive (T-50)**: riposi minimi full time / part time della pagina Regole applicati da motore e controllo; turni preferiti e «stabilità turni» tornano a pesare come prima (livello fabbisogno); peso «reparto abituale» della pagina applicato; passo dello straordinario B e «riposi consecutivi preferiti» letti. Le opzioni di strategia non implementate sono elencate nell'output e nel notebook, mai ignorate in silenzio. Il file per Colab include le ore full time del negozio.
+- **Versione pilota `v91.1_PILOTA`** (T-51): nel notebook l'opzione «CONFRONTO_PILOTA» confronta l'orario scritto a mano con l'orario v91 calcolato da zero sulla stessa settimana (minimi per fascia e reparto, Money Time, ore extra, spezzati, cambi reparto, correzioni necessarie). Il risultato non è importabile. Istruzioni in `docs/PILOTA_FORLI.md`.
+- **Tempo del primo orario completo**: il notebook stampa «Primo orario completo dopo X s (tempo impostato Y s)» oppure «Orario completo NON trovato entro il tempo impostato»; lo stesso dato è nel confronto pilota. Serve a capire se il tempo di calcolo impostato è adeguato.
+- **Perché e dove correggere**: dopo ogni calcolo il notebook elenca i problemi dell'orario (minimi di negozio e reparto scoperti raggruppati per fascia, chiavi, regole violate, ore sotto/oltre contratto) con la causa misurata sui dati e la pagina/campo del programma da correggere; stesso elenco in `problemi_e_correzioni.md` nello ZIP. Orario completo = «Nessun problema».
+- Benchmark riproducibili su dati sintetici (`desktop/tests/bench/`), verificatore indipendente e controllo del programma sugli stessi orari; risultati in `TEST_REPORT.md`.
+
 ### Fase 7 — completamento della riprogettazione
 - **Budget e produttività** completa nella nuova pagina, quattro schede:
   - *Settimana*: ricavi, ore e produttività budget / pianificata / consuntiva; tabella per giorno con presenti, ore, ricavi, €/h, assenze non retribuite, ferie e permessi, festività; budget (libro annuale), **stima della settimana** (FTE da contratti o manuale, ore effettive stimate), consuntivo ufficiale; avviso chiavi e fasce senza ingressi.

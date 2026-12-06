@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-05 · **Versione in sviluppo:** 91.0.0 (`desktop/app/version.js`) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-06 · **Versione in sviluppo:** 91.0.0 (`desktop/app/version.js`) · **Linea attiva:** `desktop/`
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
@@ -23,6 +23,11 @@ Il branch più avanzato contiene tutto il lavoro precedente.
   Suite completa **42 PASS, 0 FAIL, 0 SKIP** (nuovo `test_fase7.js`: migrazione, coerenza fascia per fascia con il file Colab generato, barra, verifica di 24 viste / 479 pulsanti / 320 campi). Dettagli in `TEST_REPORT.md`.
   CI della PR #8 su `c1d72a9`: Desktop Test verde (42 PASS) e smoke Windows verde (installazione, aggiornamento con motore aperto, backup creato, database e backup conservati dopo la disinstallazione). Installer 91.0.0: artefatto `Gestione-Orari-PV-Windows` del run https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47550930520. In attesa del collaudo dell'utente; nessun merge.
 
+- **Fase 8 (motore Colab v91, `claude/fase8-motore-colab`)**: obiettivi gerarchici, diagnostica di capacità con motivo in chiaro, ripartenza dall'orario con mancanze, B con mancanze, Money Time esportato, continuità di reparto, BUG-014/015/016, mappa regole (`docs/MOTORE_V91_REGOLE.md`).
+  **T-50 e pilota (2026-12-06, commit `0b555b7`)**: riposi minimi FT/PT, turni preferiti/stabilità, peso reparto abituale, passo straordinario e riposi consecutivi preferiti applicati; opzioni di strategia non implementate dichiarate nell'output; build `v91.1_PILOTA` con opzione `CONFRONTO_PILOTA` (manuale contro v91 da zero, ZIP non importabile), istruzioni `docs/PILOTA_FORLI.md`. Suite **45 PASS, 0 FAIL, 0 SKIP** in sandbox (nuovi `test_regole91.py`, `test_pilota91.py`).
+  **Diagnosi «perché e dove correggere» (T-52, D-43)**: dopo ogni calcolo il notebook stampa e salva `problemi_e_correzioni.md` con dove, perché e pagina/campo da correggere; test `test_diagnosi91.py`; test riposi FT/PT stabilizzati su org10. Esito suite: vedi `TEST_REPORT.md`.
+  Benchmark sintetici 7/10/15/25/40 contro il motore originale: v91 migliore su 7, 15, 25, 40 e sui casi impossibili, equivalente su 10 (`docs/BENCHMARK_FASE8.md`). Suite **43 PASS, 0 FAIL, 0 SKIP** in sandbox. Interfaccia non modificata (PR #9 dell'altro agente non toccata).
+
 ## Verificato in CI (GitHub Actions)
 - Suite completa su Ubuntu: 39/39 su PR #6. Per la PR della Fase 6 vedere l'esito del workflow sulla PR (non ancora riportato qui).
 - Setup Inno su runner Windows: installazione, rimozione del canale ZIP, aggiornamento con il motore aperto, dati conservati dopo la disinstallazione. Artifact `Gestione-Orari-PV-Windows` (vedi `TEST_REPORT.md`).
@@ -38,6 +43,7 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 - **Smoke test Windows esteso** (backup conservati dopo la disinstallazione): scritto ma eseguibile solo sul runner Windows di GitHub; esito nella PR.
 
 ## Da dove riprendere (in ordine)
+0. **Fase 8**: prova pilota di Marco a Forlì su Colab reale seguendo `docs/PILOTA_FORLI.md` (T-51; prima decidere i riposi minimi tempo pieno se ci sono contratti su 6 giorni); con i numeri decidere l'unione della PR #10. Poi PR #9 ribasata con D-18 ripristinata e selettore «Tipo di calcolo» corretto (T-49). Niente nuovi benchmark sintetici prima del pilota.
 1. **Collaudo di Marco** sul PC Windows con l'installer 91.0.0 (artifact *Desktop Windows* della PR Fase 7): Produttività (quattro schede), orari e minimo in Regole, barra superiore, un database reale della 89/90 (verificare la proposta di eccezioni orari) (T-46, T-07); un calcolo reale su Colab (T-08).
 2. Dopo il collaudo: **T-41** rimuovere viste classiche e renderer legacy nascosti, con `test_ui90.js` e `test_fase7.js` come rete.
 3. **B3**: estrazione di `v63BuildMaster` / `_v62PrepareExportData` (T-05); rimozione delle attese fisse nei test (T-12); T-09 soglie prestazioni.

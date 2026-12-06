@@ -322,7 +322,10 @@ function auditSchedule(){
     if(isExcluded(name))return;
     const p=perPerson[name]||{hours:0,days:0,splits:0,day:{}},db=dbFor(name),baseDays=contractDays(name);
     for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(hard('riposo_11h')&&rest<restMin)pushUnique(errors,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
-    if(hard('riposi_minimi')&&p.days>baseDays)pushUnique(errors,makeIssue('RIPOSI_MINIMI',name,`${name}: ${p.days} giorni lavorati, massimo contrattuale ${baseDays}.`,p.days-baseDays));
+    // v91 (T-50): oltre ai giorni del contratto vale il minimo riposi della pagina Regole (full time / part time).
+    const ftH=num(D.ore_full_time,40)>=10?num(D.ore_full_time,40):40,ruleKey=num(db.fte,0)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
+    const ruleRest=lim[ruleKey]==null?0:clamp(Math.round(num(lim[ruleKey],0)),0,6),maxDays=Math.min(baseDays,7-ruleRest);
+    if(hard('riposi_minimi')&&p.days>maxDays)pushUnique(errors,makeIssue('RIPOSI_MINIMI',name,maxDays<baseDays?`${name}: ${p.days} giorni lavorati, massimo ${maxDays} (almeno ${ruleRest} riposi ${ruleKey==='min_riposi_ft'?'full time':'part time'} da Regole).`:`${name}: ${p.days} giorni lavorati, massimo contrattuale ${baseDays}.`,p.days-maxDays));
     if(hard('max_spezzati_sett')&&p.splits>maxSplits)pushUnique(errors,makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplits}.`,p.splits-maxSplits));
     if(hard('max_giorni_consecutivi','soft')){
       const maxCon=clamp(Math.round(num(lim.max_giorni_consecutivi,6)),1,7);let run=0,best=0;
@@ -330,7 +333,7 @@ function auditSchedule(){
       if(best>maxCon)pushUnique(errors,makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
     }
     if(hard('cassa_max_ore_persona','soft')){
-      const maxCash=num(db.ore_cassa_max_sett,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
+      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
     }
     if(hard('ore_contrattuali')){
       const daily=num(db.fte,0)/Math.max(1,baseDays);let absDays=0,partialAbs=0,outside=0,closureScale=0;
