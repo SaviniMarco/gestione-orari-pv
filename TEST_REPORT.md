@@ -85,6 +85,11 @@ Nuovi test (OR-Tools 9.15.6755):
 - `test_pilota91.py`: lo ZIP pilota contiene anche `problemi_e_correzioni.md/.json`.
 - `test_regole91.py`: controlli 1–2 (riposi FT/PT) spostati da org07 a 25 s a org10 a 40 s (org07 era al limite del
   tempo); messaggi di errore con valore atteso e trovato.
+- `test_regole91.py` controllo 3 (stabilità turni) **fallito una volta** nella suite: turno preferito singolo mantenuto al
+  62,5% (atteso ≥ 75%). Causa: in 40 s su 2 core il livello «fabbisogno» finisce FEASIBLE, non OPTIMAL, e un singolo
+  turno può spostarsi di 30'. Il controllo ora misura il caso reale (turni della settimana precedente preferiti per tutti,
+  932 quarti d'ora): tre misure peso 10 / peso 0 = 94/72, 91/82, 99/86 %; soglie ≥ 85% e ≥ +3 punti. Limite: la
+  stabilità resta una preferenza, non una garanzia sul singolo turno.
 - Verificatore: 16 orari salvati rivalutati, metriche identiche; unica differenza la nuova voce `chiavi_mancanti_dettaglio`.
 - Suite completa: vedi riga sotto (aggiornata dopo l'esecuzione).
 

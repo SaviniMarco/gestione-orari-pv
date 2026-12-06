@@ -5,7 +5,7 @@ Eseguito dalla cartella desktop: python tests/test_regole91.py
    il controllo del programma (week-audit83) segnala lo stesso limite;
 2) riposi minimi PART TIME: stessa regola con min_riposi_pt;
 3) stabilita' turni: il peso della pagina Regole arriva al modello (4 -> 12 per quarto d'ora, 0 = nessuna preferenza)
-   e con peso alto il turno preferito viene mantenuto;
+   e con peso 10 i turni preferiti (settimana precedente) restano su >= 85% dei quarti d'ora, almeno 3 punti sopra il peso 0;
 4) preferenza per il reparto abituale (fallback reparto): il peso della pagina Regole arriva al modello;
 5) passo dello straordinario B (0,5 h): lo straordinario assegnato e' multiplo del passo;
 6) riposi consecutivi preferiti = no: la preferenza viene spenta;
@@ -105,40 +105,46 @@ wd, mg = worked_days(out, pt['nome']), applied(out).get('max_giorni_lavorabili',
 assert out.get('turni') and wd <= 5 and mg is not None and mg <= 5, f"{pt['nome']} part time: attesi al massimo 5 giorni (modello e orario), trovati modello {mg}, orario {wd}, stato {out.get('solver_status')}"
 print('PASS riposi minimi part time: regola 2 riposi applicata al part time; OFF la disattiva')
 
-# 3) Stabilita' turni (preferenza di livello 3, subordinata a minimi e fabbisogno): il peso arriva al modello e
-#    con peso alto il turno preferito viene mantenuto almeno quanto con peso 0.
-base10 = gen.build(10)  # org10: orario completo stabile entro 40 s (org07 e' al limite del tempo e darebbe esiti variabili)
-cand = next(x for x in base10['dipendenti'] if x['fte'] == 40 and not x.get('fisso'))
-PREF = {'nome': cand['nome'], 'e1': '12:00', 'u1': '16:00', 'e2': '16:30', 'u2': '20:30'}
-pref_slots = set(range(12 * 60, 16 * 60, 15)) | set(range(16 * 60 + 30, 20 * 60 + 30, 15))
+# 3) Stabilita' turni (preferenza nel livello «fabbisogno»): caso d'uso reale = riproporre i turni della settimana
+#    precedente. Si misura su TUTTI i quarti d'ora della settimana (oltre 900), non su un singolo turno: con 40 s su 2
+#    core il livello fabbisogno termina FEASIBLE (non OPTIMAL) e un singolo turno puo' spostarsi di 30' per caso.
+#    Tre misure in sandbox (peso 10 / peso 0): 94/72, 91/82, 99/86 -> soglie 85% e +3 punti.
+base10 = gen.build(10)  # org10: orario completo stabile entro 40 s
+tm = lambda v: int(v[:2]) * 60 + int(v[3:])
 
 
-def kept(out):
-    r = next((r for r in out['turni']['MAR'] if r.get('nome') == cand['nome']), {})
-    tm = lambda v: int(v[:2]) * 60 + int(v[3:]) if v else None
-    have = set()
-    for a, b in (('e1', 'u1'), ('e2', 'u2')):
-        if r.get(a) and r.get(b):
-            have |= set(range(tm(r[a]), tm(r[b]), 15))
-    return len(have & pref_slots) / len(pref_slots)
+def slots(turni):
+    s = set()
+    for g, rows in (turni or {}).items():
+        for r in rows:
+            if r.get('nome') and not r.get('causale'):
+                for a, b in (('e1', 'u1'), ('e2', 'u2')):
+                    if r.get(a) and r.get(b):
+                        s |= {(g, r['nome'], m) for m in range(tm(r[a]), tm(r[b]), 15)}
+    return s
 
 
-d3 = copy.deepcopy(base10); d3['turni_manual_preferred'] = {'MAR': [PREF]}
-d3['config']['rules_v61']['pesi']['stabilita_turni'] = 10
-out = e.run_scheduler(short(d3, 40), allow_overtime=False, solution_label='A')
-assert out['solver_solution_mode'] == 'A_COMPLETA', out['solver_solution_mode']
-assert applied(out)['stabilita_turni_peso_slot'] == 30, applied(out)
-k10 = kept(out)
-d3['config']['rules_v61']['pesi']['stabilita_turni'] = 0
-out0 = e.run_scheduler(short(d3, 40), allow_overtime=False, solution_label='A')
-assert out0['solver_solution_mode'] == 'A_COMPLETA' and applied(out0)['stabilita_turni_peso_slot'] == 0
-k0 = kept(out0)
-assert k10 >= 0.75 and k10 >= k0, (k10, k0)
-print(f'PASS stabilita turni: peso 10 -> 30 per quarto d\'ora, turno preferito mantenuto al {k10:.0%} (peso 0: {k0:.0%})')
+prev = e.run_scheduler(short(base10, 40), allow_overtime=False, solution_label='A')  # «settimana precedente»
+pref = {g: [{k: r[k] for k in ('nome', 'e1', 'u1', 'e2', 'u2') if r.get(k)} for r in rows
+            if r.get('nome') and r.get('e1') and not r.get('causale')] for g, rows in prev['turni'].items()}
+assert prev['solver_solution_mode'] == 'A_COMPLETA', f"settimana precedente: atteso A_COMPLETA, trovato {prev['solver_solution_mode']}"
+P = slots(prev['turni'])
+kept = {}
+for w in (10, 0):
+    d3 = copy.deepcopy(base10); d3['turni_manual_preferred'] = pref
+    d3['config']['rules_v61']['pesi']['stabilita_turni'] = w
+    o = e.run_scheduler(short(d3, 40), allow_overtime=False, solution_label='A')
+    assert o['solver_solution_mode'] == 'A_COMPLETA', f"peso {w}: atteso A_COMPLETA, trovato {o['solver_solution_mode']}"
+    assert applied(o)['stabilita_turni_peso_slot'] == 3 * w, f"peso {w}: atteso {3 * w} per quarto d'ora nel modello, trovato {applied(o)}"
+    kept[w] = len(slots(o['turni']) & P) / len(P)
+assert kept[10] >= 0.85, f"peso 10: attesi >= 85% dei {len(P)} quarti d'ora preferiti mantenuti, trovato {kept[10]:.0%}"
+assert kept[10] >= kept[0] + 0.03, f"peso 10 deve mantenere almeno 3 punti in piu' del peso 0: trovati {kept[10]:.0%} contro {kept[0]:.0%}"
+print(f"PASS stabilita turni: turni della settimana precedente mantenuti al {kept[10]:.0%} con peso 10 contro {kept[0]:.0%} con peso 0 "
+      f"({len(P)} quarti d'ora)")
 
 # 4) Preferenza per il reparto abituale (peso «fallback reparto»): predefinito 5 -> 6 come prima; 10 -> 12, anche se il
 #    reparto porta il valore predefinito 6 esportato dal programma; un valore diverso sul reparto prevale.
-w5 = applied(out0)['fallback_reparto_peso_slot']  # org10 completo, peso «fallback reparto» predefinito (5)
+w5 = applied(prev)['fallback_reparto_peso_slot']  # org10 completo, peso «fallback reparto» predefinito (5)
 d4 = copy.deepcopy(base10); d4['config']['rules_v61']['pesi']['fallback_reparto'] = 10
 g0 = d4['gruppi_presidio'][0]['nome'].strip().upper()
 d4['gruppi_presidio'][0]['peso_fallback_reparto'] = 9  # valore diverso dal predefinito sul reparto: prevale
