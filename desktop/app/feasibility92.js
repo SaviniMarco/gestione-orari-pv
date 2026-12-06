@@ -124,9 +124,9 @@ function model(payload){
 /** Righe fissate (turni bloccati, fissi rigidi, coperture forzate) che contano nel presidio alla fascia. */
 function fixedAt(M,payload,d,sl){
  const out=[];// {nome, group|null, general:bool}
- for(const e of M.emps){const row=M.fixed[e.nome]?.[d];if(!row||!segments(row).some(([a,b])=>a<=sl&&sl<b))continue;if(M.excluded(e))continue;
-  let g=up(row.gruppo||e.gruppo_presidio);for(const r of row.reparti_assegnati||[]){const a=tm(r.da),b=tm(r.a);if(a!=null&&b!=null&&a<=sl&&sl<b&&r.gruppo){g=up(r.gruppo);break;}}
-  out.push({nome:e.nome,group:M.gdefs[g]&&M.canCover(e,g)?g:null,general:M.curve.has(g)||!M.gdefs[g]});}
+ for(const e of M.emps){const row=M.fixed[e.nome]?.[d];if(!row||!segments(row).some(([a,b])=>a<=sl&&sl<b))continue;if(M.excluded(e)&&!(row.reparti_assegnati||[]).some(r=>r&&r.forzata&&tm(r.da)<=sl&&sl<tm(r.a)))continue;
+  let g=up(row.gruppo||e.gruppo_presidio),forz=false;for(const r of row.reparti_assegnati||[]){const a=tm(r.da),b=tm(r.a);if(a!=null&&b!=null&&a<=sl&&sl<b&&r.gruppo){g=up(r.gruppo);forz=!!r.forzata;break;}}
+  out.push({nome:e.nome,group:M.gdefs[g]&&(forz||M.canCover(e,g))?g:null,general:M.curve.has(g)||!M.gdefs[g],forzata:forz});}
  for(const f of payload.coperture_forzate_v92||[]){if(up(f.giorno)!==d)continue;const a=tm(f.dal),b=tm(f.al);if(!(a<=sl&&sl<b))continue;const g=up(f.reparto);
   if(out.some(x=>x.nome===f.nome))continue;out.push({nome:f.nome,group:M.gdefs[g]?g:null,general:M.curve.has(g)||!M.gdefs[g],forzata:true});}
  return out;
@@ -221,7 +221,28 @@ function analyze(payload){
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
 }
 
-const api={analyze,allocate,model,netHours:(payload,e)=>model(payload).netHours(e)};
+/** Payload «generale»: stessa settimana senza ferie, malattie, permessi, formazione e indisponibilità (giornaliere e
+ * orarie). Restano contratti, abilitazioni, giorni liberi fissi, disponibilità nel weekend, chiusure, turni con lucchetto
+ * e coperture decise dal direttore: è il confronto tra regole e organico, valido per tutte le settimane. */
+function generalPayload(payload){
+ const p=JSON.parse(JSON.stringify(payload||{}));
+ for(const e of p.dipendenti||[]){e.in_ferie_settimana=false;e.indisponibile_settimana=[];e.dettaglio_indisponibilita=[];e.fasce_orarie_indisp={};
+  e.ore_lavorate_fuori_pv={};delete e.ore_assenza_parziale;delete e.ore_assenza_per_giorno;}
+ const noAbs=rows=>(rows||[]).filter(r=>!r||!String(r.causale||'').trim());
+ for(const k of ['turni_esistenti','turni_manual_locked'])if(p[k])for(const d of Object.keys(p[k]))p[k][d]=noAbs(p[k][d]);
+ p.indisponibilita_settimana={};p.fasce_orarie_indisp={};p.ore_lavorate_fuori_pv={};
+ return p;
+}
+/** Due livelli: «generale» (regole contro organico, tutti presenti) e «settimana» (con le assenze); nella settimana
+ * restano solo i problemi in più rispetto al generale. */
+function analyzeLevels(payload){
+ const gen=analyze(generalPayload(payload)),wk=analyze(payload);
+ const key=p=>p.tipo+'|'+p.dove;const seen=new Set(gen.problemi.map(key));
+ gen.problemi.forEach(p=>{p.livello='generale';p.perche='anche con tutte le persone presenti: '+p.perche;});
+ const extra=wk.problemi.filter(p=>!seen.has(key(p)));extra.forEach(p=>{p.livello='settimana';});
+ return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],sintesi:wk.sintesi};
+}
+const api={analyze,analyzeLevels,generalPayload,allocate,model,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -87,7 +87,7 @@ function candidates(payload,p){
 // ---------- finestre ----------
 function dialog(html,onBind){const box=document.createElement('dialog');box.className='gopv92-dlg';box.innerHTML=html;
  box.addEventListener('close',()=>box.remove(),{once:true});document.body.append(box);onBind?.(box);box.showModal();return box;}
-const css=`.gopv92-dlg{max-width:880px;width:94vw;border:1px solid var(--ds-line,#ccc);border-radius:10px;padding:0;font:14px/1.4 var(--ds-font,system-ui)}
+const css=`.gopv92-dlg{margin:auto;inset:0;max-width:880px;width:94vw;max-height:92vh;border:1px solid var(--ds-line,#ccc);border-radius:10px;padding:0;font:14px/1.4 var(--ds-font,system-ui)}
 .gopv92-dlg header{padding:12px 16px;border-bottom:1px solid var(--ds-line,#ddd);display:flex;gap:10px;align-items:center}.gopv92-dlg header h2{margin:0;font-size:17px;flex:1}
 .gopv92-dlg .body{padding:12px 16px;max-height:68vh;overflow:auto}.gopv92-dlg footer{padding:10px 16px;border-top:1px solid var(--ds-line,#ddd);display:flex;gap:8px;justify-content:flex-end}
 .gopv92-p{border:1px solid var(--ds-line,#ddd);border-left:4px solid #c62828;border-radius:8px;padding:8px 10px;margin:8px 0}.gopv92-p.ok{border-left-color:#2e7d32}.gopv92-p.warn{border-left-color:#ef6c00}
@@ -95,13 +95,14 @@ const css=`.gopv92-dlg{max-width:880px;width:94vw;border:1px solid var(--ds-line
 .gopv92-list label{display:block;padding:5px 6px;border-radius:6px}.gopv92-list label.no{color:#90a4ae}.gopv92-list small{display:block;color:#546e7a;margin-left:22px}`;
 function ensureCss(){if(document.getElementById('gopv92-css'))return;const s=document.createElement('style');s.id='gopv92-css';s.textContent=css;document.head.append(s);}
 
-function run(){const dr=dryRunPayload();if(!dr.payload)return{...dr,analisi:null};return{...dr,analisi:root.GOPV92Feasibility.analyze(dr.payload)};}
+function run(){const dr=dryRunPayload();if(!dr.payload)return{...dr,analisi:null};return{...dr,analisi:root.GOPV92Feasibility.analyzeLevels(dr.payload)};}
 
 function problemHtml(p,i){
  const slot=p.giorno&&p.dal&&p.al;
  return `<div class="gopv92-p"><b>${esc(p.tipo)} · ${esc(p.dove)}</b><div class="why"><strong>Perché:</strong> ${esc(p.perche)}</div>
  <div class="fix"><strong>Dove correggere:</strong> ${esc(p.dove_correggere)}</div>${slot?`<div class="act"><button class="ds-btn" data-fix="${i}">Risolvi scopertura</button></div>`:''}</div>`;
 }
+function section(title,sub,list,all){return `<h3>${esc(title)}</h3><p class="fix">${esc(sub)}</p>`+(list.length?list.map(p=>problemHtml(p,all.indexOf(p))).join(''):`<div class="gopv92-p ok"><b>Nessuna impossibilità</b></div>`);}
 function forcedHtml(){const f=forced(),m=minOverrides();if(!f.length&&!m.length)return '';
  return `<h3>Decisioni del direttore per questa settimana</h3>`+f.map((x,i)=>`<div class="gopv92-p warn"><b>Copertura assegnata: ${esc(x.nome)} · ${esc(x.giorno)} ${esc(x.dal)}-${esc(x.al)} · ${esc(x.reparto||'negozio')}</b>
  <div class="why">${x.ore_aggiunte?`Ore aggiunte: ${h1((tm(x.al)-tm(x.dal))/60)} h`:'Ore invariate (era già in turno)'} · vincolante per Colab</div><div class="act"><button class="ds-btn sec" data-unforce="${i}">Annulla</button></div></div>`).join('')
@@ -110,11 +111,12 @@ function forcedHtml(){const f=forced(),m=minOverrides();if(!f.length&&!m.length)
 function openCheck(opts={}){
  ensureCss();const r=run(),a=r.analisi;const probs=a?.problemi||[];
  const head=!r.payload?`<div class="gopv92-p"><b>Il file per Colab non si può ancora creare</b>${r.blocchi.map(m=>`<div class="why">${esc(m)}</div>`).join('')||'<div class="why">Dati mancanti: settimana o dipendenti.</div>'}</div>`
-  :probs.length?`<p><b>${probs.length} impossibilità certe</b>: nessun orario può rispettarle con le persone, le ore e le assenze di questa settimana. Correggi o decidi come risolverle prima di Colab.</p>`
+  :probs.length?`<p><b>${probs.length} impossibilità certe</b>: nessun orario può rispettarle. Correggi o decidi come risolverle prima di Colab.</p>`
   :`<div class="gopv92-p ok"><b>Nessuna impossibilità trovata</b><div class="why">Persone, ore di contratto (condivise tra i reparti abilitati), cassa e chiavi bastano per i minimi richiesti. Il calcolo su Colab resta necessario per trovare l'orario.</div></div>`;
  const box=dialog(`<header><h2>Controllo fattibilità · settimana ${esc(week())}</h2></header><div class="body">${head}
   ${r.avvisi.length?`<details><summary>Avvisi della preparazione del file (${r.avvisi.length})</summary>${r.avvisi.map(m=>`<p>${esc(m)}</p>`).join('')}</details>`:''}
-  ${probs.map(problemHtml).join('')}${forcedHtml()}</div>
+  ${a?section('1. Controllo generale: regole contro organico (tutti presenti)','Contratti, abilitazioni, giorni liberi fissi e weekend: se c\'è un problema qui, si ripresenta ogni settimana.',a.generale,probs)
+   +section('2. Questa settimana: ferie, malattie, permessi, formazione e indisponibilità','Solo i problemi in più rispetto al controllo generale.',a.settimana,probs):''}${forcedHtml()}</div>
   <footer>${opts.onContinue&&r.payload?`<button class="ds-btn sec" data-go>Crea il file comunque</button>`:''}<button class="ds-btn sec" data-recheck>Ricontrolla</button><button class="ds-btn" data-close>Chiudi</button></footer>`,box=>{
   box.querySelector('[data-close]').onclick=()=>box.close();
   box.querySelector('[data-recheck]').onclick=()=>{box.close();openCheck(opts);};

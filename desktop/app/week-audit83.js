@@ -175,10 +175,17 @@ function groupAt(row,name,sl){
   const explicit=assignedRanges(row,name).find(x=>x.a<=sl&&sl<x.b);
   return explicit?.group||nativeGroup(name,row);
 }
+// v92: «Assegna copertura per questa fascia» (segmento reparti_assegnati con forzata) e minimi modificati per la fascia.
+function forcedAt(row,sl){const seg=(Array.isArray(row?.reparti_assegnati)?row.reparti_assegnati:[]).find(x=>x&&x.forzata&&pt(x.da)<=sl&&sl<pt(x.a));return seg?String(seg.gruppo||'').trim().toUpperCase():'';}
+function minOverride(g,sl,group){const L=(D.minimi_fascia_v92||{})[D.week_start]||[];const it=L.find(x=>x&&x.giorno===g&&x.ora===hourKey(sl)&&String(x.reparto||'').trim().toUpperCase()===String(group||'').trim().toUpperCase());return it?Math.max(0,Math.round(num(it.minimo,0))):null;}
+function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));}
+function groupHas(rows,sl,gn){return rows.filter(r=>{if(!covers(r,sl))return false;const f=forcedAt(r,sl);if(f)return f===gn;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}).length;}
 function groupDef(group){return (D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===String(group||'').trim().toUpperCase())||null;}
 function countsGeneral(row,sl){
-  if(!covers(row,sl)||isExcluded(row.dipendente))return false;
-  const g=groupDef(groupAt(row,row.dipendente,sl));
+  if(!covers(row,sl))return false;
+  const forced=forcedAt(row,sl);
+  if(!forced&&isExcluded(row.dipendente))return false;
+  const g=groupDef(forced||groupAt(row,row.dipendente,sl));
   if(!g)return true;
   if(g.escludi)return false;
   if('segue_curva_ingressi' in g)return g.segue_curva_ingressi!==false;
@@ -192,7 +199,9 @@ function canCover(name,group){
   return enabled.includes(group);
 }
 function reqGroup(gd,g,sl,op){
-  if(!gd||gd.escludi||gd.vincolo_min_attivo===false)return 0;
+  if(!gd||gd.escludi)return 0;
+  const ov=minOverride(g,sl,gd.nome);if(ov!=null&&sl>=op.a&&sl<op.b)return ov;
+  if(gd.vincolo_min_attivo===false)return 0;
   const from=pt(gd.ore_dal),to=pt(gd.ore_al);
   if((from>=0&&sl<from)||(to>=0&&sl>=to)||sl<op.a||sl>=op.b)return 0;
   if(gd.presidio_ore_attivo===true)return Math.max(0,Math.round(num(gd.presidio_ore?.[g]?.[hourKey(sl)],0)));
@@ -279,7 +288,7 @@ function auditSchedule(){
     slots.forEach(sl=>{
       if(hard('presidio_min_generale')){
         const def=Math.max(0,Math.round(num(c.presidio_min_default??lim.presidio_min_default,3)));
-        const req=Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));
+        const req=storeMin(c,g,sl,def);
         const have=activeRows.filter(r=>countsGeneral(r,sl)).length;
         if(have<req)pushUnique(errors,makeIssue('PRESIDIO_MINIMO',`${g}|${hh(sl)}`,`${g} ${hh(sl)}: presidio ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req}));
       }
@@ -303,7 +312,7 @@ function auditSchedule(){
         const req=reqGroup(gd,g,sl,op);
         const target=Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
         if(req<=0&&(!checkTarget||target<=0))return;
-        const have=activeRows.filter(r=>covers(r,sl)&&groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn)).length;
+        const have=groupHas(activeRows,sl,gn);
         if(checkMin&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn}));
         if(checkTarget){
           if(have<target)pushUnique(errors,makeIssue('TARGET_REPARTO_HARD',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: target ${gn} ${have}/${target}.`,target-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:target,group:gn}));
@@ -409,11 +418,11 @@ function coverage(g){
   const slots=[];
   for(let sl=op.a;sl<op.b;sl+=gran){
     const have=activeRows.filter(r=>countsGeneral(r,sl)).length,present=activeRows.filter(r=>covers(r,sl)).length;
-    const required=minOn?Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def))):0;
+    const required=minOn?storeMin(c,g,sl,def):0;
     const tr=c.presidio_bdg?.[g]?.[hourKey(sl)],mr=c.presidio_max_fasce?.[g]?.[hourKey(sl)];
     const groups={};
     (D.gruppi_presidio||[]).forEach(gd=>{const gn=String(gd.nome||'').trim().toUpperCase(),req=reqGroup(gd,g,sl,op);if(req<=0)return;
-      groups[gn]={required:req,have:activeRows.filter(r=>covers(r,sl)&&groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn)).length};});
+      groups[gn]={required:req,have:groupHas(activeRows,sl,gn)};});
     slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,required,
       target:tr===undefined||tr===null||tr===''?null:Math.max(0,Math.round(num(tr,0))),
       max:mr===undefined||mr===null||mr===''?null:Math.max(0,Math.round(num(mr))),groups});

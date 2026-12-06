@@ -27,6 +27,26 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 9 — `claude/fase9-fattibilita-coperture` (controllo fattibilità e coperture del direttore) — sandbox Linux, dati sintetici
+Suite completa (`GOPV_TEST_PYTHON=<venv> npm test`, 2026-12-06): **48 PASS, 0 FAIL, 0 SKIP**. `test_coperture92_ui.js` (creato durante
+l'esecuzione della suite) eseguito a parte: **4/4 PASS**. Dopo la suite è cambiata solo una regola CSS di `coperture92.js` (centratura della
+finestra), verificata con il test browser e uno screenshot.
+- `test_fattibilita92.py` (6): nessun falso allarme su 7/10/15/25/40 persone; cassa 68 h / 62 h e blocco incoerente 32,5 h / 32 h identici al
+  motore; minimo 3 con 2 abilitate → impossibile (motore senza orario completo); ore condivise Calzature/Tessile «restano 18 h su 20»; ore nette
+  per persona identiche al motore.
+- `test_coperture92.py` (5): CASSA SAB 17-19 minimo 3, ferie di 02 e 03 → controllo «minimo 3, utilizzabili 2» solo nella settimana (non nel
+  generale); direttore (fuori presidio, in turno 14-20) assegnato alla cassa 17-19 → scopertura sparita, turno 14:00-20:00 invariato; motore
+  **A_COMPLETA** con il direttore 14:00-20:00 e cassa 17:00-19:00 «forzata», verificatore cassa = 3 persone e 0 regole violate, «Verifica e
+  pubblica» senza CASSA_MINIMA; persona non in turno → turno 17-19 creato (2 h); minimo della fascia 3 → 2 solo SAB 17 e 18.
+- `test_coperture92_ui.js` (4, programma reale + Chromium): sezioni «1. Controllo generale» e «2. Questa settimana» (MER ABBIGLIAMENTO per ferie);
+  «Risolvi scopertura» → «Conferma assegnazione» → scopertura sparita subito, turno invariato, decisione salvata nella settimana, turno bloccato
+  con segmento «forzata» nel file per Colab; «Annulla»; minimo della fascia a 0 solo MER 18-20.
+- Difetto trovato e corretto dal test end-to-end: il controllo preliminare del motore (`_diag_precheck_capacity`) non contava la copertura
+  forzata e saltava l'orario completo (`INPUT_ERROR`). Dopo la correzione lo stesso caso dà A_COMPLETA (D-48).
+- Limite misurato: su org10 con turni fissi a modello (DIPENDENTE 04) e cassa per tutto il giorno alcuni scenari sono impossibili per il motore
+  ma il controllo non li segnala (verifica solo condizioni necessarie); la diagnosi dopo il calcolo resta la spiegazione.
+Non verificato: Colab reale, PC Windows con database reale.
+
 ## Fase 8 — `claude/fase8-motore-colab` (motore Colab v91) — sandbox Linux, dati sintetici
 
 **Suite completa** `node tests/run_all.js` sul motore del commit `6688163` (stesso motore del benchmark):

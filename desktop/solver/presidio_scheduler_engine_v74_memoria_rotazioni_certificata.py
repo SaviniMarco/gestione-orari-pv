@@ -3067,6 +3067,21 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
     _ws, _td, frozen_days = _week_context(data)
     abs_hours_map, blocked_days, blocked_reasons, worked_hours_frozen, preserved_rows = _existing_state(data, frozen_days)
     countable_groups = _diag_countable_employee_map(data)
+    # v92: coperture assegnate dal direttore (segmenti «forzata» nei turni bloccati) contano come persone presenti
+    # nel reparto indicato, anche per chi e' fuori presidio o non abilitato (stessa regola del modello).
+    _gdefs92 = _coverage_group_defs(data)
+    forced_group = defaultdict(set)
+    forced_curve = defaultdict(set)
+    for _d92, _rows92 in (preserved_rows or {}).items():
+        for _r92 in _rows92 or []:
+            if (_r92.get('causale') or '').strip() or not _r92.get('nome'):
+                continue
+            for _sl92 in _row_slots(_r92, slots):
+                _fg92 = _v92_forced_group(_r92, _sl92)
+                if _fg92:
+                    forced_group[(_fg92, _d92, _sl92)].add(_r92['nome'])
+                    if _group_counts_curve(_gdefs92.get(_fg92, {})):
+                        forced_curve[(_d92, _sl92)].add(_r92['nome'])
     global_issues = []
     for d in DAYS:
         for sl in sorted(day_slots.get(d, [])):
@@ -3079,6 +3094,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                 if sl in partial[e.get('nome')].get(d, set()):
                     continue
                 eligible.append(e.get('nome'))
+            eligible += sorted(forced_curve.get((d, sl), set()) - set(eligible))
             req = int(hard_min[d][sl])
             if len(eligible) < req:
                 global_issues.append({'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
@@ -3103,6 +3119,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                         continue
                     if _eligible_for_group(e, gdef):
                         eligible.append(e.get('nome'))
+                eligible += sorted(forced_group.get((gname.strip().upper(), d, sl), set()) - set(eligible))
                 if len(eligible) < req:
                     group_issues.append({'gruppo':gname,'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
     key_issues = []

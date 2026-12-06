@@ -1,6 +1,12 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 9 — controllo di fattibilità e coperture del direttore (programma + motore)
+- **Controllo prima di Colab** (al «Controllo» e all'esportazione): fasce in cui un minimo di negozio o di reparto non può essere rispettato (con minimo, persone utilizzabili, nomi degli assenti e motivo, persone già necessarie in altri reparti alla stessa ora), giorni e settimane in cui le ore disponibili non bastano, cassa oltre il limite, chiavi, ore di contratto non pianificabili. Le ore di una persona usate dal reparto principale non vengono contate di nuovo nell'altro reparto abilitato. Ogni problema dice dove correggere.
+- **Prima generale, poi questa settimana**: la finestra mostra i problemi che ci sarebbero anche con tutti presenti e, separatamente, quelli dovuti a ferie, malattie, permessi e indisponibilità della settimana.
+- **«Risolvi» su una scopertura**: «Assegna copertura per questa fascia» (anche direttore, vice, persone fuori presidio), «Modifica una richiesta o un turno», «Modifica il minimo per questa fascia» (solo questa settimana). Il controllo si ricalcola subito; la scelta è vincolante per Colab (turno bloccato con la copertura) e riconosciuta dal motore, dal verificatore e da «Verifica e pubblica».
+- Motore: i controlli preliminari contano le coperture assegnate e i turni bloccati nei minimi di reparto (prima l'orario completo veniva escluso per errore).
+
 ### Fase 8 — motore Colab v91 (solo motore, notebook, export e test; interfaccia invariata)
 - **Obiettivi in ordine di priorità** invece di un'unica somma pesata: prima obblighi (minimi negozio/reparto/cassa, ore, riposi, chiavi), poi fabbisogno commerciale con **Money Time a peso doppio**, poi qualità (continuità di reparto, spezzati, equità, preferenze). La modalità precedente resta selezionabile (`solver_strategy.obiettivo = "pesato"`).
 - **Diagnostica**: prima del calcolo il motore verifica se le ore disponibili bastano (per persona, reparto, cassa, presidio) e, se l'orario completo è impossibile, lo dice con il motivo (es. «CASSA: servono 68 ore … al massimo 62»). Il notebook stampa i motivi; sono salvati in `diagnostics.tentativo_completo_v91`.
