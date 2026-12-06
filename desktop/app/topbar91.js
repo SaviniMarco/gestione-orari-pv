@@ -19,7 +19,7 @@ const MENU=[
  ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze'],['Esporta settimana (file JSON)…','apriMenuSalva'],['Esporta anagrafica e impostazioni','salvaMaster']]],
  ['Richieste rapide',[['Nuovo vincolo o indisponibilità…','apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true]]]],
  ['Svuota (con conferma)',[['Svuota giorno corrente…','_menuSvuotaGiorno',[],'warn'],['Svuota settimana corrente…','_menuSvuotaSettimana',[],'warn'],['Reset completo dei dati…','resetDemoSafe',[],'bad']]],
- ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo'],['Disinstalla programma…','v77Uninstall']]]];
+ ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]],['Installazione',[['Disinstalla programma…','v77Uninstall',[],'warn']]]];
 
 function weekInfo(){const S=state();const w=S?.week_start||'';let label='—';try{label=root.GOPVUI?.weekLabel?root.GOPVUI.weekLabel(S):w;}catch(_){label=w;}return {w,label};}
 function shift(days){const w=state()?.week_start;if(!/^\d{4}-\d{2}-\d{2}$/.test(w||''))return;const d=new Date(w+'T00:00:00');d.setDate(d.getDate()+days);
@@ -39,7 +39,7 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
  <span class="sv" id="gopv-top-save" role="status"></span>
  <button type="button" class="pri" data-t="save" title="Salva ora (Ctrl+S)">Salva</button>
  <span class="ur"><button type="button" class="ic" data-t="undo" id="gopv-top-undo" title="Annulla (Ctrl+Z)" aria-label="Annulla">↶</button><button type="button" class="ic" data-t="redo" id="gopv-top-redo" title="Ripeti" aria-label="Ripeti">↷</button></span>
- <details class="more" id="gopv-top-more"><summary title="Altri comandi">Altro</summary><div class="menu" role="menu">
+ <details class="more" id="gopv-top-more"><summary title="File, esportazioni e assistenza">File e strumenti</summary><div class="menu" role="menu">
   <div class="grp"><div class="gl">Dimensione del testo</div><div class="zoom"><button type="button" data-z="-10" aria-label="Riduci">−</button><span id="gopv-top-zoom">100%</span><button type="button" data-z="10" aria-label="Ingrandisci">+</button><button type="button" data-z="0" class="link">Ripristina</button></div></div>
   ${items}<div class="grp"><button type="button" data-t="classic" class="link">Barra della versione precedente</button></div></div></details>`;
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();
