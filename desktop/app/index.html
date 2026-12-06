@@ -15999,10 +15999,12 @@ function _schExportJSON(){
       nota_reparto:e.nota_reparto_solver||e.nota_reparto||'',
       solver_mode:e.solver_mode||'auto',
       generated_by_solver:e.generated_by_solver===true,
+      // Fase 10: riposo deciso dal direttore («R»): bloccato per Colab; la cella vuota resta pianificabile.
+      ...(e.riposo_esplicito&&!e.e1&&!e.e2&&!e.causale?{riposo_esplicito:true,tipo:'riposo',solver_mode:'locked'}:{}),
       data:localDateKey(dataGiorno)
     });
   GGS.forEach((g,gi)=>{
-    const entriesG=(D.entries[g]||[]).filter(e=>e.dipendente&&(e.e1||e.causale||e.turno));
+    const entriesG=(D.entries[g]||[]).filter(e=>e.dipendente&&(e.e1||e.causale||e.turno||e.riposo_esplicito));
     if(entriesG.length===0) return;
     const dataGiorno=new Date(lunSett);
     dataGiorno.setDate(lunSett.getDate()+gi);
@@ -16015,6 +16017,7 @@ function _schExportJSON(){
       const hasRealTurno=!!(r.e1||r.e2||r.e3||r.e4||r.causale);
       const dipDb=(D.turni_db||{})[r.nome]||{};
       const isDipFissoTemplate=dipDb && dipDb.fless!==true;
+      if(r.riposo_esplicito) return true;
       if(!hasRealTurno) return false;
       // Le causali operative devono sempre bloccare il dipendente: malattia, ferie,
       // permesso, formazione ecc. non devono essere trasformate in turno dal solver.
@@ -16295,6 +16298,7 @@ function _schApplicaSoluzione(scelta,mode){
 
 function _schApplyTurni(data,mode='replace'){
   const GGS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+  if(window.GOPV93Outcome&&!window.GOPV93Outcome.guard(data))return false;// Fase 10: mai importare una griglia vuota o un esito impossibile
   if(typeof window.v72ValidateSolverIdentity==='function'&&!window.v72ValidateSolverIdentity(data)) return;
   if(!data.turni||typeof data.turni!=='object'||!Object.values(data.turni).some(x=>Array.isArray(x)&&x.length)){_schShowResult('❌ JSON non valido: manca il campo "turni"', true);return;}
 
@@ -16495,7 +16499,7 @@ function _schApplyTurni(data,mode='replace'){
   const covStr=covS?`\n\n📊 Copertura: ${covS.pct_ok}% OK, ${covS.gap_critici} slot critici`:'';
 
   _schShowResult(
-    `✅ Importazione completata!\n• ${assegnati} turni applicati nei fogli giornalieri\n• ${riposi} riposi (giorni liberi)\n• ${saltati} saltati (assenze preservate)${covStr}\n\nI turni sono ora visibili e modificabili nei fogli giornalieri.\nPuoi modificare orari, aggiungere note, e rieseguire il check CCNL.`,
+    (window.GOPV93Outcome?.summary(data)?window.GOPV93Outcome.summary(data)+'\n\n':'')+`✅ Importazione completata!\n• ${assegnati} turni applicati nei fogli giornalieri\n• ${riposi} riposi (giorni liberi)\n• ${saltati} saltati (assenze preservate)${covStr}\n\nI turni sono ora visibili e modificabili nei fogli giornalieri.\nPuoi modificare orari, aggiungere note, e rieseguire il check CCNL.`,
     false
   );
 
@@ -16558,10 +16562,11 @@ function _schTemplateLetterFromEntry(nome,g,e){
 }
 
 function _schCalcolaStoricoAnno(nome){
-  // Analizza D.storico_turni per l'anno solare corrente
-  // Ritorna contatori per bilanciamento
-  const annoCorrente = new Date().getFullYear();
-  const annoStr = String(annoCorrente);
+  // Analizza D.storico_turni: settimane PRECEDENTI a quella pianificata e dello stesso anno di riferimento
+  // (Fase 10, D-53: prima anno del PC e anche settimane future). Definizioni apertura/chiusura/spezzato: rotation93.js.
+  const R93=window.GOPV93Rotation, wkPlan=D.week_start||'';
+  const cfg93=D.scheduler_cfg||{}, split93=Math.round((cfg93.soglia_conteggio_spezzato_h??2)*60);
+  const k93=(e,g)=>R93.classify(e,cfg93.apertura_gg?.[g]||cfg93.apertura||'09:00',cfg93.chiusura_gg?.[g]||cfg93.chiusura||'21:00',{splitMin:split93});
   const risultato = {
     domeniche: 0,
     sabati: 0,
@@ -16582,7 +16587,7 @@ function _schCalcolaStoricoAnno(nome){
 
   // Ordina le settimane cronologicamente
   const wkKeys = Object.keys(D.storico_turni)
-    .filter(k=>k.startsWith(annoStr))
+    .filter(k=>wkPlan?R93.historyWeekOk(k,wkPlan):k.startsWith(String(new Date().getFullYear())))
     .sort();
 
   risultato.settimane_analizzate = wkKeys.length;
@@ -16612,7 +16617,7 @@ function _schCalcolaStoricoAnno(nome){
       const e1m=_schPt(e.e1),u1m=_schPt(e.u1);
       const u2m=_schPt(e.u2||'');
       const fineEffettiva=u2m>0?u2m:u1m>0?u1m:-1;
-      const isSpezzato=!!(e.e2&&e.u2&&e.e2!==''&&e.u2!=='');
+      const cls=k93(e,g);
 
       // Giorno della settimana
       const d=new Date(lunedì); d.setDate(lunedì.getDate()+gi);
@@ -16622,9 +16627,9 @@ function _schCalcolaStoricoAnno(nome){
       if(diSettimana===0) risultato.domeniche++;
       if(diSettimana===6) risultato.sabati++;
       if(typeof isFestivo==='function'&&isFestivo(dateKey)) risultato.festivi++;
-      if(e1m>=0&&e1m<=_APERTURA_SOGLIA) risultato.aperture++;
-      if(fineEffettiva>=_CHIUSURA_SOGLIA) risultato.chiusure++;
-      if(isSpezzato) risultato.spezzati++;
+      if(cls.apertura) risultato.aperture++;
+      if(cls.chiusura) risultato.chiusure++;
+      if(cls.spezzato) risultato.spezzati++;
     });
   });
 
@@ -16640,15 +16645,12 @@ function _schCalcolaStoricoAnno(nome){
       if(!entries.length) return;
       const e=entries[0];
       const tpl=_schTemplateLetterFromEntry(nome,g,e);
-      const e1m=_schPt(e.e1),u1m=_schPt(e.u1);
-      const u2m=_schPt(e.u2||'');
-      const fineEff=u2m>0?u2m:u1m>0?u1m:-1;
+      const cls=k93(e,g);
       settEntry.giorni[g]={
         e1:e.e1||'', u1:e.u1||'', e2:e.e2||'', u2:e.u2||'',
         turno_template:_schTemplateLetterFromEntry(nome,g,e),
-        tipo_turno: e1m>=0&&e1m<=_APERTURA_SOGLIA?'apertura':
-                   (fineEff>=_CHIUSURA_SOGLIA?'chiusura':'intermedio'),
-        spezzato: !!(e.e2&&e.u2),
+        tipo_turno: cls.apertura?'apertura':(cls.chiusura?'chiusura':'intermedio'),
+        spezzato: cls.spezzato,
       };
     });
     risultato.ultime_settimane.push(settEntry);
@@ -17869,7 +17871,7 @@ window._aggiornaStoricoTurni=function(force=false){
 function calcRot63(){
   const week=D.week_start||'senza_settimana',rot={week_start:week,created_at:iso63(),status:currentStatus63(),dipendenti:{}};
   const pt=t=>{const m=min63(t);return m==null?-1:m;};
-  DAYS63.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{if(!e?.dipendente)return;const caus=String(e.causale||'').toUpperCase();if(/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/.test(caus))return;const ss=[];for(const x of GOPVHours.segments(e))ss.push({a:x.from,b:x.to,h:(x.to-x.from)/60});if(!ss.length)return;const r=rot.dipendenti[e.dipendente]||(rot.dipendenti[e.dipendente]={employee_id:employeeId63(e.dipendente),ore:0,giorni:0,aperture:0,chiusure:0,sabati:0,domeniche:0,weekend:0,spezzati:0,cassa_ore:0,cassa_giorni:0,turni:{A:0,B:0,C:0,altro:0}});r.ore=Math.round((r.ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.giorni++;const op=pt(D.scheduler_cfg?.apertura_gg?.[g]||D.scheduler_cfg?.apertura||'09:00'),cl=pt(D.scheduler_cfg?.chiusura_gg?.[g]||D.scheduler_cfg?.chiusura||'21:00');if(Math.min(...ss.map(x=>x.a))<=op+15)r.aperture++;if(Math.max(...ss.map(x=>x.b))>=cl-15)r.chiusure++;if(g==='SAB')r.sabati++;if(g==='DOM')r.domeniche++;if(g==='SAB'||g==='DOM')r.weekend++;if(ss.length>1){const sorted=ss.slice().sort((a,b)=>a.a-b.a);let gap=0;for(let i=0;i<sorted.length-1;i++)gap=Math.max(gap,sorted[i+1].a-sorted[i].b);if(gap>=120)r.spezzati++;}const grp=String(e.reparto_solver||e.dept||e._grp||'').toUpperCase();if(grp.includes('CASSA')){r.cassa_ore=Math.round((r.cassa_ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.cassa_giorni++;}const T=['A','B','C'].includes(e.turno)?e.turno:'altro';r.turni[T]++;}));return rot;
+  DAYS63.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{if(!e?.dipendente)return;const caus=String(e.causale||'').toUpperCase();if(/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/.test(caus))return;const ss=[];for(const x of GOPVHours.segments(e))ss.push({a:x.from,b:x.to,h:(x.to-x.from)/60});if(!ss.length)return;const r=rot.dipendenti[e.dipendente]||(rot.dipendenti[e.dipendente]={employee_id:employeeId63(e.dipendente),ore:0,giorni:0,aperture:0,chiusure:0,sabati:0,domeniche:0,weekend:0,spezzati:0,cassa_ore:0,cassa_giorni:0,turni:{A:0,B:0,C:0,altro:0}});r.ore=Math.round((r.ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.giorni++;const op=pt(D.scheduler_cfg?.apertura_gg?.[g]||D.scheduler_cfg?.apertura||'09:00'),cl=pt(D.scheduler_cfg?.chiusura_gg?.[g]||D.scheduler_cfg?.chiusura||'21:00');const k93=window.GOPV93Rotation.classify(e,op,cl,{splitMin:Math.round((D.scheduler_cfg?.soglia_conteggio_spezzato_h??2)*60)});if(k93.apertura)r.aperture++;if(k93.chiusura)r.chiusure++;if(g==='SAB')r.sabati++;if(g==='DOM')r.domeniche++;if(g==='SAB'||g==='DOM')r.weekend++;if(k93.spezzato)r.spezzati++;const grp=String(e.reparto_solver||e.dept||e._grp||'').toUpperCase();if(grp.includes('CASSA')){r.cassa_ore=Math.round((r.cassa_ore+ss.reduce((z,x)=>z+x.h,0))*100)/100;r.cassa_giorni++;}const T=['A','B','C'].includes(e.turno)?e.turno:'altro';r.turni[T]++;}));return rot;
 }
 window._v62UpdateRotazioniHistory=function(force=false){ensure63();const rot=calcRot63();D.rotazioni_draft[D.week_start||'senza_settimana']=rot;if(force||['validata','pubblicata'].includes(currentStatus63()))D.rotazioni_history[D.week_start||'senza_settimana']=clone63(rot);return rot;};
 window._v62ProdSnapshot=function(silent=false,force=false){ensure63();const pr=D.produttivita||{},rot=_v62UpdateRotazioniHistory(force);const snap={schema:'v63_prod_snapshot',week_start:D.week_start||'',created_at:iso63(),status:currentStatus63(),fte_bdg:Number(pr.fte_bdg||0),fte_cons:Number(pr.fte_cons||0),ferie_ore_sett:Number(pr.ferie_ore_sett||0),strao_bdg:Number(pr.strao_bdg||0),presidio_min:Number(pr.presidio_min||0),prod_bdg:Number(pr.prod_bdg||0),ore_dispo:typeof calcOreDispo==='function'?calcOreDispo():Number(pr.ore_dispo||0),ore_cons:typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():0,giorni:clone63(pr.giorni||[]),curva_ingressi:clone63(pr.curva_ingressi||{}),orari_apertura_gg:clone63(pr.orari_apertura_gg||{}),scheduler_presidio_bdg:clone63(D.scheduler_cfg?.presidio_bdg||{}),rotazioni_week:clone63(rot)};D.produttivita.draft_history[D.week_start||'senza_settimana']=snap;if(force||['validata','pubblicata'].includes(currentStatus63())){D.produttivita.weekly_history[D.week_start||'senza_settimana']=clone63(snap);D.produttivita.last_snapshot=clone63(snap);}if(!silent&&typeof notify==='function')notify('📊 Snapshot '+(force?'consolidato':'bozza')+' salvato');return snap;};
@@ -19966,6 +19968,7 @@ async function importSolverFile(file){
     }else {try{raw=JSON.parse(await file.text());}catch{throw Error('File JSON troncato o corrotto: scaricalo di nuovo da Colab. Nessun turno modificato.');}}
   }catch(e){throw new Error('Risultato non leggibile: '+e.message);}
   const kind=validateSolverJson(raw);
+  if(window.GOPV93Outcome&&!window.GOPV93Outcome.guard(raw))return;// Fase 10: prima di scelta, backup e sostituzione
   window.GOPV84Privacy?.validateResult(raw,D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{},D.turni_db);
   if(typeof v72ValidateSolverIdentity==='function'&&!v72ValidateSolverIdentity(raw))return;
   if(kind==='unified'){_schImportUnificato(raw);return;}
@@ -20084,5 +20087,5 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
-<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="feasibility92.js"></script><script src="coverage92.js"></script></body>
+<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script></body>
 </html>

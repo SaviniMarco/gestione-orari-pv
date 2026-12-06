@@ -116,8 +116,9 @@ function openCheck(opts={}){
  const box=dialog(`<header><h2>Controllo fattibilità · settimana ${esc(week())}</h2></header><div class="body">${head}
   ${r.avvisi.length?`<details><summary>Avvisi della preparazione del file (${r.avvisi.length})</summary>${r.avvisi.map(m=>`<p>${esc(m)}</p>`).join('')}</details>`:''}
   ${a?section('1. Controllo generale: regole contro organico (tutti presenti)','Contratti, abilitazioni, giorni liberi fissi e weekend: se c\'è un problema qui, si ripresenta ogni settimana.',a.generale,probs)
-   +section('2. Questa settimana: ferie, malattie, permessi, formazione e indisponibilità','Solo i problemi in più rispetto al controllo generale.',a.settimana,probs):''}${forcedHtml()}</div>
-  <footer>${opts.onContinue&&r.payload?`<button class="ds-btn sec" data-go>Crea il file comunque</button>`:''}<button class="ds-btn sec" data-recheck>Ricontrolla</button><button class="ds-btn" data-close>Chiudi</button></footer>`,box=>{
+   +section('2. Questa settimana: ferie, malattie, permessi, formazione, indisponibilità e turni inseriti a mano','Solo i problemi in più rispetto al controllo generale.',a.settimana,probs)
+   +((a.obiettivi||[]).length?`<h3>3. Obiettivi non raggiungibili (non bloccano)</h3><p class="fix">Minimi impostati come «preferibili»: Colab calcola comunque e indica le mancanze. Non sono carenze obbligatorie.</p>`+a.obiettivi.map(p=>`<div class="gopv92-p warn"><b>${esc(p.tipo)} · ${esc(p.dove)}</b><div class="why">${esc(p.perche)}</div></div>`).join(''):''):''}${forcedHtml()}</div>
+  <footer>${a?.manuali?.length?`<span class="fix" data-manual-block>Correggi prima i turni inseriti a mano: con questi Colab non può calcolare la settimana.</span>`:''}${opts.onContinue&&r.payload&&!a?.manuali?.length?`<button class="ds-btn sec" data-go>Crea il file comunque</button>`:''}<button class="ds-btn sec" data-recheck>Ricontrolla</button><button class="ds-btn" data-close>Chiudi</button></footer>`,box=>{
   box.querySelector('[data-close]').onclick=()=>box.close();
   box.querySelector('[data-recheck]').onclick=()=>{box.close();openCheck(opts);};
   box.querySelector('[data-go]')?.addEventListener('click',()=>{box.close();opts.onContinue();});

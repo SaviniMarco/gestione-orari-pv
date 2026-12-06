@@ -75,7 +75,8 @@ function model(payload){
   const e=emap[n];if(cfg.fissi_rigidi!==false&&e?.fisso&&m>0){mark(n,d,'TURNO_FISSO_RIGIDO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}}
  for(const d of DAYS)for(const row of ((payload.turni_manual_locked||{})[d]||[])){const n=row?.nome;if(!n)continue;const c=up(row.causale),m=rowMinutes(row);
   if(ABS.has(c)){mark(n,d,c);continue;}if(WORK.has(c)){mark(n,d,c);worked[n]=(worked[n]||0)+m;continue;}
-  if(m>0){mark(n,d,'TURNO_MANUALE_BLOCCATO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}else if(row.tipo==='causale')mark(n,d,'CAUSALE_MANUALE_BLOCCATA');}
+  if(m>0){mark(n,d,'TURNO_MANUALE_BLOCCATO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}else if(row.tipo==='causale')mark(n,d,'CAUSALE_MANUALE_BLOCCATA');
+  else if(row.riposo_esplicito)mark(n,d,'RIPOSO DECISO');}
  const excluded=e=>!!(e.escluso_presidio||e.escluso_pianificazione||up(e.gruppo_presidio)==='REGIA');
  const skills=e=>{const s=new Set([e.gruppo_presidio,...(e.reparti_abilitati||[])].map(up).filter(Boolean));if(e.indennita_cassa)s.add('CASSA');return s;};
  const canCover=(e,g)=>{const gd=gdefs[g];if(!gd)return false;const sk=skills(e);if(gd.solo_cassa||g==='CASSA')return !!e.indennita_cassa||sk.has(g);
@@ -132,11 +133,56 @@ function fixedAt(M,payload,d,sl){
  return out;
 }
 
-function analyze(payload){
+/** Fase 10 (D-54): turni inseriti a mano (lucchetto) o fissi rigidi che violano una regola che il motore applica ai
+ * turni bloccati (stessi controlli di _diag_manual_locked_rest_conflicts e _v46_segment_issues): con uno solo di
+ * questi Colab non calcola nulla. Restituisce [{persona, giorno, fascia, regola, tipo}]. */
+function manualConflicts(payload){
+ const cfg=payload.config||{},rules=cfg.rules_v61||{},lim=rules.limiti||{},modes=rules.vincoli||{},vin=cfg.vincoli||{};
+ const lm=(k,minKey,def)=>k in lim?Math.round(num(lim[k])*60):int(cfg[minKey],def);
+ const off=k=>String(modes[k]??'').toLowerCase()==='off';
+ const minTurno=lm('min_ore_turno','min_turno_min',180),maxTurno=Math.max(60,Math.min(1440,lm('max_ore_giorno','max_turno_min',480)));
+ const ccnl=Math.max(0,'pausa_ccnl_min' in lim?int(lim.pausa_ccnl_min,30):int(cfg.pausa_ccnl_min,30));
+ const pausaMin=Math.max(ccnl,'min_pausa_spezzato_h' in lim?Math.round(num(lim.min_pausa_spezzato_h)*60):int(cfg.min_pausa_spezzato_min,ccnl));
+ let minPart=lm('min_parte_spezzato_h','min_parte_spezzato_min',minTurno);if(!('min_parte_spezzato_h' in lim)&&cfg.min_parte_spezzato_min==null)minPart=minTurno;if(off('min_parte_spezzato'))minPart=Math.max(15,int(cfg.gran_slot,15));
+ let maxPausa=lm('max_pausa_spezzato_h','max_pausa_spezzato_min',180);if(off('max_pausa_spezzato'))maxPausa=1440;
+ let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);if(off('riposo_11h'))rest=0;
+ const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
+ const emap=Object.fromEntries((payload.dipendenti||[]).filter(e=>e?.nome).map(e=>[e.nome,e]));
+ const rows={};// nome -> giorno -> riga
+ for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0)((rows[r.nome]=rows[r.nome]||{})[d]=r);
+ if(cfg.fissi_rigidi!==false)for(const d of DAYS)for(const r of ((payload.turni_esistenti||{})[d]||[]))if(r?.nome&&emap[r.nome]?.fisso&&!String(r.causale||'').trim()&&rowMinutes(r)>0&&!rows[r.nome]?.[d])((rows[r.nome]=rows[r.nome]||{})[d]=r);
+ const out=[],h=m=>h1(m/60)+' h',fascia=r=>segments(r).map(([a,b])=>hm(a)+'-'+hm(b)).join(' / ');
+ const add=(n,d,r,regola,tipo)=>out.push({persona:n,giorno:d,fascia:r?fascia(r):'',regola,tipo});
+ for(const [n,per] of Object.entries(rows)){
+  for(const [d,r] of Object.entries(per)){const s=segments(r),tot=rowMinutes(r);
+   if(tot<minTurno)add(n,d,r,`turno di ${h(tot)}: più corto della durata minima (${h(minTurno)})`,'TURNO_SOTTO_MINIMO');
+   if(tot>maxTurno)add(n,d,r,`turno di ${h(tot)}: più lungo del massimo al giorno (${h(maxTurno)})`,'TURNO_SOPRA_MASSIMO');
+   const long=s.find(([a,b])=>b-a>360);
+   if(long)add(n,d,r,`fascia continua ${hm(long[0])}-${hm(long[1])} oltre 6 h: serve una pausa`,'BLOCCO_OLTRE_6H');
+   else if(s.length<2&&tot>360)add(n,d,r,'oltre 6 h senza pausa','PAUSA_MANCANTE');
+   if(s.length>=2){const gap=s[1][0]-s[0][1];
+    if(no6&&tot<=360)add(n,d,r,`spezzato con totale ${h(tot)}: la regola «nessuno spezzato fino a 6 h» lo vieta (turno continuo, oppure totale oltre 6 h)`,'SPEZZATO_SOTTO_6H');
+    if(gap<pausaMin)add(n,d,r,`pausa di ${gap} minuti: minimo ${pausaMin}`,'PAUSA_CORTA');
+    if(maxPausa>0&&gap>maxPausa)add(n,d,r,`pausa di ${h(gap)}: massimo ${h(maxPausa)}`,'PAUSA_LUNGA');
+    if(minPart)for(const [a,b] of s.slice(0,2))if(b-a<minPart)add(n,d,r,`parte ${hm(a)}-${hm(b)} di ${h(b-a)}: ogni parte dello spezzato deve durare almeno ${h(minPart)}`,'PARTE_CORTA');}}
+  if(rest>0){const ds=DAYS.filter(d=>per[d]);for(let i=0;i+1<ds.length;i++){const a=ds[i],b=ds[i+1];if(DAYS.indexOf(b)!==DAYS.indexOf(a)+1)continue;
+   const end=segments(per[a]).slice(-1)[0][1],start=segments(per[b])[0][0],gap=1440-end+start;
+   if(gap<rest)out.push({persona:n,giorno:a+'-'+b,fascia:`${a} ${fascia(per[a])} · ${b} ${fascia(per[b])}`,regola:`${h(gap)} di riposo tra i due turni: minimo ${h(rest)}`,tipo:'RIPOSO_TRA_TURNI'});}}
+ }
+ return out;
+}
+
+function analyze(payload,opt={}){
  const M=model(payload),probs=[],gran=M.gran;
+ if(opt.manuali!==false)for(const c of manualConflicts(payload))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
+  perche:c.regola+'. Con questo turno bloccato Colab non può calcolare la settimana',dove_correggere:`${P_GRIGLIA}: correggi o sblocca il turno di ${c.persona} (${c.giorno}); oppure ${P_REGOLE} -> la regola indicata`,
+  gravita:'impossibile',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,manuale:true});
  const add=(tipo,dove,perche,corr,extra={})=>probs.push({tipo,dove,perche,dove_correggere:corr,gravita:'impossibile',...extra});
  const groups=Object.keys(M.gdefs);
- const hardStore=M.mode('presidio_min_gen','presidio_min_generale')==='hard',hardDept=M.mode('presidio_min_rep','presidio_min_reparto')==='hard';
+ // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
+ // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
+ const on=m=>opt.obiettivi?m!=='off':m==='hard';
+ const hardStore=on(M.mode('presidio_min_gen','presidio_min_generale')),hardDept=on(M.mode('presidio_min_rep','presidio_min_reparto'));
  const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
  const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
  const pool=(d,sl)=>M.emps.filter(e=>!M.excluded(e)&&!fixedNames(d).has(e.nome)&&!forcedNames(d).has(e.nome)&&!M.absence(e,d,sl));
@@ -204,12 +250,12 @@ function analyze(payload){
     :`${P_PERSONE} -> «Ore settimanali di contratto» / «Può coprire anche»; ${P_REGOLE} -> Presidio minimo / Reparti; ${P_FERIE}: assenze`,{reparto:g==='NEGOZIO'?'':g});}
  // ore di contratto non pianificabili
  for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
-  if(M.mode('ore_contrattuali')==='hard'&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
+  if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
    `servono ancora ${h1(due/60)} h ma al massimo se ne possono pianificare ${h1(rc.minuti/60)} h (${rc.giorni} giorni lavorabili dopo riposi`+
    (fx.length?`, turni fissati ${fx.join(' ')}`:'')+`, assenze e massimo ${h1(M.maxDay/60)} h al giorno)`,
    (fx.length?`${P_GRIGLIA}: turni fissati della persona; `:'')+`${P_PERSONE} -> «Ore settimanali di contratto» / «Giorni lavorativi a settimana»; ${P_FERIE}: assenze; ${P_REGOLE} -> Riposi`,{persona:e.nome});}
  // chiavi
- const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||M.mode(field)!=='hard')return;
+ const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
   const holders=M.emps.filter(e=>e[field]);if(!holders.length&&!M.emps.some(e=>e.chiavi_apertura||e.chiavi_chiusura))return;
   for(const d of DAYS){const op=M.open[d];if(!op)continue;const sl=atOpen?op[0]:op[1]-gran;
    const ok=holders.filter(e=>{const fx=M.fixed[e.nome]?.[d];if(fx)return segments(fx).some(([a,b])=>a<=sl&&sl<b);return !M.absence(e,d,sl);});
@@ -236,13 +282,20 @@ function generalPayload(payload){
 /** Due livelli: «generale» (regole contro organico, tutti presenti) e «settimana» (con le assenze); nella settimana
  * restano solo i problemi in più rispetto al generale. */
 function analyzeLevels(payload){
- const gen=analyze(generalPayload(payload)),wk=analyze(payload);
+ const gen=analyze(generalPayload(payload),{manuali:false}),wk=analyze(payload);
  const key=p=>p.tipo+'|'+p.dove;const seen=new Set(gen.problemi.map(key));
  gen.problemi.forEach(p=>{p.livello='generale';p.perche='anche con tutte le persone presenti: '+p.perche;});
  const extra=wk.problemi.filter(p=>!seen.has(key(p)));extra.forEach(p=>{p.livello='settimana';});
- return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],sintesi:wk.sintesi};
+ // Obiettivi: minimi «preferibili» (soft) non raggiungibili questa settimana. Non bloccano: Colab li tratta come obiettivi
+ // e l'orario uscirà con quelle mancanze dichiarate. Mai mescolati con i minimi obbligatori.
+ const allHard=new Set(wk.problemi.map(key));
+ const obiettivi=analyze(payload,{manuali:false,obiettivi:true}).problemi.filter(p=>!allHard.has(key(p))).map(p=>({...p,livello:'obiettivo',gravita:'obiettivo',
+  tipo:p.tipo.replace(/^Minimo /,'Obiettivo ').replace(/ impossibile$/,' non raggiungibile').replace(/ impossibili$/,' non raggiungibili').replace(/insufficienti/,'insufficienti per gli obiettivi'),
+  perche:p.perche+' (regola impostata come preferibile: non blocca il calcolo)'}));
+ const manuali=wk.problemi.filter(p=>p.manuale);
+ return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
-const api={analyze,analyzeLevels,generalPayload,allocate,model,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={analyze,analyzeLevels,generalPayload,allocate,model,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);

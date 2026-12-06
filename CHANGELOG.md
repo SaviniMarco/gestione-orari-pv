@@ -1,6 +1,15 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 10 — turni manuali affidabili, esito del calcolo, importazione sicura (programma + motore)
+- **Esito chiaro dopo Colab**: «Orario completo», «Orario parziale con mancanze dichiarate», «Nessun orario trovato nel tempo disponibile» (non significa che manchino persone), «Orario impossibile con i dati attuali» (con i turni a mano da correggere), «Errore tecnico». Il notebook lo stampa con persone con turno, ore, scoperture e tempo del primo orario completo.
+- **Un risultato senza orario non tocca l'orario presente**: niente sostituzione, niente backup d'importazione, finestra con motivo e cosa fare. Prima una griglia vuota poteva cancellare la settimana.
+- **Meno griglie vuote**: se il primo passaggio (35% del tempo) non trova l'orario completo, il secondo passaggio non si ferma senza orario ma continua per un tempo di garanzia; la «soluzione d'emergenza» vuota non viene più restituita. Prova sintetica a 10-15 s: griglie vuote da 5 su 10 a 0 su 10.
+- **«R» = riposo deciso** nella griglia (bloccato per Colab); cella vuota = giorno che il calcolo può usare.
+- **Turni inseriti a mano**: controllati prima di Colab (persona, giorno, fascia, regola) e contati una volta sola in aperture, chiusure, spezzati e weekend.
+- **Obiettivi commerciali** non raggiungibili mostrati a parte: non bloccano il file; i minimi obbligatori sì.
+- **Storico rotazioni**: solo settimane precedenti dello stesso anno della settimana; stessa definizione di apertura, chiusura e spezzato nel programma e nel motore. Gli orari calcolati possono cambiare leggermente rispetto alla versione precedente.
+
 ### Fase 9 — controllo di fattibilità e coperture del direttore (programma + motore)
 - **Controllo prima di Colab** (al «Controllo» e all'esportazione): fasce in cui un minimo di negozio o di reparto non può essere rispettato (con minimo, persone utilizzabili, nomi degli assenti e motivo, persone già necessarie in altri reparti alla stessa ora), giorni e settimane in cui le ore disponibili non bastano, cassa oltre il limite, chiavi, ore di contratto non pianificabili. Le ore di una persona usate dal reparto principale non vengono contate di nuovo nell'altro reparto abilitato. Ogni problema dice dove correggere.
 - **Prima generale, poi questa settimana**: la finestra mostra i problemi che ci sarebbero anche con tutti presenti e, separatamente, quelli dovuti a ferie, malattie, permessi e indisponibilità della settimana.

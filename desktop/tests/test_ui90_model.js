@@ -13,7 +13,8 @@ a.deepEqual(W.parse('15-20 9-13'),{kind:'shift',segs:[['09:00','13:00'],['15:00'
 a.deepEqual(W.parse('14-24'),{kind:'shift',segs:[['14:00','24:00']]},'fine giornata 24:00 ammessa');
 for(const [t,c] of [['ferie','FERIE'],['mal','MALATTIA'],['perm','PERMESSO'],['form','FORMAZIONE'],['cong','CONGEDO'],['fest','FESTIVITA'],['aspet','ASPETTATIVA']])
  a.deepEqual(W.parse(t),{kind:'abs',causale:c},t);
-for(const t of ['','R','riposo','-','—'])a.deepEqual(W.parse(t),{kind:'clear'},'«'+t+'» = riposo');
+for(const t of ['','-','—'])a.deepEqual(W.parse(t),{kind:'clear'},'«'+t+'» = giorno libero pianificabile');
+for(const t of ['R','riposo'])a.deepEqual(W.parse(t),{kind:'rest'},'«'+t+'» = riposo deciso (D-51)');
 a.deepEqual(W.parse('A',{standard:{A:{e1:'09:00',u1:'13:00',e2:'15:00',u2:'19:00'}}}),{kind:'shift',segs:[['09:00','13:00'],['15:00','19:00']],code:'A'});
 console.log('PASS parse: fasce, separatori, 24:00, assenze, riposo e turno standard');
 
@@ -42,7 +43,8 @@ W.writeCell(D,'ROSSI A','LUN',W.parse('ferie'));
 a.equal(D.entries.LUN[1].causale,'FERIE');a.equal(H.rowMinutes(D.entries.LUN[1]),0,'assenza: nessuna ora lavorata');a.equal(W.kindOf(D.entries.LUN[1]),'abs');a.equal(W.text(D.entries.LUN[1]),'FERIE');
 W.writeCell(D,'ROSSI A','LUN',W.parse('9-13'));a.equal(D.entries.LUN[1].causale,'','un orario sostituisce l’assenza');
 W.writeCell(D,'BIANCHI L','LUN',W.parse('R'));
-a.equal(D.entries.LUN.length,2,'il riposo svuota la cella senza eliminare la riga');a.equal(H.rowMinutes(D.entries.LUN[0]),0);a.equal(D.entries.LUN[0].solver_mode,'auto');
+a.equal(D.entries.LUN.length,2,'il riposo svuota la cella senza eliminare la riga');a.equal(H.rowMinutes(D.entries.LUN[0]),0);a.equal(D.entries.LUN[0].solver_mode,'locked');a.equal(D.entries.LUN[0].riposo_esplicito,true);
+W.writeCell(D,'BIANCHI L','LUN',W.parse(''));a.equal(D.entries.LUN[0].solver_mode,'auto');a.equal(D.entries.LUN[0].riposo_esplicito,undefined);
 a.equal(W.writeCell(D,'BIANCHI L','DOM',W.parse('')),null,'riposo su cella inesistente: nessuna riga creata');a.equal((D.entries.DOM||[]).length,0);
 a.throws(()=>W.writeCell(D,'ROSSI A','LUN',W.parse('13-9')),/fine deve essere dopo/);
 a.equal(H.rowMinutes(D.entries.LUN[1]),240,'valore non valido: cella invariata');
