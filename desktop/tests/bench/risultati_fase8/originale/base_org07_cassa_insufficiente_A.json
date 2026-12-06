@@ -1,0 +1,156 @@
+{
+ "stato": "PARTIAL",
+ "modalita": "A_CON_MANCANZE",
+ "copertura_minima_pct": 89.47,
+ "fasce_sotto_minimo": 32,
+ "copertura_reparti_pct": 79.61,
+ "fasce_reparto_sotto_minimo": 62,
+ "reparti": {
+  "CASSA": 79.61
+ },
+ "copertura_fabbisogno_pct": 84.12,
+ "copertura_money_time_pct": 79.21,
+ "persone_fascia_oltre_fabbisogno": 51,
+ "scarto_fabbisogno_persone_fascia": 178,
+ "dipendenti_ore_esatte_pct": 85.71,
+ "scarto_ore_totale_h": 1.0,
+ "ore_mancanti_h": 1.0,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.1408,
+ "equita_chiusure_dev_std": 0.1411,
+ "equita_spezzati_dev_std": 0.0559,
+ "correlazione_weekend_storico_vs_settimana": 0.343,
+ "spezzati_conteggiati": 4,
+ "giorni_in_due_parti": 17,
+ "cambi_reparto_nel_turno": 0,
+ "chiavi_mancanti": 5,
+ "minimo_ore_fascia_scoperte_h": 8.0,
+ "minimo_ore_persona_mancanti_h": 9.5,
+ "reparti_ore_fascia_scoperte_h": {
+  "CASSA": 15.5
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "CASSA": 15.5
+ },
+ "fabbisogno_ore_persona_mancanti_h": 31.75,
+ "money_time_ore_persona_mancanti_h": 21.0,
+ "fabbisogno_ore_persona_coperte_h": 168.25,
+ "dipendenti_ore_entro_tetto_pct": 85.71,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 29.25,
+   "scarto_h": -0.75
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 12.0,
+   "assegnate_h": 11.75,
+   "scarto_h": -0.25
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 5,
+ "aperture_quota_dev_std": 0.3284,
+ "chiusure_quota_dev_std": 0.205,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 86.57,
+ "tempo_totale_s": 14.36,
+ "tempo_prima_soluzione_s": 5.1,
+ "chiamate_cp_sat": [
+  {
+   "status": "INFEASIBLE",
+   "wall_s": 0.8
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 12.02
+  }
+ ],
+ "versione_motore": "v80_COPERTURA_REPARTI",
+ "scenario": "org07_cassa_insufficiente",
+ "motore": "motore_base.py",
+ "limite_s": 60.0,
+ "soluzione": "A",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "sha_scenario": "75afe7e51ccdfeaa",
+ "controllo_programma": {
+  "errori": {
+   "PRESIDIO_MINIMO": 32,
+   "CASSA_MINIMA": 62,
+   "CHIAVI_CHIUSURA": 5,
+   "ORE_CONTRATTUALI": 1
+  },
+  "avvisi": {},
+  "dettaglio": [
+   "LUN 09:00: presidio 1/2.",
+   "LUN 09:00: CASSA 0/1.",
+   "LUN 09:15: presidio 1/2.",
+   "LUN 09:15: CASSA 0/1.",
+   "LUN 09:30: presidio 1/2.",
+   "LUN 09:30: CASSA 0/1.",
+   "LUN 09:45: presidio 1/2.",
+   "LUN 09:45: CASSA 0/1.",
+   "LUN 10:00: CASSA 0/1.",
+   "LUN 13:30: CASSA 0/1.",
+   "LUN 13:45: CASSA 0/1.",
+   "LUN 18:45: presidio 1/2.",
+   "LUN 18:45: CASSA 0/1.",
+   "LUN 19:00: presidio 1/2.",
+   "LUN 19:00: CASSA 0/1.",
+   "LUN 19:15: presidio 1/2.",
+   "LUN 19:15: CASSA 0/1.",
+   "LUN 19:30: presidio 1/2.",
+   "LUN 19:30: CASSA 0/1.",
+   "LUN 19:45: presidio 0/2.",
+   "LUN 19:45: CASSA 0/1.",
+   "LUN: chiavi chiusura 0/1.",
+   "MAR 14:00: CASSA 0/1.",
+   "MAR 14:15: CASSA 0/1.",
+   "MAR 14:30: CASSA 0/1.",
+   "MAR 14:45: CASSA 0/1.",
+   "MAR 15:00: CASSA 0/1.",
+   "MAR 15:15: CASSA 0/1.",
+   "MAR 15:30: CASSA 0/1.",
+   "MAR 15:45: CASSA 0/1.",
+   "MAR 16:00: CASSA 0/1.",
+   "MAR 16:15: CASSA 0/1.",
+   "MAR 16:30: CASSA 0/1.",
+   "MAR 16:45: CASSA 0/1.",
+   "MAR 18:15: presidio 1/2.",
+   "MAR 18:30: presidio 1/2.",
+   "MAR 18:45: presidio 1/2.",
+   "MAR 19:00: presidio 1/2.",
+   "MAR 19:15: presidio 1/2.",
+   "MAR 19:30: presidio 1/2."
+  ]
+ }
+}

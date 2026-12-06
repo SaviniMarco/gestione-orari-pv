@@ -1,0 +1,140 @@
+{
+ "stato": "FEASIBLE",
+ "modalita": "A_COMPLETA",
+ "copertura_minima_pct": 100.0,
+ "fasce_sotto_minimo": 0,
+ "copertura_reparti_pct": 100.0,
+ "fasce_reparto_sotto_minimo": 0,
+ "reparti": {
+  "CASSA": 100.0
+ },
+ "copertura_fabbisogno_pct": 78.39,
+ "copertura_money_time_pct": 85.67,
+ "persone_fascia_oltre_fabbisogno": 7,
+ "scarto_fabbisogno_persone_fascia": 262,
+ "dipendenti_ore_esatte_pct": 100.0,
+ "scarto_ore_totale_h": 0.0,
+ "ore_mancanti_h": 0.0,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.0956,
+ "equita_chiusure_dev_std": 0.1477,
+ "equita_spezzati_dev_std": 0.0684,
+ "correlazione_weekend_storico_vs_settimana": 0.154,
+ "spezzati_conteggiati": 7,
+ "giorni_in_due_parti": 20,
+ "cambi_reparto_nel_turno": 11,
+ "chiavi_mancanti": 0,
+ "minimo_ore_fascia_scoperte_h": 0.0,
+ "minimo_ore_persona_mancanti_h": 0.0,
+ "reparti_ore_fascia_scoperte_h": {},
+ "reparti_ore_persona_mancanti_h": {},
+ "fabbisogno_ore_persona_mancanti_h": 63.75,
+ "money_time_ore_persona_mancanti_h": 21.5,
+ "fabbisogno_ore_persona_coperte_h": 231.25,
+ "dipendenti_ore_entro_tetto_pct": 100.0,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 12.0,
+   "assegnate_h": 12.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 32.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 08 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 09 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 32.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 10 SINTETICO": {
+   "contratto_netto_h": 21.0,
+   "assegnate_h": 21.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 5,
+ "aperture_quota_dev_std": 0.2482,
+ "chiusure_quota_dev_std": 0.2933,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 94.25,
+ "tempo_totale_s": 121.21,
+ "tempo_prima_soluzione_s": 4.39,
+ "chiamate_cp_sat": [
+  {
+   "status": "OPTIMAL",
+   "wall_s": 3.34
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 71.8
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 44.87
+  }
+ ],
+ "versione_motore": "v91_GERARCHICO",
+ "scenario": "org10",
+ "motore": "motore_v91_final.py",
+ "limite_s": 120.0,
+ "soluzione": "A",
+ "condizioni": {
+  "sha_scenario": "de8da62cf2ede546",
+  "sha_motore": "e568e547d3723366",
+  "limite_s": 120.0,
+  "n_workers": 2,
+  "seed": "predefinito CP-SAT",
+  "core_assegnati": [
+   2,
+   3
+  ],
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "python": "3.13.18",
+  "ortools": "9.15.6755",
+  "b_parte_da_a": false
+ },
+ "orario_completo": true,
+ "tempo_prima_soluzione_completa_s": 4.39,
+ "sha_scenario": "de8da62cf2ede546",
+ "controllo_programma": {
+  "errori": {},
+  "avvisi": {},
+  "dettaglio": []
+ }
+}

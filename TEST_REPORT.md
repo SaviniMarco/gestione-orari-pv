@@ -27,6 +27,44 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 8 — `claude/fase8-motore-colab` (motore Colab v91) — sandbox Linux, dati sintetici
+
+**Suite completa** `node tests/run_all.js` sul motore del commit `6688163` (stesso motore del benchmark):
+**43 PASS, 0 FAIL, 0 SKIP**. Nuovo `test_motore91.py` (7 controlli, 122 s, solver reale):
+- cassa insufficiente: motivo esplicito, A con mancanze, 0 violazioni;
+- turno bloccato incoerente: motivo per dipendente, B con mancanze entro il tetto, 0 violazioni;
+- caso fattibile: completo, 0 violazioni, controllo del programma senza errori;
+- BUG-014;
+- Money Time;
+- limite ore cassa;
+- modalità pesata.
+
+`test_solver79.py` (10 controlli) aggiornato alla nuova ripartizione del tempo: prima soluzione completa entro il 35%, poi orario con mancanze 25% e ripartenza. `test_notebook84.py`: notebook eseguito localmente (upload/download simulati), cella 2 identica al motore.
+
+**Benchmark originale contro v91** (stessi input sintetici, stessi tempi, 2 core per prova, 2 worker CP-SAT, mai sugli stessi core):
+tabelle complete, condizioni, concordanza dei controlli e risposte in **`docs/BENCHMARK_FASE8.md`**; metriche in
+`desktop/tests/bench/risultati_fase8/`. Sintesi (soluzione A):
+
+| Scenario (tempo) | Originale | v91 |
+|---|---|---|
+| org07 (120 s) | con mancanze: minimo 90,1%, cassa 75,7%, fabbisogno 85,8% | **completo** in 20,8 s: minimo 100%, cassa 100%, fabbisogno 89,0% |
+| org10 (120 s) | completo in 6,4 s; fabbisogno 78,5%, Money Time 81,0% | completo in 4,4 s; fabbisogno 78,4%, Money Time 85,7% |
+| org15 (180 s, 3 seed) | completo 0/3; minimo 75,0–88,8% | completo 1/3; minimo 94,1–100% |
+| org15 (900 s, 1 prova) | reparti 99,26%: non completo | **completo** |
+| org25 (240 s) | reparti/cassa scoperti (98,3%); fabbisogno 78,5% | **completo** in 13,4 s; fabbisogno 84,4%, Money Time 83,4% |
+| org40 (300 s) | reparti/cassa scoperti (98,2%); fabbisogno 85,1% | **completo** in 30,6 s; fabbisogno 93,6%, Money Time 93,2% |
+| B org40 (300 s) | **nessun orario** | completo; fabbisogno 96,1% con 28,5 h di straordinario |
+| cassa insufficiente / turno bloccato incoerente (60 s) | con mancanze, nessun motivo; minimo 89,5% / 86,9% | con mancanze, **motivo scritto**; minimo 99,3% / 100% |
+
+In tutte le prove dei due motori: 0 violazioni di assenze, indisponibilità, chiusure, riposi, durata turni e pause
+(verificatore indipendente). Il controllo del programma (`week-audit83.js`) concorda fascia per fascia con il verificatore.
+
+**Limiti.**
+- Nessuna prova su Google Colab reale, nessun dato reale. I tempi sono misurati su 2 core in sandbox.
+- org15 dipende dal seed a 180 s.
+- Le prove a 900 s sono una per motore.
+- Ore contrattuali nette lette dall'audit del motore (stessa regola per entrambi).
+
 ## Fase 7 — `claude/fase7-completamento` (91.0.0) — `node tests/run_all.js`
 **42 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22, Chromium Playwright, Python con OR-Tools 9.15.6755). Test nuovo: `test_fase7.js`.
 | Verifica | Come (eseguita) | Esito |
