@@ -21,7 +21,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
   (prima soluzione entro il 35% del tempo) → se non arriva, orario con mancanze (25%) e nuova ricerca completa partendo da esso →
   altrimenti orario con mancanze. B parte dalla A e ha un ripiego «B con mancanze». Assenze, indisponibilità e chiusure sono vincoli
   in tutti i percorsi. Protocollo con il programma invariato (`v80_COPERTURA_REPARTI`); build in `solver_engine_build`.
-  Mappa regole programma → motore: `docs/MOTORE_V91_REGOLE.md`. Benchmark sintetici e verificatore indipendente: `tests/bench/`.
+  Mappa regole programma → motore: `docs/MOTORE_V91_REGOLE.md`. Benchmark sintetici: `tests/bench/`. Verificatore indipendente (fonte unica, anche cella 4 del notebook) e confronto pilota con l'orario manuale: `solver/pilota/verifica_orario_v91.py`. Build `v91.1_PILOTA`.
 
 ## Fonti autorevoli (una per calcolo/informazione)
 | Informazione | Fonte unica | Note |

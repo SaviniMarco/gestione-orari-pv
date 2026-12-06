@@ -10,6 +10,8 @@
 - **Export**: il file per Colab include le fasce Money Time (`config.money_time`, stessa regola della Produttività).
 - **Regole**: il limite generale «Massimo ore cassa settimanali» della pagina Regole ora è applicato da motore e controllo (0 = nessun limite, come scritto nella pagina).
 - Correzioni: fasce di reparto oltre la seconda perse nell'output (BUG-014); nessuna spiegazione e nessuna B quando l'orario completo non era possibile (BUG-015); limite ore cassa generale ignorato (BUG-016).
+- **Regole effettive (T-50)**: riposi minimi full time / part time della pagina Regole applicati da motore e controllo; turni preferiti e «stabilità turni» tornano a pesare come prima (livello fabbisogno); peso «reparto abituale» della pagina applicato; passo dello straordinario B e «riposi consecutivi preferiti» letti. Le opzioni di strategia non implementate sono elencate nell'output e nel notebook, mai ignorate in silenzio. Il file per Colab include le ore full time del negozio.
+- **Versione pilota `v91.1_PILOTA`** (T-51): nel notebook l'opzione «CONFRONTO_PILOTA» confronta l'orario scritto a mano con l'orario v91 calcolato da zero sulla stessa settimana (minimi per fascia e reparto, Money Time, ore extra, spezzati, cambi reparto, correzioni necessarie). Il risultato non è importabile. Istruzioni in `docs/PILOTA_FORLI.md`.
 - Benchmark riproducibili su dati sintetici (`desktop/tests/bench/`), verificatore indipendente e controllo del programma sugli stessi orari; risultati in `TEST_REPORT.md`.
 
 ### Fase 7 — completamento della riprogettazione

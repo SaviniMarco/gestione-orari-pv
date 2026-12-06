@@ -59,6 +59,28 @@ tabelle complete, condizioni, concordanza dei controlli e risposte in **`docs/BE
 In tutte le prove dei due motori: 0 violazioni di assenze, indisponibilità, chiusure, riposi, durata turni e pause
 (verificatore indipendente). Il controllo del programma (`week-audit83.js`) concorda fascia per fascia con il verificatore.
 
+### T-50 e versione pilota v91.1 (2026-12-06, sandbox Linux, dati sintetici)
+
+Nuovi test, eseguiti singolarmente con OR-Tools 9.15.6755 (risultati reali di questa sessione):
+- `test_regole91.py` (8 controlli, ~3,5 min): riposi FT (regola 2 > contratto 6 giorni → massimo 5 giorni nel modello e
+  nell'orario; «Verifica e pubblica» segnala RIPOSI_MINIMI su 6 giorni e non lo segnala con regola 1), riposi PT e OFF,
+  stabilità turni (turno preferito mantenuto al 94% con peso 10 contro 56–81% con peso 0 su org10; al livello 3 era
+  56% contro 62%: per questo la preferenza è tornata al livello 2), peso reparto abituale (generale applicato, valore
+  del reparto diverso da 6 prevale), passo straordinario B 30' (valori 0,5/1,5/2 h), riposi consecutivi preferiti = no,
+  impostazioni di strategia non applicate elencate nell'output.
+- `test_pilota91.py` (3 controlli, ~1,5 min): cella del notebook identica al verificatore, input «da zero» (tolti i turni
+  manuali, restano causali e lucchetti espliciti), notebook reale in modalità `CONFRONTO_PILOTA` con ZIP
+  `PILOTA_NON_IMPORTARE_…` senza file importabili e numeri del manuale riproducibili col verificatore. L'orario
+  «manuale» del test è a sua volta un calcolo v91 da 40 s: lo scarto Money Time che stampa (80,5% contro 73,8%) misura
+  solo la variabilità tra due calcoli brevi su 2 core, non la qualità.
+- Verificatore spostato in `solver/pilota/verifica_orario_v91.py`: rivalutati 16 orari salvati del benchmark, risultati
+  identici al verificatore precedente.
+
+**Il benchmark sopra si riferisce al motore `6688163`.** Con la T-50 la soluzione A sugli scenari sintetici ha lo stesso
+modello (contratti già con ≥ 2 riposi, nessun turno preferito, peso reparto invariato a 6); la **B cambia**: lo
+straordinario va a passi di 30' (impostazione 0,5 h della pagina) invece di 15'. Non rieseguito: la prossima misura è la
+prova pilota su Colab reale (T-51, `docs/PILOTA_FORLI.md`).
+
 **Limiti.**
 - Nessuna prova su Google Colab reale, nessun dato reale. I tempi sono misurati su 2 core in sandbox.
 - org15 dipende dal seed a 180 s.

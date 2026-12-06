@@ -381,6 +381,11 @@ def _contract_rest_budget(e, base_days=None):
         base_days = _contract_base_days(e)
     return max(0, min(6, _to_int((e or {}).get('riposi_min'), 7 - base_days)))
 
+
+def _contract_rest_budget(e, base_days=None, _base=_contract_rest_budget):
+    """v91 (T-50): mai meno riposi di quelli richiesti dalla regola FT/PT della pagina Regole."""
+    return max(_base(e, base_days), max(0, min(6, _to_int((e or {}).get('_v91_riposi_regola'), 0))))
+
 def _effective_split_pause_min(cfg):
     """Minimo pausa spezzato: mai sotto la pausa CCNL configurata."""
     cfg = cfg or {}
@@ -1194,6 +1199,7 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
 
 def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     cfg = data['config']
+    v91_rules_used = {}  # v91 (T-50): valori delle regole realmente usati nel modello, riportati nell'output
     pausa_min = _effective_split_pause_min(cfg)
     gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(data)
     slot_max = _build_slot_max(data, slots, day_slots)
@@ -1951,7 +1957,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
 
         assigned_slots_expr = sum(x[(name, d, sl)] for d in DAYS for sl in slots)
         # v63: ore contrattuali hard/soft/off.
-        if allow_overtime and overtime_slots_allowed > 0 and effective_hours > 0:
+        ot_step = max(1, int(cfg.get('straordinario_b_step_min', gran) or gran) // gran)
+        v91_rules_used['straordinario_passo_min'] = ot_step * gran
+        if allow_overtime and overtime_slots_allowed >= ot_step and effective_hours > 0 and ot_step > 1:
+            # v91 (T-50): straordinario a passi della pagina Regole (es. 0,5 h).
+            ot_k = model.NewIntVar(0, overtime_slots_allowed // ot_step, f'overtime_steps_{_safe_name_key(name)}')
+            ot = model.NewIntVar(0, overtime_slots_allowed, f'overtime_{name}')
+            model.Add(ot == ot_step * ot_k)
+        elif allow_overtime and overtime_slots_allowed > 0 and effective_hours > 0:
             ot = model.NewIntVar(0, overtime_slots_allowed, f'overtime_{name}')
         else:
             ot = model.NewConstant(0)
@@ -1987,6 +2000,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         max_workable_by_week_rest = max(0, 7 - rest_budget - preserved_workday_count - outside_workday_count)
         max_workable_days = min(max_workable_by_calendar, max_workable_by_week_rest)
         work_days_expr = sum(wd[(name, d)] for d in replan_days)
+        v91_rules_used.setdefault('max_giorni_lavorabili', {})[name] = max_workable_days
         if riposi_minimi_mode_v63 == 'hard':
             model.Add(work_days_expr <= max_workable_days)
         elif riposi_minimi_mode_v63 == 'soft':
@@ -2112,7 +2126,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
 
     # Turni manuali preferiti: non sono hard, ma pesano nello scoring.
     manual_pref = _preferred_slot_map(data, slots, frozen_days)
-    pref_weight = _to_int(cfg.get('manual_preferred_weight_slot', 12), 12)
+    # v91 (T-50): il peso «stabilita' turni» della pagina Regole (predefinito 4) regola quanto conta mantenere i turni
+    # gia' presenti/preferiti: 4 -> 12 per quarto d'ora, come prima; 0 = nessuna preferenza.
+    pref_weight = _to_int(cfg.get('manual_preferred_weight_slot', 3 * max(0, _to_int(rule_weights_v63.get('stabilita_turni', 4), 4))), 12)
+    v91_rules_used['stabilita_turni_peso_slot'] = pref_weight
     effective_pref_mode = 'off' if manual_preferred_mode_v63 == 'off' and stabilita_mode_v63 == 'off' else (
         'hard' if manual_preferred_mode_v63 == 'hard' or stabilita_mode_v63 == 'hard' else 'soft'
     )
@@ -2126,7 +2143,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     if effective_pref_mode == 'hard':
                         model.Add(x[(name, d, sl)] == 1)
                     elif pref_weight > 0:
-                        obj_t3.append(pref_weight * x[(name, d, sl)])
+                        # v91 (T-50): preferenza esplicita al livello del fabbisogno (come nel motore precedente, dove
+                        # 12 per quarto d'ora competeva con la copertura); al livello qualita' veniva di fatto ignorata.
+                        obj_t2.append(pref_weight * x[(name, d, sl)])
 
     # v63 — fairness storica su chiusure, weekend e spezzati.
     rot_payload = data.get('rotazioni_v62') or data.get('rotazioni_v63') or {}
@@ -2272,7 +2291,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         if toll_people < pref_people:
             toll_people = pref_people
         weight = _group_compact_int(gdef, 'peso_compattezza_reparto', 4, 1, 20)
-        fallback_weight = _group_compact_int(gdef, 'peso_fallback_reparto', 6, 0, 30) * priorities['reparto_nativo']
+        # v91 (T-50): peso «fallback reparto» della pagina Regole (predefinito 5 -> 6 come prima): costo di ogni quarto
+        # d'ora in un reparto diverso da quello abituale; il reparto del gruppo, se impostato, prevale.
+        _fb_default = int(round(6 * max(0, _to_int(rule_weights_v63.get('fallback_reparto', 5), 5)) / 5.0))
+        # Il programma esporta sempre 6 per ogni reparto (valore predefinito, non modificabile a video): in quel caso
+        # vale il peso generale; un valore diverso impostato sul reparto prevale.
+        _fb_group = _group_compact_int(gdef, 'peso_fallback_reparto', _fb_default, 0, 30)
+        fallback_weight = (_fb_default if _fb_group == 6 else _fb_group) * priorities['reparto_nativo']
+        v91_rules_used.setdefault('fallback_reparto_peso_slot', {})[gname_u] = fallback_weight
         prefer_native = gdef.get('preferisci_gruppo_nativo', True) is not False
         eligible_all = [e for e in active if _eligible_for_group(e, gdef)]
         native_all = [e for e in eligible_all if _employee_is_native_for_group(e, gname_u)]
@@ -2393,6 +2419,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     solver, status_name, lex_report = _v91_lex_solve(
         model, [(1, obj_t1), (2, obj_t2), (3, obj_t3)], cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
+    lex_report['regole_applicate'] = v91_rules_used
     lex_report['punto_di_partenza_slot'] = _hinted
 
     if status_name not in ('OPTIMAL', 'FEASIBLE'):
@@ -4721,6 +4748,18 @@ def _v63_prepare_data(data):
                 g['min'] = 0; g['min_persone'] = 0; g['presidio_ore'] = {}; g['vincolo_min_attivo'] = False
     if _v63_mode(modes.get('riposi_minimi'),'hard') == 'off':
         for emp in d.get('dipendenti') or []: emp['riposi_min'] = 0
+    else:
+        # v91 (T-50): «Riposi minimi full time / part time» della pagina Regole. Il riposo richiesto e' il maggiore
+        # tra quello del contratto (7 - giorni) e quello della regola; full time = ore contratto >= ore_full_time.
+        ft_h = float(cfg.get('ore_full_time', 40) or 40)
+        for emp in d.get('dipendenti') or []:
+            key = 'min_riposi_ft' if float(emp.get('fte', 0) or 0) >= ft_h - 1e-6 else 'min_riposi_pt'
+            if key in limits:
+                emp['_v91_riposi_regola'] = max(0, min(6, _to_int(limits.get(key), 0)))
+    if limits.get('riposi_consecutivi_preferiti') is False:
+        vin['riposi_consecutivi'] = 'off'
+    if 'straordinario_b_step_h' in limits:
+        cfg['straordinario_b_step_min'] = max(0, int(round(float(limits.get('straordinario_b_step_h') or 0) * 60)))
     if _v63_mode(modes.get('indisponibilita'),'hard') == 'off':
         d['fasce_orarie_indisp'] = {}; d['indisponibilita_settimana'] = {}
         for emp in d.get('dipendenti') or []: emp['indisponibile_settimana'] = []; emp['fasce_orarie_indisp'] = {}
@@ -5382,7 +5421,7 @@ def _v72_decorate(prepared, out, strict_status=None, fallback_used=False):
 
 _run_scheduler_v71_public = run_scheduler
 
-_V91_ENGINE_BUILD = 'v91_GERARCHICO'
+_V91_ENGINE_BUILD = 'v91.1_PILOTA'  # build identificabile della prova pilota (T-51); protocollo invariato
 
 
 def _v91_strict_reasons(strict):
@@ -5547,3 +5586,47 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
     result.setdefault('diagnostics', {}).setdefault('execution', {})['is_optimal'] = result.get('solver_status') == 'OPTIMAL'
     _v91_attach_attempt(result, strict, strict_prepared, started)
     return result
+
+
+# v91 (T-50): nessuna impostazione deve sembrare attiva ed essere ignorata. Le opzioni di «Strategia solver» che
+# il motore non usa vengono elencate nell'output (diagnostics.impostazioni_non_applicate_v91) e stampate dal notebook.
+# Valori predefiniti del programma (_v61DefaultSolverStrategy in app/index.html).
+_V91_STRATEGIA_PREDEFINITA = {'use_two_pass': True, 'pass1_feasible_timeout_min': 12, 'pass2_quality_timeout_min': 35,
+                              'prefer_repair_mode': True, 'gran_slot_diagnostico': 30, 'export_light_payload': False}
+_V91_STRATEGIA_NON_APPLICATA = {
+    'use_two_pass': 'sostituita dalla strategia v91 (orario completo, poi con mancanze, poi completo da quello)',
+    'pass1_feasible_timeout_min': 'non usato: contano solo «Tempo massimo soluzione principale/alternativa»',
+    'pass2_quality_timeout_min': 'non usato: contano solo «Tempo massimo soluzione principale/alternativa»',
+    'prefer_repair_mode': 'non usato: la riparazione v91 si regola con solver_strategy.riparazione_v91',
+    'gran_slot_diagnostico': 'non usato dal motore: la precisione e\' quella del file esportato (gran_slot)',
+    'export_light_payload': 'opzione del programma, non del motore',
+}
+
+
+def _v91_impostazioni_non_applicate(data):
+    strategy = ((data or {}).get('config') or {}).get('solver_strategy') or {}
+    out = []
+    mode = str(strategy.get('mode') or 'heavy_colab')
+    if mode != 'heavy_colab':
+        out.append({'impostazione': 'solver_strategy.mode', 'valore': mode,
+                    'motivo': 'non applicata: il motore v91 esegue sempre il calcolo completo con ripiego'})
+    for key, why in _V91_STRATEGIA_NON_APPLICATA.items():
+        # Queste chiavi non sono a video e il programma le esporta sempre con il valore predefinito: si segnalano solo
+        # se qualcuno le ha cambiate (cioe' si aspetta un effetto), per non riempire ogni calcolo di avvisi.
+        if key in strategy and strategy.get(key) != _V91_STRATEGIA_PREDEFINITA.get(key):
+            out.append({'impostazione': 'solver_strategy.' + key, 'valore': strategy.get(key), 'motivo': why})
+    if strategy.get('freeze_locked_and_published') is False:
+        out.append({'impostazione': 'solver_strategy.freeze_locked_and_published', 'valore': False,
+                    'motivo': 'non applicata: i turni bloccati restano sempre protetti (regola «Turni bloccati»)'})
+    return out
+
+
+_run_scheduler_v91_core = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    out = _run_scheduler_v91_core(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h,
+                                  solution_label=solution_label)
+    if isinstance(out, dict):
+        out.setdefault('diagnostics', {})['impostazioni_non_applicate_v91'] = _v91_impostazioni_non_applicate(data)
+    return out

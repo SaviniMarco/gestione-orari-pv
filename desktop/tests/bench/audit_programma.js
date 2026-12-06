@@ -9,7 +9,7 @@ const inp=JSON.parse(fs.readFileSync(inpPath,'utf8')),out=JSON.parse(fs.readFile
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const cfgIn=inp.config||{};
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const D={week_start:inp.week_start,turni_db:{},entries:{},gruppi_presidio:[],ferie_annuali:{},rotazioni_history:(inp.rotazioni_v62||{}).rotazioni_history||{}};
+const D={week_start:inp.week_start,ore_full_time:cfgIn.ore_full_time,turni_db:{},entries:{},gruppi_presidio:[],ferie_annuali:{},rotazioni_history:(inp.rotazioni_v62||{}).rotazioni_history||{}};
 const presBdg={};DAYS.forEach(g=>{presBdg[g]={};Object.entries((inp.presidio||{})[g]||{}).forEach(([k,v])=>{if(k!=='_min_default')presBdg[g][k]=v;});});
 D.scheduler_cfg={
   apertura_gg:Object.fromEntries(DAYS.map(g=>[g,cfgIn.apertura_min_gg?.[g]>=0?hm(cfgIn.apertura_min_gg[g]):(cfgIn.apertura_gg||{})[g]||'09:00'])),

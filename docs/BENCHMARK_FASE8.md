@@ -5,6 +5,11 @@ Tutte le prove sono state eseguite in **sandbox Linux** (non su Google Colab rea
 al motore: il **verificatore indipendente** (`bench_motore.py evaluate`) e il **controllo del programma** usato prima della
 pubblicazione (`app/week-audit83.js`, tramite `audit_programma.js`). Rigenerare: vedi «Come ripetere» in fondo.
 
+> **Versione misurata: motore `6688163`** (prima della T-50). Dopo la T-50 (`v91.1_PILOTA`) la soluzione A sugli stessi
+> scenari ha lo stesso modello; la soluzione B no (straordinario a passi di 30' invece di 15'). Non rieseguito, per scelta:
+> la prossima misura è la prova pilota su Colab reale (`docs/PILOTA_FORLI.md`). Il verificatore ora è
+> `desktop/solver/pilota/verifica_orario_v91.py` (stessi risultati sui 16 orari salvati).
+
 ## Condizioni
 
 | | Motore originale | Motore v91 |

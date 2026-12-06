@@ -15648,6 +15648,7 @@ function _schExportJSON(){
     domenica_precedente: _domPrecData,
     config:{
       money_time: _schMoneyTimeExport(),
+      ore_full_time: (window.GOPV86?.fullTimeHours ? window.GOPV86.fullTimeHours(D) : 40),
       apertura: cfg.apertura||'09:00',
       chiusura: cfg.chiusura||'21:00',
       apertura_min: apMin,
