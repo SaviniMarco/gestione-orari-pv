@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='gopv-pilota-') as tmp:
             names = set(zf.namelist())
             assert not names & {'turni_output.json', 'turni_output_B.json', 'pianificazione_unificata.json'}, names
             assert {'confronto_pilota.md', 'confronto_pilota.json', 'confronto_fasce.csv', 'confronto_persone.csv',
-                    'pilota_orario_v91_NON_IMPORTARE.json'} <= names, names
+                    'pilota_orario_v91_NON_IMPORTARE.json', 'problemi_e_correzioni.md', 'problemi_e_correzioni.json'} <= names, names
             pil = json.loads(zf.read('pilota_orario_v91_NON_IMPORTARE.json'))
             # il programma importa solo JSON con «turni» o «soluzioni» (validateSolverJson): questo non lo e'
             assert 'turni' not in pil and 'soluzioni' not in pil and pil['turni_pilota']

@@ -349,6 +349,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         'spezzati_conteggiati': split_days, 'giorni_in_due_parti': split_any,
         'cambi_reparto_nel_turno': sum(p['dept_changes'] for p in per.values()),
         'chiavi_mancanti': len(keys_gap),
+        'chiavi_mancanti_dettaglio': keys_gap,
         'minimo_ore_fascia_scoperte_h': round(cov_min_gap * gran / 60.0, 2),
         'minimo_ore_persona_mancanti_h': round(min_pers_gap * gran / 60.0, 2),
         'reparti_ore_fascia_scoperte_h': {g: round(gp * gran / 60.0, 2) for g, (t, gp) in per_rep.items() if gp},
@@ -370,6 +371,259 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                                 + .10 * max(0.0, 100.0 - 20.0 * len(viol)), 2)
     return m
 
+
+
+# ───────────────────────────── diagnosi: perche' e dove correggere ─────────────────────────────
+# Nomi delle pagine e dei campi come appaiono nel programma (menu a sinistra e schede).
+P_PERSONE = 'Dipendenti e contratti'
+P_REGOLE = 'Regole e presidi'
+P_FERIE = 'Ferie e calendario'
+P_GRIGLIA = 'Pianificazione turni'
+
+VIOLAZIONI = {  # codice -> (perche', dove correggere)
+    'LAVORO_IN_ASSENZA': ("turno assegnato in un giorno di assenza/indisponibilita'",
+                          f"{P_GRIGLIA}: togliere il turno (se bloccato a mano); {P_FERIE}: controllare l'assenza"),
+    'GIORNO_OFF_FISSO': ('turno nel giorno libero fisso della persona', f'{P_GRIGLIA}: turno bloccato; {P_PERSONE}: giorni liberi fissi'),
+    'WEEKEND_NON_DISPONIBILE': ('turno nel weekend per chi non e\' disponibile nel weekend',
+                                f'{P_PERSONE} -> scheda -> «Disponibile nel weekend»; {P_GRIGLIA}: turno bloccato'),
+    'INDISPONIBILITA_ORARIA': ("turno sovrapposto a una fascia di indisponibilita'", f'{P_FERIE}: fascia oraria; {P_GRIGLIA}: turno bloccato'),
+    'TURNO_GIORNO_CHIUSO': ('turno in un giorno di chiusura', f'{P_REGOLE} -> Orari di apertura; {P_GRIGLIA}: turno bloccato'),
+    'FUORI_APERTURA': ("turno fuori dall'orario di apertura", f'{P_REGOLE} -> Orari di apertura; {P_GRIGLIA}: turno bloccato'),
+    'TURNO_BLOCCATO_MODIFICATO': ('il turno con lucchetto e\' stato cambiato', f'{P_GRIGLIA}: turno con lucchetto di quella persona'),
+    'TURNO_TROPPO_CORTO': ('turno piu\' corto della durata minima', f'{P_REGOLE} -> Durata dei turni -> minimo'),
+    'TURNO_TROPPO_LUNGO': ('turno oltre il massimo ore al giorno', f'{P_REGOLE} -> Durata dei turni -> massimo'),
+    'SEGMENTO_OLTRE_6H': ('piu\' di 6 ore continuative senza pausa', f'{P_GRIGLIA}: dividere il turno; {P_REGOLE} -> Turni spezzati'),
+    'PAUSA_MANCANTE': ('oltre 6 ore senza pausa', f'{P_GRIGLIA}: inserire la pausa; {P_REGOLE} -> Turni spezzati'),
+    'PIU_DI_DUE_PARTI': ('turno in piu\' di due parti', f'{P_GRIGLIA}: turno di quella persona'),
+    'SPEZZATO_SOTTO_6H': ('spezzato con meno di 6 ore totali', f'{P_REGOLE} -> Turni spezzati -> «Niente spezzato sotto le 6 ore»'),
+    'PARTE_SPEZZATO_CORTA': ('una parte dello spezzato e\' sotto il minimo', f'{P_REGOLE} -> Turni spezzati -> «Durata minima di ogni parte»'),
+    'PAUSA_CORTA': ('pausa tra le due parti sotto il minimo', f'{P_REGOLE} -> Turni spezzati -> «Pausa tra le due parti»'),
+    'PAUSA_LUNGA': ('pausa tra le due parti oltre il massimo', f'{P_REGOLE} -> Turni spezzati -> «Pausa tra le due parti»'),
+    'RIPOSO_11H': ('meno di 11 ore tra la fine di un turno e l\'inizio del successivo',
+                   f'{P_GRIGLIA}: turni di quei due giorni (anche la domenica precedente); {P_REGOLE} -> Riposi'),
+    'RIPOSI_MINIMI': ('piu\' giorni lavorati di quelli ammessi (contratto o riposi minimi)',
+                      f'{P_PERSONE} -> «Giorni lavorativi a settimana»; {P_REGOLE} -> Riposi -> tempo pieno / part time'),
+    'GIORNI_CONSECUTIVI': ('troppi giorni lavorati di fila', f'{P_REGOLE} -> Riposi -> «Massimo giorni lavorati di fila»'),
+}
+
+
+def _hm(m):
+    return f'{m // 60:02d}:{m % 60:02d}'
+
+
+def _absence(e, d, sl=None):
+    """Motivo per cui la persona NON puo' lavorare al giorno/fascia, oppure None."""
+    reasons = {str(x.get('giorno')).upper(): str(x.get('motivo') or 'INDISPONIBILE').upper() for x in e.get('dettaglio_indisponibilita') or []}
+    if e.get('in_ferie_settimana'):
+        return reasons.get(d, 'FERIE')
+    if d in (e.get('indisponibile_settimana') or []):
+        return reasons.get(d, 'INDISPONIBILE')
+    if d in (e.get('off_days_fissi') or []):
+        return 'giorno libero fisso'
+    if d in ('SAB', 'DOM') and e.get('wk_disponibile') is False:
+        return 'non disponibile nel weekend'
+    if sl is not None:
+        for it in (e.get('fasce_orarie_indisp') or {}).get(d, []):
+            a, b = tm(it.get('dal')), tm(it.get('al'))
+            if a is not None and b is not None and a <= sl < b:
+                return f"indisponibile {it.get('dal')}-{it.get('al')}"
+    return None
+
+
+def _excluded(e):
+    return bool(e.get('escluso_presidio') or e.get('escluso_pianificazione') or str(e.get('gruppo_presidio', '')).upper() == 'REGIA')
+
+
+def _names(xs, n=6):
+    xs = list(xs)
+    return ', '.join(xs[:n]) + (f' e altri {len(xs) - n}' if len(xs) > n else '')
+
+
+def _motivo_dove(msg):
+    m = str(msg).upper()
+    if 'CASSA' in m:
+        return f"{P_PERSONE} -> «Abilitato alla cassa» / «Massimo ore in cassa a settimana»; {P_REGOLE} -> Cassa e chiavi"
+    if 'SERVONO' in m and 'AL MASSIMO' in m:
+        return f'{P_GRIGLIA}: turni bloccati della persona indicata; {P_PERSONE} -> «Ore settimanali di contratto»'
+    if 'CHIAV' in m:
+        return f'{P_PERSONE} -> «Chiavi apertura» / «Chiavi chiusura»; {P_REGOLE} -> Cassa e chiavi'
+    if 'ORE' in m and 'CONTRATT' in m:
+        return f"{P_PERSONE} -> «Ore settimanali di contratto» / «Giorni lavorativi a settimana»; {P_FERIE}: assenze della settimana"
+    if 'TEMPO' in m:
+        return f'{P_REGOLE} -> Calcolo con Colab -> «Tempo massimo soluzione A» (solo dopo aver controllato le mancanze)'
+    if 'REPARTO' in m or 'PRESIDIO' in m or 'MINIMO' in m:
+        return f'{P_REGOLE} -> Presidio minimo / Reparti; {P_PERSONE} -> «Può coprire anche»'
+    return f'{P_REGOLE}: regola indicata nel messaggio'
+
+
+def diagnosi(inp, out):
+    """Elenco dei problemi dell'orario con: dove (giorno, fascia, persona), perche' (causa misurata sui dati) e dove
+    correggere (pagina e campo del programma). Lista vuota = nessun problema."""
+    det = []
+    m = evaluate(inp, out, dettaglio=det)
+    cfg = inp['config']
+    gran = int(cfg.get('gran_slot', 15) or 15)
+    emps = {e['nome']: e for e in inp['dipendenti']}
+    gdefs = {str(g['nome']).upper(): g for g in inp.get('gruppi_presidio') or [] if not g.get('escludi')}
+    curve_groups = {n for n, g in gdefs.items() if g.get('segue_curva_ingressi', True) is not False}
+    probs = []
+
+    def add(tipo, dove, perche, correggi):
+        probs.append({'tipo': tipo, 'dove': dove, 'perche': perche, 'dove_correggere': correggi})
+
+    # 0) motivi del motore (orario completo non trovato)
+    att = ((out.get('diagnostics') or {}).get('tentativo_completo_v91') or {})
+    for msg in att.get('motivi') or []:
+        add('Orario completo non trovato', 'settimana', str(msg), _motivo_dove(msg))
+    for it in (out.get('diagnostics') or {}).get('impostazioni_non_applicate_v91') or []:
+        add('Impostazione non applicata', 'settimana', f"{it.get('impostazione')} = {it.get('valore')}: {it.get('motivo')}",
+            f'{P_REGOLE} -> Calcolo con Colab')
+
+    # 1) minimo negozio e 2) minimi di reparto, fascia per fascia. Le fasce con la stessa causa diventano UNA riga
+    #    con l'elenco degli intervalli (es. «LUN 19:30-20:00, GIO 09:00-10:45»).
+    week_need = sum(r['minimo'] for r in det) * gran / 60.0
+    week_cap = sum(float((x or {}).get('contratto_netto_h') or 0) for x in (m.get('ore_per_dipendente') or {}).values())
+    root = bool(att.get('motivi'))
+    if week_cap + 1e-6 < week_need:
+        cons = (f'le ore di contratto della settimana ({week_cap:.1f} h) sono meno delle ore-persona minime richieste '
+                f'({week_need:.1f} h)', f"{P_PERSONE} -> «Ore settimanali di contratto»; {P_REGOLE} -> Presidio minimo")
+    elif root:
+        cons = (f"le ore bastano ({week_cap:.1f} h di contratto contro {week_need:.1f} h minime): questa scopertura e' una "
+                "conseguenza del motivo «Orario completo non trovato» indicato sopra", 'correggere prima il motivo indicato sopra')
+    else:
+        cons = (f"le ore bastano ({week_cap:.1f} h di contratto contro {week_need:.1f} h minime) e le persone ci sono, ma con le "
+                "regole di durata, riposi e spezzati il calcolo non le ha distribuite su questa fascia",
+                f"{P_REGOLE} -> Durata dei turni / Riposi / Turni spezzati, oppure {P_GRIGLIA}: coprire a mano")
+    groups = {}  # (tipo, perche, correggi) -> [(giorno, slot, valore)]
+
+    def gap(tipo, perche, corr, d, sl, val):
+        groups.setdefault((tipo, perche, corr), []).append((d, sl, val))
+    for r in det:
+        d, sl = r['giorno'], tm(r['fascia'])
+        if r['presenti'] < r['minimo']:
+            avail, away = [], []
+            for n, e in emps.items():
+                if _excluded(e):
+                    continue
+                g = str(e.get('gruppo_presidio') or '').upper()
+                if g and g in gdefs and g not in curve_groups:
+                    continue
+                why = _absence(e, d, sl)
+                (away.append(f'{n} ({why})') if why else avail.append(n))
+            if len(avail) < r['minimo']:
+                gap('Minimo negozio scoperto',
+                    f"a quell'ora possono lavorare solo {len(avail)} persone su {r['minimo']} richieste" + (f"; assenti: {_names(away)}" if away else ''),
+                    f"{P_FERIE}: assenze di quel giorno; {P_REGOLE} -> Presidio minimo (eccezione per quella fascia)",
+                    d, sl, f"{r['presenti']}/{r['minimo']}")
+            else:
+                gap('Minimo negozio scoperto', cons[0], cons[1], d, sl, f"{r['presenti']}/{r['minimo']}")
+        for g, (have, req) in sorted(r['reparti'].items()):
+            if have >= req:
+                continue
+            able = [n for n, e in emps.items() if not _excluded(e) and can_cover(e, g)]
+            free = [n for n in able if not _absence(emps[n], d, sl)]
+            away = [f'{n} ({_absence(emps[n], d, sl)})' for n in able if _absence(emps[n], d, sl)]
+            field = '«Abilitato alla cassa»' if g == 'CASSA' else f'«Può coprire anche» {g}'
+            if len(free) < req:
+                perche = (f"abilitati a {g} disponibili a quell'ora: {len(free)} su {req} richiesti"
+                          + (f"; assenti: {_names(away)}" if away else '') + ('' if able else f"; nessuna persona e' abilitata a {g}"))
+                corr = f"{P_PERSONE} -> scheda persona -> {field}; {P_REGOLE} -> Reparti -> minimo di {g}"
+            else:
+                capped = [n for n in able if g == 'CASSA' and float(emps[n].get('ore_cassa_max_sett') or 0) > 0]
+                perche = (f"le persone abilitate a {g} ({_names(able)}) ci sono, ma le loro ore servono anche altrove "
+                          "(reparto di origine, minimo negozio)" + (f"; con limite ore cassa: {_names(capped)}" if capped else '')
+                          + ('; vedi anche il motivo indicato sopra' if root else ''))
+                corr = (f"{P_PERSONE} -> {field} per altre persone" + ("; «Massimo ore in cassa a settimana»" if capped else '')
+                        + f"; {P_REGOLE} -> Reparti -> minimo di {g}")
+            gap(f'Minimo reparto {g} scoperto', perche, corr, d, sl, f'{g} {have}/{req}')
+    for (tipo, perche, corr), items in groups.items():
+        items.sort(key=lambda t: (DAYS.index(t[0]), t[1]))
+        spans, cur = [], None
+        for d, sl, val in items:
+            if cur and cur[0] == d and cur[2] == sl:
+                cur[2] = sl + gran; cur[3].add(val)
+            else:
+                if cur:
+                    spans.append(cur)
+                cur = [d, sl, sl + gran, {val}]
+        spans.append(cur)
+        ore = len(items) * gran / 60.0
+        dove = '; '.join(f"{d} {_hm(a)}-{_hm(b)} ({', '.join(sorted(v))})" for d, a, b, v in spans)
+        add(tipo, f'{ore:g} h di fascia: {dove}', perche, corr)
+
+    # 3) chiavi
+    for k in m.get('chiavi_mancanti_dettaglio') or []:
+        lab, d = k.split(' ', 1)
+        ap = lab == 'CHIAVI_APERTURA'
+        flag, campo, momento = ('chiavi_apertura', 'Chiavi apertura', "all'apertura") if ap else ('chiavi_chiusura', 'Chiavi chiusura', 'alla chiusura')
+        hold = [n for n, e in emps.items() if e.get(flag)]
+        free = [n for n in hold if not _absence(emps[n], d)]
+        if not free:
+            perche = (f"nessuna persona con le {campo.lower()} puo' lavorare quel giorno"
+                      + (f" (hanno le chiavi: {_names(f'{n} ({_absence(emps[n], d)})' for n in hold)})" if hold else ' (nessuno ha le chiavi)'))
+            corr = f'{P_PERSONE} -> «{campo}» per un\'altra persona; {P_FERIE}: assenze di quel giorno'
+        else:
+            perche = (f"con le chiavi e disponibili quel giorno: {_names(free)}, ma nessuno di loro e' in turno {momento}"
+                      + ('; conseguenza del motivo indicato sopra' if root else ''))
+            corr = f'{P_GRIGLIA}: mettere {momento} una di queste persone; {P_REGOLE} -> Cassa e chiavi'
+        add(campo + ' mancanti', d, perche, corr)
+
+    # 4) regole violate
+    for v in m.get('violazioni_dettaglio') or []:
+        perche, corr = VIOLAZIONI.get(v['codice'], (v['codice'], P_REGOLE))
+        add('Regola violata: ' + v['codice'], v['dettaglio'], perche, corr)
+
+    # 5) ore per persona
+    lim = (cfg.get('rules_v61') or {}).get('limiti') or {}
+    max_day = float(lim.get('max_ore_giorno', 8) or 8)
+    ot_auth = out.get('straordinario_per_dipendente_h') or {}
+    for n, x in sorted((m.get('ore_per_dipendente') or {}).items()):
+        dev = float(x.get('scarto_h') or 0)
+        if abs(dev) < .26:
+            continue
+        e = emps.get(n, {})
+        if dev < 0:
+            days = [d for d in DAYS if opening(inp, d) and not _absence(e, d)]
+            cap = len(days) * max_day
+            if cap + 1e-6 < float(x['contratto_netto_h']):
+                perche = (f"ore dovute {x['contratto_netto_h']} h ma giorni disponibili {len(days)} x massimo {max_day:g} h = "
+                          f"{cap:g} h")
+                corr = f"{P_PERSONE} -> «Ore settimanali di contratto»; {P_FERIE}: assenze; {P_REGOLE} -> Durata dei turni -> massimo"
+            else:
+                perche = (f"assegnate {x['assegnate_h']} h su {x['contratto_netto_h']} h: le ore erano raggiungibili; "
+                          + ("e' una conseguenza del motivo «Orario completo non trovato» indicato sopra" if root else
+                             "il calcolo le ha lasciate per rispettare minimi, riposi o durata dei turni"))
+                corr = f'{P_GRIGLIA}: aggiungere ore a mano, oppure {P_REGOLE} -> Durata dei turni / Riposi'
+            add('Ore sotto contratto', n, perche, corr)
+        else:
+            auth = float(ot_auth.get(n, 0) or 0)
+            if auth >= dev - .26:
+                continue  # straordinario autorizzato della soluzione B, entro il tetto
+            add('Ore oltre contratto', n, f"assegnate {x['assegnate_h']} h su {x['contratto_netto_h']} h senza straordinario autorizzato",
+                f'{P_GRIGLIA}: turni bloccati della persona; {P_PERSONE} -> «Ore settimanali di contratto»')
+    return probs
+
+
+def problemi_markdown(probs, titolo='Problemi e dove correggere'):
+    if not probs:
+        return f'# {titolo}\n\nNessun problema: minimi di negozio e di reparto, chiavi, ore e regole rispettati.\n'
+    lines = [f'# {titolo}', '', f'{len(probs)} problemi. Per ognuno: dove nell\'orario, perche\' (causa misurata sui dati) e dove correggere nel programma.', '',
+             '| # | Problema | Dove nell\'orario | Perche\' | Dove correggere |', '|---|---|---|---|---|']
+    for i, p in enumerate(probs, 1):
+        cell = lambda t: str(t).replace('|', '/').replace('\n', ' ')
+        lines.append(f"| {i} | {cell(p['tipo'])} | {cell(p['dove'])} | {cell(p['perche'])} | {cell(p['dove_correggere'])} |")
+    return '\n'.join(lines) + '\n'
+
+
+def stampa_problemi(probs, etichetta, massimo=20):
+    if not probs:
+        print(f'{etichetta}: nessun problema (minimi, reparti, chiavi, ore e regole rispettati).', flush=True)
+        return
+    print(f'{etichetta}: {len(probs)} problemi. Dettaglio completo in problemi_e_correzioni.md nello ZIP.', flush=True)
+    for i, p in enumerate(probs[:massimo], 1):
+        print(f"  {i}. {p['tipo']} | {p['dove']}\n     PERCHE': {p['perche']}\n     DOVE CORREGGERE: {p['dove_correggere']}", flush=True)
+    if len(probs) > massimo:
+        print(f'  ... altri {len(probs) - massimo} nel file.', flush=True)
 
 
 # ───────────────────────────── confronto pilota con l'orario manuale (v91.1) ─────────────────────────────
@@ -403,23 +657,6 @@ def orario_manuale(data):
     """L'orario scritto a mano, cosi' come il programma lo ha esportato (turni_esistenti)."""
     return {'turni': {g: [r for r in rows or [] if r.get('nome')] for g, rows in (data.get('turni_esistenti') or {}).items()},
             'solver_status': 'MANUALE', 'solver_solution_mode': 'MANUALE'}
-
-
-def _ranges(items):
-    """[(giorno, 'HH:MM', testo)] consecutivi con lo stesso testo -> 'GIO 09:00-10:30 testo'."""
-    out, cur = [], None
-    for d, fascia, txt, gran in items:
-        m = int(fascia[:2]) * 60 + int(fascia[3:])
-        if cur and cur[0] == d and cur[2] == txt and cur[3] == m:
-            cur[3] = m + gran
-        else:
-            if cur:
-                out.append(cur)
-            cur = [d, m, txt, m + gran]
-    if cur:
-        out.append(cur)
-    hm = lambda x: f'{x // 60:02d}:{x % 60:02d}'
-    return [f'{d} {hm(a)}-{hm(b)}: {t}' for d, a, t, b in out]
 
 
 def confronta(data, out_v91, out_b=None):
@@ -463,16 +700,8 @@ def confronta(data, out_v91, out_b=None):
                         'scarto_manuale_h': hm_.get('scarto_h'), 'scarto_v91_h': hv_.get('scarto_h'),
                         'giorni_diversi': ' '.join(dd)})
 
-    # correzioni manuali necessarie sull'orario v91 prima di poterlo usare
-    gaps = [(r['giorno'], r['fascia'], f"presidio {r['presenti']}/{r['minimo']}", gran)
-            for r in det_v if r['presenti'] < r['minimo']]
-    rep_gaps = [(r['giorno'], r['fascia'], f'{g} {have}/{req}', gran)
-                for r in det_v for g, (have, req) in sorted(r['reparti'].items()) if have < req]
-    correzioni = (['Minimo negozio scoperto -> ' + x for x in _ranges(gaps)]
-                  + ['Minimo reparto scoperto -> ' + x for x in _ranges(rep_gaps)]
-                  + [f"Regola violata -> {v['codice']}: {v['dettaglio']}" for v in mv.get('violazioni_dettaglio') or []]
-                  + [f"Ore da sistemare -> {p['persona']}: {p['ore_v91']} h su {p['ore_contratto_nette']} h"
-                     for p in persone if p['scarto_v91_h'] is not None and abs(p['scarto_v91_h']) >= .26])
+    # correzioni manuali necessarie sull'orario v91, con perche' e dove correggere
+    correzioni = diagnosi(inp, out_v91)
     return {'avviso': AVVISO_PILOTA, 'build_confronto': PILOTA_BUILD, 'week_start': data.get('week_start'),
             'motore': out_v91.get('solver_engine_build'), 'modo_v91': out_v91.get('solver_solution_mode'),
             'tempo_v91_s': (out_v91.get('diagnostics') or {}).get('tempo_totale_v91_s'),
@@ -509,7 +738,8 @@ def report_markdown(c):
         lines.append(f'| {lab} | ' + ' | '.join(_fmt(c['sintesi'][s].get(k)) for s in cols) + ' |')
     lines += ['', f"Turni persona-giorno diversi tra manuale e v91: {c['persona_giorni_diversi']}", '',
               '## Correzioni manuali necessarie sull\'orario v91', '']
-    lines += [f'- {x}' for x in c['correzioni_v91']] or ['- nessuna']
+    lines += [f"- **{x['tipo']}** · {x['dove']} — perche': {x['perche']} — dove correggere: {x['dove_correggere']}"
+              for x in c['correzioni_v91']] or ['- nessuna']
     for s in cols:
         det = c['sintesi'][s].get('violazioni_dettaglio') or []
         if det and s == 'manuale':

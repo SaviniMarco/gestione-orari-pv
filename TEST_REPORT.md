@@ -77,6 +77,17 @@ Nuovi test (OR-Tools 9.15.6755):
 - Verificatore spostato in `solver/pilota/verifica_orario_v91.py`: rivalutati 16 orari salvati del benchmark, risultati
   identici al verificatore precedente.
 
+### Diagnosi «perché e dove correggere» (2026-12-06, sandbox Linux, dati sintetici)
+- `test_diagnosi91.py` (4 controlli): orario completo org10 → 0 problemi; turno in un giorno di indisponibilità inserito
+  apposta → LAVORO_IN_ASSENZA con persona e giorno, da correggere in «Pianificazione turni» / «Ferie e calendario»;
+  cassa insufficiente (org07) → primo problema il motivo CASSA, da correggere in «Abilitato alla cassa»; turni bloccati
+  incoerenti (org10) → motivo sulla persona, da correggere nei turni bloccati. Ogni problema ha i quattro campi.
+- `test_pilota91.py`: lo ZIP pilota contiene anche `problemi_e_correzioni.md/.json`.
+- `test_regole91.py`: controlli 1–2 (riposi FT/PT) spostati da org07 a 25 s a org10 a 40 s (org07 era al limite del
+  tempo); messaggi di errore con valore atteso e trovato.
+- Verificatore: 16 orari salvati rivalutati, metriche identiche; unica differenza la nuova voce `chiavi_mancanti_dettaglio`.
+- Suite completa: vedi riga sotto (aggiornata dopo l'esecuzione).
+
 **Il benchmark sopra si riferisce al motore `6688163`.** Con la T-50 la soluzione A sugli scenari sintetici ha lo stesso
 modello (contratti già con ≥ 2 riposi, nessun turno preferito, peso reparto invariato a 6); la **B cambia**: lo
 straordinario va a passi di 30' (impostazione 0,5 h della pagina) invece di 15'. Non rieseguito: la prossima misura è la

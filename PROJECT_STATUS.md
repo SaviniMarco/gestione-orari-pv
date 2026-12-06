@@ -25,6 +25,7 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 
 - **Fase 8 (motore Colab v91, `claude/fase8-motore-colab`)**: obiettivi gerarchici, diagnostica di capacità con motivo in chiaro, ripartenza dall'orario con mancanze, B con mancanze, Money Time esportato, continuità di reparto, BUG-014/015/016, mappa regole (`docs/MOTORE_V91_REGOLE.md`).
   **T-50 e pilota (2026-12-06, commit `0b555b7`)**: riposi minimi FT/PT, turni preferiti/stabilità, peso reparto abituale, passo straordinario e riposi consecutivi preferiti applicati; opzioni di strategia non implementate dichiarate nell'output; build `v91.1_PILOTA` con opzione `CONFRONTO_PILOTA` (manuale contro v91 da zero, ZIP non importabile), istruzioni `docs/PILOTA_FORLI.md`. Suite **45 PASS, 0 FAIL, 0 SKIP** in sandbox (nuovi `test_regole91.py`, `test_pilota91.py`).
+  **Diagnosi «perché e dove correggere» (T-52, D-43)**: dopo ogni calcolo il notebook stampa e salva `problemi_e_correzioni.md` con dove, perché e pagina/campo da correggere; test `test_diagnosi91.py`; test riposi FT/PT stabilizzati su org10. Esito suite: vedi `TEST_REPORT.md`.
   Benchmark sintetici 7/10/15/25/40 contro il motore originale: v91 migliore su 7, 15, 25, 40 e sui casi impossibili, equivalente su 10 (`docs/BENCHMARK_FASE8.md`). Suite **43 PASS, 0 FAIL, 0 SKIP** in sandbox. Interfaccia non modificata (PR #9 dell'altro agente non toccata).
 
 ## Verificato in CI (GitHub Actions)

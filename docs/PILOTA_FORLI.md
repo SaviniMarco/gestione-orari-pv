@@ -17,7 +17,7 @@ calcolato da Colab (motore `v91.1_PILOTA`) è utilizzabile e quante correzioni r
 | Spezzati, giornate in due parti | righe «Spezzati», «Giornate in due parti» |
 | Cambi di reparto dentro il turno | riga «Cambi reparto nel turno» |
 | Regole violate | riga «Regole violate» (anche per l'orario manuale, solo come confronto) |
-| Correzioni manuali necessarie sull'orario v91 | sezione «Correzioni manuali necessarie» di `confronto_pilota.md` |
+| Correzioni manuali necessarie sull'orario v91 | sezione «Correzioni manuali necessarie» di `confronto_pilota.md` e `problemi_e_correzioni.md` |
 
 Il confronto usa **lo stesso file**, **lo stesso verificatore** per i due orari e calcola l'orario v91 **da zero**: i
 turni scritti a mano vengono tolti dal calcolo (altrimenti il programma li blocca e il motore li ricopierebbe);
@@ -53,7 +53,7 @@ restano ferie, assenze, causali e i turni con il **lucchetto messo esplicitament
 3. *Regole e presidi*: **non cambiare** nulla rispetto a come si lavora di solito. Annota (o fai uno screenshot) di:
    riposi minimi tempo pieno / part time e se sono «Obbligatoria», tempo massimo soluzione A, potenza di calcolo.
    Suggerito per la prova: **tempo A 25 minuti** (valore predefinito), **potenza 2** (Colab gratuito ha 2 CPU).
-4. *Calcola con Colab* → **Crea il file per Colab**. Il file finisce nella cartella «File creati».
+4. *Genera con Colab* → **Crea il file per Colab**. Il file finisce nella cartella «File creati».
    Il programma non cambia i turni della settimana creando il file.
 5. Apri **colab.research.google.com** → File → Carica notebook → scegli il notebook del punto 2 dei prerequisiti.
 6. Esegui le celle in ordine. **Nell'ultima cella spunta `CONFRONTO_PILOTA`** (lascia `GENERA_B` spento).
@@ -69,6 +69,10 @@ restano ferie, assenze, causali e i turni con il **lucchetto messo esplicitament
   dovuto lasciare buchi; «Impostazione NON applicata dal motore: …» elenca le opzioni della pagina Regole che il
   motore non usa (es. «Tipo di calcolo» diverso da «Calcolo completo»).
 - **`confronto_pilota.md`**: tabella manuale vs v91 e l'elenco delle correzioni che servirebbero per usare l'orario v91.
+- **`problemi_e_correzioni.md`** (anche stampato nel notebook): per ogni problema dell'orario v91 **dove** (giorno,
+  fascia, reparto o persona), **perché** (causa calcolata sui dati: assenze con i nomi, ore di contratto insufficienti,
+  persone abilitate al reparto, chiavi, regola violata) e **dove correggere** (pagina e campo del programma, es.
+  «Dipendenti e contratti → Abilitato alla cassa»). Se l'orario è completo dice «Nessun problema».
 - **`confronto_fasce.csv`** (apribile con Excel, separatore `;`): una riga per giorno e quarto d'ora, con minimo,
   obiettivo, Money Time, presenti nel manuale e in v91, e per ogni reparto minimo/manuale/v91. Filtra le righe dove
   `v91 < minimo` o `<REPARTO> v91 < <REPARTO> minimo`.

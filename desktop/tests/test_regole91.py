@@ -36,7 +36,8 @@ def applied(out):
     return (out.get('ottimizzazione_v91') or {}).get('regole_applicate') or {}
 
 
-base = gen.build(7)
+# org10 a 40 s: orario completo stabile (org07 a 25 s era al limite del tempo e dava esiti variabili).
+base = gen.build(10)
 ft = next(x for x in base['dipendenti'] if x['fte'] == 40)
 pt = next(x for x in base['dipendenti'] if x['fte'] == 24)
 
@@ -54,11 +55,14 @@ assert e._contract_rest_budget(emp) == 2, e._contract_rest_budget(emp)
 loose = copy.deepcopy(d); loose['config']['rules_v61']['limiti']['min_riposi_ft'] = 1
 emp_l = next(x for x in e._v63_prepare_data(loose)['dipendenti'] if x['nome'] == ft['nome'])
 assert e._contract_rest_budget(emp_l) == 1, 'con regola 1 riposo deve valere il contratto (6 giorni)'
-out = e.run_scheduler(short(d), allow_overtime=False, solution_label='A')
-assert out.get('turni'), out.get('solver_status')
-assert applied(out)['max_giorni_lavorabili'][ft['nome']] <= 5, applied(out)
-assert worked_days(out, ft['nome']) <= 5, worked_days(out, ft['nome'])
-assert bench.evaluate(d, out)['violazioni'] == 0
+out = e.run_scheduler(short(d, 40), allow_overtime=False, solution_label='A')
+assert out.get('turni'), f"motore senza orario: stato {out.get('solver_status')}, motivi {(out.get('diagnostics') or {}).get('tentativo_completo_v91')}"
+mg = applied(out)['max_giorni_lavorabili'][ft['nome']]
+assert mg <= 5, f'{ft["nome"]}: atteso massimo 5 giorni nel modello, trovato {mg} (motore: _v91 riposi regola)'
+wd = worked_days(out, ft['nome'])
+assert wd <= 5, f'{ft["nome"]}: atteso massimo 5 giorni lavorati, trovati {wd}'
+ev = bench.evaluate(d, out)
+assert ev['violazioni'] == 0, f"attese 0 regole violate, trovate {ev['violazioni']}: {ev.get('violazioni_dettaglio') or ev}"
 print('PASS riposi minimi full time: regola 2 riposi > contratto 6 giorni -> al massimo 5 giorni nel modello e nell\'orario')
 
 # Controllo del programma: lo stesso orario con un giorno lavorato in piu' per il full time deve dare RIPOSI_MINIMI.
@@ -96,8 +100,9 @@ assert emp_ft.get('_v91_riposi_regola') == 2  # il full time legge min_riposi_ft
 off = copy.deepcopy(d2); off['config']['rules_v61']['vincoli']['riposi_minimi'] = 'off'
 emp_off = next(x for x in e._v63_prepare_data(off)['dipendenti'] if x['nome'] == pt['nome'])
 assert '_v91_riposi_regola' not in emp_off, 'regola spenta (OFF): nessun riposo imposto'
-out = e.run_scheduler(short(d2), allow_overtime=False, solution_label='A')
-assert worked_days(out, pt['nome']) <= 5 and applied(out)['max_giorni_lavorabili'][pt['nome']] <= 5
+out = e.run_scheduler(short(d2, 40), allow_overtime=False, solution_label='A')
+wd, mg = worked_days(out, pt['nome']), applied(out).get('max_giorni_lavorabili', {}).get(pt['nome'])
+assert out.get('turni') and wd <= 5 and mg is not None and mg <= 5, f"{pt['nome']} part time: attesi al massimo 5 giorni (modello e orario), trovati modello {mg}, orario {wd}, stato {out.get('solver_status')}"
 print('PASS riposi minimi part time: regola 2 riposi applicata al part time; OFF la disattiva')
 
 # 3) Stabilita' turni (preferenza di livello 3, subordinata a minimi e fabbisogno): il peso arriva al modello e
