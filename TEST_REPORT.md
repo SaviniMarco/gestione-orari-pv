@@ -91,7 +91,13 @@ Nuovi test (OR-Tools 9.15.6755):
   932 quarti d'ora): tre misure peso 10 / peso 0 = 94/72, 91/82, 99/86 %; soglie ≥ 85% e ≥ +3 punti. Limite: la
   stabilità resta una preferenza, non una garanzia sul singolo turno.
 - Verificatore: 16 orari salvati rivalutati, metriche identiche; unica differenza la nuova voce `chiavi_mancanti_dettaglio`.
-- Suite completa: vedi riga sotto (aggiornata dopo l'esecuzione).
+- Tempo del primo orario completo (D-44): org10 a 40 s → «Primo orario completo dopo 5,5 s»; cassa insufficiente →
+  «Orario completo NON trovato» (controlli in `test_diagnosi91.py`, `test_pilota91.py`).
+- Suite completa sul codice del commit `128b086`: **46 PASS, 0 FAIL, 0 SKIP** (sandbox Linux). Due esecuzioni
+  precedenti sullo stesso giorno (prima della correzione del controllo stabilità) avevano dato 45 PASS / 1 FAIL su
+  `test_regole91.py` controllo 3, e il CI su `23c7ecb` è fallito sullo stesso controllo (92% contro 89%): il controllo
+  resta sensibile al tempo di calcolo (vedi sopra); la correzione sul motore (turni preferiti come punto di partenza) è
+  proposta e non ancora approvata.
 
 **Il benchmark sopra si riferisce al motore `6688163`.** Con la T-50 la soluzione A sugli scenari sintetici ha lo stesso
 modello (contratti già con ≥ 2 riposi, nessun turno preferito, peso reparto invariato a 6); la **B cambia**: lo
