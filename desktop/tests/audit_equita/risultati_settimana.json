@@ -1,0 +1,947 @@
+{
+ "S0 nessun manuale": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 40.9,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 3,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 0,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 1,
+     "intermedio": 4,
+     "apertura": 3,
+     "chiusura": 2,
+     "sabato": 0,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 1,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 4,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 4,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 1,
+    "pomeriggio": 2,
+    "spezzato": 0,
+    "apertura": 3,
+    "chiusura": 1,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "13:45",
+     "",
+     ""
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S1 spezzato manuale LUN": [
+  {
+   "stato": "A_CON_MANCANZE_EMERGENZA",
+   "tempo_s": 0.0,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 1,
+     "intermedio": 0,
+     "apertura": 1,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 6.0,
+     "giorni": 1
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 0,
+    "pomeriggio": 0,
+    "spezzato": 1,
+    "apertura": 1,
+    "chiusura": 0,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "12:00",
+     "14:00",
+     "17:00"
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S2 due spezzati manuali LUN+MAR": [
+  {
+   "stato": "A_CON_MANCANZE_EMERGENZA",
+   "tempo_s": 0.0,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 0,
+     "apertura": 2,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 12.0,
+     "giorni": 2
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 0,
+    "pomeriggio": 0,
+    "spezzato": 2,
+    "apertura": 2,
+    "chiusura": 0,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "12:00",
+     "14:00",
+     "17:00"
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S3 mattina manuale LUN": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 41.2,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 2,
+     "pomeriggio": 0,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 1,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 1,
+     "chiusura": 1,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 2,
+     "intermedio": 1,
+     "apertura": 1,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 3,
+     "apertura": 3,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 3,
+     "apertura": 3,
+     "chiusura": 4,
+     "sabato": 0,
+     "domenica": 1,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 5,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 2,
+    "pomeriggio": 2,
+    "spezzato": 1,
+    "apertura": 2,
+    "chiusura": 1,
+    "domenica": 1
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "15:00",
+     "",
+     ""
+    ]
+   ],
+   "mario_MER": [
+    [
+     "11:00",
+     "14:15",
+     "17:00",
+     "20:00",
+     "turno"
+    ]
+   ]
+  }
+ ],
+ "S4 riposo manuale MER (non bloccato)": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 41.0,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 2,
+     "spezzato": 1,
+     "intermedio": 1,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 2,
+     "intermedio": 1,
+     "apertura": 1,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 1,
+     "spezzato": 1,
+     "intermedio": 3,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 0,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 4,
+     "apertura": 1,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 4,
+     "chiusura": 4,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 4,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 1,
+    "pomeriggio": 2,
+    "spezzato": 2,
+    "apertura": 1,
+    "chiusura": 0,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "14:00",
+     "17:00",
+     "20:00"
+    ]
+   ],
+   "mario_MER": [
+    [
+     "09:00",
+     "13:00",
+     "",
+     "",
+     "turno"
+    ]
+   ]
+  }
+ ],
+ "S4b riposo manuale MER bloccato": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 41.1,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 1,
+     "chiusura": 3,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 1,
+     "spezzato": 2,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 2,
+     "pomeriggio": 1,
+     "spezzato": 1,
+     "intermedio": 1,
+     "apertura": 3,
+     "chiusura": 3,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 1,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 3,
+     "apertura": 3,
+     "chiusura": 4,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 2,
+    "pomeriggio": 1,
+    "spezzato": 1,
+    "apertura": 2,
+    "chiusura": 2,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "13:00",
+     "16:45",
+     "",
+     ""
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S5 sabato manuale": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 40.9,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 2,
+     "intermedio": 1,
+     "apertura": 2,
+     "chiusura": 1,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 0,
+     "intermedio": 3,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 1,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 1,
+     "spezzato": 2,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 3,
+     "sabato": 0,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 3,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 3,
+     "apertura": 3,
+     "chiusura": 5,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 1,
+    "pomeriggio": 1,
+    "spezzato": 2,
+    "apertura": 0,
+    "chiusura": 2,
+    "domenica": 1
+   },
+   "mario_LUN": [
+    [
+     "12:45",
+     "18:45",
+     "",
+     ""
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S7 spezzato manuale NON conforme (pausa 4 h)": [
+  {
+   "stato": "A_CON_MANCANZE_EMERGENZA",
+   "tempo_s": 0.3,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 1,
+     "intermedio": 0,
+     "apertura": 1,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 6.0,
+     "giorni": 1
+    },
+    "LUCA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "MARCO SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 0,
+     "intermedio": 0,
+     "apertura": 0,
+     "chiusura": 0,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 0.0,
+     "giorni": 0
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 0,
+    "pomeriggio": 0,
+    "spezzato": 1,
+    "apertura": 1,
+    "chiusura": 0,
+    "domenica": 0
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "12:00",
+     "16:00",
+     "19:00"
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ],
+ "S6 storico: MARIO 10 domeniche": [
+  {
+   "stato": "A_COMPLETA",
+   "tempo_s": 41.0,
+   "conteggi": {
+    "MARIO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 2,
+     "intermedio": 1,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "LUCA SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 0,
+     "spezzato": 2,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 3,
+     "sabato": 0,
+     "domenica": 0,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "ANNA SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 2,
+     "spezzato": 0,
+     "intermedio": 3,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 0,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "MARCO SINTETICO": {
+     "mattina": 1,
+     "pomeriggio": 1,
+     "spezzato": 0,
+     "intermedio": 3,
+     "apertura": 2,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 30.0,
+     "giorni": 5
+    },
+    "FT1 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 2,
+     "chiusura": 5,
+     "sabato": 1,
+     "domenica": 0,
+     "ore": 40.0,
+     "giorni": 5
+    },
+    "FT2 SINTETICO": {
+     "mattina": 0,
+     "pomeriggio": 0,
+     "spezzato": 3,
+     "intermedio": 2,
+     "apertura": 5,
+     "chiusura": 2,
+     "sabato": 1,
+     "domenica": 1,
+     "ore": 40.0,
+     "giorni": 5
+    }
+   },
+   "scarto_comparabili": {
+    "mattina": 1,
+    "pomeriggio": 2,
+    "spezzato": 2,
+    "apertura": 0,
+    "chiusura": 1,
+    "domenica": 1
+   },
+   "mario_LUN": [
+    [
+     "09:00",
+     "14:30",
+     "",
+     ""
+    ]
+   ],
+   "mario_MER": [
+    [
+     "",
+     "",
+     "",
+     "",
+     "riposo"
+    ]
+   ]
+  }
+ ]
+}
