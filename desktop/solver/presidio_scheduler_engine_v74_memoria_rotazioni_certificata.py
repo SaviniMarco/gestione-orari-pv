@@ -5447,11 +5447,17 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
     fallback_reserve = min(120.0, original_limit * 0.2)
     probe_limit = float(strict_cfg.get('tempo_probe_a_v72_s', original_limit - fallback_reserve) or original_limit)
     hier = _v91_hierarchical(strict_cfg)
+    # v91 (A): se la ricerca con tutti i vincoli non trova una prima soluzione entro il 35% del tempo, si cerca
+    # prima l'orario con mancanze (25%) e poi di nuovo l'orario completo partendo da quello (tempo restante).
+    # Misurato su org15: senza punto di partenza la prima soluzione completa arriva tardi o non arriva.
+    repair = hier and is_solution_a and str((strict_cfg.get('solver_strategy') or {}).get('riparazione_v91', 'si')).lower() not in ('no', 'false', '0')
     if hier:
         # v91: la ricerca completa usa tutto il tempo; solo la PRIMA soluzione deve arrivare entro
         # (limite - riserva), altrimenti si passa subito alla soluzione con mancanze col tempo residuo.
         strict_cfg[limit_key] = original_limit
         strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit))
+        if repair:
+            strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit, original_limit * 0.35))
     elif is_solution_a:
         strict_cfg[limit_key] = max(5.0, min(original_limit, probe_limit))
     started = time.monotonic()
@@ -5477,6 +5483,37 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 
     fallback_input = copy.deepcopy(clean)
     remaining = max(5.0, original_limit - (time.monotonic()-started))
+    if repair and strict_status == 'UNKNOWN' and remaining >= 30:
+        # 2) orario con mancanze, poi 3) orario completo partendo da esso.
+        g_input = copy.deepcopy(clean)
+        g_input.setdefault('config', {})['tempo_a_garantita_v72_s'] = max(5.0, min(remaining, original_limit * 0.25))
+        g_prep = _v72_prepare_guaranteed_a(g_input)
+        partial = _run_scheduler_v63_base(g_prep, allow_overtime=False, overtime_max_h=0.0, solution_label='A_CON_MANCANZE')
+        rest = max(5.0, original_limit - (time.monotonic() - started))
+        if partial.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and partial.get('turni') and rest >= 10:
+            s2 = _v63_prepare_data(clean)
+            s2['_v91_warm_start'] = partial.get('turni') or {}
+            c2 = s2.setdefault('config', {})
+            c2[limit_key] = rest
+            c2['_v91_first_tier_cap_s'] = max(5.0, rest * 0.9)
+            strict2 = _run_scheduler_v63_base(s2, allow_overtime=False, overtime_max_h=0.0, solution_label=label_full)
+            if strict2.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and strict2.get('turni'):
+                _v79_real_coverage(s2, strict2)
+                res = _v72_decorate(s2, strict2, strict_status=strict2.get('solver_status'), fallback_used=False)
+                res['solver_engine_build'] = _V91_ENGINE_BUILD
+                diag = res.setdefault('diagnostics', {})
+                diag['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
+                diag['percorso_v91'] = 'completo dopo ripartenza dall\'orario con mancanze'
+                return res
+        if partial.get('solver_status') not in ('OPTIMAL', 'FEASIBLE') or not partial.get('turni'):
+            partial = _v72_emergency_partial(g_prep, strict_status or partial.get('solver_status'))
+        _v79_real_coverage(strict_prepared, partial)
+        result = _v72_decorate(g_prep, partial, strict_status=strict_status, fallback_used=True)
+        result['solver_engine_build'] = _V91_ENGINE_BUILD
+        result.setdefault('diagnostics', {}).setdefault('execution', {})['is_optimal'] = result.get('solver_status') == 'OPTIMAL'
+        _v91_attach_attempt(result, strict, strict_prepared, started)
+        result['diagnostics']['percorso_v91'] = 'orario con mancanze: la ricerca completa non ha trovato soluzioni neppure ripartendo da esso'
+        return result
     fcfg = fallback_input.setdefault('config', {})
     # v91: se la ricerca completa si chiude presto (impossibile dimostrato), la soluzione con mancanze
     # riceve tutto il tempo rimasto e non solo la riserva del 20%.
