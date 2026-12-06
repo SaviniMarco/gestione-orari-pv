@@ -27,6 +27,25 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 11 — `claude/fase11-prepara-settimana` («Prepara la settimana», motore v94.0) — sandbox Linux, dati sintetici
+
+Suite completa `GOPV_TEST_PYTHON=<venv> node tests/run_all.js`: **54 PASS, 1 FAIL, 0 SKIP**. Il FAIL è `test_regole91.py`
+(turni preferiti mantenuti 84,9% contro soglia 85%: variabilità già misurata in fase 10, 81-89% anche sul motore precedente);
+rieseguito da solo: **PASS**. Test nuovi:
+
+| Test | Cosa verifica | Esito |
+|---|---|---|
+| `test_prepara94.js` (10) | 50 h richieste / 48 utilizzabili → «Mancano almeno 2 h» (con B: coperta); cassa 2 + calzature 2 con 3 persone condivise → carenza (ognuno da solo copribile); minimo negozio non sommato ai reparti; 40 h con 20 impegnate nel principale → al massimo 20 h residue (le preferenze non impegnano); minimo ≠ obiettivo; griglia vuota ≠ scopertura; fisso con il solo modello A; riga unita «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; statistiche di equità (anno precedente e future escluse, nuovo assunto senza debito) | PASS |
+| `test_prepara94_ui.js` (10) | Programma reale (server + SQLite + Chromium) + motore Python: Home → schermata, riga e causa; «sposta» di VENDITA UNO mostra prima della conferma «Sabato 14–16 · Vendita · Minimo 1 · Al massimo 0»; direttore 14–20 in cassa 17–19 «ore lavorate sempre 6»; decisione in SQLite, dopo riapertura e cambio settimana solo nella settimana giusta; export → motore (COMPLETO) → import → «Verifica e pubblica» senza errori, direttore 14:00-20:00 con cassa 17:00-19:00; annullata la decisione il controllo finale la contesta; presa d'atto (minimo resta 3, proposta parziale) contro minimo ridotto (solo SAB 17 e 18 a 2); domenica proposta / preferenza / «R» con avviso chiavi / cella vuota; settimana pubblicata in sola lettura | PASS |
+| `test_prepara94.py` (5) | Motore: controllo preliminare con turno bloccato (nessun falso INPUT_ERROR; deficit reale ancora segnalato); orario completo con la decisione; preferenza di riposo nell'obiettivo (+1 termine), riportata con «rispettata», non vincolante — **in questo scenario non rispettata** (T-63); «R» rispettato | PASS |
+
+Tempo della prima soluzione completa (`tests/audit_equita/fase11_*.json`, misurato prima del correttivo D-60):
+org10 settimane 0, 1, 5, 6, 8 a 10 e 15 s: **10/10 COMPLETO** (fase 10: 6/10), primo orario completo in 4,7-6,6 s.
+org25 settimane 0 e 5 a 20 e 40 s: v94 PARZIALE(16 persone)/COMPLETO/COMPLETO/COMPLETO contro v93 PARZIALE(16)/COMPLETO/PARZIALE(8)/COMPLETO.
+Il caso che resta parziale impiega 32,4 s contro 27,9 s.
+
+Non eseguito: Windows/Edge reale, Colab reale (T-62).
+
 ## Fase 10 — `claude/fase10-esiti-manuali` (esiti, turni manuali, importazione sicura) — sandbox Linux, dati sintetici
 Suite completa (`GOPV_TEST_PYTHON=<venv> node tests/run_all.js`, 2026-12-06, seconda esecuzione dopo le correzioni sotto):
 **51 PASS, 1 FAIL, 0 SKIP**. Il FAIL è `test_regole91.py` (stabilità turni: 82% contro soglia 85%); rieseguito da solo: **8/8 PASS (91%
