@@ -307,7 +307,8 @@ function analyzeLevels(payload){
  const manuali=wk.problemi.filter(p=>p.manuale);
  return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
-const api={analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
+const api={isCashGroup,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);

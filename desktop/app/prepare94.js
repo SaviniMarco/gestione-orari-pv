@@ -142,7 +142,7 @@ function candidates(payload,p){
   const c={nome:e.nome,fuori,abil,ruolo:fuori?'fuori presidio (direttore, vice o collega escluso)':(rep&&home!==rep?`abilitato (reparto principale ${repName(home)})`:'abilitato'),shift:sg,inShift,options:[]};
   if(fixedHere.has(e.nome)){c.stato='già conta in questa fascia';c.ok=false;return c;}
   if(absent){c.stato=`non disponibile: ${absent}`;c.ok=false;return c;}
-  if(!abil&&!fuori){c.stato=`non abilitato a ${repName(rep)}`;c.ok=false;return c;}
+  if(!abil&&(!fuori||f.isCashGroup(payload,rep))){c.stato=`non abilitato a ${repName(rep)}`;c.ok=false;return c;}
   c.ok=true;
   if(inShift){c.stato=`in turno ${sg.map(([i,j])=>range(i,j)).join(' / ')}`;c.options.push({tipo:'in_turno',dal:p.dal,al:p.al,turno:null,ore_aggiunte:0});return c;}
   if(sg.length){const s0=sg[0][0],e0=sg[sg.length-1][1],len=e0-s0;c.stato=`in turno ${sg.map(([i,j])=>range(i,j)).join(' / ')}, che non copre tutta la fascia`;

@@ -97,3 +97,29 @@ const mancanze=r=>r.righe.filter(x=>x.categoria==='mancanza');
  a.equal(s.settimane,6);a.equal(s.per.FT.lavorate,6);a.equal(s.per.FT.consecutive,6);a.equal(s.per.NUOVO.debito,0);a.equal(s.per.NUOVO.nuovo,true);
  a.ok(s.per.FT.debito>0&&s.per.PT.debito<0,'debito misurato sulle domeniche, non sulle ore di contratto');
  console.log(`PASS equità: storico 6 settimane (anno precedente e future escluse); FT debito ${s.per.FT.debito.toFixed(2)}, PT ${s.per.PT.debito.toFixed(2)}, nuovo assunto 0`);}
+
+// Un'esclusione dal presidio consente di destinare il tempo del direttore, non di concedere la competenza.
+{const old=global.D, legacy=(require(app('coverage92.js')),global.GOPV92Coverage);
+ try{for(const reparto of ['CASSA','CASSE RAPIDE']){
+  const payload=pay({days:['SAB'],groups:[{nome:reparto,solo_cassa:true}],people:[
+    {nome:'Direttore',fte:40,escluso_presidio:true},{nome:'Vice',fte:40,escluso_presidio:true,reparti_abilitati:[reparto]}]});
+  const f={giorno:'SAB',dal:'14:00',al:'17:00',reparto};
+  for(const ui of [P,legacy]){const rows=ui.candidates(payload,f);a.equal(rows.find(c=>c.nome==='Direttore').ok,false);a.equal(rows.find(c=>c.nome==='Vice').ok,true);}
+  global.D={week_start:payload.week_start,coperture_forzate_v92:{[payload.week_start]:[{...f,nome:'Direttore'}]}};
+  a.throws(()=>legacy.applyToPayload(payload),/Direttore non abilitato/);
+  global.D.coperture_forzate_v92[payload.week_start][0].nome='Vice';legacy.applyToPayload(payload);
+  a.equal(payload.turni_manual_locked.SAB[0].reparti_assegnati[0].gruppo,reparto);
+ }}finally{if(old===undefined)delete global.D;else global.D=old;}
+ console.log('PASS cassa: candidati ed export verificano la competenza anche per gli esclusi');}
+
+// Ricontrollo dello stato dopo import: una decisione vecchia non rende valida la cassa.
+{const week='2026-12-07',name='Direttore',f={nome:name,giorno:'SAB',dal:'17:00',al:'19:00',reparto:'CASSA'};
+ const db={escluso_presidio:true,gruppo_presidio:'VENDITA',fte:6};
+ const d={week_start:week,scheduler_cfg:{apertura:'14:00',chiusura:'20:00'},turni_db:{[name]:db},gruppi_presidio:[{nome:'CASSA',min_persone:1}],coperture_forzate_v92:{[week]:[f]},entries:{SAB:[{dipendente:name,e1:'14:00',u1:'20:00',reparti_assegnati:[{da:f.dal,a:f.al,gruppo:'CASSA',forzata:true}]}]}};
+ const audit=()=>require(app('week-audit83.js')).forState(d);
+ const codes=()=>audit().auditSchedule().errors.map(e=>e.code);
+ const at17=()=>audit().coverage('SAB').slots.find(x=>x.time==='17:00').groups.CASSA.have;
+ a.ok(codes().includes('COMPETENZA_REPARTO'));a.equal(at17(),0);
+ db.reparti_abilitati=['CASSA'];a.ok(!codes().includes('COMPETENZA_REPARTO'));a.equal(at17(),1);
+ d.coperture_forzate_v92[week]=[];a.ok(codes().includes('COPERTURA_NON_CONFERMATA'));a.equal(at17(),0);
+ console.log('PASS controllo finale e conteggi: serve competenza cassa e decisione attiva');}

@@ -102,7 +102,7 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  await reopen();await pan.locator('[data-undo^="coperture_forzate_v92:"]').click();
  await saved(d=>!(d.coperture_forzate_v92?.[W]||[]).length,'annullamento');
  const au2=await p.evaluate(()=>v70AuditScheduleHard(false).errors.map(e=>e.code));
- a.ok(au2.includes('COMPETENZA_REPARTO'),'senza decisione registrata il direttore in cassa è contestato: '+au2.join(','));
+ a.ok(au2.includes('COPERTURA_NON_CONFERMATA'),'senza decisione registrata il direttore in cassa è contestato: '+au2.join(','));
  console.log('PASS annulla: decisione tolta (SQLite); il controllo finale contesta di nuovo il direttore in cassa (la copertura vale solo se decisa)');
  await p.evaluate('('+seed.toString()+')()');await reopen();// di nuovo la settimana di partenza (prima del calcolo)
  await p.waitForFunction(()=>document.querySelector('#p-prepara94 .p94-state')?.dataset.stato==='Mancanza certa');

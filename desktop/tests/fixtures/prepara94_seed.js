@@ -16,7 +16,7 @@ module.exports=function seed(){const days=['LUN','MAR','MER','GIO','VEN','SAB','
  const P=(nome,g,extra={})=>[nome,{nome,matricola:'T'+nome.length+nome.charCodeAt(0),fte:30,giorni_lav_contratto:5,riposi_min:1,riposi_consecutivi:false,gruppo_presidio:g,fless:true,turni:{A:{},B:{},C:{}},...extra}];
  D.turni_db=Object.fromEntries([P('CASSA UNO','CASSA',{indennita_cassa:true,chiavi_apertura:true,chiavi_chiusura:true}),P('CASSA DUE','CASSA',{indennita_cassa:true,chiavi_apertura:true,chiavi_chiusura:true}),
   P('CASSA TRE','CASSA',{indennita_cassa:true}),P('VENDITA UNO','VENDITA',{chiavi_apertura:true,chiavi_chiusura:true,reparti_abilitati:['CASSA']}),P('VENDITA DUE','VENDITA',{chiavi_apertura:true,chiavi_chiusura:true}),P('VENDITA TRE','VENDITA'),
-  P('DIRETTORE DEMO','VENDITA',{fte:40,escluso_presidio:true})]);
+  P('DIRETTORE DEMO','VENDITA',{fte:40,escluso_presidio:true,reparti_abilitati:['CASSA']})]);
  D._dipOrdine=Object.keys(D.turni_db);D.ferie_annuali={};D.richieste_ferie=[];D.rotazioni_history={};
  D.entries=Object.fromEntries(days.map(d=>[d,[]]));
  D.entries.SAB=[{dipendente:'DIRETTORE DEMO',_grp:'VENDITA',dept:'VENDITA',e1:'14:00',u1:'20:00'},{dipendente:'VENDITA UNO',_grp:'VENDITA',dept:'VENDITA',e1:'14:00',u1:'17:00'},...['CASSA TRE','VENDITA DUE','VENDITA TRE'].map(n=>({dipendente:n,causale:'FERIE',_grp:D.turni_db[n].gruppo_presidio}))];

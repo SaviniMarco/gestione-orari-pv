@@ -41,6 +41,9 @@ function applyToPayload(payload){
  if(!payload||typeof payload!=='object')return payload;
  const w=payload.week_start||week(),d=S();
  const list=((d?.coperture_forzate_v92||{})[w]||[]).filter(f=>f&&f.nome&&DAYS.includes(f.giorno));
+ if(list.length){const F=root.GOPV92Feasibility,M=F.model(payload);
+  for(const f of list){const g=up(f.reparto);if(!F.isCashGroup(payload,g))continue;
+   const e=M.emps.find(x=>x.nome===f.nome);if(!e||!M.canCover(e,g))throw new Error(f.nome+' non abilitato a '+g+' ('+f.giorno+' '+f.dal+'–'+f.al+'). Annulla la copertura o correggi l’anagrafica.');}}
  const mins=((d?.minimi_fascia_v92||{})[w]||[]).filter(m=>m&&DAYS.includes(m.giorno));
  const cfg=payload.config=payload.config||{};
  for(const m of mins){
@@ -79,6 +82,7 @@ function candidates(payload,p){
   const fuori=M.excluded(e),abil=rep?M.canCover(e,rep):true;
   let stato,ok=true;
   if(absent){stato=`non disponibile (${absent})`;ok=false;}
+  else if(!abil&&F.isCashGroup(payload,rep)){stato='non abilitato a '+rep;ok=false;}
   else if(inShift)stato=`in turno ${sg.map(([i,j])=>hm(i)+'-'+hm(j)).join(' / ')}: le ore non cambiano, per ${h1((b-a)/60)} h conta in ${rep||'negozio'}`;
   else if(sg.length){stato=`in turno ${sg.map(([i,j])=>hm(i)+'-'+hm(j)).join(' / ')}, che non copre tutta la fascia: modificare prima il turno`;ok=false;}
   else stato=`non lavora ${g}: si aggiungono ${h1((b-a)/60)} h (settimana: ${h1(weekH(e.nome))} h pianificate, contratto ${h1(+e.fte||0)} h)`;
