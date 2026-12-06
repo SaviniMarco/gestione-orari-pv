@@ -15,6 +15,13 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
   controllo bloccante ricalcolato sul server è superato. Il client non è mai considerato affidabile.
 - **Solver**: solo Google Colab. Il programma esporta un input pseudonimizzato (`privacy84.js`), importa il risultato in modo
   atomico verificando settimana, `solver_input_id` e versione motore (`v72ValidateSolverIdentity`, `solver79.js`).
+- **Motore Colab v91** (`solver/presidio_scheduler_engine_v74_memoria_rotazioni_certificata.py`, identico alla cella 2 del notebook):
+  CP-SAT con obiettivi gerarchici (1 obblighi → 2 fabbisogno commerciale e Money Time → 3 qualità), ciascun livello ottimizzato e
+  bloccato. Percorso per la soluzione A: controllo di capacità (motivo in chiaro se l'orario completo è impossibile) → ricerca completa
+  (prima soluzione entro il 35% del tempo) → se non arriva, orario con mancanze (25%) e nuova ricerca completa partendo da esso →
+  altrimenti orario con mancanze. B parte dalla A e ha un ripiego «B con mancanze». Assenze, indisponibilità e chiusure sono vincoli
+  in tutti i percorsi. Protocollo con il programma invariato (`v80_COPERTURA_REPARTI`); build in `solver_engine_build`.
+  Mappa regole programma → motore: `docs/MOTORE_V91_REGOLE.md`. Benchmark sintetici e verificatore indipendente: `tests/bench/`.
 
 ## Fonti autorevoli (una per calcolo/informazione)
 | Informazione | Fonte unica | Note |
