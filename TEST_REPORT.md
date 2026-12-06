@@ -61,7 +61,8 @@ In tutte le prove dei due motori: 0 violazioni di assenze, indisponibilità, chi
 
 ### T-50 e versione pilota v91.1 (2026-12-06, sandbox Linux, dati sintetici)
 
-Nuovi test, eseguiti singolarmente con OR-Tools 9.15.6755 (risultati reali di questa sessione):
+Suite completa `node tests/run_all.js` sul codice del commit `0b555b7`: **45 PASS, 0 FAIL, 0 SKIP** (`test_regole91.py` 213 s, `test_pilota91.py` 84 s, `test_motore91.py` 125 s).
+Nuovi test (OR-Tools 9.15.6755):
 - `test_regole91.py` (8 controlli, ~3,5 min): riposi FT (regola 2 > contratto 6 giorni → massimo 5 giorni nel modello e
   nell'orario; «Verifica e pubblica» segnala RIPOSI_MINIMI su 6 giorni e non lo segnala con regola 1), riposi PT e OFF,
   stabilità turni (turno preferito mantenuto al 94% con peso 10 contro 56–81% con peso 0 su org10; al livello 3 era
