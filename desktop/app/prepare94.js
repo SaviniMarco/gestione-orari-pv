@@ -1,0 +1,351 @@
+/* Fase 11 — «Prepara la settimana» (programma, prima di Colab). Una sola schermata operativa.
+ * Il PC CONTROLLA e REGISTRA le decisioni; Colab costruisce l'orario rispettando quelle confermate. Nessun solver locale.
+ * Fonte unica dei dati: lo stesso file per Colab che il programma crea (GOPV92Coverage.dryRunPayload, senza salvarlo)
+ * analizzato con le stesse regole del motore (GOPV92Feasibility). Ogni riga ha un'etichetta:
+ *  - «Mancanza certa»: nessun orario può rispettare un minimo obbligatorio (persone per fascia, ore, cassa, chiavi,
+ *    turni inseriti a mano non conformi, ore di contratto non pianificabili);
+ *  - «Obiettivo a rischio»: il minimo è raggiungibile ma l'obiettivo (persone desiderate per fascia o minimo
+ *    «preferibile») no;
+ *  - «Dati da completare»: manca un dato per decidere (file non creabile, orari, contratti, chiavi, turni fissi);
+ *  - «Nessuna impossibilità evidente»: il controllo non trova impossibilità (Colab resta necessario).
+ * Le persone POTENZIALMENTE disponibili non sono persone pianificate: una griglia vuota non è una scopertura.
+ * Decisioni (database locale, per settimana): coperture assegnate (D.coperture_forzate_v92), minimi della fascia
+ * (D.minimi_fascia_v92), prese d'atto (D.prese_atto_v94), riposi proposti/confermati (equity94.js).
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const DAY_NAME={LUN:'Lunedì',MAR:'Martedì',MER:'Mercoledì',GIO:'Giovedì',VEN:'Venerdì',SAB:'Sabato',DOM:'Domenica'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const up=v=>String(v??'').trim().toUpperCase();
+const tm=s=>{const m=String(s??'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;};
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const hShort=m=>{m=typeof m==='number'?m:tm(m);return m%60?hm(m):String(Math.floor(m/60));};
+const range=(a,b)=>`${hShort(a)}–${hShort(b)}`;
+const h1=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
+const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():s;
+const repName=g=>g?cap(g):'Negozio';
+const S=()=>typeof D!=='undefined'?D:root.D;
+const week=()=>S()?.week_start||'';
+const F=()=>root.GOPV92Feasibility,C=()=>root.GOPV92Coverage;
+const segs=r=>[['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']].map(([a,b])=>[tm(r?.[a]),tm(r?.[b])]).filter(([a,b])=>a!=null&&b!=null&&b>a);
+
+// ---------- decisioni della settimana ----------
+function list(key,w=week()){const d=S();if(!d)return[];d[key]=d[key]||{};d[key][w]=d[key][w]||[];return d[key][w];}
+const acks=w=>list('prese_atto_v94',w);
+function saved(){try{(root.setMod||(typeof setMod==='function'?setMod:null))?.();}catch(_){}}
+/** Settimana validata o pubblicata: la preparazione legge ma non modifica (niente modifiche automatiche). */
+function locked(){const st=String(S()?.week_status||'').toLowerCase();return st==='pubblicata'||st==='validata';}
+const ackKey=r=>[r.giorno||'',r.dal||'',r.al||'',up(r.reparto||''),r.tipo_base||r.tipo||''].join('|');
+
+// ---------- analisi (pura: payload -> righe) ----------
+function rowText(p){
+ if(p.manuale)return `${DAY_NAME[p.giorno]||p.giorno} · ${p.persona} · ${p.fascia} · ${p.regola}`;
+ if(p.giorno&&p.dal&&p.al){const miss=Math.max(0,(p.minimo||0)-(p.utilizzabili||0));
+  return `${DAY_NAME[p.giorno]} ${range(p.dal,p.al)} · ${repName(p.reparto)} · Minimo ${p.minimo} · Al massimo ${p.utilizzabili} disponibil${p.utilizzabili===1?'e':'i'} · Manca ${plural(miss,'persona','persone')}`;}
+ if(p.ore_mancanti!=null){const where=p.settimana?'Settimana':DAY_NAME[p.giorno]||p.giorno;
+  return `${where} · ${repName(p.reparto)} · Servono ${h1(p.ore_richieste)} h-persona · Utilizzabili al massimo ${h1(p.ore_utilizzabili)} h · Mancano almeno ${h1(p.ore_mancanti)} h`;}
+ if(/^Chiavi/.test(p.tipo))return `${DAY_NAME[p.giorno]||''} · ${p.tipo.replace(' impossibili','')} · ${p.perche}`;
+ if(p.persona)return `${p.persona} · ${p.tipo} · ${p.perche}`;
+ return `${p.tipo} · ${p.dove}`;
+}
+
+/** Obiettivo per fascia (persone desiderate in negozio, presidio curva/budget): a rischio se nemmeno tutte le persone
+ * disponibili lo raggiungono, mentre il minimo sì. Stesso dato che il motore usa come obiettivo (payload.presidio). */
+function targetRisks(payload,hardRows){
+ const f=F(),M=f.model(payload),out=[],gran=M.gran,tgt=payload.presidio||{};
+ const failed=new Set(hardRows.filter(r=>r.giorno&&r.dal&&!r.reparto).flatMap(r=>{const s=[];for(let x=tm(r.dal);x<tm(r.al);x+=gran)s.push(r.giorno+'|'+x);return s;}));
+ const rows=[];
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;
+  for(let sl=op[0];sl<op[1];sl+=gran){const raw=(tgt[d]||{})[hm(Math.floor(sl/60)*60)];const t=Math.round(Number(raw));if(!Number.isFinite(t)||t<=0)continue;
+   const mn=M.storeMin(d,sl);if(t<=mn||failed.has(d+'|'+sl))continue;
+   const fx=f.fixedAt(M,payload,d,sl),fxN=new Set(fx.map(x=>x.nome));
+   const free=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!(M.fixed[e.nome]?.[d])&&!M.absence(e,d,sl)).length;
+   const max=fx.length+free;if(max<t&&max>=mn)rows.push({d,sl,t,mn,max});}}
+ rows.sort((a,b)=>DAYS.indexOf(a.d)-DAYS.indexOf(b.d)||a.sl-b.sl);
+ for(let i=0;i<rows.length;){const r=rows[i];let j=i,end=r.sl+gran;while(j+1<rows.length&&rows[j+1].d===r.d&&rows[j+1].sl===end&&rows[j+1].t===r.t&&rows[j+1].max===r.max){j++;end+=gran;}
+  out.push({categoria:'obiettivo',tipo:'Obiettivo per fascia a rischio',giorno:r.d,dal:hm(r.sl),al:hm(end),reparto:'',obiettivo:r.t,minimo:r.mn,disponibili:r.max,
+   testo:`${DAY_NAME[r.d]} ${range(r.sl,end)} · Negozio · Obiettivo ${r.t} · Al massimo ${r.max} disponibil${r.max===1?'e':'i'} · Minimo ${r.mn} raggiungibile`,
+   perche:`l'obiettivo di ${r.t} persone non è raggiungibile nemmeno con tutte le persone disponibili; il minimo di ${r.mn} sì. Non blocca il calcolo.`});i=j+1;}
+ return out;
+}
+
+/** Dati che mancano per decidere: non sono impossibilità. */
+function dataGaps(payload,dry){
+ const out=[],add=(testo,perche,dove)=>out.push({categoria:'dati',tipo:'Dati da completare',testo,perche,dove_correggere:dove});
+ if(!payload){for(const m of dry?.blocchi||[])add('Il file per Colab non si può ancora creare',m,'Vedi il messaggio');if(!(dry?.blocchi||[]).length)add('Il file per Colab non si può ancora creare','Mancano la settimana o i dipendenti.','Dipendenti e contratti');return out;}
+ const M=F().model(payload);
+ if(!Object.values(M.open).some(Boolean))add('Orari di apertura mancanti','Nessun giorno ha un orario di apertura e chiusura valido.','Regole e presidi -> Orari');
+ for(const e of M.emps){if(M.excluded(e))continue;
+  if(!(Number(e.fte)>0))add(`${e.nome} · ore di contratto mancanti`,'Senza ore settimanali di contratto la persona non può essere pianificata.','Dipendenti e contratti -> «Ore settimanali di contratto»');
+  if(e.fisso&&!M.hasTpl(e)&&!DAYS.some(d=>M.fixed[e.nome]?.[d]))add(`${e.nome} · dipendente fisso senza turno`,'È indicato come fisso ma non ha nessun modello A/B/C: compila almeno il modello A (B e C sono facoltativi).','Dipendenti e contratti -> Turni A/B/C');}
+ for(const [field,minKey,lab] of [['chiavi_apertura','apertura_min_chiavi','apertura'],['chiavi_chiusura','chiusura_min_chiavi','chiusura']]){
+  const need=parseInt(payload[minKey]??M.cfg[minKey]??1,10)||0;const on=String((M.cfg.vincoli||{})[field]??(M.rules.vincoli||{})[field]??'hard').toLowerCase();
+  if(need>0&&on!=='off'&&!M.emps.some(e=>e[field]))add(`Chiavi di ${lab}: nessuna persona indicata`,`La regola chiede ${need} persona/e con le chiavi in ${lab}, ma nessuno ha «Chiavi ${lab}» nella scheda: il controllo non può verificarlo.`,`Dipendenti e contratti -> «Chiavi ${lab}»`);}
+ return out;
+}
+
+/** Analisi completa: righe con etichetta, stato complessivo, note sulla soluzione B. */
+function analyze(payload,dry,opt={}){
+ const rows=[];
+ for(const g of dataGaps(payload,dry))rows.push(g);
+ if(!payload)return finish(rows);
+ const f=F(),lev=f.analyzeLevels(payload);
+ const cfg=payload.config||{},otH=cfg.straordinario_b_attivo===false?0:Number(cfg.straordinario_b_max_h??2)||0;
+ let withOt=null;if(otH>0&&lev.problemi.some(p=>p.ore_mancanti!=null))withOt=new Set(f.analyze(payload,{manuali:false,straordinarioMin:otH*60}).problemi.map(p=>p.tipo+'|'+p.dove));
+ const ackSet=new Set((opt.acks||[]).map(ackKey));
+ for(const p of lev.problemi){const r={...p,categoria:'mancanza',tipo_base:p.tipo,testo:rowText(p)};
+  if(p.livello==='generale')r.nota_livello='Si presenta anche con tutte le persone presenti: dipende da regole o organico, non da questa settimana.';
+  if(p.ore_mancanti!=null&&withOt)r.nota_b=withOt.has(p.tipo+'|'+p.dove)?`Resta anche nella soluzione B con lo straordinario autorizzato (fino a ${h1(otH)} h a persona).`
+   :`Mancanza certa nella soluzione A (ore ordinarie). Nella soluzione B, con lo straordinario autorizzato fino a ${h1(otH)} h a persona, può essere coperta.`;
+  r.presa_in_carico=ackSet.has(ackKey(r));rows.push(r);}
+ for(const p of lev.obiettivi||[])rows.push({...p,categoria:'obiettivo',testo:rowText(p).replace(/^(.*?) · Minimo (\d+)/,'$1 · Obiettivo $2'),perche:p.perche});
+ for(const t of targetRisks(payload,lev.problemi))rows.push(t);
+ return finish(rows);
+}
+function finish(rows){
+ const n=k=>rows.filter(r=>r.categoria===k).length;
+ const stato=n('mancanza')?'Mancanza certa':n('dati')?'Dati da completare':n('obiettivo')?'Obiettivo a rischio':'Nessuna impossibilità evidente';
+ const aperte=rows.filter(r=>r.categoria==='mancanza'&&!r.presa_in_carico);
+ return{stato,righe:rows,mancanze:n('mancanza'),mancanze_aperte:aperte.length,obiettivi:n('obiettivo'),dati:n('dati'),manuali:rows.filter(r=>r.manuale).length};
+}
+
+// ---------- prova di una decisione (prima / dopo) ----------
+/** Crea in prova il file per Colab con una decisione in più (nessun salvataggio) e restituisce il confronto. */
+function whatIf(mutate){
+ const d=S(),keys=['coperture_forzate_v92','minimi_fascia_v92','entries'],snap={};
+ for(const k of keys)snap[k]=JSON.stringify(d[k]??null);
+ let res;try{mutate(d);const dr=C().dryRunPayload();res={payload:dr.payload,dry:dr};}
+ finally{for(const k of keys){const v=JSON.parse(snap[k]);if(v===null)delete d[k];else d[k]=v;}}
+ return res;
+}
+const probKey=p=>p.tipo+'|'+p.dove;
+/** Nuove mancanze certe (e conflitti dei turni a mano) introdotte da una decisione. */
+function consequences(beforePayload,afterPayload){
+ if(!afterPayload)return{nuove:[],risolte:[],errore:'Con questa scelta il file per Colab non si può creare.'};
+ const f=F(),a=f.analyzeLevels(beforePayload).problemi,b=f.analyzeLevels(afterPayload).problemi;
+ const ka=new Set(a.map(probKey)),kb=new Set(b.map(probKey));
+ return{nuove:b.filter(p=>!ka.has(probKey(p))).map(p=>({...p,testo:rowText(p)})),risolte:a.filter(p=>!kb.has(probKey(p))).map(p=>({...p,testo:rowText(p)}))};
+}
+
+/** Persone che possono coprire la fascia, senza aggirare abilitazioni, assenze e riposi decisi. Direttore, vice e
+ * colleghi esclusi dal presidio possono essere messi in copertura solo per quel giorno, orario e reparto. */
+function candidates(payload,p){
+ const f=F(),M=f.model(payload),a=tm(p.dal),b=tm(p.al),g=p.giorno,rep=up(p.reparto),op=M.open[g];
+ const rowOf=n=>((payload.turni_manual_locked||{})[g]||[]).find(r=>r.nome===n&&!r.causale&&segs(r).length)||((payload.turni_esistenti||{})[g]||[]).find(r=>r.nome===n&&!r.causale&&segs(r).length);
+ const fixedHere=new Set(f.fixedAt(M,payload,g,a).filter(x=>x.group===rep||(!rep&&x.general)).map(x=>x.nome));
+ const minTurn=(()=>{const l=(M.rules.limiti||{});return 'min_ore_turno' in l?Math.round(Number(l.min_ore_turno)*60):parseInt(M.cfg.min_turno_min??180,10)||180;})();
+ return M.emps.map(e=>{const row=rowOf(e.nome),sg=row?segs(row):[],inShift=sg.some(([i,j])=>i<=a&&b<=j);
+  let absent=null;for(let sl=a;sl<b;sl+=M.gran){absent=M.absence(e,g,sl);if(absent&&!(sg.length&&/turno fisso/.test(absent)))break;absent=null;}
+  const fuori=M.excluded(e),abil=rep?M.canCover(e,rep):true,home=up(e.gruppo_presidio);
+  const c={nome:e.nome,fuori,abil,ruolo:fuori?'fuori presidio (direttore, vice o collega escluso)':(rep&&home!==rep?`abilitato (reparto principale ${repName(home)})`:'abilitato'),shift:sg,inShift,options:[]};
+  if(fixedHere.has(e.nome)){c.stato='già conta in questa fascia';c.ok=false;return c;}
+  if(absent){c.stato=`non disponibile: ${absent}`;c.ok=false;return c;}
+  if(!abil&&!fuori){c.stato=`non abilitato a ${repName(rep)}`;c.ok=false;return c;}
+  c.ok=true;
+  if(inShift){c.stato=`in turno ${sg.map(([i,j])=>range(i,j)).join(' / ')}`;c.options.push({tipo:'in_turno',dal:p.dal,al:p.al,turno:null,ore_aggiunte:0});return c;}
+  if(sg.length){const s0=sg[0][0],e0=sg[sg.length-1][1],len=e0-s0;c.stato=`in turno ${sg.map(([i,j])=>range(i,j)).join(' / ')}, che non copre tutta la fascia`;
+   const ext=[Math.min(s0,a),Math.max(e0,b)];c.options.push({tipo:'estendi',dal:p.dal,al:p.al,turno:{e1:hm(ext[0]),u1:hm(ext[1])},ore_aggiunte:(ext[1]-ext[0]-len)/60});
+   if(sg.length===1&&len>=b-a&&op){let s=Math.min(a,Math.max(op[0],b-len));if(s+len>op[1])s=op[1]-len;if(s<=a&&s+len>=b)c.options.push({tipo:'sposta',dal:p.dal,al:p.al,turno:{e1:hm(s),u1:hm(s+len)},ore_aggiunte:0});}
+   return c;}
+  // non lavora quel giorno: turno nuovo di almeno la durata minima, dentro l'orario
+  let s=a,t=Math.max(b,a+minTurn);if(op&&t>op[1]){t=op[1];s=Math.max(op[0],Math.min(a,t-minTurn));}
+  c.stato=`non lavora ${DAY_NAME[g].toLowerCase()}`;c.options.push({tipo:'nuovo',dal:p.dal,al:p.al,turno:{e1:hm(s),u1:hm(t)},ore_aggiunte:(t-s)/60});return c;})
+  .sort((x,y)=>(y.ok-x.ok)||(y.inShift-x.inShift)||(x.fuori-y.fuori)||x.nome.localeCompare(y.nome));
+}
+
+/** Decisione «assegna copertura» come la salva il programma (coperture_forzate_v92 della settimana). */
+function coverageDecision(p,c,o){return{nome:c.nome,giorno:p.giorno,dal:p.dal,al:p.al,reparto:up(p.reparto),ore_aggiunte:o.ore_aggiunte>0,turno_nuovo:o.turno||null,tipo:o.tipo,creata:new Date().toISOString()};}
+
+/** Anteprima prima/dopo di un'assegnazione: reparto di destinazione, reparto di provenienza, ore, conseguenze. */
+function preview(payload,p,c,o){
+ const dec=coverageDecision(p,c,o);
+ const after=whatIf(d=>{(d.coperture_forzate_v92=d.coperture_forzate_v92||{})[week()]=[...((d.coperture_forzate_v92||{})[week()]||[]),dec];});
+ const lines=[];const shift=c.shift.map(([i,j])=>range(i,j)).join(' / ');
+ const before=(p.utilizzabili??0),after1=before+1;
+ if(o.tipo==='in_turno'){const tot=c.shift.reduce((t,[i,j])=>t+j-i,0)/60;
+  lines.push(`${c.nome} già in turno ${shift}. Assegnazione in ${repName(p.reparto).toLowerCase()} ${range(p.dal,p.al)}. ${repName(p.reparto)} da ${before} a ${after1}; ore lavorate sempre ${h1(tot)}.`);}
+ else if(o.tipo==='nuovo')lines.push(`${c.nome} non lavora ${DAY_NAME[p.giorno].toLowerCase()}: turno nuovo ${range(o.turno.e1,o.turno.u1)} (+${h1(o.ore_aggiunte)} h), in ${repName(p.reparto).toLowerCase()} ${range(p.dal,p.al)}. ${repName(p.reparto)} da ${before} a ${after1}.`);
+ else if(o.tipo==='estendi')lines.push(`${c.nome}: turno da ${shift} a ${range(o.turno.e1,o.turno.u1)} (+${h1(o.ore_aggiunte)} h), in ${repName(p.reparto).toLowerCase()} ${range(p.dal,p.al)}. ${repName(p.reparto)} da ${before} a ${after1}.`);
+ else if(o.tipo==='sposta')lines.push(`${c.nome}: turno spostato da ${shift} a ${range(o.turno.e1,o.turno.u1)} (ore invariate), in ${repName(p.reparto).toLowerCase()} ${range(p.dal,p.al)}. ${repName(p.reparto)} da ${before} a ${after1}.`);
+ const cons=consequences(payload,after.payload);
+ return{decisione:dec,righe:lines,nuove:cons.nuove,risolte:cons.risolte,errore:cons.errore,ok:!cons.errore&&!cons.nuove.some(x=>x.manuale)};
+}
+
+// ---------- azioni ----------
+function assign(p,c,o){if(locked())return false;list('coperture_forzate_v92').push(coverageDecision(p,c,o));saved();return true;}
+function acknowledge(r){if(locked())return false;const L=acks();if(!L.some(x=>ackKey(x)===ackKey(r)))L.push({giorno:r.giorno||'',dal:r.dal||'',al:r.al||'',reparto:up(r.reparto||''),tipo:r.tipo_base||r.tipo,testo:r.testo,creata:new Date().toISOString()});saved();return true;}
+function setMinimum(p,v){if(locked())return false;const L=list('minimi_fascia_v92'),hours=[];for(let h=Math.floor(tm(p.dal)/60)*60;h<tm(p.al);h+=60)hours.push(hm(h));
+ for(const ora of hours){const i=L.findIndex(x=>x.giorno===p.giorno&&x.ora===ora&&up(x.reparto)===up(p.reparto));const item={giorno:p.giorno,ora,reparto:up(p.reparto),minimo:v,prima:p.minimo,creata:new Date().toISOString()};if(i>=0)L[i]=item;else L.push(item);}saved();return true;}
+function undo(kind,i){if(locked())return false;const L=list(kind);if(i>=0&&i<L.length){L.splice(i,1);saved();return true;}return false;}
+/** Esportazione: le prese d'atto e le preferenze vanno nel file per Colab come informazione (non cambiano i minimi). */
+function applyToPayload(payload){if(!payload||typeof payload!=='object')return payload;const w=payload.week_start||week();
+ payload.prese_atto_v94=(((S()?.prese_atto_v94)||{})[w]||[]).map(x=>({...x}));
+ if(payload.prese_atto_v94.length)payload.proposta_parziale_richiesta_v94=true;return payload;}
+
+// ---------- schermata ----------
+const CSS=`#p-prepara94{padding:16px 20px;max-width:1100px}#p-prepara94 h1{font-size:22px;margin:0 0 4px}#p-prepara94 .sub{color:#546e7a;margin:0 0 12px}
+.p94-state{border-radius:10px;padding:12px 14px;margin:10px 0;border:1px solid #cfd8dc;font-size:15px}.p94-state b{font-size:17px}
+.p94-state.mancanza{background:#fdecea;border-color:#f5c2c7}.p94-state.dati{background:#fff8e1;border-color:#ffe082}.p94-state.obiettivo{background:#fff3e0;border-color:#ffcc80}.p94-state.ok{background:#e8f5e9;border-color:#a5d6a7}
+.p94-row{display:flex;gap:10px;align-items:flex-start;border:1px solid #e0e0e0;border-left:4px solid #c62828;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff}
+.p94-row.obiettivo{border-left-color:#ef6c00}.p94-row.dati{border-left-color:#f9a825}.p94-row.preso{border-left-color:#8e24aa;background:#faf5fc}
+.p94-row .t{flex:1}.p94-row .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#c62828}.p94-row.obiettivo .tag{color:#ef6c00}.p94-row.dati .tag{color:#a07800}.p94-row.preso .tag{color:#8e24aa}
+.p94-row details{margin-top:4px;color:#455a64}.p94-row details p{margin:3px 0}.p94-h{margin:18px 0 6px;font-size:16px}
+.p94-group{display:block}.p94-group>summary{cursor:pointer;list-style:revert}.p94-group .p94-row{margin:6px 0 6px 10px}
+.p94-dec{border:1px dashed #b0bec5;border-radius:8px;padding:6px 10px;margin:5px 0;display:flex;gap:10px;align-items:center}.p94-dec span{flex:1}
+.p94-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #e0e0e0;padding:10px 0;margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.p94-note{color:#546e7a;font-size:13px}.p94-cand label{display:block;padding:5px 6px;border-radius:6px}.p94-cand label.no{color:#90a4ae}.p94-cand small{display:block;margin-left:22px;color:#546e7a}
+.p94-prev{border:1px solid #90caf9;background:#e3f2fd;border-radius:8px;padding:8px 10px;margin:8px 0}.p94-prev .bad{color:#b71c1c}.p94-prev .good{color:#1b5e20}`;
+function ensureCss(){if(document.getElementById('p94-css'))return;const s=document.createElement('style');s.id='p94-css';s.textContent=CSS;document.head.append(s);}
+let last=null,sig='';
+function compute(){const dr=C().dryRunPayload();const a=analyze(dr.payload,dr,{acks:acks()});last={dry:dr,payload:dr.payload,analisi:a};return last;}
+
+function rowHtml(r,i){
+ const cls=r.categoria==='mancanza'?(r.presa_in_carico?'preso':''):r.categoria;
+ const tag=r.categoria==='mancanza'?(r.presa_in_carico?'Mancanza certa · presa in carico':'Mancanza certa'):r.categoria==='obiettivo'?'Obiettivo a rischio':'Dati da completare';
+ const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
+  r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
+ const act=r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'';
+ return `<div class="p94-row ${cls}" data-row="${i}"><div class="t"><div class="tag">${esc(tag)}</div><div class="txt">${esc(r.testo)}</div>${det?`<details><summary>Dettagli</summary>${det}</details>`:''}</div>${act}</div>`;
+}
+/** Chiave di raggruppamento: stessa causa = un solo blocco (es. 26 turni a mano senza pausa). */
+function groupOf(r){
+ if(r.manuale){const lab={BLOCCO_OLTRE_6H:'più di 6 h di fila senza pausa',PAUSA_MANCANTE:'pausa mancante',PAUSA_CORTA:'pausa troppo corta',PAUSA_LUNGA:'pausa troppo lunga',PARTE_CORTA:'parte di spezzato troppo corta',SPEZZATO_SOTTO_6H:'spezzato con totale fino a 6 h',TURNO_SOPRA_MASSIMO:'oltre le ore massime al giorno',TURNO_SOTTO_MINIMO:'sotto le ore minime del turno',RIPOSO_TRA_TURNI:'riposo insufficiente tra due turni'}[r.regola_tipo]||r.regola;
+  return{k:'man|'+(r.regola_tipo||r.regola),t:`Turni inseriti a mano da correggere · ${lab}`};}
+ if(r.tipo_base==='Ore di contratto non pianificabili')return{k:'ore_contratto',t:'Ore di contratto non pianificabili con i turni e le assenze inseriti'};
+ if(r.settimana)return{k:'ore_settimana',t:'Ore settimanali dei reparti non coperte'};
+ return null;
+}
+/** Righe singole per le fasce; le cause ripetute in un blocco espandibile con il conteggio. */
+function groupedHtml(items){
+ const out=[],seen=new Map();
+ for(const it of items){const g=groupOf(it.x);if(!g){out.push(it);continue;}
+  let b=seen.get(g.k);if(!b){b={g,items:[]};seen.set(g.k,b);out.push(b);}b.items.push(it);}
+ return out.map(o=>{if(!o.g)return rowHtml(o.x,o.i);if(o.items.length===1)return rowHtml(o.items[0].x,o.items[0].i);
+  const x0=o.items[0].x,tag=x0.categoria==='mancanza'?'Mancanza certa':'Dati da completare';
+  return `<details class="p94-row p94-group ${x0.categoria==='mancanza'?'':x0.categoria}" data-group="${esc(o.g.k)}"><summary class="t"><div class="tag">${esc(tag)} · ${o.items.length}</div><div class="txt">${esc(o.g.t)} · ${o.items.length} casi</div></summary>${o.items.map(({x,i})=>rowHtml(x,i)).join('')}</details>`;}).join('');
+}
+function decisionsHtml(){
+ const f=list('coperture_forzate_v92'),m=list('minimi_fascia_v92'),k=acks(),eq=root.GOPV94Equity?.decisionsHtml?.()||'';
+ if(!f.length&&!m.length&&!k.length&&!eq)return '<p class="p94-note">Nessuna decisione registrata per questa settimana.</p>';
+ const dis=locked()?'disabled':'';
+ return f.map((x,i)=>`<div class="p94-dec" data-dec="cov"><span><b>Copertura assegnata:</b> ${esc(x.nome)} · ${esc(DAY_NAME[x.giorno])} ${esc(range(x.dal,x.al))} · ${esc(repName(x.reparto))}${x.turno_nuovo?` · turno ${esc(range(x.turno_nuovo.e1,x.turno_nuovo.u1))}`:''}${x.ore_aggiunte?' · ore aggiunte':' · ore invariate'} · vincolante per Colab</span><button class="ds-btn sec" ${dis} data-undo="coperture_forzate_v92:${i}">Annulla</button></div>`).join('')
+  +m.map((x,i)=>`<div class="p94-dec" data-dec="min"><span><b>Minimo modificato:</b> ${esc(DAY_NAME[x.giorno])} ore ${esc(x.ora)} · ${esc(repName(x.reparto))} = ${esc(x.minimo)} (era ${esc(x.prima)}) · solo questa settimana</span><button class="ds-btn sec" ${dis} data-undo="minimi_fascia_v92:${i}">Annulla</button></div>`).join('')
+  +k.map((x,i)=>`<div class="p94-dec" data-dec="ack"><span><b>Mancanza presa in carico:</b> ${esc(x.testo||'')} · il minimo non cambia</span><button class="ds-btn sec" ${dis} data-undo="prese_atto_v94:${i}">Annulla</button></div>`).join('')+eq;
+}
+function render(force){
+ const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi;
+ const s=JSON.stringify([a.righe.map(x=>x.testo+x.presa_in_carico),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);if(!force&&s===sig)return;sig=s;
+ const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
+ const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
+  'Dati da completare':'Manca qualche dato per verificare la settimana.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
+  'Nessuna impossibilità evidente':'Persone, ore, reparti, cassa e chiavi bastano per i minimi richiesti. Colab costruirà l\'orario.'}[a.stato];
+ const order=['mancanza','dati','obiettivo'],rows=a.righe.map((x,i)=>({x,i})).sort((u,v)=>order.indexOf(u.x.categoria)-order.indexOf(v.x.categoria)||(u.x.presa_in_carico-v.x.presa_in_carico)||(!!v.x.manuale-!!u.x.manuale)||(DAYS.indexOf(u.x.giorno)+1||9)-(DAYS.indexOf(v.x.giorno)+1||9)||String(u.x.dal||'').localeCompare(String(v.x.dal||'')));
+ const canGo=!!r.payload&&!a.manuali&&a.mancanze_aperte===0;// i dati da completare sono segnalati ma non bloccano
+ const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
+ p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(week())} · il PC controlla e registra le decisioni; Colab costruisce l'orario rispettando quelle confermate.${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
+ <div class="p94-state ${cls}" data-stato="${esc(a.stato)}"><b>${esc(a.stato)}</b><div>${esc(msg)}</div></div>
+ <h2 class="p94-h">Decisioni necessarie</h2>${groupedHtml(rows.filter(({x})=>x.categoria!=='obiettivo'))||'<p class="p94-note">Nessuna.</p>'}
+ ${a.obiettivi?`<details class="p94-obj"><summary class="p94-h">Obiettivi a rischio (${a.obiettivi}) — non bloccano</summary>${rows.filter(({x})=>x.categoria==='obiettivo').map(({x,i})=>rowHtml(x,i)).join('')}</details>`:''}
+ <div id="p94-equity"></div>
+ <h2 class="p94-h">Decisioni registrate</h2><div id="p94-decisions">${decisionsHtml()}</div>
+ <div class="p94-foot"><button class="ds-btn" data-go ${canGo?'':'disabled'}>${a.mancanze?'Crea il file per Colab (proposta parziale)':'Crea il file per Colab'}</button><span class="p94-note">${esc(why)}</span><button class="ds-btn sec" data-home>Torna alla Home</button></div>`;
+ root.GOPV94Equity?.render?.(document.getElementById('p94-equity'),r.payload);
+ p.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=()=>openResolve(a.righe[+b.dataset.resolve]));
+ p.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.undo.split(':');undo(k,+i);render(true);});
+ p.querySelector('[data-home]').onclick=()=>root.v68ShowHome?.();
+ p.querySelector('[data-go]').onclick=()=>{if(!canGo)return;const go=root.__gopv94Export;go?go():root.v66ExportForColab?.();};
+}
+
+function openResolve(r){
+ ensureCss();const payload=last?.payload;if(!payload||!r)return;const slot=r.giorno&&r.dal&&r.al;
+ const cands=slot?candidates(payload,r):[];
+ const box=document.createElement('dialog');box.className='gopv92-dlg p94-dlg';
+ const opts=[];cands.forEach((c,ci)=>c.options.forEach((o,oi)=>opts.push({c,o,id:ci+'_'+oi})));
+ const label=o=>({in_turno:'conta in questa fascia, ore invariate',nuovo:`turno nuovo ${range(o.turno?.e1,o.turno?.u1)} (+${h1(o.ore_aggiunte)} h)`,estendi:`estendi il turno a ${range(o.turno?.e1,o.turno?.u1)} (+${h1(o.ore_aggiunte)} h)`,sposta:`sposta il turno a ${range(o.turno?.e1,o.turno?.u1)} (ore invariate)`}[o.tipo]);
+ const allowMin=(payload.config?.rules_v61?.minimi_fascia_modificabili)!==false;
+ box.innerHTML=`<header><h2>${esc(r.testo)}</h2></header><div class="body">
+ <p class="p94-note"><b>Causa:</b> ${esc(r.perche||'')}</p>
+ ${slot?`<h3>1. Assegna una persona a questa fascia</h3><p class="p94-note">Vale solo ${esc(DAY_NAME[r.giorno].toLowerCase())} ${esc(range(r.dal,r.al))} in ${esc(repName(r.reparto).toLowerCase())}. Abilitazioni, assenze e riposi decisi restano rispettati.</p>
+ <div class="p94-cand">${cands.map((c,ci)=>`<div><b>${esc(c.nome)}</b> — ${esc(c.ruolo)} · <small style="display:inline;margin:0">${esc(c.stato)}</small>${c.ok?c.options.map((o,oi)=>`<label><input type="radio" name="p94who" value="${ci}_${oi}"> ${esc(label(o))}</label>`).join(''):''}</div>`).join('')}</div>
+ <div class="p94-prev" data-preview hidden></div><div><button class="ds-btn" data-assign disabled>Conferma</button></div>`:''}
+ <h3>${slot?2:1}. Modifica la richiesta o il turno che genera il conflitto</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e calendario</button>${r.giorno&&DAYS.includes(r.giorno)?`<button class="ds-btn sec" data-day>Apri ${esc(DAY_NAME[r.giorno])} in Pianificazione turni</button>`:''}<button class="ds-btn sec" data-people>Apri Dipendenti e contratti</button></div>
+ ${slot&&allowMin?`<h3>3. Cambia il minimo solo per questa fascia</h3><p class="p94-note">Solo questa settimana, ${esc(DAY_NAME[r.giorno].toLowerCase())} ${esc(range(r.dal,r.al))}, ${esc(repName(r.reparto).toLowerCase())}. La regola generale non cambia.</p>
+ <div class="gopv92-row">Nuovo minimo <input type="number" min="0" max="${Math.max(0,(r.minimo||1)-1)}" value="${Math.max(0,r.utilizzabili||0)}" data-min style="width:70px"><button class="ds-btn sec" data-setmin>Applica il nuovo minimo</button></div>`:''}
+ <h3>${slot?(allowMin?4:3):2}. Prendi atto e chiedi comunque una proposta parziale</h3><p class="p94-note">Il minimo non cambia, la segnalazione resta, la pubblicazione non è autorizzata. Colab calcolerà l'orario con questa mancanza dichiarata.</p>
+ <div class="gopv92-row"><button class="ds-btn sec" data-ack ${r.presa_in_carico?'disabled':''}>${r.presa_in_carico?'Già presa in carico':'Prendi atto'}</button></div>
+ </div><footer><button class="ds-btn sec" data-close>Chiudi</button></footer>`;
+ box.addEventListener('close',()=>box.remove(),{once:true});document.body.append(box);
+ const close=()=>{box.close();render(true);};
+ box.querySelector('[data-close]').onclick=()=>box.close();
+ let pick=null;const pv=box.querySelector('[data-preview]'),btn=box.querySelector('[data-assign]');
+ box.querySelectorAll('input[name=p94who]').forEach(inp=>inp.onchange=()=>{pick=opts.find(x=>x.id===inp.value);const v=preview(payload,r,pick.c,pick.o);pick.v=v;
+  pv.hidden=false;pv.innerHTML=`<b>Prima e dopo</b>${v.righe.map(x=>`<p>${esc(x)}</p>`).join('')}`
+   +(v.errore?`<p class="bad">${esc(v.errore)}</p>`:'')
+   +(v.nuove.length?`<p class="bad"><b>Conseguenze:</b></p>${v.nuove.map(x=>`<p class="bad">• ${esc(x.testo)}${x.perche&&!x.manuale?` — ${esc(x.perche)}`:''}</p>`).join('')}`:'<p class="good">Nessuna nuova mancanza certa altrove (reparto di provenienza, chiavi, ore, regole dei turni).</p>')
+   +(v.risolte.length?`<p class="good">Risolve: ${v.risolte.map(x=>esc(x.testo)).join(' · ')}</p>`:'');
+  btn.disabled=!v.ok;btn.textContent=v.ok?'Conferma':'Non confermabile: il turno violerebbe una regola';});
+ btn?.addEventListener('click',()=>{if(!pick||!pick.v?.ok)return;assign(r,pick.c,pick.o);close();});
+ box.querySelector('[data-setmin]')?.addEventListener('click',()=>{const v=Math.max(0,parseInt(box.querySelector('[data-min]').value,10)||0);setMinimum(r,v);close();});
+ box.querySelector('[data-ack]').onclick=()=>{acknowledge(r);close();};
+ box.querySelector('[data-ferie]').onclick=()=>{box.close();root.v68ShowPeople?.('ferie');};
+ box.querySelector('[data-people]').onclick=()=>{box.close();root.v68ShowPeople?.('db');};
+ box.querySelector('[data-day]')?.addEventListener('click',()=>{box.close();root.v68ShowPlanning?.(r.giorno);});
+ try{box.showModal();}catch(_){box.setAttribute('open','');}
+ return box;
+}
+
+function show(){
+ ensureCss();let p=document.getElementById('p-prepara94');const host=document.getElementById('panels');
+ if(!p){p=document.createElement('div');p.id='p-prepara94';p.className='panel';(host||document.body).append(p);}
+ document.querySelectorAll('#panels>.panel').forEach(x=>x.classList.remove('on'));p.classList.add('on');
+ document.querySelectorAll('#tabs>.tab').forEach(x=>x.classList.remove('on'));
+ render(true);window.scrollTo?.(0,0);return p;
+}
+const visible=()=>document.getElementById('p-prepara94')?.classList.contains('on');
+
+/** Ingresso dalla Home: riquadro in cima con lo stato della settimana e il pulsante. */
+function homeCard(){
+ const host=document.getElementById('p-dashboard');if(!host||!host.classList.contains('on'))return;
+ let card=host.querySelector('#p94-home');if(!card){card=document.createElement('section');card.id='p94-home';card.className='p94-state';host.prepend(card);}
+ let a;try{a=compute().analisi;}catch(_){return;}
+ const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];card.className='p94-state '+cls;
+ card.innerHTML=`<b>Prepara la settimana</b> · ${esc(a.stato)}${a.mancanze?` · ${plural(a.mancanze_aperte,'mancanza da decidere','mancanze da decidere')}`:''} <button class="ds-btn" data-p94-open style="margin-left:10px">Apri</button>`;
+ card.querySelector('[data-p94-open]').onclick=show;
+}
+
+function install(){
+ if(root.__gopv94)return;root.__gopv94=true;ensureCss();
+ // export: prese d'atto nel file per Colab
+ const oldPrep=root._v62PrepareExportData;
+ root._v62PrepareExportData=function(payload){const r=typeof oldPrep==='function'?oldPrep.apply(this,arguments):undefined;applyToPayload(payload);root.GOPV94Equity?.applyToPayload?.(payload);return r;};
+ try{_v62PrepareExportData=root._v62PrepareExportData;}catch(_){}
+ // Le aggiunte all'esportazione (identificativo del calcolo, versione) si installano qualche secondo dopo l'apertura:
+ // creare il file prima produceva «Settimana o identificativo del calcolo mancante». Si attende il segnale (max 10 s).
+ const oldExp=root._schExportJSON;
+ if(typeof oldExp==='function'){root._schExportJSON=function(){const self=this,args=arguments,go=()=>root.__gopv94ExportOrig.apply(self,args);
+   if(root.__GOPV72_READY__||root.__gopv92Dry)return go();// pronto, o prova a secco del controllo: subito
+   return (async()=>{for(let i=0;i<100&&!root.__GOPV72_READY__;i++)await new Promise(r=>setTimeout(r,100));return go();})();};root.__gopv94ExportOrig=oldExp;
+  try{_schExportJSON=root._schExportJSON;}catch(_){}}
+ // percorso di generazione: «Verifica dati e regole» e «Crea il file per Colab» passano da qui
+ const exp=root.v66ExportForColab;
+ if(typeof exp==='function'){root.__gopv94Export=()=>{root.__gopv94Bypass=true;try{return exp.apply(root,[]);}finally{root.__gopv94Bypass=false;}};
+  root.v66ExportForColab=function(){if(root.__gopv94Bypass)return exp.apply(this,arguments);let a;try{a=compute().analisi;}catch(_){return exp.apply(this,arguments);}
+   if(a.stato==='Nessuna impossibilità evidente'||a.stato==='Obiettivo a rischio')return exp.apply(this,arguments);show();};
+  try{v66ExportForColab=root.v66ExportForColab;}catch(_){}}
+ root.v66RunPrecheck=function(){show();};try{v66RunPrecheck=root.v66RunPrecheck;}catch(_){}
+ // il controllo storico (Fase 9) resta disponibile come GOPV92Coverage.openCheck
+ const H=root.GOPVHome;if(H&&typeof H.render==='function'&&!H.__p94){const old=H.render;H.render=function(){const r=old.apply(this,arguments);try{homeCard();}catch(_){}return r;};H.__p94=true;}
+ // aggiornamento immediato quando cambiano i dati (nessun refresh, nessun Colab)
+ const oldSet=root.setMod;if(typeof oldSet==='function'){root.setMod=function(){const r=oldSet.apply(this,arguments);schedule();return r;};try{setMod=root.setMod;}catch(_){}}
+ setInterval(()=>{if(visible())render(false);},1500);
+ setTimeout(()=>{try{homeCard();}catch(_){}},300);
+}
+let tmr;function schedule(){clearTimeout(tmr);tmr=setTimeout(()=>{if(visible())render(false);else homeCard();},200);}
+
+const api={analyze,dataGaps,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,locked,ackKey,DAY_NAME};
+if(typeof module==='object'&&module.exports)module.exports=api;
+root.GOPV94Prepare=api;
+if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0));else setTimeout(install,0);}
+})(typeof window!=='undefined'?window:globalThis);

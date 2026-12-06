@@ -162,7 +162,7 @@ function fullUnavailable(e){
 }
 function assignedRanges(row,name){
   let arr=Array.isArray(row?.reparti_assegnati)?row.reparti_assegnati:[];
-  const out=arr.map(x=>({group:String(x.gruppo||'').trim().toUpperCase(),a:pt(x.da),b:pt(x.a)}))
+  const out=arr.map(x=>({group:String(x.gruppo||'').trim().toUpperCase(),a:pt(x.da),b:pt(x.a),forzata:!!x.forzata}))
     .filter(x=>x.group&&x.a>=0&&x.b>x.a);
   if(out.length)return out;
   const raw=String(row?.nota_reparto_solver||row?.nota_reparto||'');
@@ -176,6 +176,8 @@ function groupAt(row,name,sl){
   return explicit?.group||nativeGroup(name,row);
 }
 // v92: «Assegna copertura per questa fascia» (segmento reparti_assegnati con forzata) e minimi modificati per la fascia.
+function decided(name,g,a){const L=((typeof D!=='undefined'&&D?.coperture_forzate_v92)||{})[(typeof D!=='undefined'&&D?.week_start)||'']||[];
+  return L.some(x=>x&&x.nome===name&&x.giorno===g&&String(x.reparto||'').trim().toUpperCase()===a.group&&pt(x.dal)<=a.a&&a.b<=pt(x.al));}
 function forcedAt(row,sl){const seg=(Array.isArray(row?.reparti_assegnati)?row.reparti_assegnati:[]).find(x=>x&&x.forzata&&pt(x.da)<=sl&&sl<pt(x.a));return seg?String(seg.gruppo||'').trim().toUpperCase():'';}
 function minOverride(g,sl,group){const L=(D.minimi_fascia_v92||{})[D.week_start]||[];const it=L.find(x=>x&&x.giorno===g&&x.ora===hourKey(sl)&&String(x.reparto||'').trim().toUpperCase()===String(group||'').trim().toUpperCase());return it?Math.max(0,Math.round(num(it.minimo,0))):null;}
 function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));}
@@ -273,13 +275,18 @@ function auditSchedule(){
       if(fullUnavailable(ev))pushUnique(errors,makeIssue('ASSENZA_VIOLATA',`${name}|${g}`,`${g} ${name}: turno sovrapposto a ${eventType(ev)}.`));
       eventRanges(ev).forEach((r,ri)=>segs.forEach(s=>{const ov=Math.min(s.b,r.b)-Math.max(s.a,r.a);if(ov>0)pushUnique(errors,makeIssue('INDISPONIBILITA_ORARIA',`${name}|${g}|${ri}`,`${g} ${name}: turno sovrapposto a indisponibilità oraria.`,ov));}));
       assignedRanges(row,name).forEach((a,ai)=>{
+        // v94: copertura decisa dal direttore per questa fascia (direttore, vice, collega escluso o reparto secondario):
+        // la competenza e il ripiego non si contestano se la decisione è registrata per la settimana. Il segmento deve
+        // comunque stare dentro il turno (controllo più sotto).
+        if(a.forzata&&decided(name,g,a))return checkInside(a,ai);
         if(!canCover(name,a.group))pushUnique(errors,makeIssue('COMPETENZA_REPARTO',`${name}|${g}|${a.group}`,`${g} ${name}: non abilitato a ${a.group}.`));
         if(hard('fallback_reparto')&&a.group!==nativeGroup(name,row)){
           const nativeAvailable=people.some(n=>n!==name&&nativeGroup(n,rowFor(g,n))===a.group&&validSegments(rowFor(g,n)).length);
           if(nativeAvailable)pushUnique(errors,makeIssue('FALLBACK_REPARTO_HARD',`${name}|${g}|${a.group}`,`${g} ${name}: fallback su ${a.group} non ammesso in modalità HARD mentre è presente personale nativo.`));
         }
-        for(let sl=a.a;sl<a.b;sl+=gran)if(!covers(row,sl)){pushUnique(errors,makeIssue('FASCIA_REPARTO_FUORI_TURNO',`${name}|${g}|${a.group}|${ai}`,`${g} ${name}: fascia ${a.group} fuori dal turno.`));break;}
+        checkInside(a,ai);
       });
+      function checkInside(a,ai){for(let sl=a.a;sl<a.b;sl+=gran)if(!covers(row,sl)){pushUnique(errors,makeIssue('FASCIA_REPARTO_FUORI_TURNO',`${name}|${g}|${a.group}|${ai}`,`${g} ${name}: fascia ${a.group} fuori dal turno.`));break;}}
     });
 
     const op=opening(g);if(!op)return;

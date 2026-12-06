@@ -430,3 +430,29 @@ Usare il notebook di questo branch, una settimana di prova (non pubblicare).
 5. Importare nel programma il risultato del punto 3 o 4: finestra «L'orario presente non è stato modificato»; chiudere e riaprire il
    programma: l'orario è identico. Una «R» in griglia: nel risultato quella persona non lavora quel giorno.
 Riportare in TASKS (T-58) solo l'esito, senza nomi.
+
+## 25. Fase 11 — stato delle anomalie (branch `claude/fase11-prepara-settimana`)
+
+| ID | Stato dopo la fase 11 | Dove |
+|---|---|---|
+| AE-01, 02, 03, 04, 06, 07 | Invariati rispetto alla fase 10 (corretti o parziali come in §23) | — |
+| AE-05 | **Parziale, solo come proposta**: le domeniche/sabati liberi proposti nel programma usano lo storico proporzionale (quota del gruppo × settimane di servizio, nuovo assunto senza debito). Il motore non è cambiato: l'equità del motore resta assoluta | `equity94.js`, D-62 |
+| AE-10 | **Aperto**: la preferenza di riposo è al livello qualità con il peso esistente; nel test sintetico non viene rispettata. Il riposo confermato («R») è invece vincolante. Decisione sui pesi: T-63 | motore, D-62 |
+| AE-12, AE-13 | **Migliorati**: con tempi brevi l'orario completo ha fino al 60% del tempo (D-55): org10 a 10-15 s 10/10 completi | motore v94.0 |
+| AE-08, 09, 11, 14 | Non toccati | — |
+| Nuovo AE-15 | **Corretto**: il controllo preliminare del motore escludeva chi ha un turno scritto a mano bloccato e dichiarava INPUT_ERROR (nessun orario completo cercato) su un minimo coperto da quel turno | motore `_diag_precheck_capacity`, D-60 |
+| Nuovo AE-16 | **Corretto**: «Verifica e pubblica» rifiutava l'orario con la copertura decisa dal direttore («non abilitato a CASSA») | `week-audit83.js`, D-59 |
+| Nuovo AE-17 | **Corretto**: «Crea il file per Colab» entro ~6 s dall'apertura falliva | `prepare94.js`, `index.html` `finish72`, D-61 |
+
+## 26. Checklist collaudo fase 11 — Windows, Edge, Colab reale — **DA VERIFICARE** (non eseguita)
+
+Usare una copia del database (mai quello operativo per le prove che modificano dati) e una settimana futura non pubblicata.
+1. Home: in alto il riquadro «Prepara la settimana · <esito>» con «Apri». Aprire: prima le «Decisioni necessarie», i dettagli si aprono con «Dettagli».
+2. Su una settimana con ferie in un reparto piccolo: la riga dice giorno, fascia, reparto, minimo, al massimo disponibili e quante persone mancano; nei dettagli la causa con i nomi degli assenti.
+3. «Risolvi» → scegliere il direttore (in turno in quella fascia): il riquadro «Prima e dopo» dice «ore lavorate sempre N» e «Nessuna nuova mancanza certa altrove»; scegliere una persona di un altro reparto con «sposta»: compaiono le conseguenze sul reparto di provenienza. Confermare il direttore: l'esito diventa «Nessuna impossibilità evidente» senza ricaricare.
+4. Chiudere e riaprire il programma: la decisione è in «Decisioni registrate»; nella settimana successiva non c'è.
+5. «Crea il file per Colab» subito dopo la riapertura (entro 10 s): il file si crea.
+6. Colab reale (notebook di questo branch): `solver_engine_build` = `v94.0`; esito COMPLETO o PARZIALE; importare: nella griglia il direttore ha lo stesso turno e la cassa nella fascia decisa; «Verifica e pubblica» non segnala «non abilitato».
+7. Domeniche: «Lascia come preferenza» non scrive nulla in griglia; «Conferma e blocca» scrive «R» e, se manca qualcuno con le chiavi, avvisa prima. Dopo Colab: con «R» la persona non lavora; con la preferenza può lavorare (non vincolante).
+8. Settimana pubblicata: la schermata è in sola lettura.
+Riportare in TASKS (T-62) solo l'esito, senza nomi.

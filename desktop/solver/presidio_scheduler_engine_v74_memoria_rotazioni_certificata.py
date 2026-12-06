@@ -177,6 +177,10 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
             # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
             # l'eventuale tempo di garanzia, pur di non restituire un orario vuoto.
             max_first = slice_s if first_cap_s else remaining + max(0.0, float((cfg or {}).get('_v93_extra_prima_soluzione_s', 0) or 0))
+            if first_cap_s and (cfg or {}).get('_v94_estensione_prima_completa_s'):
+                # v94: tempi brevi (nessuna riparazione possibile): se la ricerca completa non ha ancora una soluzione alla
+                # fine della quota prosegue fino all'estensione, e si ferma appena ne trova una (finestra breve).
+                max_first = max(slice_s, min(remaining, float(cfg['_v94_estensione_prima_completa_s'])))
             solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
         else:
             solver = _v91_new_solver(cfg, max(1.0, slice_s))
@@ -2343,6 +2347,15 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             w = max(1, _to_int(rule_weights_v63.get('equita_spezzati', 3), 3))
             obj_t3.append(-(hist['spezzati'] + 1) * w * sum(split_count_terms[name]))
 
+    # v94 (fase 11): riposi PREFERITI dal direttore («Lascia come preferenza» nella preparazione). Non vincolano:
+    # livello qualita', stesso peso dell'equita' weekend gia' esistente (nessun peso nuovo). Il riposo CONFERMATO e'
+    # invece una riga bloccata con riposo_esplicito (vincolo). Persone o giorni non pianificabili sono ignorati.
+    _pref_w = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * priorities['rotazione_weekend']
+    for _it in data.get('riposi_preferiti_v94') or []:
+        _nm, _g = (_it or {}).get('nome'), str((_it or {}).get('giorno') or '').strip().upper()
+        if (_nm, _g) in wd:
+            obj_t3.append(-_pref_w * wd[(_nm, _g)])
+
     # Se l'utente sceglie HARD, l'equità è un vincolo reale: storico + settimana
     # corrente non può differire di più di una occorrenza tra due dipendenti.
     for i, emp_a in enumerate(active):
@@ -3209,6 +3222,19 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     forced_group[(_fg92, _d92, _sl92)].add(_r92['nome'])
                     if _group_counts_curve(_gdefs92.get(_fg92, {})):
                         forced_curve[(_d92, _sl92)].add(_r92['nome'])
+    # v94: chi ha un turno bloccato quel giorno (giorno «bloccato» per il controllo) e' comunque in negozio nelle fasce
+    # del turno: conta tra gli idonei per presidio, reparti in cui e' abilitato e chiavi. Prima veniva escluso e il
+    # controllo preliminare dichiarava «non copribile» un minimo coperto proprio dal turno scritto a mano (falso
+    # INPUT_ERROR: nessun orario calcolato). Il controllo resta una condizione necessaria, mai piu' severa del modello.
+    _emp94 = {e.get('nome'): e for e in data.get('dipendenti', []) or []}
+    locked_present = defaultdict(set)
+    for _d94, _rows94 in (preserved_rows or {}).items():
+        for _r94 in _rows94 or []:
+            _e94 = _emp94.get(_r94.get('nome'))
+            if _e94 is None or (_r94.get('causale') or '').strip() or _solver_excluded(_e94, countable_groups):
+                continue
+            for _sl94 in _row_slots(_r94, slots):
+                locked_present[(_d94, _sl94)].add(_r94['nome'])
     global_issues = []
     for d in DAYS:
         for sl in sorted(day_slots.get(d, [])):
@@ -3222,6 +3248,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     continue
                 eligible.append(e.get('nome'))
             eligible += sorted(forced_curve.get((d, sl), set()) - set(eligible))
+            eligible += sorted(locked_present.get((d, sl), set()) - set(eligible))
             req = int(hard_min[d][sl])
             if len(eligible) < req:
                 global_issues.append({'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
@@ -3247,6 +3274,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     if _eligible_for_group(e, gdef):
                         eligible.append(e.get('nome'))
                 eligible += sorted(forced_group.get((gname.strip().upper(), d, sl), set()) - set(eligible))
+                eligible += sorted(n94 for n94 in locked_present.get((d, sl), set()) - set(eligible) if _eligible_for_group(_emp94[n94], gdef))
                 if len(eligible) < req:
                     group_issues.append({'gruppo':gname,'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
     key_issues = []
@@ -3268,6 +3296,8 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     ap_ok.append(e.get('nome'))
                 if e.get('chiavi_chiusura') and ds[-1] not in partial[e.get('nome')].get(d, set()):
                     ch_ok.append(e.get('nome'))
+            ap_ok += sorted(n94 for n94 in locked_present.get((d, ds[0]), set()) - set(ap_ok) if _emp94[n94].get('chiavi_apertura'))
+            ch_ok += sorted(n94 for n94 in locked_present.get((d, ds[-1]), set()) - set(ch_ok) if _emp94[n94].get('chiavi_chiusura'))
             if len(ap_ok) < min_ap:
                 key_issues.append({'tipo':'CHIAVI_APERTURA','giorno':d,'ora':_fmt_time(ds[0]),'richiesti':min_ap,'eligibili':len(ap_ok),'deficit':min_ap-len(ap_ok),'nomi_eligibili':ap_ok})
             if len(ch_ok) < min_ch:
@@ -5708,6 +5738,11 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit))
         if repair:
             strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit, original_limit * 0.35))
+            if original_limit * 0.65 < 30:
+                # v94: con meno di ~46 s la ripartenza dall'orario con mancanze non e' possibile (servono 30 s): la ricerca
+                # completa puo' proseguire fino al 60% del tempo se non ha ancora una soluzione. Misurato su org10 a 15 s:
+                # la prima soluzione completa arriva a 6-7 s (oltre il 35% = 5,25 s) e l'orario usciva parziale.
+                strict_cfg['_v94_estensione_prima_completa_s'] = original_limit * 0.6
     elif is_solution_a:
         strict_cfg[limit_key] = max(5.0, min(original_limit, probe_limit))
     started = time.monotonic()
@@ -5877,7 +5912,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v93.0'
+_V93_ENGINE_BUILD = 'v94.0'  # fase 11 (prima v93.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -5939,6 +5974,19 @@ def _v93_counts(out):
             if not r.get('manual_source'):
                 gen_people.add(r['nome']); gen_hours += m / 60.0
     return people, gen_people, hours, gen_hours
+
+
+def _v94_preferred_rests(data, out):
+    """Esito delle preferenze di riposo (fase 11): per ognuna, se nell'orario la persona non lavora quel giorno."""
+    res = []
+    for it in data.get('riposi_preferiti_v94') or []:
+        nm, g = (it or {}).get('nome'), str((it or {}).get('giorno') or '').strip().upper()
+        if not nm or g not in DAYS:
+            continue
+        works = any(r.get('nome') == nm and _row_minutes(r) > 0 and not str(r.get('causale') or '').strip()
+                    for r in ((out.get('turni') or {}).get(g) or []))
+        res.append({'nome': nm, 'giorno': g, 'rispettata': not works})
+    return res
 
 
 def _v93_esito(data, out, is_a):
@@ -6011,6 +6059,11 @@ def _v93_esito(data, out, is_a):
     }
     out['esito_v93'] = esito
     out['solver_engine_build'] = _V93_ENGINE_BUILD
+    if data.get('riposi_preferiti_v94'):
+        out['riposi_preferiti_v94'] = _v94_preferred_rests(data, out)
+    if data.get('prese_atto_v94'):
+        # Mancanze prese in carico dal direttore: riportate senza effetti sul calcolo (i minimi restano quelli impostati).
+        out['prese_atto_v94'] = list(data.get('prese_atto_v94') or [])
     if not importabile:
         # Un orario vuoto non viene mai presentato come soluzione: modalita' e stato dicono cosa e' successo.
         out['solver_solution_mode'] = code

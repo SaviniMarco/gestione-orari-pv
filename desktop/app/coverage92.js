@@ -29,10 +29,10 @@ let dry=null;
 function dryRunPayload(){
  const msgs=[];let captured=null;const oldAlert=root.alert,oldSave=root.saveSolverInput81,oldConfirm=root.confirm;
  dry={};
- try{root.alert=m=>msgs.push(String(m||''));root.confirm=()=>true;root.saveSolverInput81=p=>{captured=p;return p;};
+ try{root.__gopv92Dry=true;root.alert=m=>msgs.push(String(m||''));root.confirm=()=>true;root.saveSolverInput81=p=>{captured=p;return p;};
   const r=root._schExportJSON?.();if(r&&typeof r.then==='function')r.catch(()=>{});}
  catch(e){msgs.push('Errore nella preparazione del file: '+e.message);}
- finally{root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;}
+ finally{root.__gopv92Dry=false;root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;}
  return{payload:captured,blocchi:msgs.filter(m=>/⛔|bloccat|Correggi|errore/i.test(m)),avvisi:msgs.filter(m=>!/⛔|bloccat|Correggi|errore/i.test(m))};
 }
 
@@ -58,12 +58,14 @@ function applyToPayload(payload){
   const find=arr=>(arr[g]||[]).find(r=>r.nome===f.nome&&!r.causale&&segs(r).length);
   let row=find(L)||find(E);
   const seg={da:f.dal,a:f.al,gruppo:up(f.reparto),forzata:true};
-  if(row){row={...row,solver_mode:'locked',reparti_assegnati:[...(row.reparti_assegnati||[]).filter(x=>!(tm(x.da)<tm(f.al)&&tm(f.dal)<tm(x.a))),seg]};}
-  else row={nome:f.nome,e1:f.dal,u1:f.al,e2:'',u2:'',causale:'',solver_mode:'locked',reparti_assegnati:[seg],tipo:'turno'};
+  // Fase 11: turno_nuovo = turno esteso, spostato o creato (almeno la durata minima) deciso nella preparazione.
+  const nt=f.turno_nuovo&&tm(f.turno_nuovo.e1)!=null&&tm(f.turno_nuovo.u1)!=null?{e1:f.turno_nuovo.e1,u1:f.turno_nuovo.u1,e2:'',u2:'',e3:'',u3:'',e4:'',u4:''}:null;
+  if(row){row={...row,...(nt||{}),solver_mode:'locked',reparti_assegnati:[...(nt?[]:(row.reparti_assegnati||[]).filter(x=>!(tm(x.da)<tm(f.al)&&tm(f.dal)<tm(x.a)))),seg]};}
+  else row={nome:f.nome,e1:f.dal,u1:f.al,e2:'',u2:'',...(nt||{}),causale:'',solver_mode:'locked',reparti_assegnati:[seg],tipo:'turno'};
   row.copertura_forzata_v92=true;
   for(const arr of [L,E]){arr[g]=(arr[g]||[]).filter(r=>r.nome!==f.nome||r.causale);arr[g].push({...row});}
   if(P[g])P[g]=P[g].filter(r=>r.nome!==f.nome);}
- payload.coperture_forzate_v92=list.map(f=>({nome:f.nome,giorno:f.giorno,dal:f.dal,al:f.al,reparto:up(f.reparto),ore_aggiunte:!!f.ore_aggiunte}));
+ payload.coperture_forzate_v92=list.map(f=>({nome:f.nome,giorno:f.giorno,dal:f.dal,al:f.al,reparto:up(f.reparto),ore_aggiunte:!!f.ore_aggiunte,...(f.turno_nuovo?{turno_nuovo:{...f.turno_nuovo}}:{})}));
  return payload;
 }
 
