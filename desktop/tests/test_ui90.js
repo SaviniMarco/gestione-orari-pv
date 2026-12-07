@@ -84,6 +84,17 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await fte.getAttribute('aria-invalid'),'true');a.equal(await p.evaluate(()=>D.turni_db['GIALLI MARTA'].fte),40);
  await fte.fill('38');await fte.press('Tab');await p.waitForFunction(()=>D.turni_db['GIALLI MARTA'].fte===38);
  console.log('PASS anagrafica: valore non valido rifiutato, ore contratto 38 salvate');
+ { // Collaudo 95.0.0: nella scheda un giorno senza turno né «R» è «—» (non pianificato), non «riposo».
+  const cells=()=>p.locator('#p-db .ui90 h3:has-text("Turni della settimana") + table td').allInnerTexts();
+  const exp=await p.evaluate(()=>GOPVWeek.DAYS.map(g=>{const r=GOPVWeek.rowFor(D,g,'GIALLI MARTA');return r&&r.riposo_esplicito?'riposo':GOPVWeek.text(r)||'—';}));
+  a.deepEqual((await cells()).map(x=>x.trim()),exp);
+  const free=await p.evaluate(()=>GOPVWeek.DAYS.find(g=>!GOPVWeek.rowFor(D,g,'GIALLI MARTA')));
+  if(free){
+   await p.evaluate(g=>{GOPVWeek.writeCell(D,'GIALLI MARTA',g,GOPVWeek.parse('R'));setMod();},free);
+   await p.locator('#u-people tr[data-sel="GIALLI MARTA"]').click();
+   await p.waitForFunction(g=>{const i=GOPVWeek.DAYS.indexOf(g);const t=[...document.querySelectorAll('#p-db .ui90 h3')].find(h=>/Turni della settimana/.test(h.textContent))?.nextElementSibling?.querySelectorAll('td')[i];return t&&t.textContent.trim()==='riposo';},free);
+   await p.evaluate(g=>{GOPVWeek.writeCell(D,'GIALLI MARTA',g,GOPVWeek.parse(''));setMod();},free);}
+  console.log('PASS anagrafica: giorno vuoto = «—» (non pianificato), «riposo» solo con «R»'+(free?' ('+free+')':''));}
 
  // 8. Assenze: inserimento con il percorso esistente (v73SaveCalendarEvent) e riflesso in griglia.
  await nav('ferie');await p.locator('#p-ferie .ui90 [data-u="new"]').click();

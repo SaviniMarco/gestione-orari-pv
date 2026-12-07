@@ -77,7 +77,10 @@ function dataGaps(payload,dry){
  if(!payload){const g=checkGroups(dry);if(g.length)return g;add('Il file per Colab non si può ancora creare','Mancano la settimana o i dipendenti.','Dipendenti e contratti');return out;}
  const M=F().model(payload);
  if(!Object.values(M.open).some(Boolean))add('Orari di apertura mancanti','Nessun giorno ha un orario di apertura e chiusura valido.','Regole e presidi -> Orari');
- for(const e of M.emps){if(M.excluded(e))continue;
+ const known=new Set((payload.gruppi_presidio||[]).map(g=>String(g?.nome||'').trim().toUpperCase()).filter(Boolean));
+ for(const e of M.emps){const rep=String(e.gruppo_presidio||'').trim(),REP=rep.toUpperCase();// collaudo 95.0.0: reparto non assegnato
+  if(REP!=='REGIA'&&(/^DA\s*ASSEGNARE$/.test(REP)||(known.size&&!known.has(REP))))add(`${e.nome} · reparto da assegnare`,rep?`Il reparto «${rep}» non è tra i reparti di Regole e presidi: la persona non conta nei presidi dei reparti e non può essere assegnata a un reparto.`:'Senza reparto la persona non conta nei presidi dei reparti e non può essere assegnata a un reparto.','Dipendenti e contratti -> «Reparto»');
+  if(M.excluded(e))continue;
   if(!(Number(e.fte)>0))add(`${e.nome} · ore di contratto mancanti`,'Senza ore settimanali di contratto la persona non può essere pianificata.','Dipendenti e contratti -> «Ore settimanali di contratto»');
   if(e.fisso&&!M.hasTpl(e)&&!DAYS.some(d=>M.fixed[e.nome]?.[d]))add(`${e.nome} · dipendente fisso senza turno`,'È indicato come fisso ma non ha nessun modello A/B/C: compila almeno il modello A (B e C sono facoltativi).','Dipendenti e contratti -> Turni A/B/C');}
  for(const [field,minKey,lab] of [['chiavi_apertura','apertura_min_chiavi','apertura'],['chiavi_chiusura','chiusura_min_chiavi','chiusura']]){

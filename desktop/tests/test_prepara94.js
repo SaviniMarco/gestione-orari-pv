@@ -123,3 +123,11 @@ const mancanze=r=>r.righe.filter(x=>x.categoria==='mancanza');
  db.reparti_abilitati=['CASSA'];a.ok(!codes().includes('COMPETENZA_REPARTO'));a.equal(at17(),1);
  d.coperture_forzate_v92[week]=[];a.ok(codes().includes('COPERTURA_NON_CONFERMATA'));a.equal(at17(),0);
  console.log('PASS controllo finale e conteggi: serve competenza cassa e decisione attiva');}
+
+// Collaudo 95.0.0: reparto «DA ASSEGNARE» o non esistente = dato da completare (non blocca), anche se escluso dal presidio.
+{const g=[{nome:'CASSA',min:0}];
+ const p=pay({groups:g,people:[{nome:'OK',fte:40,gruppo_presidio:'CASSA'},{nome:'NUOVA',fte:24,gruppo_presidio:'DA ASSEGNARE',escluso_presidio:true},{nome:'VUOTO',fte:24,gruppo_presidio:''}]});
+ const r=P.analyze(p,null),t=r.righe.filter(x=>/reparto da assegnare/.test(x.testo)).map(x=>x.testo).sort();
+ a.deepEqual(t,['NUOVA · reparto da assegnare','VUOTO · reparto da assegnare']);a.ok(r.righe.every(x=>x.categoria!=='mancanza'||!/reparto/.test(x.testo)));
+ const q=pay({people:[{nome:'SOLO',fte:40,gruppo_presidio:''}]});a.ok(!P.analyze(q,null).righe.some(x=>/reparto da assegnare/.test(x.testo)),'negozio senza reparti: nessun avviso');
+ console.log('PASS reparto «DA ASSEGNARE» o vuoto segnalato come dato da completare (non blocca)');}

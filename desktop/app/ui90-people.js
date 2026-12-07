@@ -11,7 +11,7 @@ const FIELDS={ // campo: [etichetta, tipo, min, max, aiuto]
  matricola:['Matricola Zucchetti','text'],
  gruppo_presidio:['Reparto','group'],
  fte:['Ore settimanali di contratto','num',1,60,'FTE = ore ÷ ore di un tempo pieno'],
- giorni_lav_contratto:['Giorni lavorativi a settimana','int',1,7],
+ giorni_lav_contratto:['Giorni lavorativi a settimana','int',0,7,'0 = automatico: 7 − riposi minimi'],
  riposi_min:['Riposi minimi a settimana','int',0,6],
  ore_cassa_max_sett:['Massimo ore in cassa a settimana','num',0,60,'0 = nessun limite'],
  fless:['Orario flessibile','bool'],wk_disponibile:['Disponibile nel weekend','bool',null,null,null,true],
@@ -24,6 +24,8 @@ function list(D){const m=W.model(D),q=(ctx.q||'').trim().toLowerCase(),ft=root.G
 function flags(db){const f=[];if(db.indennita_cassa)f.push('<span class="u-chip acc" title="Abilitato alla cassa">cassa</span>');if(db.chiavi_apertura)f.push('<span class="u-chip" title="Chiavi apertura">chiavi A</span>');if(db.chiavi_chiusura)f.push('<span class="u-chip" title="Chiavi chiusura">chiavi C</span>');if(db.wk_disponibile===false)f.push('<span class="u-chip warn">no weekend</span>');if(db.escluso_presidio||db.escluso_pianificazione)f.push('<span class="u-chip">escluso</span>');if((db.off_days_fissi||[]).length)f.push(`<span class="u-chip" title="Giorni liberi fissi">off ${esc(db.off_days_fissi.join(' '))}</span>`);return f.join(' ');}
 function absYear(D,n){const y=String(new Date((D.week_start||new Date().toISOString().slice(0,10))+'T12:00:00').getFullYear());const m=D.ferie_annuali?.[y]?.[n]||{};const out={};for(const v of Object.values(m)){const t=String(v?.tipo||'altro');out[t]=(out[t]||0)+1;}return {y,out};}
 
+/** Collaudo 95.0.0: «riposo» solo se deciso («R»); una cella vuota è un giorno non ancora pianificato. */
+function dayEmpty(row){return row&&row.riposo_esplicito?'<span class="u-muted">riposo</span>':'<span class="u-muted" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia">—</span>';}
 function field(D,n,k){const [l,t,min,max,help,def]=FIELDS[k],db=D.turni_db[n],v=db[k]??def,id='u-pf-'+k;
  if(t==='bool')return `<label class="u-switch"><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${l}</label>`;
  if(t==='group'){const gs=(D.gruppi_presidio||[]).map(g=>g.nome);return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${(v&&!gs.includes(v)?[v,...gs]:['',...gs]).map(g=>`<option value="${esc(g)}" ${g===v?'selected':''}>${esc(g||'— scegli —')}</option>`).join('')}</select></label>`;}
@@ -39,7 +41,7 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
  <h3>Disponibilità e abilitazioni</h3><div class="u-form">${['fless','wk_disponibile','indennita_cassa','chiavi_apertura','chiavi_chiusura','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>
  <h3>Giorni liberi fissi</h3><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>
  ${groups.length?`<h3>Può coprire anche</h3><div class="u-chips">${groups.map(g=>`<label class="u-switch"><input type="checkbox" data-rep="${esc(g)}" ${(db.reparti_abilitati||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`:''}
- <h3>Turni della settimana</h3><table class="u-tab"><tr>${DAYS.map(g=>`<th>${g}</th>`).join('')}</tr><tr>${DAYS.map(g=>`<td>${esc(p.days[g].text)||'<span class="u-muted">riposo</span>'}</td>`).join('')}</tr></table>
+ <h3>Turni della settimana</h3><table class="u-tab"><tr>${DAYS.map(g=>`<th>${g}</th>`).join('')}</tr><tr>${DAYS.map(g=>`<td>${esc(p.days[g].text)||dayEmpty(p.days[g].row)}</td>`).join('')}</tr></table>
  <p class="u-note"><button class="ds-btn link" ${U.go('gopvShowWeek')}>Modifica i turni nella pianificazione →</button></p></div>`;}
 
 function render(c,D){ctx=c;const {m,ft,rows}=list(D);if(!c.sel||!D.turni_db?.[c.sel])c.sel=rows[0]?.name||'';

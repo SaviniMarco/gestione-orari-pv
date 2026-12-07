@@ -1,4 +1,6 @@
-/* Fase 11 (parte 2) — Proposte di riposo: domenica e sabato liberi secondo equità. Solo SUGGERIMENTI del programma;
+/* Fase 11 (parte 2) — Domeniche e sabati liberi. Collaudo 95.0.0: la schermata non mostra più proposte persona per persona
+ * (vedi estimate/render): decide Colab; proposals() resta come funzione di calcolo e per i test.
+ * Storico: Proposte di riposo secondo equità. Solo SUGGERIMENTI del programma;
  * i pesi di ottimizzazione del motore non cambiano.
  * Misure per persona (storico pertinente: settimane PRECEDENTI dello stesso anno di riferimento, GOPV93Rotation):
  *  - settimane lavorate = settimane dello storico (dalla data di assunzione) in cui la persona ha almeno un turno;
@@ -60,6 +62,10 @@ function worsens(x,old){
  if(n(x.utilizzabili)!=null&&n(y.utilizzabili)!=null&&n(x.utilizzabili)<n(y.utilizzabili))return true;
  return false;
 }
+/** Collaudo 95.0.0: una proposta nasce solo da un motivo di equità nello storico di quest'anno: ha lavorato più della
+ * media del gruppo (debito > 0) oppure almeno 2 domeniche/sabati consecutivi. Senza storico nessuno ha un motivo:
+ * prima il programma proponeva tutti i «nuovi» fino a disponibili − minimo (40 proposte nella settimana 14–20/12). */
+const reason=s=>!!s&&!s.nuovo&&(s.debito>1e-9||s.consecutive>=2);
 function motive(day,s,g){
  if(s.nuovo)return `nuovo nello storico di quest'anno: nessun debito di ${LABP[day]}; proposto solo per completare il turno di riposo del gruppo`;
  const parts=[`ha lavorato ${s.lavorate} ${LABP[day]} su ${s.servizio} settimane lavorate (${pct(s.quota)}; media del gruppo ${pct(g.quota_gruppo)})`];
@@ -87,7 +93,7 @@ function proposals(payload,opt={}){
   let n=Math.max(0,avail.length-need);
   const ranked=avail.filter(p=>day!=='DOM'||month(p.nome).dates.length<2).map(p=>({...p,s:g.per[p.nome]})).sort((a,b)=>(b.s.debito-a.s.debito)||(b.s.consecutive-a.s.consecutive)||a.nome.localeCompare(b.nome));
   const chosen=[];
-  for(const c of ranked){if(chosen.length>=n)break;if(c.s.debito<0&&!c.s.nuovo&&chosen.length)break;// chi ha già lavorato meno della sua parte non viene proposto
+  for(const c of ranked){if(chosen.length>=n)break;if(!reason(c.s))continue;// collaudo 95: solo chi ha un motivo di equità (prima: tutti i nuovi nello storico)
    if(day==='DOM'&&!canOffer(payload,[...chosen,c.nome]))continue;
    const st=state.find(x=>x.nome===c.nome&&x.giorno===day);
    out.push({nome:c.nome,giorno:day,motivo:(day==='DOM'?month(c.nome).dates.length+'/2 domeniche di riposo nel mese. ':'')+motive(day,c.s,g),stato:st?.stato||'proposta',misure:c.s});chosen.push(c.nome);}
@@ -119,32 +125,34 @@ function applyToPayload(payload){if(!payload)return payload;const w=payload.week
 // ---------- interfaccia (sezione della schermata «Prepara la settimana») ----------
 let cache={sig:'',items:null};
 function signature(){const d=S();return JSON.stringify([week(),list(),Object.keys(d?.rotazioni_history||{}).length]);}
+/** Collaudo 95.0.0 (richiesta di Marco): il programma NON chiede a chi dare la domenica. Stima soltanto se il presidio
+ * permette domeniche libere; chi lavora e chi riposa lo decide Colab (equità weekend sullo storico, massimo 2 domeniche
+ * di riposo al mese come vincolo, chiavi e presidio come vincoli). Il direttore interviene solo se vuole, con «R» in griglia. */
+function estimate(payload,day='DOM'){
+ const d=S(),M=F().model(payload);if(!M.open[day])return null;
+ const lockedRow=n=>((payload.turni_manual_locked||{})[day]||[]).find(r=>r.nome===n);
+ const people=M.emps.filter(e=>!M.excluded(e));
+ const avail=people.filter(e=>!M.absence(e,day,null)&&!lockedRow(e.nome)?.riposo_esplicito);// chi ha un turno fissato lavora: conta
+ const need=needed(payload,M,day)??0,obbligati=avail.filter(e=>month(e.nome).dates.length>=2).length;
+ const decisi=people.filter(e=>lockedRow(e.nome)?.riposo_esplicito).map(e=>e.nome);
+ return{giorno:day,disponibili:avail.length,necessarie:need,possibili:Math.max(0,avail.length-need),obbligati,decisi,settimane_storico:Object.keys(d?.rotazioni_history||{}).filter(w=>R().historyWeekOk(w,week())).length};
+}
 function render(host,payload){
  if(!host)return;if(!payload){host.innerHTML='';return;}
- const sig=signature()+JSON.stringify(payload)+JSON.stringify((payload.dipendenti||[]).map(e=>month(e.nome).dates));
- if(cache.sig!==sig){try{cache={sig,items:proposals(payload)};}catch(e){cache={sig,items:[],err:e.message};}}
- const items=cache.items||[],ro=P()?.locked();
- const row=(x,i)=>{const lab=x.stato==='confermato'?'Riposo confermato (vincolante)':x.stato==='preferenza'?'Preferenza (Colab può cambiarla)':'Proposta';
-  return `<div class="p94-row ${x.stato==='confermato'?'preso':'obiettivo'}" data-eq="${esc(x.nome)}|${x.giorno}"><div class="t"><div class="tag">${esc(lab)}</div><div class="txt">${esc(x.nome)} · ${esc(LAB[x.giorno])} libera</div><details><summary>Motivo</summary><p>${esc(x.motivo)}</p></details><div data-eq-check></div></div>
-  ${ro?'':x.stato==='proposta'?`<button class="ds-btn sec" data-pref="${i}">Lascia come preferenza</button><button class="ds-btn" data-lock="${i}">Conferma e blocca</button>`
-   :x.stato==='preferenza'?`<button class="ds-btn" data-lock="${i}">Conferma e blocca</button><button class="ds-btn sec" data-cancel="${i}">Annulla</button>`:`<button class="ds-btn sec" data-cancel="${i}">Annulla</button>`}</div>`;};
- const meta=items.meta||{};
- host.innerHTML=`<details class="p94-eq" ${items.some(x=>x.stato!=='confermato')?'open':''}><summary class="p94-h">Proposte di riposo: domeniche e sabati liberi (${items.length})</summary>
-  <p class="p94-note">La domenica libera è facoltativa: massimo due al mese, ferie escluse, solo se la copertura lo permette. Calcolate sullo storico di quest'anno fino alla settimana precedente. Una cella vuota non è un riposo: il riposo è deciso solo con «Conferma e blocca» (oppure «R» nella griglia).</p>
-  ${Object.entries(meta).map(([g,m])=>`<p class="p94-note">${esc(LAB[g])}: ${m.disponibili} persone disponibili, ne servono almeno ${m.necessarie}; ${m.settimane_storico} settimane di storico.</p>`).join('')}
-  ${items.map(row).join('')||'<p class="p94-note">Nessuna proposta.</p>'}</details>`;
- const confirmFlow=(x,btn)=>{const c=checkBlock(x.nome,x.giorno),box=btn.closest('[data-eq]').querySelector('[data-eq-check]');
-  if(x.giorno==='DOM'&&(c.errore||c.nuove.length)){box.textContent='Riposo non assegnato: '+(c.errore||c.nuove.map(n=>n.testo).join(' · '));return;}
-  if(c.errore||c.nuove.length){box.innerHTML=`<p class="bad" style="color:#b71c1c"><b>Attenzione:</b> ${c.errore?esc(c.errore):c.nuove.map(n=>esc(n.testo)).join(' · ')}</p><button class="ds-btn" data-force>Blocca comunque</button> <button class="ds-btn sec" data-no>Non bloccare</button>`;
-   box.querySelector('[data-force]').onclick=()=>{confirm(x.nome,x.giorno,x.motivo);cache.sig='';P()?.render(true);};box.querySelector('[data-no]').onclick=()=>{box.innerHTML='';};return;}
-  confirm(x.nome,x.giorno,x.motivo);cache.sig='';P()?.render(true);};
- host.querySelectorAll('[data-pref]').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.pref];prefer(x.nome,x.giorno,x.motivo);cache.sig='';P()?.render(true);});
- host.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>confirmFlow(items[+b.dataset.lock],b));
- host.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.cancel];cancel(x.nome,x.giorno);cache.sig='';P()?.render(true);});
+ let e=null,err='';try{e=estimate(payload,'DOM');}catch(x){err=x.message;}
+ const ro=P()?.locked(),old=list().filter(x=>x.stato==='preferenza');
+ const msg=!e?(err?'Stima non disponibile: '+err:'Il negozio è chiuso la domenica.')
+  :e.possibili>0?`Domenica: servono almeno ${e.necessarie} persone per il presidio, ne sono disponibili ${e.disponibili}. Le domeniche libere sono possibili: le assegna Colab da solo, rispettando presidio e chiavi, e dà la precedenza a chi ha lavorato più domeniche${e.settimane_storico?` (storico di ${e.settimane_storico} settimane)`:' (oggi non c\'è ancora storico di quest\'anno: parte alla pari per tutti)'}. Non devi scegliere nulla.`
+  :`Domenica: servono almeno ${e.necessarie} persone per il presidio e ne sono disponibili ${e.disponibili}. Il presidio non permette domeniche libere questa settimana: nessuna domanda.`;
+ host.innerHTML=`<details class="p94-eq" ${old.length?"open":""}><summary class="p94-h">Domeniche libere: le decide Colab</summary>
+  <p class="p94-note" data-eq-stima>${esc(msg)}</p>
+  <p class="p94-note">Regole sempre applicate: al massimo 2 domeniche di riposo nel mese (le ferie non contano), giorno libero fisso rispettato, nessun riposo a chi serve per le chiavi.${e&&e.obbligati?` ${e.obbligati} persona/e hanno già 2 domeniche di riposo nel mese: questa domenica lavorano.`:''} Se vuoi decidere tu un riposo, scrivi «R» nella griglia${e&&e.decisi.length?` (già decisi: ${esc(e.decisi.join(', '))})`:''}.</p>
+  ${old.map(x=>`<div class="p94-row obiettivo" data-eq="${esc(x.nome)}|${x.giorno}"><div class="t"><div class="tag">Preferenza salvata in precedenza</div><div class="txt">${esc(x.nome)} · ${esc(LAB[x.giorno]||x.giorno)} libera (Colab può cambiarla)</div></div>${ro?'':`<button class="ds-btn sec" data-cancel-pref="${esc(x.nome)}|${x.giorno}">Togli</button>`}</div>`).join('')}</details>`;
+ host.querySelectorAll('[data-cancel-pref]').forEach(b=>b.onclick=()=>{const [n,g]=b.dataset.cancelPref.split('|');cancel(n,g);cache.sig='';P()?.render(true);});
 }
 function decisionsHtml(){return list().map(x=>`<div class="p94-dec" data-dec="eq"><span><b>${x.stato==='confermato'?'Riposo confermato':'Preferenza di riposo'}:</b> ${esc(x.nome)} · ${esc(LAB[x.giorno]||x.giorno)} libera${x.stato==='confermato'?' · vincolante («R»)':' · Colab può cambiarla'}</span></div>`).join('');}
 
-const api={stats,proposals,needed,checkBlock,prefer,confirm,cancel,applyToPayload,render,decisionsHtml,signature,list};
+const api={stats,estimate,proposals,needed,checkBlock,prefer,confirm,cancel,applyToPayload,render,decisionsHtml,signature,list};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV94Equity=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -21,7 +21,13 @@ D.entries.DOM=[work];a.ok(!audit.forState(D).auditSchedule().errors.some(x=>x.co
 console.log('PASS mese civile, cambio anno, riposo futuro, ferie, bozza vuota, export e validazione');
 
 // Una domanda commerciale alta non è un minimo; l'unico titolare di chiavi non va proposto.
-delete global.D;global.D={week_start:W,turni_db:{}};
+delete global.D;// collaudo 95.0.0: si propone solo a chi ha un motivo nello storico (ha lavorato più della media)
+const hist=(names)=>({'2027-01-04':{dipendenti:Object.fromEntries(names.map(([nm,dom])=>[nm,{giorni:5,domeniche:dom}]))}});
+global.D={week_start:W,turni_db:{},rotazioni_history:hist([['Chiavi',0],['Collega',1],['Terzo',1],['Quarto',0]])};
+{const noHist={week_start:W,config:{apertura_min:540,chiusura_min:780,presidio_min_default:1},dipendenti:[{nome:'Nuovo1',fte:24},{nome:'Nuovo2',fte:24},{nome:'Nuovo3',fte:24}],presidio:{}};
+ a.deepEqual(eq.proposals(noHist,{days:['DOM','SAB']}).map(x=>x.nome),[],'senza storico nessuna proposta');
+ a.deepEqual(eq.proposals({...noHist,dipendenti:[{nome:'Quarto',fte:24},{nome:'Collega',fte:24}]},{days:['DOM']}).map(x=>x.nome),['Collega'],'solo chi ha lavorato più della media');
+ console.log('PASS senza storico nessuna proposta di riposo; con storico solo chi ha lavorato più della media (collaudo 95.0.0)');}
 const sunday={week_start:W,config:{apertura_min:540,chiusura_min:780,presidio_min_default:1,chiusura_min_chiavi:1},
  dipendenti:[{nome:'Chiavi',fte:24,chiavi_apertura:true,chiavi_chiusura:true},{nome:'Collega',fte:24}],
  presidio:{DOM:{'09:00':8,'10:00':8,'11:00':8,'12:00':8}}};

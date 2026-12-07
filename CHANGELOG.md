@@ -2,6 +2,9 @@
 
 ## 95.0.0 — versione unica di collaudo (non rilasciata)
 Riunisce in un solo programma le modifiche dalle fasi 8–12 e dal collaudo 91.0.0 (PR #13 domeniche e «Prepara la settimana», #14 Zucchetti, #15 turni A/B/C, #16 presidi per reparto con motore v95.0, #17 settimane e stati A–G). Il numero di versione cambia da 91.0.0 a 95.0.0 per distinguere l'installazione di collaudo: all'aggiornamento al primo avvio il programma crea da solo una copia protetta del database (`PROTETTO_da_91.0.0_a_95.0.0_….db` nella cartella dei backup).
+- **Domeniche libere (D-73)**: «Prepara la settimana» non chiede più a chi dare la domenica (prima 40 proposte, una per persona, senza storico). Mostra solo se il presidio permette domeniche libere; le assegna Colab con l'equità, il massimo di 2 al mese, giorno libero fisso e chiavi. Per decidere tu un riposo: «R» in griglia.
+- **Scheda dipendente**: «Turni della settimana» mostra «—» per i giorni non ancora pianificati; «riposo» solo dove c'è «R». «Giorni lavorativi a settimana» 0 = automatico.
+- **Reparto da assegnare**: una persona con reparto «DA ASSEGNARE», vuoto o non esistente compare tra i «Dati da completare» (non blocca il file per Colab).
 - Integrazione: in «Prepara la settimana» il controllo che evita di ridisegnare la pagina tiene conto sia della settimana (PR #17) sia degli errori raggruppati (PR #15); nella PR #17 la riga era rimasta dentro un commento e la pagina si ridisegnava sempre.
 
 ### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
