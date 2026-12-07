@@ -89,10 +89,10 @@ function tabTraffic(D){const pr=D.produttivita||{},day=ctx.day||'*';
   let rows=[];try{rows=root.GOPV86UI?.slotTable?root.GOPV86UI.slotTable(day):[];}catch(e){rows=[];}
   const short=rows.filter(r=>r.gap<-.01&&!r.belowMin).length,below=rows.filter(r=>r.belowMin).length;
   return `<div class="u-card"><h2>Ingressi e obiettivi · ${DAY_LONG[i]} <small class="u-muted">${hh(open[i][0])}–${hh(open[i][1])}</small></h2>${head}
-  ${chart(rows)}
-  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-slots"><thead><tr><th>Fascia</th><th class="n">Ingressi</th><th class="n" title="Minimo di presidio (Regole e presidi)">Minimo</th><th class="n" title="Persone richieste: obiettivo per fascia impostato oppure ore budget distribuite sugli ingressi (arrotondate), mai sotto il minimo. È il valore inviato a Colab.">Obiettivo</th><th class="n" title="Ore budget distribuite con il limite delle persone disponibili">Budget</th><th class="n" title="Ore effettive stimate distribuite sulle persone disponibili">Stima</th><th class="n" title="Presenti pianificati in media nella fascia">Pianificati</th><th class="n" title="Persone disponibili (tetto)">Max</th><th class="n">Scarto</th></tr></thead><tbody>
-  ${rows.map(r=>`<tr data-key="${esc(r.key)}" class="${r.belowMin?'bad':r.gap<-.01?'warn':''}"><td>${r.from}–${r.to}${r.moneyTime?' <span class="u-chip warn" title="Almeno l’80% del picco di ingressi">Money Time</span>':''}</td><td class="n">${numInput(`data-g="${day}" data-ora="${esc(r.hour)}"`,pr.curva_ingressi?.[day]?.[r.hour]??'',`Ingressi ${day} ${r.hour}`,58)}</td><td class="n">${fmt(r.minimum)}</td><td class="n" title="${({obiettivo:'Obiettivo per fascia impostato (Obiettivi giornalieri)',budget:'Ore budget distribuite sugli ingressi, arrotondate a persone',minimo:'Senza ore budget l’obiettivo è il minimo di presidio'})[r.goalSource]}">${fmt(r.goal)}${r.goalSource==='obiettivo'?' <small class="u-muted">ob.</small>':''}</td><td class="n">${fmt(r.budget,1)}</td><td class="n">${fmt(r.estimate,1)}</td><td class="n">${fmt(r.planned,1)}</td><td class="n">${r.cap}</td><td class="n ${r.gap<-.01?'bad':r.gap>.01?'ok':''}">${r.gap>0?'+':''}${fmt(r.gap,1)}${r.goal>r.cap?` <small title="Obiettivo oltre le persone disponibili">limite ${fmt(r.goal-r.cap,1)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>
-  <p class="u-note">${below?`<b class="bad">${below} fasce sotto il minimo.</b> `:''}${short?`${short} fasce sotto l’obiettivo. `:''}L’obiettivo di ogni fascia è lo stesso della vista giorno della pianificazione e del file per Colab. Nella colonna Ingressi si può incollare un blocco copiato da Excel (Ctrl+V).</p></div>`;}
+  ${root.GOPV100UI?root.GOPV100UI.chartCard(D,ctx):chart(rows)}
+  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-slots"><thead><tr><th>Fascia</th><th class="n">Ingressi</th><th class="n" title="Minimo di presidio (Regole e presidi)">Minimo</th><th class="n" title="Ore realmente disponibili distribuite sugli ingressi con il limite delle persone presenti">Stimato</th><th class="n" title="Persone inviate a Colab. Vuoto = automatico (stimato arrotondato, mai sotto il minimo); scrivi un numero per fissarlo solo per questa settimana.">Obiettivo</th><th title="auto = si aggiorna da solo; direttore/evento = scritto a mano">Origine</th><th class="n" title="Ore budget distribuite con il limite delle persone disponibili (solo riferimento)">Budget</th><th class="n" title="Presenti pianificati in media nella fascia">Pianificati</th><th class="n" title="Persone disponibili (tetto)">Max</th><th class="n">Scarto</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr data-key="${esc(r.key)}" class="${r.belowMin?'bad':r.gap<-.01?'warn':''}"><td>${r.from}–${r.to}${r.moneyTime?` <span class="u-chip warn" title="${esc(r.mt?.why||'Money Time')}">Money Time</span>`:''}</td><td class="n">${numInput(`data-g="${day}" data-ora="${esc(r.hour)}"`,pr.curva_ingressi?.[day]?.[r.hour]??'',`Ingressi ${day} ${r.hour}`,58)}</td><td class="n">${fmt(r.minimum)}</td><td class="n">${fmt(r.estimate,1)}</td><td class="n">${root.GOPV100UI?root.GOPV100UI.targetInput(r):fmt(r.goal)}</td><td>${root.GOPV100UI?root.GOPV100UI.sourceLabel(r):''}</td><td class="n">${r.budget?fmt(r.budget,1):'—'}</td><td class="n">${fmt(r.planned,1)}</td><td class="n">${r.cap}</td><td class="n ${r.gap<-.01?'bad':r.gap>.01?'ok':''}">${r.gap>0?'+':''}${fmt(r.gap,1)}${r.goal>r.cap?` <small title="Obiettivo oltre le persone disponibili">limite ${fmt(r.goal-r.cap,1)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>
+  <p class="u-note">${below?`<b class="bad">${below} fasce sotto il minimo.</b> `:''}${short?`${short} fasce sotto l’obiettivo. `:''}L’obiettivo di ogni fascia è lo stesso della vista giorno della pianificazione e del file per Colab. Nella colonna Ingressi si può incollare un blocco copiato da Excel (Ctrl+V). ${rows.some(r=>r.manual)?`<button type="button" class="ds-btn sec" ${U.go('gopv100RestoreAuto',[day])}>Ripristina il calcolo automatico del ${day}</button>`:''}</p></div>`;}
  const hours=[];for(let h=0;h<24;h++){const k=String(h).padStart(2,'0')+':00';if(open.some(o=>o&&o[0]<(h+1)*60&&o[1]>h*60))hours.push([h,k]);}
  const v=ctx.view||'ingressi';let goals={};
  if(v!=='ingressi')try{for(const r of root.GOPV86UI.slotTable('*'))goals[r.key]=r;}catch(_){goals={};}
@@ -100,7 +100,7 @@ function tabTraffic(D){const pr=D.produttivita||{},day=ctx.day||'*';
   if(v==='ingressi'){const raw=pr.curva_ingressi?.[g]?.[k];return `<td class="n">${numInput(`data-g="${g}" data-ora="${k}"`,raw??'',`Ingressi ${g} ${k}`,58)}</td>`;}
   const r=goals[g+'|'+k];if(!r)return '<td class="n u-muted">—</td>';
   return `<td class="n ${r.belowMin?'bad':r.gap<-.05?'warn':''}" title="Pianificati ${fmt(r.planned,1)} · obiettivo ${fmt(r.goal)} · minimo ${fmt(r.minimum)}">${fmt(r.planned,1)} / ${fmt(r.goal)}</td>`;};
- return `<div class="u-card"><h2>Ingressi e obiettivi <span class="u-actions">${U.seg([['ingressi','Ingressi (modificabili)'],['obiettivo','Pianificati / obiettivo']],v,'data-u="view"')}</span></h2>${head}
+ return `${root.GOPV100UI?root.GOPV100UI.chartCard(D,ctx):''}<div class="u-card"><h2>Ingressi e obiettivi <span class="u-actions">${U.seg([['ingressi','Ingressi (modificabili)'],['obiettivo','Pianificati / obiettivo']],v,'data-u="view"')}</span></h2>${head}
  <div class="u-scroll" style="max-height:calc(100vh - 360px)"><table class="u-tab" id="u-traffic"><thead><tr><th>Ora</th>${DAYS.map((g,i)=>`<th class="n">${g}${open[i]?`<br><small class="u-muted">${hh(open[i][0])}–${hh(open[i][1])}</small>`:'<br><small class="u-muted">chiuso</small>'}</th>`).join('')}</tr></thead><tbody>
  ${hours.map(([h,k])=>`<tr data-key="${'h|'+k}"><td>${k.slice(0,2)}</td>${DAYS.map((g,i)=>cell(g,i,h,k)).join('')}</tr>`).join('')}</tbody></table></div>
  <p class="u-note">${v==='ingressi'?'Ingressi orari della settimana (dal profilo mensile; le modifiche valgono solo per questa settimana). Si può incollare un blocco copiato da Excel partendo da qualsiasi cella (Ctrl+V). Servono a distribuire le ore budget e gli obiettivi.':'Ogni cella: presenti pianificati / obiettivo della fascia. Rosso: sotto il minimo; arancio: sotto l’obiettivo. Scegli un giorno in alto per il confronto completo.'}</p></div>`;}
@@ -125,7 +125,7 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  const tabs=[['week','Settimana'],['traffic','Ingressi e obiettivi'],['targets','Obiettivi giornalieri'],['archive','Archivio annuale ed Excel']];
  return `<div class="u-page">${U.head({title:'Budget e produttività',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
-  actions:`<button class="ds-btn sec" ${U.go('gopvOpenRules',['presidio'])}>Minimi di presidio</button><button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>${U.classicLink()}`})}
+  actions:`<button class="ds-btn sec" ${U.go('gopvOpenRules',['presidio'])}>Minimi di presidio</button><button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>`})}
  <div class="u-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
  ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D):tab==='targets'?tabTargets(D):'<p class="u-note">Riepilogo annuale, calendario commerciale, importazione ed esportazione Excel (stessi dati del libro annuale).</p>'}</div>`;}
@@ -142,6 +142,7 @@ function bind(box){layout(box);if(box.__u90prod)return;box.__u90prod=true;
  // Incolla da Excel: stesso percorso della vista classica (_curvaPaste: tutto o niente, valori controllati).
  box.addEventListener('paste',e=>{const t=e.target;if(t.dataset?.ora&&t.dataset.g&&typeof root._curvaPaste==='function'){root._curvaPaste(e,t.dataset.g,t.dataset.ora);setTimeout(U.rerender,0);}});
  box.addEventListener('change',e=>{const t=e.target;
+  if(root.GOPV100UI?.onChange(e))return;
   if(t.dataset.prodField||t.dataset.ora){send(t,true);U.rerender();}
   else if(t.dataset.weekField)setTimeout(U.rerender,0);
   else if(t.dataset.v69){const k=t.dataset.k,v=k==='source'?t.value:n(t.value,k==='sales_forecast'?'itMoney':'decimal');
@@ -151,7 +152,7 @@ function bind(box){layout(box);if(box.__u90prod)return;box.__u90prod=true;
   else if(t.dataset.v69g){const v=n(t.value,'decimal');
    if(v!==null&&(!Number.isFinite(v)||v<0)){t.setAttribute('aria-invalid','true');msg('Numero non valido: valore non salvato.');return;}
    t.removeAttribute('aria-invalid');msg('');root.v69WfmGlobalSet(t.dataset.v69g,v??0);U.rerender();}});}
-function action(a,b){if(a==='tab'){ctx.tab=b.dataset.k;U.rerender();layout(document.querySelector('#p-prod>.ui90'));return;}
+function action(a,b){if(root.GOPV100UI?.action(a,b,ctx))return;if(a==='tab'){ctx.tab=b.dataset.k;U.rerender();layout(document.querySelector('#p-prod>.ui90'));return;}
  if(a==='view'){ctx.view=b.dataset.k;U.rerender();return;}
  if(a==='day'){ctx.day=b.dataset.k;if(b.dataset.tab)ctx.tab=b.dataset.tab;U.rerender();return;}
  if(a==='event'){root.GOPV86UI?.editEvent?.(b.dataset.k);return;}
@@ -164,5 +165,5 @@ root.gopvOpenProd=function(tab,day){const c=U.ctxFor({id:'productivity'});if(tab
 // Eccezioni per data (chiusure, aperture straordinarie): si impostano dal giorno, nella scheda Ingressi e obiettivi.
 root.gopvOpenProdEvents=function(day){root.gopvOpenProd('traffic',DAYS.includes(day)?day:DAYS[0]);};
 U.screen({id:'productivity',title:'Budget e produttività',panels:['prod'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.week_start,D.produttivita,D.entries,D.turni_db,D.scheduler_cfg,D.ore_full_time,D.wfm_v69,c.tab,c.view,c.day])});
+ sig:(D,c)=>JSON.stringify([D.week_start,D.produttivita,D.entries,D.turni_db,D.scheduler_cfg,D.ore_full_time,D.wfm_v69,c.tab,c.view,c.day,c.c100,D.curve_snapshots_v100])});
 })(typeof window!=='undefined'?window:globalThis);

@@ -241,10 +241,9 @@ function theoretical(slots,hrs,min){
 }
 // D-22: obiettivi per Colab ogni volta che ci sono ore budget (libro annuale o, per le settimane non ancora nel libro, campi della settimana),
 // come nella pagina Produttività: prima, senza libro annuale, Colab riceveva solo i minimi mentre la pagina mostrava gli obiettivi.
-function softTargets(){
- if(!(calcOreDispo()>0))return null;
- return _prod85With(()=>Object.fromEntries(Object.entries(theoretical(_prod85Slots(),calcOreDispo(),_prod85Min()).values).map(([k,v])=>[k,Math.max(0,Math.round(v))])));
-}
+// v96 (BUG-100, D-100): obiettivo automatico = presidio stimato sulla disponibilità effettiva (GOPV100Curve), anche senza budget.
+// Prima senza ore budget restituiva null e Colab riceveva solo il presidio minimo.
+function softTargets(){return window.GOPV100Curve.softTargets();}
 function riskSummary(){
  const slots=_prod85Slots(), hrs=calcOreDispoConsuntivo(), min=_prod85Min(),
   bdg=_prod85Allocation(calcOreDispo(),min), est=_prod85Allocation(hrs,min,true);
@@ -261,20 +260,11 @@ function riskSummary(){
  * Per ogni ora aperta: ingressi, minimo (Regole), obiettivo (= max(minimo, obiettivo Colab presidio_bdg o fabbisogno teorico)),
  * budget (ore budget distribuite con tetto persone), stima (ore stimate con tetto), pianificati (compresenza media), max persone, scarto. */
 function slotTable(g='*'){
- return _prod85With(()=>{
-  const {slots,bdg,est,minimum,theory}=riskSummary(), selected=g==='*'?slots:slots.filter(s=>A.days[s.gi]===g);
-  const peak={};for(const s of selected){const d=A.days[s.gi];peak[g==='*'?'*':d]=Math.max(peak[g==='*'?'*':d]||0,s.weight||0);}
-  const cfg=D.scheduler_cfg||{}, hasBudget=calcOreDispo()>0;
-  return selected.map(s=>{
-   const [day,h]=s.key.split('|'), k=A.time(h), o=open(day),a=Math.max(k,o[0]),b=Math.min(k+60,o[1]);
-   // Obiettivo = valore inviato a Colab: obiettivo per fascia impostato, altrimenti ore budget distribuite arrotondate a persone; mai sotto il minimo.
-   const p=plannedSlot(day,a,b), min=minimum(s), raw=cfg.presidio_bdg?.[day]?.[h], soft=hasBudget?Math.max(0,Math.round(theory.values[s.key]??0)):0;
-   const target=raw==null?soft:Number(raw)||0, goal=target>0?Math.max(target,min):min;
-   const mx=peak[g==='*'?'*':day]||0;
-   return {key:s.key,day,hour:h,from:A.clock(a),to:A.clock(b),ingress:s.weight,minimum:min,goal,goalSource:raw!=null?'obiettivo':soft>0?'budget':'minimo',theory:theory.values[s.key]??0,
-    budget:bdg.values[s.key]??0,estimate:est.values[s.key]||0,planned:p,cap:s.cap,gap:p-goal,belowMin:p+1e-8<min,moneyTime:mx>0&&s.weight>0&&s.weight>=mx*.8};
-  });
- });
+ // v96: righe dal modello unico GOPV100Curve (obiettivo inviato a Colab, Money Time, stimato, pianificato dalle persone del presidio commerciale).
+ const m=window.GOPV100Curve.compute(D),rows=g==='*'?m.rows:m.rows.filter(r=>r.day===g);
+ return rows.map(r=>({key:r.key,day:r.day,hour:r.hour,from:r.from,to:r.to,ingress:r.ingress,minimum:r.minimum,goal:r.sent,
+  goalSource:r.source==='manuale'?'obiettivo':r.sent>r.minimum?'automatico':'minimo',manual:r.manual,auto:r.auto,stale:r.stale,theory:r.theory,
+  budget:r.budget??0,estimate:r.estimate,planned:r.planned,cap:r.cap,gap:r.planned-r.sent,belowMin:r.planned+1e-8<r.minimum,moneyTime:r.moneyTime,mt:r.mt}));
 }
 function slotsHtml(g){
  const rows=slotTable(g);

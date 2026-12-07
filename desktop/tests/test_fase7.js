@@ -73,7 +73,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
    const day=GOPVWeek.dayCoverage(D,'LUN',dem),need=day.slots.filter(s=>s.need!=null).every(s=>s.need===dem.theoretical['LUN|'+String(Math.floor(s.t/60)).padStart(2,'0')+':00']);
    return {bad,n:rows.length,need,src:[...new Set(rows.map(r=>r.goalSource))]};});
   a.deepEqual(r.bad,[],label);a.ok(r.n>50,'fasce confrontate');a.equal(r.need,true,'vista giorno: obiettivo per ogni fascia di 30 minuti');return r;};
- const r1=await coherence('budget distribuito');a.ok(r1.src.includes('budget'),'obiettivi da budget presenti');
+ const r1=await coherence('budget distribuito');a.ok(r1.src.includes('automatico'),'obiettivi automatici (curva ingressi × ore disponibili, D-100) presenti');
  await p.locator('#p-prod .ui90 [data-u="tab"][data-k="targets"]').click();
  const promo=p.locator('#u-targets input[data-v69="SAB"][data-k="promo_pct"]');await promo.fill('20');await promo.press('Tab');
  await until(p,()=>D.wfm_v69.daily.SAB.promo_pct===20,null,'promo SAB');
@@ -100,10 +100,9 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  a.equal(await p.locator('#gopv-top-wk').innerText(),await p.evaluate(()=>GOPVUI.weekLabel(D)),'etichetta della settimana aggiornata');
  await p.locator('#gopv-top [data-t="prev"]').click();await until(p,w=>D.week_start===w,w0,'settimana precedente');
  await p.locator('#gopv-top-state').click();await p.locator('#p-controls.on').waitFor();
- await p.locator('#gopv-top-more summary').click();await p.locator('#gopv-top [data-t="classic"]').click();
- a.equal(await p.evaluate(()=>!!document.querySelector('header').getClientRects().length&&!document.getElementById('gopv-top').getClientRects().length),true,'barra precedente ripristinabile');
- await p.locator('#gopv-top-back').click();a.equal(await p.evaluate(()=>document.body.classList.contains('gopv-top91')),true,'ritorno alla barra nuova');
- console.log('PASS barra superiore: una sola barra, voci esistenti e senza doppioni, settimana ‹ ›, stato → Verifica e pubblica, barra precedente ripristinabile');
+ // T-160: la barra della versione precedente non esiste più.
+ a.equal(await p.evaluate(()=>!!document.querySelector('#gopv-top [data-t="classic"]')||!!document.getElementById('gopv-top-back')||!document.body.classList.contains('gopv-top91')),false,'nessuna barra precedente');
+ console.log('PASS barra superiore: una sola barra, voci esistenti e senza doppioni, settimana ‹ ›, stato → Verifica e pubblica, nessuna barra precedente');
 
  // 5. Verifica di ogni schermata: pulsanti con un’azione esistente, campi con un nome leggibile, schede e argomenti apribili senza errori.
  const screens=['home','db','rules','prod','ferie','planning','colab','controls','report'],report=[];

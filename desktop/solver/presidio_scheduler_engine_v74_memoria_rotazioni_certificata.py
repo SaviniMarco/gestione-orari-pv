@@ -102,6 +102,218 @@ class _V91FirstSolution(cp_model.CpSolverSolutionCallback):
     def on_solution_callback(self):
         if self.t is None:
             self.t = time.monotonic()
+        try:
+            _V96.on_solution(self)  # v96: monitoraggio reale (solo lettura)
+        except Exception:
+            pass
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v96 — MONITORAGGIO REALE, ARRESTO INTELLIGENTE E INTERRUZIONE CONTROLLATA (D-124..D-126)
+# ═══════════════════════════════════════════════════════════════════════
+# Ogni Solve del motore passa da _V96.solve(): una callback CP-SAT (on_solution_callback) registra le soluzioni reali
+# (tempo, obiettivo del livello, indicatori di copertura letti dalle variabili del modello). Nessuna percentuale
+# inventata: il tempo usato e la qualita' della soluzione sono misure separate.
+# Arresto (config.arresto_v96): una ricerca con almeno una soluzione si ferma quando, dopo il tempo minimo di
+# ottimizzazione dalla prima soluzione completa, l'obiettivo non migliora di almeno soglia_pct per stallo_s secondi.
+# Senza arresto_v96 (o modalita' approfondita) il comportamento e' quello della v95 (tutto il tempo impostato).
+# Interruzione controllata: request_stop() ferma la ricerca in corso con StopSearch e salta i livelli successivi;
+# l'orario gia' trovato viene completato e verificato come al solito (nessuna soluzione persa).
+class _V96Monitor:
+    MAX_TIMELINE = 240
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.active = []
+        self.stop_requested = False
+        self.stop_reason = None
+        self.policy = {}
+        self.reset()
+
+    def reset(self, label='', policy=None, meta=None):
+        with self.lock:
+            self.label = label
+            self.policy = dict(policy or {})
+            self.meta = dict(meta or {})
+            self.t0 = time.monotonic()
+            self.phase = ''
+            self.tier = ''
+            self.timeline = []
+            self.solutions = 0
+            self.improvements = 0
+            self.first_complete = None
+            self.last = None
+            self.last_improvement_t = None
+            self.stops = []
+            self.overhead = 0.0
+            self.ctx = None
+            self.limit_s = None
+            self._solve = None
+            self._last_metrics_t = -1.0
+            self.stop_requested = False
+            self.stop_reason = None
+            self.finished = False
+
+    # --- contesto fornito da _solve: variabili di copertura per gli indicatori ---
+    def set_context(self, phase, cover, hard_min, curve, money, slots, day_slots, gran, limit_s):
+        with self.lock:
+            self.phase = str(phase or '')
+            self.limit_s = float(limit_s or 0)
+            keys = [(d, sl) for d in DAYS for sl in sorted(day_slots.get(d, set())) if (d, sl) in cover]
+            self.ctx = {'cover': cover, 'keys': keys, 'hard': {k: int(hard_min[k[0]][k[1]]) for k in keys},
+                        'target': {k: int(round(float(curve[k[0]][k[1]]))) for k in keys},
+                        'money': set(k for k in keys if k in (money or set())), 'gran': gran}
+
+    def set_tier(self, name):
+        self.tier = str(name or '')
+
+    def is_strict(self):
+        return 'MANCANZE' not in self.phase.upper() and 'EMERGENZA' not in self.phase.upper()
+
+    def metrics(self, cb):
+        c = self.ctx
+        if not c:
+            return {}
+        vals = {k: int(cb.Value(c['cover'][k])) for k in c['keys']}
+        tot_t = sum(t for t in c['target'].values() if t > 0)
+        got_t = sum(min(vals[k], t) for k, t in c['target'].items() if t > 0)
+        mon = [k for k in c['money'] if c['target'][k] > 0]
+        tot_m = sum(c['target'][k] for k in mon)
+        got_m = sum(min(vals[k], c['target'][k]) for k in mon)
+        return {
+            'fasce_sotto_minimo': sum(1 for k in c['keys'] if vals[k] < c['hard'][k]),
+            'fabbisogno_pct': round(100.0 * got_t / tot_t, 1) if tot_t else None,
+            'money_time_pct': round(100.0 * got_m / tot_m, 1) if tot_m else None,
+            'ore_presidio': round(sum(vals.values()) * c['gran'] / 60.0, 1),
+        }
+
+    # --- chiamato dalla callback CP-SAT a ogni soluzione ---
+    def on_solution(self, cb):
+        t_in = time.monotonic()
+        try:
+            with self.lock:
+                now = t_in - self.t0
+                sv = self._solve
+                obj = None
+                try:
+                    obj = float(cb.ObjectiveValue())
+                except Exception:
+                    pass
+                self.solutions += 1
+                improved = False
+                if sv is not None:
+                    best = sv.get('best')
+                    thr = float(self.policy.get('soglia_pct') or 0.0) / 100.0
+                    if best is None or (obj is not None and obj - best > max(1e-9, abs(best) * thr)):
+                        improved = True
+                    if best is None or (obj is not None and obj > best):
+                        sv['best'] = obj
+                    if improved:
+                        sv['last_improve'] = t_in
+                    if sv.get('first') is None:
+                        sv['first'] = t_in
+                if improved:
+                    self.improvements += 1
+                    self.last_improvement_t = round(now, 1)
+                need = self.first_complete is None and self.is_strict() or now - self._last_metrics_t >= 1.0
+                m = self.metrics(cb) if need else (self.last or {}).get('indicatori', {})
+                if need:
+                    self._last_metrics_t = now
+                point = {'t': round(now, 1), 'fase': self.phase, 'livello': self.tier, 'obiettivo': obj, 'indicatori': m}
+                self.last = point
+                if self.first_complete is None and self.is_strict():
+                    self.first_complete = dict(point)
+                if need and len(self.timeline) < self.MAX_TIMELINE:
+                    self.timeline.append(point)
+        finally:
+            self.overhead += time.monotonic() - t_in
+
+    # --- ogni ricerca CP-SAT del motore passa da qui ---
+    def solve(self, solver, model, cb=None):
+        cb = cb if cb is not None else _V91FirstSolution()
+        if self.stop_requested:
+            try:
+                solver.parameters.stop_after_first_solution = True  # interrotto: si tiene la prima soluzione utile
+            except Exception:
+                pass
+        sv = {'solver': solver, 'start': time.monotonic(), 'first': None, 'last_improve': None, 'best': None}
+        with self.lock:
+            self._solve = sv
+            self.active.append(solver)
+        done = threading.Event()
+        watcher = threading.Thread(target=self._watch, args=(sv, done), daemon=True)
+        watcher.start()
+        try:
+            return solver.Solve(model, cb)
+        finally:
+            done.set()
+            with self.lock:
+                if solver in self.active:
+                    self.active.remove(solver)
+                if self._solve is sv:
+                    self._solve = None
+
+    def _watch(self, sv, done):
+        stall = self.policy.get('stallo_s')
+        min_after = float(self.policy.get('min_dopo_prima_s') or 0)
+        while not done.wait(0.25):
+            if self.stop_requested:
+                self._stop(sv, self.stop_reason or 'interrotto dall\'utente')
+                return
+            if not stall or sv.get('first') is None or self.first_complete is None:
+                continue
+            now = time.monotonic()
+            first_abs = self.t0 + float(self.first_complete['t'])
+            if now - first_abs < min_after or now - sv['start'] < min(float(stall), 30.0):
+                continue
+            if now - (sv.get('last_improve') or sv['first']) >= float(stall):
+                self._stop(sv, f'nessun miglioramento significativo da {int(stall)} s')
+                return
+
+    def _stop(self, sv, reason):
+        try:
+            sv['solver'].StopSearch()
+        except Exception:
+            pass
+        with self.lock:
+            self.stops.append({'t': round(time.monotonic() - self.t0, 1), 'fase': self.phase, 'livello': self.tier, 'motivo': reason})
+
+    def request_stop(self, reason='interrotto dall\'utente'):
+        with self.lock:
+            self.stop_requested = True
+            self.stop_reason = reason
+            for s in list(self.active):
+                try:
+                    s.StopSearch()
+                except Exception:
+                    pass
+
+    def snapshot(self):
+        with self.lock:
+            el = time.monotonic() - self.t0
+            return {'soluzione': self.label, 'fase': self.phase, 'livello': self.tier, 'trascorso_s': round(el, 1),
+                    'tempo_max_s': self.limit_s, 'soluzioni': self.solutions, 'miglioramenti': self.improvements,
+                    'ultimo_miglioramento_s': self.last_improvement_t, 'prima_soluzione_completa': self.first_complete,
+                    'ultima': self.last, 'arresti': list(self.stops), 'interrotto': self.stop_requested,
+                    'timeline': list(self.timeline), 'meta': dict(self.meta), 'finito': self.finished}
+
+    def summary(self):
+        snap = self.snapshot()
+        last_stop = (snap['arresti'] or [None])[-1]
+        if self.stop_requested:
+            motivo = self.stop_reason or 'interrotto dall\'utente'
+        elif last_stop:
+            motivo = last_stop['motivo']
+        else:
+            motivo = 'tempo massimo o ottimo dimostrato'
+        return {'versione': 'v96', 'modalita': self.policy.get('modalita') or ('approfondita' if not self.policy.get('stallo_s') else 'personalizzata'),
+                'politica': dict(self.policy), 'prima_soluzione_completa': snap['prima_soluzione_completa'], 'finale': snap['ultima'],
+                'soluzioni': snap['soluzioni'], 'miglioramenti': snap['miglioramenti'], 'ultimo_miglioramento_s': snap['ultimo_miglioramento_s'],
+                'arresto': {'motivo': motivo, 't': snap['trascorso_s']}, 'arresti_livelli': snap['arresti'],
+                'overhead_s': round(self.overhead, 3), 'durata_s': snap['trascorso_s'], 'timeline': snap['timeline']}
+
+
+_V96 = _V96Monitor()
 
 
 def _v93_solve_first(model, cfg, planned_s, max_s):
@@ -135,7 +347,7 @@ def _v93_solve_first(model, cfg, planned_s, max_s):
         watcher = threading.Thread(target=_watch, daemon=True)
         watcher.start()
     try:
-        st = solver.StatusName(solver.Solve(model, first))
+        st = solver.StatusName(_V96.solve(solver, model, first))
     finally:
         done.set()
     return solver, st, first
@@ -153,7 +365,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
         cap = time_limit_s if not first_cap_s else min(time_limit_s, float(first_cap_s))
         solver = _v91_new_solver(cfg, cap)
         first = _V91FirstSolution()
-        st = solver.StatusName(solver.Solve(model, first))
+        st = solver.StatusName(_V96.solve(solver, model, first))
         report['prima_soluzione_t'] = first.t
         report['livelli'].append({'livello': 'unico', 'stato': st, 'tempo_s': round(solver.WallTime(), 2)})
         report['tempo_s'] = round(time.monotonic() - started, 2)
@@ -165,6 +377,12 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
     for idx, (k, terms) in enumerate(tiers):
         elapsed = time.monotonic() - started
         remaining = max(0.0, time_limit_s - elapsed)
+        _V96.set_tier(_V91_TIER_NAMES.get(k, k))
+        if _V96.stop_requested and best_solver is not None:
+            # v96: interruzione controllata, si tiene l'orario gia' trovato senza ottimizzare i livelli successivi.
+            report['livelli'].append({'livello': _V91_TIER_NAMES.get(k, k), 'stato': 'SALTATO_INTERROTTO'})
+            all_optimal = False
+            continue
         if remaining < 1.0 and best_solver is not None:
             report['livelli'].append({'livello': _V91_TIER_NAMES.get(k, k), 'stato': 'SALTATO_TEMPO'})
             all_optimal = False
@@ -187,7 +405,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
             solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
         else:
             solver = _v91_new_solver(cfg, max(1.0, slice_s))
-            st = solver.StatusName(solver.Solve(model))
+            st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
@@ -2805,6 +3023,23 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 if max_extra > 0:
                     obj_t2.append(-1 * extra_cov)
 
+    # v96 (D-106): distribuzione tra i giorni. Il termine per fascia premia la copertura dell'obiettivo fascia per fascia, ma
+    # spostare un turno intero da un giorno debole a uno forte e' una mossa che la ricerca trova raramente in tempi brevi:
+    # nel benchmark sintetico (curva Ravenna) il weekend restava al 30% delle ore contro il 39% degli obiettivi.
+    # Si aggiunge, allo stesso livello 2, un premio per le ore-persona di ogni giorno fino all'obiettivo del giorno
+    # (min(copertura del giorno, obiettivo del giorno)). Non tocca vincoli ne' minimi; peso 0 = comportamento v95.
+    day_w = max(0, _to_int(cfg.get('peso_giorno_v100', 0), 0)) if v91_hier else 0
+    if day_w:
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, set()))
+            day_target = sum(int(round(curve[d][sl])) for sl in ds)
+            if not ds or day_target <= sum(int(hard_min[d][sl]) for sl in ds):
+                continue
+            day_match = model.NewIntVar(0, day_target, f'day_match_v100_{d}')
+            model.Add(day_match <= sum(cover[(d, sl)] for sl in ds))
+            obj_t2.append(day_w * (2 + 2 * priorities['copertura_picchi']) * day_match)
+        v91_rules_used['peso_giorno_v100'] = day_w
+
     # Spezzati sui picchi: una stella pesa poco, cinque stelle premiano lo
     # spezzato solo nei giorni con reale differenza tra fascia alta e bassa.
     # v91 (gerarchico): la copertura dei picchi e' gia' fissata al livello 2, quindi un premio allo spezzato
@@ -2969,6 +3204,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     _limit_key = 'tempo_max_b_s' if allow_overtime else 'tempo_max_a_s'
     _limit_default = 180 if allow_overtime else 900
     _time_limit_s = float(max(5.0, float(cfg.get(_limit_key, _limit_default) or _limit_default)))
+    try:
+        _V96.set_context(solution_label, cover, hard_min, curve, v91_money_time, slots, day_slots, gran, _time_limit_s)
+    except Exception:
+        pass  # il monitoraggio non deve mai impedire il calcolo
     solver, status_name, lex_report = _v91_lex_solve(
         model, [(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3)], cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
@@ -3790,7 +4029,7 @@ def _diag_coverage_from_output(data, output, slots, hard_min, curve, day_slots, 
         ds['min_media'] = _diag_round(ds['min_required_person_slots']/slots_open)
     top_target_gaps = sorted([r for r in by_slot if r['gap_target'] > 0], key=lambda r:(-r['gap_target'], r['giorno'], r['ora']))[:40]
     hard_gap_slots = [r for r in by_slot if r['gap_hard'] > 0]
-    return {'day_summary': day_summary, 'top_target_gaps': top_target_gaps, 'hard_gap_slots': hard_gap_slots}
+    return {'day_summary': day_summary, 'top_target_gaps': top_target_gaps, 'hard_gap_slots': hard_gap_slots, 'by_slot': by_slot}
 
 def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges):
     rows_by_day = output.get('turni') or {}
@@ -6002,7 +6241,71 @@ def _v79_real_coverage(original, out):
     summary = diag.setdefault('summary', {})
     summary['postsolve_hard_gap_slots'] = gap
     summary['postsolve_group_deficits'] = len(groups.get('deficits') or [])
+    try:
+        out['indicatori_v100'] = _v100_indicatori(original, out, coverage, groups, hard_min, curve, day_slots)
+    except Exception as exc:  # gli indicatori non devono mai impedire il risultato
+        out['indicatori_v100'] = {'errore': str(exc)}
     return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v96 — INDICATORI CON DEFINIZIONE VERIFICABILE (D-105, BUG-101/102)
+# Ogni indicatore e' una percentuale 0-100 oppure None = «non disponibile» (mai 0 o 100 per convenzione).
+#   pct_min_reale   fasce aperte con il presidio minimo generale coperto / fasce aperte
+#   pct_curva       copertura dell'obiettivo commerciale: somma min(presenti, obiettivo) / somma obiettivo (persone x fascia).
+#                   None se nessuna fascia ha un obiettivo sopra il minimo (obiettivo commerciale non significativo): prima
+#                   valeva 100% anche quando l'obiettivo coincideva con il minimo (collaudo Ravenna).
+#   pct_mt          stessa misura sulle sole fasce Money Time lette dal motore (None se nessuna)
+#   pct_reparti     fasce di reparto con il minimo coperto / fasce di reparto controllate
+#   pct_ore_esatte  dipendenti con ore assegnate = ore dovute (+-15 min) / dipendenti misurati
+#   pct_ccnl        dipendenti senza violazioni delle regole individuali obbligatorie / dipendenti pianificati.
+#                   Prima: 100 - 10 x (violazioni individuali + fasce sotto minimo + fasce di reparto scoperte): le scoperture
+#                   di reparto (69 fasce nel collaudo) portavano a 0% una «compliance CCNL» senza alcuna violazione individuale.
+#   score           0.40 minimo + 0.25 curva + 0.20 ore + 0.15 regole, sui soli indicatori disponibili (pesi rinormalizzati)
+# ═══════════════════════════════════════════════════════════════════════
+def _v100_indicatori(original, out, coverage, groups, hard_min, curve, day_slots):
+    def pct(num, den):
+        return round(100.0 * num / den, 1) if den and den > 0 else None
+    by_slot = coverage.get('by_slot') or []
+    open_n = len(by_slot)
+    gap_n = sum(1 for r in by_slot if r.get('gap_hard', 0) > 0)
+    significant = any(float(curve[d][sl]) > float(hard_min[d][sl]) + 1e-9 for d in DAYS for sl in day_slots.get(d, set()))
+    tgt = sum(float(r.get('target') or 0) for r in by_slot)
+    got = sum(min(float(r.get('actual') or 0), float(r.get('target') or 0)) for r in by_slot)
+    mt_set = {(d, _fmt_time(sl)) for d, sl in _v91_money_time(original, curve, hard_min, day_slots)}
+    mts = [r for r in by_slot if (r.get('giorno'), r.get('ora')) in mt_set]
+    mt_t = sum(float(r.get('target') or 0) for r in mts)
+    mt_g = sum(min(float(r.get('actual') or 0), float(r.get('target') or 0)) for r in mts)
+    gsum = (groups or {}).get('summary_by_group') or {}
+    g_slots = sum(int(x.get('slot_controllati', 0) or 0) for x in gsum.values())
+    g_def = sum(int(x.get('deficit_slots', 0) or 0) for x in gsum.values())
+    diag = out.get('diagnostics') or {}
+    emps = ((diag.get('employee_audit') or {}).get('employees') or [])
+    measured = [x for x in emps if x.get('delta_vs_target') is not None and not x.get('excluded_reason')]
+    exact = [x for x in measured if abs(float(x.get('delta_vs_target', 0) or 0)) < 0.26]
+    viol = ((diag.get('employee_audit') or {}).get('hard_violations') or [])
+    viol_names = {v.get('dipendente') or v.get('nome') for v in viol if isinstance(v, dict)}
+    planned = [n for n, st in (out.get('stats') or {}).items() if not str(n).startswith('_') and isinstance(st, dict) and float(st.get('ore_assegnate', 0) or 0) > 0]
+    ind = {
+        'pct_min_reale': pct(open_n - gap_n, open_n),
+        'pct_curva': pct(got, tgt) if significant else None,
+        'pct_mt': pct(mt_g, mt_t) if (significant and mts) else None,
+        'pct_reparti': pct(g_slots - g_def, g_slots),
+        'pct_ore_esatte': pct(len(exact), len(measured)),
+        'pct_ccnl': pct(len(planned) - len(viol_names & set(planned)), len(planned)),
+    }
+    weights = {'pct_min_reale': .40, 'pct_curva': .25, 'pct_ore_esatte': .20, 'pct_ccnl': .15}
+    avail = {k: w for k, w in weights.items() if ind[k] is not None}
+    ind['score'] = round(sum(ind[k] * w for k, w in avail.items()) / sum(avail.values()), 1) if avail else None
+    ind['score_su'] = sorted(avail)
+    ind['obiettivo_commerciale_significativo'] = bool(significant)
+    ind['ore_persona_mancanti_obiettivo'] = round((tgt - got) * (_to_int((original.get('config') or {}).get('gran_slot', 15), 15) / 60.0), 2)
+    ind['straordinario_ore'] = round(sum(float((st or {}).get('ore_straordinario_solver', 0) or 0) for n, st in (out.get('stats') or {}).items() if not str(n).startswith('_') and isinstance(st, dict)), 2)
+    ind['non_disponibili'] = sorted(k for k in ('pct_min_reale', 'pct_curva', 'pct_mt', 'pct_reparti', 'pct_ore_esatte', 'pct_ccnl') if ind[k] is None)
+    if not significant:
+        ind['avviso'] = ('Obiettivo commerciale non significativo: in tutte le fasce coincide con il presidio minimo. '
+                         'La copertura della curva non e\' misurabile e non viene dichiarata.')
+    return ind
 
 
 def _v72_decorate(prepared, out, strict_status=None, fallback_used=False):
@@ -6324,7 +6627,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v95.0'  # fase 12: presidi per reparto a fasce (prima v94.0)
+_V93_ENGINE_BUILD = 'v96.0'  # v96: obiettivi commerciali dalla curva, indicatori verificabili (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -6498,4 +6801,28 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
             _v93_esito(data if isinstance(data, dict) else {}, out, is_a)
         except Exception as ex:  # la classificazione non deve mai far perdere l'orario calcolato
             out.setdefault('diagnostics', {})['esito_v93_errore'] = repr(ex)
+    return out
+
+
+# v96: involucro pubblico finale. Imposta la regola di arresto del file (config.arresto_v96) e allega il riepilogo
+# del monitoraggio (prima soluzione completa, soluzione finale, miglioramenti, motivo dell'arresto) a ogni soluzione.
+_run_scheduler_v95_public = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    cfg = (data or {}).get('config') or {}
+    pol = cfg.get('arresto_v96') if isinstance(cfg.get('arresto_v96'), dict) else {}
+    if str(pol.get('modalita') or '').lower() == 'approfondita':
+        pol = {**pol, 'stallo_s': None}
+    _V96.reset(label=str(solution_label or 'A'), policy=pol,
+               meta={'tempo_max_s': cfg.get('tempo_max_b_s' if allow_overtime else 'tempo_max_a_s')})
+    try:
+        out = _run_scheduler_v95_public(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    finally:
+        _V96.finished = True
+    if isinstance(out, dict):
+        try:
+            out['monitoraggio_v96'] = _V96.summary()
+        except Exception as ex:
+            out.setdefault('diagnostics', {})['monitoraggio_v96_errore'] = repr(ex)
     return out

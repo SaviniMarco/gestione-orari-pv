@@ -6,7 +6,7 @@ const api=Object.freeze({
  version:'95.0.0',
  product:'Gestione Orari PV',
  runtime:Object.freeze({node:'24.14.0',sha256:'63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088'}),
- solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755'}),
+ solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755',build:'v96.0',notebook:'NB-96.0'}),
  title(){return this.product+' '+this.version;}
 });
 root.GOPVVersion=api;

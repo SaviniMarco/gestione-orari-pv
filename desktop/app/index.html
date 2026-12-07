@@ -8677,6 +8677,33 @@ function checkConflitti(nomeFilter){
     });
   }
 
+  // ─── CHECK TURNO + FERIE STESSO GIORNO (BUG-120: prima usava «nome» senza ciclo sulle persone → errore
+  // «nome is not defined» a ogni ferie nella settimana; ora è calcolato prima di mostrare il pannello)
+  Object.keys(D.turni_db||{}).filter(nome=>!nomeFilter||nome===nomeFilter).forEach(nome=>{
+    const annoKey=D.week_start?String(new Date(D.week_start+'T00:00:00').getFullYear()):'';
+    GG.forEach(g=>{
+      if(!D.week_start||!annoKey) return;
+      const d=new Date(D.week_start+'T00:00:00');
+      const gi=GG.indexOf(g);
+      d.setDate(d.getDate()+gi);
+      const y=String(d.getFullYear()),dateKey=y+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      const ferieEntry=D.ferie_annuali?.[y]?.[nome]?.[dateKey];
+  
+      if(!ferieEntry||!ferieEntry.tipo) return;
+      if(ferieEntry.stato==='rifiutato'||ferieEntry.stato==='respinto') return;
+  
+      // Ha ferie/malattia e anche un turno con orari?
+      const entryTurno=(D.entries[g]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2));// solo orari: la causale FERIE è corretta
+      if(entryTurno && (ferieEntry.tipo==='ferie'||ferieEntry.tipo==='malattia')){
+        alerti.push({
+          tipo:'anomalia',
+          colore:'#E91E63',
+          msg:`${nome} - ${g}: turno inserito ma presente anche ${ferieEntry.tipo} nel calendario`
+        });
+      }
+    });
+  });
+
   // ─── RISULTATO ──────────────────────────────────────────────────
   // Carica richieste pending (async, non bloccante)
   caricaRichiesteFerie({stato:'richiesto'}).then(pending=>{
@@ -8695,29 +8722,6 @@ function checkConflitti(nomeFilter){
     }
     mostraAlertPanel(alerti.length?alerti:null, pend.length?pend:null);
 
-    // ─── CHECK TURNO + FERIE STESSO GIORNO ──────────────────────────
-    const annoKey=D.week_start?String(new Date(D.week_start+'T00:00:00').getFullYear()):'';
-    GG.forEach(g=>{
-      if(!D.week_start||!annoKey) return;
-      const d=new Date(D.week_start+'T00:00:00');
-      const gi=GG.indexOf(g);
-      d.setDate(d.getDate()+gi);
-      const dateKey=annoKey+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-      const ferieEntry=D.ferie_annuali?.[annoKey]?.[nome]?.[dateKey];
-
-      if(!ferieEntry||!ferieEntry.tipo) return;
-      if(ferieEntry.stato==='rifiutato'||ferieEntry.stato==='respinto') return;
-
-      // Ha ferie/malattia e anche un turno con orari?
-      const entryTurno=(D.entries[g]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-      if(entryTurno && (ferieEntry.tipo==='ferie'||ferieEntry.tipo==='malattia')){
-        alerti.push({
-          tipo:'anomalia',
-          colore:'#E91E63',
-          msg:`${nome} - ${g}: turno inserito ma presente anche ${ferieEntry.tipo} nel calendario`
-        });
-      }
-    });
   });
 }
 
@@ -15487,28 +15491,12 @@ function _schFillDefault(){
 }
 
 function _schFillFromCurva(){
-  // v41: importa nello Scheduler il PRESIDIO STIMATO CONSUNTIVO, non il BDG.
-  // Motivo: per la pianificazione reale deve pesare FTE consuntivo/attivo e assenze reali,
-  // non solo il monte ore BDG teorico.
-  const cfg=_schCfg();
-  const pr=D.produttivita;
-  if(!pr){alert('Nessun dato produttività trovato.');return;}
-  const GGS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-  const presMin=_prod85Min();
-  const fteCons=_prod86FteEstimate(pr);
-  const oreCons=typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():calcOreDisposCons();
-
-  GGS.forEach((g,gi)=>{
-    for(let h=0;h<24;h++){
-      if(!_prod85Duration(gi,h))continue;
-      const k=String(h).padStart(2,'0')+':00';
-      const pres=Math.max(1, Math.round(calcPresidioOraGiornoStimaCons(gi, h)));
-      cfg.presidio_bdg[g][k]=pres;
-    }
-  });
-
-  setMod(); _schBuildGrid();
-  alert(`✅ Presidio Scheduler aggiornato da STIMATO CONSUNTIVO.\nFTE consuntivo/attivo: ${Number(fteCons||0).toFixed(1)} · Ore stimate: ${Number(oreCons||0).toFixed(1)}\nVerifica la griglia prima di esportare a Colab.`);
+  // v96 (D-101): gli obiettivi automatici si calcolano sempre dagli ingressi e dalle ore disponibili (GOPV100Curve) e si aggiornano
+  // da soli. Prima questo comando copiava i valori in presidio_bdg, dove restavano fissi anche dopo un cambio di dati.
+  // Ora toglie gli obiettivi scritti a mano e torna al calcolo automatico.
+  const n=window.GOPV100Curve?GOPV100Curve.restoreAuto(D):0;
+  setMod(); if(typeof _schBuildGrid==='function')_schBuildGrid();
+  alert(n?`Calcolo automatico ripristinato su ${n} fasce: gli obiettivi seguono ingressi e ore disponibili.`:'Gli obiettivi sono già automatici: seguono ingressi e ore disponibili.');
 }
 
 // ── PASTE DA EXCEL ──
@@ -15537,8 +15525,9 @@ function _schHandlePaste(ev){
 function _schMoneyTimeExport(){
   const out={};
   try{
-    if(!window.GOPV86UI||typeof GOPV86UI.slotTable!=='function')return out;
-    ['LUN','MAR','MER','GIO','VEN','SAB','DOM'].forEach(g=>{(GOPV86UI.slotTable(g)||[]).forEach(r=>{if(r.moneyTime&&r.hour)(out[g]??={})[r.hour]=true;});});
+    // v96 (D-102): stessa regola di vista giorno e vista settimana (GOPV100Curve.moneyTime), non più ricalcolata per giorno qui.
+    if(!window.GOPV100Curve)return out;
+    return GOPV100Curve.moneyTimeExport();
   }catch(_){return {};}
   return out;
 }
@@ -15588,6 +15577,7 @@ function _schExportJSON(){
     domenica_precedente: _domPrecData,
     config:{
       money_time: _schMoneyTimeExport(),
+      obiettivi_v100: (window.GOPV100Curve? (()=>{try{return GOPV100Curve.exportInfo();}catch(_){return null;}})() : null),
       ore_full_time: (window.GOPV86?.fullTimeHours ? window.GOPV86.fullTimeHours(D) : 40),
       apertura: cfg.apertura||'09:00',
       chiusura: cfg.chiusura||'21:00',
@@ -16087,10 +16077,21 @@ function _schExportJSON(){
 
 function saveSolverInput81(payload){
   payload.solver_engine_expected='v80_COPERTURA_REPARTI';
+  // Collaudo 95.0.0 (D-120): versioni reali e modalità di arresto nel file; doppione di un file già creato e mai usato.
+  if(window.GOPV96Runs){
+    window.GOPV96Runs.decoratePayload(payload,D);
+  }
+  // v96 (D-104): fotografia degli obiettivi usati per questo calcolo (non viene mai sovrascritta all'importazione).
+  try{window.GOPV100Curve?.snapshot(D,payload);}catch(_){}
   const t=window.GOPV82.timing(payload.config?.solver_complexity_hint,payload.config?.tempo_max_a_s/60);
   if(payload.config){payload.config.attesa_stimata_a_min=t.estimate;payload.config.budget_a_s={massimo:t.max,ricerca:t.search,riserva:t.reserve};}
   const privacy=window.GOPV84Privacy.anonymize(payload,D);
   const text=JSON.stringify(privacy.payload,null,2);
+  const dup=window.GOPV96Runs?.duplicateOf(D,privacy.payload);
+  if(dup&&!confirm('Hai già creato un file per Colab con gli stessi dati il '+new Date(dup.created_at).toLocaleString('it-IT')+' (calcolo …'+dup.id.slice(-12)+').\n\nSe l’hai già caricato su Colab non serve crearne un altro: il risultato di quel calcolo si importa comunque.\n\nOK = crea un nuovo file · Annulla = usa il file già creato (apro la cartella)')){
+    if(window.GOPVDesktop)GOPVDesktop.openPath('solverInput').catch(()=>{});
+    return {path:dup.input_path||null,week:dup.week,reused:dup.id};
+  }
   const fileName=`scheduler_input_${payload.week_start||'settimana'}.json`;
   const saved=path=>{
     const week=payload.week_start||'';
@@ -16099,6 +16100,7 @@ function saveSolverInput81(payload){
     byWeek[week]={...byWeek[week],exported_at:new Date().toISOString(),input_id:payload.solver_input_id||'',input_path:path||'',identity_map:privacy.map};
     const history=ui.solver_history84||(ui.solver_history84={});
     history[payload.solver_input_id]={week,exported_at:new Date().toISOString(),input_path:path||'',status:'In attesa',budget:payload.config?.budget_a_s?.massimo||0};
+    window.GOPV96Runs?.register(D,privacy.payload,privacy.map,path,text);// registro dei calcoli: mappa e impronta per OGNI file
     D.last_solver_input_id=payload.solver_input_id||'';
     D.last_solver_input_week=week;
     setModSilent();
@@ -16145,7 +16147,7 @@ function _schImportJSON(){
 
 function _schImportUnificato(raw){
   if(typeof window.v72ValidateSolverIdentity==='function'&&!window.v72ValidateSolverIdentity(raw)) return;
-  try{window.GOPV84Privacy?.validateResult(raw,D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{},D.turni_db);}catch(e){alert(e.message);return false;}
+  try{window.GOPV84Privacy?.validateResult(raw,(window.GOPV96Runs?window.GOPV96Runs.identityMap(raw):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}),D.turni_db);}catch(e){alert(e.message);return false;}
   window._pianificazioneUnificata=raw;
   const week=raw.week_start||'';
   const solA=raw.soluzioni?.A; const solB=raw.soluzioni?.B;
@@ -16155,7 +16157,7 @@ function _schImportUnificato(raw){
   const metR=(label,vA,vB)=>{
     const diff=vB!=null?((vB-vA)>0.05?`<span style="color:#2E7D32">+${(vB-vA).toFixed(1)}</span>`:(vB-vA)<-0.05?`<span style="color:#C62828">${(vB-vA).toFixed(1)}</span>`:'='):'';
     return `<tr><td style="padding:4px 8px;font-size:12px">${label}</td>
-      <td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vA??'—'}%</td>
+      <td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vA==null?'<span title="Non calcolabile con i dati del calcolo">Non disponibile</span>':vA+'%'}</td>
       ${vB!=null?`<td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vB}%</td><td style="text-align:center;padding:4px">${diff}</td>`:'<td colspan="2" style="color:#AAA;text-align:center">N/D</td>'}
       </tr>`;
   };
@@ -16188,9 +16190,11 @@ function _schImportUnificato(raw){
           ${solB?'<th style="padding:5px 8px;text-align:center">Sol. B</th><th style="padding:5px 8px;text-align:center">Diff.</th>':''}
         </tr></thead><tbody>
           ${metR('Presidio minimo reale',mA.pct_min_reale,solB?mB.pct_min_reale:null)}
-          ${metR('Forma curva presidio',mA.pct_curva,solB?mB.pct_curva:null)}
-          ${metR('Ore contrattuali',mA.pct_ore_esatte,solB?mB.pct_ore_esatte:null)}
-          ${metR('Compliance CCNL',mA.pct_ccnl,solB?mB.pct_ccnl:null)}
+          ${metR('Copertura obiettivo commerciale',mA.pct_curva,solB?mB.pct_curva:null)}
+          ${metR('Copertura Money Time',mA.pct_mt,solB?mB.pct_mt:null)}
+          ${metR('Minimi di reparto coperti',mA.pct_reparti,solB?mB.pct_reparti:null)}
+          ${metR('Ore contrattuali esatte',mA.pct_ore_esatte,solB?mB.pct_ore_esatte:null)}
+          ${metR('Persone senza violazioni di regole obbligatorie',mA.pct_ccnl,solB?mB.pct_ccnl:null)}
         </tbody></table>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
         <button onclick="_schApplicaSoluzione('A')"
@@ -16230,11 +16234,11 @@ function _schApplyTurni(data,mode='replace'){
     alert('Il risultato riguarda una settimana diversa.');return false;
   }
 
-  try{window.GOPV84Privacy?.validateResult(data,D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{},D.turni_db);}catch(e){alert(e.message);return false;}
+  try{window.GOPV84Privacy?.validateResult(data,(window.GOPV96Runs?window.GOPV96Runs.identityMap(data):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}),D.turni_db);}catch(e){alert(e.message);return false;}
   // Aggiorna week_start se mancante
   if(data.week_start&&!D.week_start) D.week_start=data.week_start;
 
-  if(window.GOPV84Privacy) data=window.GOPV84Privacy.restore(data,D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{});
+  if(window.GOPV84Privacy) data=window.GOPV84Privacy.restore(data,(window.GOPV96Runs?window.GOPV96Runs.identityMap(data):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}));
   if(Object.values(data.turni).some(rows=>Array.isArray(rows)&&rows.some(r=>r.nome&&!Object.hasOwn(D.turni_db,r.nome)))){alert('Il risultato contiene un dipendente sconosciuto. Riesporta l’anagrafica.');return false;}
   const kept=window.GOPV82.prepareImport(D,mode,_clearSolverRepartoFields);
 
@@ -16442,6 +16446,7 @@ function markSolverApplied81(data,fileName=''){
   D.last_solver_import_file_v711=record;
   const history=ui.solver_history84||(ui.solver_history84={});
   history[record.input_id]={...(history[record.input_id]||{}),week,imported_at:record.imported_at,status:record.status||'Importato',mode:record.mode};
+  window.GOPV96Runs?.markImported(data,D);
 
 }
 function _schShowResult(msg, isErr){
@@ -18664,6 +18669,8 @@ function applyTarget(g,silent=false){
     out[h.key]=Math.max(h.hard,Math.round(h.hard+addPeople));
   });
   D.scheduler_cfg.presidio_bdg[g]=out;
+  // v96 (D-101): obiettivi scritti da «Obiettivi giornalieri»: registrati come manuali (evento se ci sono correzioni promo/evento).
+  window.GOPV100Curve?.tagDay(D,g,(num(x.cfg?.promo_pct)||num(x.cfg?.event_pct)||num(x.cfg?.traffic_pct)||num(x.cfg?.tourism_pct))?'evento':'giornaliero');
   D.wfm_v69.calibration[g]={at:new Date().toISOString(),base_hours:Number(target.toFixed(2)),factor:Number(x.factor.toFixed(4)),recommended_hours:Number(x.recommended.toFixed(2)),source:x.source};
   if(!silent){markDirty();if(typeof notify==='function')notify('Fabbisogno '+LABELS[g]+' aggiornato');renderDemand();}
   return target;
@@ -19881,7 +19888,7 @@ async function importSolverFile(file){
     if(/\.zip$/i.test(file.name)){
       if(file.size>64*1024*1024)throw Error('Archivio troppo grande.');
       const zip=await JSZip.loadAsync(await file.arrayBuffer());
-      const member=zip.file('pianificazione_unificata.json');
+      const member=window.GOPV96Zip?window.GOPV96Zip.pick(zip):zip.file('pianificazione_unificata.json');
       if(!member)throw Error('Nello ZIP manca pianificazione_unificata.json.');
       const bytes=await new Promise((resolve,reject)=>{
         let total=0;const chunks=[],stream=member.internalStream('uint8array');
@@ -19892,9 +19899,11 @@ async function importSolverFile(file){
     }else {try{raw=JSON.parse(await file.text());}catch{throw Error('File JSON troncato o corrotto: scaricalo di nuovo da Colab. Nessun turno modificato.');}}
   }catch(e){throw new Error('Risultato non leggibile: '+e.message);}
   const kind=validateSolverJson(raw);
+  if(window.GOPV96Runs&&!(await window.GOPV96Runs.prepare(raw)))return;// D-121: recupero dei calcoli 95.0.0 senza mappa propria
   if(window.GOPV93Outcome&&!window.GOPV93Outcome.guard(raw))return;// Fase 10: prima di scelta, backup e sostituzione
-  window.GOPV84Privacy?.validateResult(raw,D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{},D.turni_db);
+  window.GOPV84Privacy?.validateResult(raw,(window.GOPV96Runs?window.GOPV96Runs.identityMap(raw):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}),D.turni_db);
   if(typeof v72ValidateSolverIdentity==='function'&&!v72ValidateSolverIdentity(raw))return;
+  window.GOPV96Runs?.markRead(raw);// stato «Risultato disponibile» anche se poi non si applica
   if(kind==='unified'){_schImportUnificato(raw);return;}
   const state=D,week=D.week_start;
   const mode=await window.GOPV82.chooseImport(D);
@@ -19902,10 +19911,14 @@ async function importSolverFile(file){
   await backupBeforeImport();
   if(state!==D||week!==D.week_start||!v72ValidateSolverIdentity(raw))return;
   if(typeof _schApplyTurni!=='function')throw new Error('Import turni non disponibile.');
-  if(!_schApplyTurni(raw,mode))throw new Error('Il file non contiene turni applicabili.');
-  markSolverApplied81(raw,file.name);
-  try{if(typeof setModSilent==='function')setModSilent();else if(typeof setMod==='function')setMod();}catch(_){ }
-  await saveAfterImport();
+  // D-123: import atomico. Se applicazione o salvataggio falliscono, i dati tornano com'erano (anche in memoria).
+  const atomic=window.GOPV96Runs?window.GOPV96Runs.atomic:(fn=>fn());
+  try{await atomic(async()=>{
+   if(!_schApplyTurni(raw,mode))throw new Error('Il file non contiene turni applicabili.');
+   markSolverApplied81(raw,file.name);
+   try{if(typeof setModSilent==='function')setModSilent();else if(typeof setMod==='function')setMod();}catch(_){ }
+   await saveAfterImport();
+  });}catch(e){throw new Error(e.message+' Nessun turno modificato: i dati sono quelli di prima dell’importazione.');}
   await v832ArchiveSolverResult(raw);
   notifySafe('✅ Orario importato da '+file.name+'. Controlla ora la pagina Orario.');
 }
@@ -19936,7 +19949,7 @@ window.v832ArchiveSolverResult=async function(raw){
   }
   catch(e){alert('Orario salvato. Non sono riuscito ad archiviare il file del solver: '+e.message);}
 };
-window.v71ImportSolverNative=chooseAndImport;
+window.v71ImportSolverNative=chooseAndImport;window.gopvImportSolverFile=importSolverFile;// D-122: anche trascinando lo ZIP sulla pagina Genera con Colab
 window.v66ImportColabResult=chooseAndImport;
 window.v64ImportSolverOutput=chooseAndImport;
 
@@ -20002,14 +20015,20 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
    const mode=await window.GOPV82.chooseImport(D);if(!['keep','replace'].includes(mode)||state!==D||week!==D.week_start)return;
    if(window.GOPVDesktop){await GOPVDesktop.saveState(JSON.stringify(D),'manual');await GOPVDesktop.createBackup('prima_import_solver',true);}
    if(state!==D||week!==D.week_start||!v72ValidateSolverIdentity(sol))return;
-   if(!old.call(this,choice,mode))return;
-   if(window.GOPVDesktop){await GOPVDesktop.saveState(JSON.stringify(D),'import_solver');await v832ArchiveSolverResult(raw);}
+   const atomic=window.GOPV96Runs?window.GOPV96Runs.atomic:(fn=>fn());// D-123: tutto o niente
+   let applied=false;
+   try{await atomic(async()=>{
+    if(!old.call(this,choice,mode))return;
+    applied=true;
+    if(window.GOPVDesktop)await GOPVDesktop.saveState(JSON.stringify(D),'import_solver');
+   });}catch(e){throw new Error((applied?'salvataggio non riuscito: ':'')+e.message+'. Nessun turno modificato: i dati sono quelli di prima dell’importazione.');}
+   if(applied&&window.GOPVDesktop)await v832ArchiveSolverResult(raw);
   }catch(e){alert('Applicazione soluzione: '+e.message);}
  };
  try{_schApplicaSoluzione=window._schApplicaSoluzione;}catch(_){}
 })();
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
-<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
-<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script></body>
+<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
+<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script></body>
 </html>

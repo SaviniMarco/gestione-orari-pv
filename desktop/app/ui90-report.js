@@ -7,7 +7,7 @@
 const U=root.GOPVUI;if(!U)return;
 const TABS=[['report','Storico turni per persona'],['note','Note della settimana'],['riep','Riepilogo stampabile']];
 function render(c,D){const cur=c.panel==='pda'?'report':c.panel;
- return `<div class="u-page">${U.head({title:'Report e storico',sub:`${U.esc(D.nome_pv||'Negozio')} · ${U.esc(U.weekLabel(D))}`,actions:`<button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button>${U.classicLink()}`})}
+ return `<div class="u-page">${U.head({title:'Report e storico',sub:`${U.esc(D.nome_pv||'Negozio')} · ${U.esc(U.weekLabel(D))}`,actions:`<button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button>`})}
  <div class="u-tabs" role="tablist" style="margin-bottom:0">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${U.go('v68ShowFinal',[k])}>${l}</button>`).join('')}</div>
  ${cur==='report'&&root.GOPV96Equita?root.GOPV96Equita.reportHtml(D,c):''}</div>`;}
 // v96 (punto 24): vista comparativa dell'equità sopra lo storico per persona; il periodo si sceglie qui.

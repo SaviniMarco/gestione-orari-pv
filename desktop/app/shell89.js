@@ -15,10 +15,12 @@ const NAV=[
  ['B · Pianificazione periodica',[['prod','Budget e produttività','📊','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','📅','v68ShowPeople',['ferie'],['ferie']]]],
  ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','⚡','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
  ['D · Controllo di gestione',[['report','Report e storico','📈','v68ShowFinal',['report'],['report','pda','note','riep']]]],
- ['E · Amministrazione',[['backup','Backup e ripristino','💾','v64OpenDesktop',[],[]],['import','Importa dati','⇪','v76ImportData',[],[]],['settings','Impostazioni','⋯','gopvSettings',[],[]]]]];
+ ['E · Amministrazione',[['backup','Backup e ripristino','💾','v64OpenDesktop',[],[]],['import','Importa dati','⇪','v76ImportData',[],[]],['settings','Impostazioni del negozio','⋯','gopvOpenStore',[],[]]]]];
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
 
-function call(fn,args){const f=fn==='gopvSettings'?openSettings:root[fn];if(typeof f==='function')return f(...(args||[]));}
+// T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).
+function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
+function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav=document.createElement('nav');nav.id='gopv-nav';nav.setAttribute('aria-label','Menu principale');
  nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${ico}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
@@ -28,7 +30,7 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
 function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();
- for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=it.fn!=='gopvSettings'&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
+ for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=it.fn!=='gopvSettings'&&it.fn!=='gopvOpenStore'&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
  let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già realiif(String(n)===badgeSig)return;badgeSig=String(n);
@@ -55,14 +57,14 @@ function openPalette(){if(document.getElementById('gopv-palette'))return;const w
 // ---------- Impostazioni avanzate ----------
 function openSettings(){if(document.getElementById('gopv-settings'))return;const D=state(),P=root.GOPV86;const ft=P?.fullTimeHours?P.fullTimeHours(D):40;
  const w=document.createElement('div');w.id='gopv-settings';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','gopv-settings-t');
- w.innerHTML=`<div class="box"><h2 id="gopv-settings-t">Impostazioni avanzate</h2><label for="gopv-ft">Ore settimanali di un tempo pieno</label><input id="gopv-ft" type="text" inputmode="decimal" autocomplete="off" value="${String(ft).replace('.',',')}" aria-describedby="gopv-ft-err"> h
+ w.innerHTML=`<div class="box"><h2 id="gopv-settings-t">Ore settimanali di un tempo pieno</h2><label for="gopv-ft">Nuovo valore</label><input id="gopv-ft" type="text" inputmode="decimal" autocomplete="off" value="${String(ft).replace('.',',')}" aria-describedby="gopv-ft-err"> h
  <!-- Campo di testo: la validazione 10–60 è di questo dialogo (messaggio accanto al campo), non del ripristino automatico dei campi numerici. -->
- <p class="hint">Usate per FTE, budget ore e presidio: FTE = ore contratto ÷ ore tempo pieno. Valore abituale 40. I dati storici non cambiano: sono salvati come ore e FTE.</p><div class="err" id="gopv-ft-err" role="alert"></div>
+ <p class="hint">Serve solo per convertire ore e FTE (FTE = ore di contratto ÷ ore di un tempo pieno): FTE a budget e consuntivo, ore disponibili, produttività. Non cambia turni né contratti. Valore abituale 40. Cambialo solo se cambia il contratto del negozio. Le settimane già salvate non vengono ricalcolate.</p><div class="err" id="gopv-ft-err" role="alert"></div>
  <div class="row"><button type="button" class="ds-btn sec" data-x="0">Annulla</button><button type="button" class="ds-btn" data-x="1">Salva</button></div></div>`;
  document.body.append(w);const inp=w.querySelector('#gopv-ft');inp.focus();inp.select();
  const close=()=>w.remove();
  const save=()=>{const v=P?.numeric?P.numeric(inp.value):Number(inp.value);if(!Number.isFinite(v)||v<10||v>60){w.querySelector('#gopv-ft-err').textContent='Inserisci un valore tra 10 e 60 ore.';inp.focus();return;}
-  D.ore_full_time=v;close();if(typeof root.setMod==='function')root.setMod();else if(typeof setMod==='function')setMod();root.GOPVHome?.render(true);root.v85RefreshActive?.();};
+  D.ore_full_time=v;close();if(typeof root.setMod==='function')root.setMod();else if(typeof setMod==='function')setMod();root.GOPVHome?.render(true);root.v85RefreshActive?.();root.GOPVUI?.rerender?.();};
  w.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;b.dataset.x==='1'?save():close();});
  w.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target===inp)save();});}
 
@@ -81,7 +83,7 @@ if(typeof document!=='undefined'){
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)root.__gopvUserActed=true;},true);
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('gopv-nav')){e.preventDefault();openPalette();}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();}
-const api={NAV,ITEMS,sync,badges,openPalette,openSettings,toggleCompact,palFilter};
-root.GOPVShell=api;root.gopvSettings=openSettings;
+const api={NAV,ITEMS,sync,badges,openPalette,openSettings,openStore,toggleCompact,palFilter};
+root.GOPVShell=api;root.gopvSettings=openSettings;root.gopvOpenStore=openStore;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

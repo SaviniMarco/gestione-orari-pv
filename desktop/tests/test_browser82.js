@@ -47,7 +47,7 @@ const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 
   const pick=async(mode)=>{
    await page.evaluate(()=>{
-    D.last_solver_input_id='solver-test-82';D.last_solver_input_week=D.week_start;
+    D.last_solver_input_id='solver-test-82';D.last_solver_input_week=D.week_start;GOPV96Runs.register(D,{solver_input_id:'solver-test-82',week_start:D.week_start},{names:{},ids:{}});// D-121: si importa solo un calcolo creato dal programma
     const a={week_start:D.week_start,solver_input_id:'solver-test-82',solver_engine_version:'v80_COPERTURA_REPARTI',solver_status:'FEASIBLE',solver_solution_mode:'A',straordinario_per_dipendente_h:{'TEST UNO':0.5},turni:{LUN:[{nome:'TEST UNO',gruppo:'VENDITA',tipo:'riposo'}]}};
     _schImportUnificato({week_start:D.week_start,solver_input_id:'solver-test-82',soluzioni:{A:a}});
    });
