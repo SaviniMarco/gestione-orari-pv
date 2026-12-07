@@ -72,6 +72,8 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
 
  // Prepara la settimana segue la settimana scelta
  await p.evaluate(()=>GOPV94Prepare.show());await p.waitForFunction(()=>/Sett\. 1\/2027/.test(document.querySelector('#p-prepara94 .sub')?.textContent||''));
+ // senza modifiche ai dati la pagina non si ridisegna (firma rispettata): il nodo marcato resta lo stesso
+ a.equal(await p.evaluate(()=>{const h=document.querySelector('#p-prepara94 h1');h.dataset.mark='1';GOPV94Prepare.render(false);return document.querySelector('#p-prepara94 h1')?.dataset.mark||'';}),'1','Prepara la settimana ridisegnata senza modifiche');
  // ritorno alla 53 dall'elenco: dati ripristinati
  await p.locator('#p-prepara94 [data-p94-weeks]').click();pk=p.locator('#gopv-weeks95');await pk.waitFor();
  await pk.locator('.w95-item',{hasText:'Sett. 53/2026'}).click();await p.waitForFunction(w=>D.week_start===w,W53);await p.waitForTimeout(400);
