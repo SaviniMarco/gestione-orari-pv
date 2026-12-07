@@ -236,7 +236,7 @@ function decisionsHtml(){
 }
 function render(force){
  const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi;
- const s=JSON.stringify([week(),a.righe.map(x=>x.testo+x.presa_in_carico),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);// Fase 12: anche la settimanaif(!force&&s===sig)return;sig=s;
+ const s=JSON.stringify([week(),a.righe.map(x=>x.testo+x.presa_in_carico),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include anche la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':'Manca qualche dato per verificare la settimana.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
