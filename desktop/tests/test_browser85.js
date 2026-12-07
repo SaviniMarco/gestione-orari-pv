@@ -48,7 +48,7 @@ const graph=()=>page.evaluate(()=>JSON.stringify(GOPV86UI.slotTable('LUN')));con
 await cell('LUN','09:00').fill('80,5');await page.waitForTimeout(200);
 const next=await state();assert(next.slot>first.slot);assert(next.slotC>first.slotC);assert.equal(next.raw.curva_ingressi.LUN['09:00'],80.5);close(next.sumB,next.b);close(next.sumC,next.c);
 assert.notEqual(await graph(),oldGraph,'confronto per fascia (grafico e tabella) aggiornato');
-await tab(page,'traffic','LUN');await page.locator('#u-prod-chart').waitFor();assert.match(await page.locator('#u-slots tbody tr').first().innerText(),/,/);
+await tab(page,'traffic','LUN');await page.locator('#u-c100-chart, #u-prod-chart').first().waitFor();/* v96: grafico della curva (GOPV100UI.chartCard) */assert.match(await page.locator('#u-slots tbody tr').first().innerText(),/,/);
 await page.evaluate(()=>GOPVUI.rerender());close((await state()).slot,next.slot);await tab(page,'traffic','*');
 await paste(cell('LUN','09:00'),'invalid\t55');assert.equal((await state()).raw.curva_ingressi.LUN['09:00'],80.5);
 await paste(cell('LUN','09:00'),'\t0');assert.equal((await state()).raw.curva_ingressi.LUN['09:00'],null);assert.equal((await state()).raw.curva_ingressi.MAR['09:00'],0);assert.match(await page.evaluate(()=>_prod85Feedback()),/senza ingressi/);
