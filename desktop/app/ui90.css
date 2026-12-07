@@ -15,7 +15,6 @@
 .ui90 td{font-size:var(--ds-fs);color:var(--ds-ink)}
 .ui90 button{font-family:var(--ds-font);letter-spacing:normal;text-transform:none;box-shadow:none;min-height:0}
 .ui90 .ds-btn{box-shadow:none}
-.ui90-classic-bar{display:flex;align-items:center;gap:10px;margin:8px 12px;padding:8px 12px;border:1px solid var(--ds-line);border-radius:var(--ds-radius);background:var(--ds-acc-bg);font:var(--ds-fs-sm) var(--ds-font);color:var(--ds-ink)}
 
 .u-page{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:14px 20px 40px;max-width:1680px;box-sizing:border-box}
 .u-page *{box-sizing:border-box}
@@ -25,7 +24,6 @@
 .u-actions{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .u-sep{width:1px;height:24px;background:var(--ds-line);margin:0 2px}
 .ds-btn.icon{padding:6px 9px}
-.u-classic{font-size:var(--ds-fs-sm)!important;color:var(--ds-muted)!important}
 .u-muted{color:var(--ds-muted)}.u-note{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin:8px 0 0}
 .u-page .ok{color:var(--ds-ok)}.u-page .bad{color:var(--ds-bad)}.u-page .warn{color:var(--ds-warn)}
 .u-hint{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin:8px 2px}
@@ -269,6 +267,13 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 #gopv-top .menu button.warn{color:var(--ds-warn,#a15c00)}#gopv-top .menu button.bad{color:var(--ds-bad,#b42318);font-weight:700}#gopv-top .menu button.link{color:var(--ds-acc,#1f5fbf)}
 #gopv-top .menu .zoom{display:flex;align-items:center;gap:6px;padding:2px 14px}#gopv-top .menu .zoom button{display:inline-block;width:auto;border:1px solid var(--ds-line,#d6e1ec);border-radius:5px;padding:2px 10px}
 #gopv-top .menu .zoom button.link{border:0}
-#gopv-top-back{display:none}body:not(.gopv-top91) #gopv-top-back{display:inline-block;color:#fff!important;margin-left:6px}
 @media (max-width:900px){#gopv-top .brand small,#gopv-top .sv{display:none}#gopv-top{gap:6px;padding:0 8px}}
 @media (max-width:560px){#gopv-top .brand{display:none}}
+/* T-160: funzioni portate dalle viste classiche */
+.u-tl .nm .u-info{padding:0 4px!important;min-height:0!important;font-size:12px}
+.u-gh .u-actions{margin-left:auto;display:flex;gap:6px}
+.u-tools{position:relative}.u-tools>summary{list-style:none;cursor:pointer}.u-tools>summary::-webkit-details-marker{display:none}
+.u-tools[open]>.u-tools-m{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:260px;display:grid;gap:2px;padding:6px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);box-shadow:0 6px 20px rgba(20,40,70,.14)}
+.u-tools-m button{justify-content:flex-start;text-align:left}
+.u-tools-m small{display:block;color:var(--ds-muted);font-weight:400}
+.u-steps .u-alert{max-height:18rem;overflow:auto}

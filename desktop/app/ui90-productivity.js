@@ -125,7 +125,7 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  const tabs=[['week','Settimana'],['traffic','Ingressi e obiettivi'],['targets','Obiettivi giornalieri'],['archive','Archivio annuale ed Excel']];
  return `<div class="u-page">${U.head({title:'Budget e produttività',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
-  actions:`<button class="ds-btn sec" ${U.go('gopvOpenRules',['presidio'])}>Minimi di presidio</button><button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>${U.classicLink()}`})}
+  actions:`<button class="ds-btn sec" ${U.go('gopvOpenRules',['presidio'])}>Minimi di presidio</button><button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>`})}
  <div class="u-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
  ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D):tab==='targets'?tabTargets(D):'<p class="u-note">Riepilogo annuale, calendario commerciale, importazione ed esportazione Excel (stessi dati del libro annuale).</p>'}</div>`;}

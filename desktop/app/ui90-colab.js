@@ -26,10 +26,10 @@ function render(c,D){const b=blockers(D),{exported,imported}=progress(D),R=root.
  const s1=exported?'done':b.length?'block':'cur',s2=imported?'done':exported?'cur':'',s3=imported?'done':exported?'cur':'';
  const rows=Object.values(D.entries||{}).flat().filter(r=>r?.dipendente&&root.GOPVHours?.rowMinutes(r)>0).length;
  return `<div class="u-page">${U.head({title:'Genera l’orario con Colab',sub:`${esc(U.weekLabel(D))} · ${imported?'risultato importato il '+when(imported):exported?'file creato il '+when(exported)+': continua su Colab':'prepara il file di calcolo'}${rows&&!imported?` · in griglia ci sono già ${rows} turni`:''}`,
-  actions:`<button class="ds-btn sec" ${U.go('v68ShowDemand',['rules'])}>Regole del calcolo</button>${U.classicLink()}`})}
+  actions:`<button class="ds-btn sec" ${U.go('v68ShowDemand',['rules'])}>Regole del calcolo</button>`})}
  <div class="u-steps">
   <section class="u-step ${s1}"><h2>Prepara il file</h2><p>Persone, disponibilità, assenze, regole e minimi di copertura della settimana in un file per Colab.</p>
-   ${b.length?`<div class="u-alert bad" style="margin:0"><b>Da sistemare prima del calcolo (${b.length})</b>${b.slice(0,6).map(x=>`<div class="u-issue"><span class="t">${esc(x.text)}</span><button class="ds-btn sec" ${U.go(x.fn,x.args)}>Risolvi <span aria-hidden="true">→</span></button></div>`).join('')}${b.length>6?`<p class="u-muted">… altri ${b.length-6}</p>`:''}</div>`:'<p class="ok">✓ Dati pronti. I controlli completi si ripetono quando crei il file.</p>'}
+   ${b.length?`<div class="u-alert bad" style="margin:0"><b>Da sistemare prima del calcolo (${b.length})</b>${b.map(x=>`<div class="u-issue"><span class="t">${esc(x.text)}</span><button class="ds-btn sec" ${U.go(x.fn,x.args)}>Risolvi <span aria-hidden="true">→</span></button></div>`).join('')}</div>`:'<p class="ok">✓ Dati pronti. I controlli completi si ripetono quando crei il file.</p>'}
    ${R?R.renderMode(D,U.go):''}
    <div class="row"><button class="ds-btn" ${U.go('v66ExportForColab')} ${b.length?'disabled':''}>Crea il file per Colab</button><button class="ds-btn sec" ${U.go('v66RunPrecheck')}>Verifica dati e regole</button></div></section>
   <section class="u-step ${s2}"><h2>Calcola su Google Colab</h2><p>Attesa indicativa <b>${esc(est.estimate.join('–'))} minuti</b> (massimo ${esc(Math.round((est.max||0)/60))} min per la soluzione A).</p>

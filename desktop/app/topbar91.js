@@ -4,14 +4,13 @@
  * Tolti perché già presenti una sola volta altrove: Regole, Impostazioni negozio (menu Impostazioni), Backup e ripristino,
  * Importa dati / Apri JSON (menu a sinistra), Controllo completo (= Verifica e pubblica), Richieste (Ferie e calendario),
  * export Zucchetti (Verifica e pubblica), ricarica output solver (Genera con Colab).
- * Barra precedente ripristinabile da «Altro → Barra della versione precedente» fino al collaudo (GOPVUI.classic('topbar')).
+ * Barra della versione precedente rimossa (T-160): la testata storica resta nel DOM, sempre nascosta.
  */
 (function(root){
 'use strict';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state=()=>typeof D!=='undefined'?D:root.D;
-const KEY='gopv91-topbar-classic';
-const classic=v=>{try{if(v!==undefined)localStorage.setItem(KEY,v?'1':'0');return localStorage.getItem(KEY)==='1';}catch(_){return false;}};
+const classic=()=>false;// T-160: nessuna barra classica
 const fn=n=>typeof root[n]==='function'?root[n]:null;
 // [gruppo, [etichetta, funzione, argomenti, tono]]
 const MENU=[
@@ -19,7 +18,7 @@ const MENU=[
  ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze'],['Esporta settimana (file JSON)…','apriMenuSalva'],['Esporta anagrafica e impostazioni','salvaMaster']]],
  ['Richieste rapide',[['Nuovo vincolo o indisponibilità…','apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true]]]],
  ['Svuota (con conferma)',[['Svuota giorno corrente…','_menuSvuotaGiorno',[],'warn'],['Svuota settimana corrente…','_menuSvuotaSettimana',[],'warn'],['Reset completo dei dati…','resetDemoSafe',[],'bad']]],
- ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo'],['Disinstalla programma…','v77Uninstall']]]];
+ ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]],['Installazione',[['Disinstalla programma…','v77Uninstall',[],'warn']]]];// PR #9: disinstallazione separata dall'aiuto
 
 function weekInfo(){const S=state();const w=S?.week_start||'';let label='—';try{label=root.GOPVUI?.weekLabel?root.GOPVUI.weekLabel(S):w;}catch(_){label=w;}return {w,label};}
 function shift(days){const w=state()?.week_start;if(!/^\d{4}-\d{2}-\d{2}$/.test(w||''))return;const d=new Date(w+'T00:00:00');d.setDate(d.getDate()+days);
@@ -41,22 +40,18 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
  <span class="ur"><button type="button" class="ic" data-t="undo" id="gopv-top-undo" title="Annulla (Ctrl+Z)" aria-label="Annulla">↶</button><button type="button" class="ic" data-t="redo" id="gopv-top-redo" title="Ripeti" aria-label="Ripeti">↷</button></span>
  <details class="more" id="gopv-top-more"><summary title="Altri comandi">Altro</summary><div class="menu" role="menu">
   <div class="grp"><div class="gl">Dimensione del testo</div><div class="zoom"><button type="button" data-z="-10" aria-label="Riduci">−</button><span id="gopv-top-zoom">100%</span><button type="button" data-z="10" aria-label="Ingrandisci">+</button><button type="button" data-z="0" class="link">Ripristina</button></div></div>
-  ${items}<div class="grp"><button type="button" data-t="classic" class="link">Barra della versione precedente</button></div></div></details>`;
+  ${items}</div></details>`;
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();
   if(t==='weeks')return root.GOPVWeeks?.open?.();if(t==='prev')return shift(-7);if(t==='next')return shift(7);
   if(t==='state')return fn('v68ShowFinal')?.('controls');
   if(t==='save')return fn('v75Save')?.();
   if(t==='undo')return fn('undo')?.(),setTimeout(sync,0);if(t==='redo')return fn('redo')?.(),setTimeout(sync,0);
-  if(t==='classic'){close();return apply(true);}
   if(b.dataset.z!==undefined){fn('setZoom')?.(Number(b.dataset.z));return sync();}
   if(b.dataset.fn){close();const f=fn(b.dataset.fn);if(f)f(...JSON.parse(b.dataset.args||'[]'));setTimeout(sync,0);}});
  bar.querySelector('#gopv-top-date').addEventListener('change',e=>{const v=e.target.value;if(!v)return;const d=new Date(v+'T00:00:00'),dow=d.getDay()||7;d.setDate(d.getDate()-(dow-1));
   setWeek(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));});
  document.addEventListener('click',e=>{const m=document.getElementById('gopv-top-more');if(m?.open&&!m.contains(e.target))m.open=false;});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
- const back=document.createElement('button');back.type='button';back.id='gopv-top-back';back.className='ds-btn link';back.textContent='Barra nuova';back.title='Torna alla barra superiore della nuova interfaccia';back.onclick=()=>apply(false);
- // dentro un contenitore: ux76 sposta nel menu i pulsanti figli diretti della testata.
- const wrap=document.createElement('span');wrap.id='gopv-top-back-wrap';wrap.append(back);document.querySelector('header')?.append(wrap);
  document.body.prepend(bar);return bar;}
 function close(){const m=document.getElementById('gopv-top-more');if(m)m.open=false;}
 function text(el,v){if(el&&el.textContent!==v)el.textContent=v;}
@@ -73,7 +68,7 @@ function sync(){const bar=document.getElementById('gopv-top');if(!bar)return;con
  for(const [id,src] of [['gopv-top-undo','btn-undo'],['gopv-top-redo','btn-redo']]){const s=document.getElementById(src),b=bar.querySelector('#'+id);const off=!s||Number(s.style.opacity||1)<.5;if(b.disabled!==off)b.disabled=off;}
  text(bar.querySelector('#gopv-top-zoom'),document.getElementById('zoomlbl')?.textContent||'100%');
  }
-function apply(v){if(v!==undefined)classic(v);document.body.classList.toggle('gopv-top91',!classic());sync();root.dispatchEvent(new Event('resize'));}
+function apply(){document.body.classList.toggle('gopv-top91',true);sync();root.dispatchEvent(new Event('resize'));}
 function init(){build();apply();const obs=new MutationObserver(()=>{clearTimeout(init.t);init.t=setTimeout(sync,30);});
  for(const id of ['btn-undo','btn-redo','v63-week-state','v75-save-status','zoomlbl','wkstart','wklbl']){const el=document.getElementById(id);if(el)obs.observe(el,{attributes:true,childList:true,characterData:true,subtree:true});}
  window.addEventListener('gopv-ready',sync);window.addEventListener('gopv-save',()=>setTimeout(sync,0));setInterval(sync,1500);}
