@@ -3,6 +3,10 @@
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
+## T-65 · Esportazione Zucchetti (2026-12-07, sandbox Linux, Node 22.23.5, Python con ortools 9.15.6755)
+Suite completa `node tests/run_all.js`: **58 PASS, 0 FAIL, 0 SKIP**. Nuovo `test_zucchetti95.js` (7 controlli, rieseguito dopo l'ultima modifica: PASS).
+Prima della correzione, sul branch della PR #13: «Disattivata» sulla matricola tornava a obbligatoria; formato AAAA-MM-GG scelto in Regole ma CSV con 07/12/2026; settimana vuota = «Controllo formale senza errori».
+
 ## CI GitHub Actions (esecuzioni reali)
 | Branch / PR | Desktop Test (Ubuntu, Node 24.14.0) | Desktop Windows (setup Inno + smoke test) |
 |---|---|---|
