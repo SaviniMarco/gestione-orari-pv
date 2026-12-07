@@ -1,6 +1,9 @@
 # CHANGELOG.md
 
-## 91.0.0 — in sviluppo (non rilasciata)
+## 95.0.0 — versione unica di collaudo (non rilasciata)
+Riunisce in un solo programma le modifiche dalle fasi 8–12 e dal collaudo 91.0.0 (PR #13 domeniche e «Prepara la settimana», #14 Zucchetti, #15 turni A/B/C, #16 presidi per reparto con motore v95.0, #17 settimane e stati A–G). Il numero di versione cambia da 91.0.0 a 95.0.0 per distinguere l'installazione di collaudo: all'aggiornamento al primo avvio il programma crea da solo una copia protetta del database (`PROTETTO_da_91.0.0_a_95.0.0_….db` nella cartella dei backup).
+- Integrazione: in «Prepara la settimana» il controllo che evita di ridisegnare la pagina tiene conto sia della settimana (PR #17) sia degli errori raggruppati (PR #15); nella PR #17 la riga era rimasta dentro un commento e la pagina si ridisegnava sempre.
+
 ### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
 - **Causa reale al posto di «formato non valido»**: il controllo indicava «formato non valido (e2=16:00, u2=20:00)» anche quando l'orario era scritto bene e il problema era l'ordine delle fasce (seconda fascia uguale o dentro la prima, turno scritto solo nella seconda fascia, fasce in ordine inverso o sovrapposte). Ora ogni riga dice cosa non va, con entrambe le fasce (BUG-017).
 - **«Normalizza automaticamente»** in «Prepara la settimana»: sistema da solo i casi con significato certo (spazi e caratteri invisibili, «9.00», «0900», orari Excel, turno solo in seconda fascia, fascia ripetuta, fasce invertite) senza cambiare le ore di lavoro; ogni modifica è registrata con il valore precedente. Un turno scritto due volte non conta più doppie ore per Colab.
