@@ -304,7 +304,7 @@ function decisionsHtml(){
 }
 function render(force){
  const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi;
- const s=JSON.stringify([notice,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);if(!force&&s===sig)return;sig=s;
+ const s=JSON.stringify([week(),notice,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':r.payload?'Manca qualche dato per verificare la settimana.':'Il file per Colab non si può ancora creare: sistema i punti qui sotto. Ogni punto spiega cosa fare e il controllo si ripete da solo dopo ogni correzione.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
@@ -312,7 +312,7 @@ function render(force){
  const order=['mancanza','dati','obiettivo'],rows=a.righe.map((x,i)=>({x,i})).sort((u,v)=>order.indexOf(u.x.categoria)-order.indexOf(v.x.categoria)||(u.x.presa_in_carico-v.x.presa_in_carico)||(!!v.x.manuale-!!u.x.manuale)||(DAYS.indexOf(u.x.giorno)+1||9)-(DAYS.indexOf(v.x.giorno)+1||9)||String(u.x.dal||'').localeCompare(String(v.x.dal||'')));
  const canGo=!!r.payload&&!a.manuali&&a.mancanze_aperte===0;// i dati da completare sono segnalati ma non bloccano
  const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
- p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(week())} · il PC controlla e registra le decisioni; Colab costruisce l'orario rispettando quelle confermate.${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
+ p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button> · il PC controlla e registra le decisioni; Colab costruisce l'orario rispettando quelle confermate.${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
  <div class="p94-state ${cls}" data-stato="${esc(a.stato)}"><b>${esc(a.stato)}</b><div>${esc(msg)}</div></div>
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}
  <h2 class="p94-h">Decisioni necessarie</h2>${groupedHtml(rows.filter(({x})=>x.categoria!=='obiettivo'))||'<p class="p94-note">Nessuna.</p>'}
@@ -329,6 +329,7 @@ function render(force){
  p.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const z=a.righe[+b.dataset.goto]?.azione;if(z&&typeof root[z.fn]==='function')root[z.fn](...(z.args||[]));});
  p.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.undo.split(':');undo(k,+i);render(true);});
  p.querySelector('[data-home]').onclick=()=>root.v68ShowHome?.();
+ p.querySelector('[data-p94-weeks]')?.addEventListener('click',()=>root.GOPVWeeks?.open?.());
  p.querySelector('[data-go]').onclick=()=>{if(!canGo)return;const go=root.__gopv94Export;go?go():root.v66ExportForColab?.();};
 }
 

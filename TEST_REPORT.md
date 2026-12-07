@@ -42,6 +42,12 @@ https://github.com/SaviniMarco/gestione-orari-pv/actions/runs/47523801510.
 
 Fallimento CI trovato e corretto: `test_concepts.js` sul runner Ubuntu dava 51 px di overflow a 1280×720 nel concept C. Il runner non ha Segoe UI e usa un font di ripiego più largo. Ora il test forza un font largo e riproduce il caso (41–60 px senza la correzione).
 
+## Fase 12 — settimane e stati A–G (T-69) — sandbox Linux, dati sintetici
+- Suite completa (`GOPV_TEST_PYTHON=python3 npm test`): primo giro 54 PASS, 5 FAIL. Le 4 regressioni dovute alla modifica (`test_browser86.js`: l'analisi di «Prepara la settimana» chiamata ogni 1,5 s dalla barra modificava i dati durante il backup dell'importazione Excel; `test_dock_a2.js`, `test_layout87.js`, `test_shell89.js`: testo del pulsante e struttura delle righe) sono state corrette nel codice o adeguate al nuovo elenco per tipo e ripassano singolarmente. `test_regole91.py` (motore Python, non toccato da questa modifica) è fallito per «peso 10 = 88% contro peso 0 = 91%»: variabilità del tempo di calcolo già documentata nelle fasi 10 e 11; ripassa da solo.
+- **Secondo giro della suite completa dopo le correzioni: 59 PASS, 0 FAIL, 0 SKIP** (incluso `test_regole91.py`).
+- `test_settimane95.js` (5 controlli): date ISO e dicembre → gennaio (Sett. 53/2026), ora legale/solare, proposta, elenco, fasi A–G, gruppi.
+- `test_settimane95_ui.js` (7 controlli, programma reale): selettore, Sett. 53 → Sett. 1/2027 senza passaggio di budget, ingressi, turni, decisioni, ferie e storico rotazioni; settimana vuota in fase A con 0 bloccanti mostrate e Valida respinta; ritorno con dati ripristinati; settimana inesistente; proposta dalla Home. Schermate in `docs/screenshots/fase12/`.
+
 ## Fase 11 — `claude/fase11-prepara-settimana` («Prepara la settimana», motore v94.0) — sandbox Linux, dati sintetici
 
 Suite completa `GOPV_TEST_PYTHON=<venv> node tests/run_all.js`: **54 PASS, 1 FAIL, 0 SKIP**. Il FAIL è `test_regole91.py`

@@ -31,7 +31,7 @@ function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav
  for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=it.fn!=='gopvSettings'&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
- let n=0;try{n=root.GOPVHome.current(D).blocking;}catch(_){}if(String(n)===badgeSig)return;badgeSig=String(n);
+ let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già realiif(String(n)===badgeSig)return;badgeSig=String(n);
  const b=nav.querySelector('[data-nav="controls"]');let s=b.querySelector('.badge');if(!n){s?.remove();return;}
  if(!s){s=document.createElement('span');s.className='badge';b.append(s);}s.textContent=n;s.title=n+' criticità bloccanti';}
 function toggleCompact(force){const on=force??!document.body.classList.contains('gopv-nav-compact');document.body.classList.toggle('gopv-nav-compact',on);try{localStorage.setItem('gopv-nav-compact',on?'1':'0');}catch(_){}}
