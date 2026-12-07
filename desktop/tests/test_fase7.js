@@ -73,7 +73,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
    const day=GOPVWeek.dayCoverage(D,'LUN',dem),need=day.slots.filter(s=>s.need!=null).every(s=>s.need===dem.theoretical['LUN|'+String(Math.floor(s.t/60)).padStart(2,'0')+':00']);
    return {bad,n:rows.length,need,src:[...new Set(rows.map(r=>r.goalSource))]};});
   a.deepEqual(r.bad,[],label);a.ok(r.n>50,'fasce confrontate');a.equal(r.need,true,'vista giorno: obiettivo per ogni fascia di 30 minuti');return r;};
- const r1=await coherence('budget distribuito');a.ok(r1.src.includes('budget'),'obiettivi da budget presenti');
+ const r1=await coherence('budget distribuito');a.ok(r1.src.includes('automatico'),'obiettivi automatici (curva ingressi × ore disponibili, D-100) presenti');
  await p.locator('#p-prod .ui90 [data-u="tab"][data-k="targets"]').click();
  const promo=p.locator('#u-targets input[data-v69="SAB"][data-k="promo_pct"]');await promo.fill('20');await promo.press('Tab');
  await until(p,()=>D.wfm_v69.daily.SAB.promo_pct===20,null,'promo SAB');

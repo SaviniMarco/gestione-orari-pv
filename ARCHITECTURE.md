@@ -48,7 +48,9 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Minimo e desiderato di reparto per fascia | `GOPV95Presidi` (`presidi95.js`): `weekFasce`, `reqAt`, `modeOf` | motore: `_group_min_for_slot` / `_group_target_for_slot` sulle `fasce_v95` già risolte |
 | Festività | `GOPVFestivi` (`festivi95.js`) | calendario, fasce «Festivi», controllo sul server |
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
-| Obiettivo per fascia (persone) | `GOPV86UI.slotTable(g)` (`productivity-ui86.js`) | stessa regola dell'export Colab; letta da Produttività, `GOPVWeek.demand` (vista giorno) e test di coerenza (D-22) |
+| Obiettivo per fascia (persone), presidio stimato, Money Time, fotografia del calcolo | `GOPV100Curve` (`app/curva100.js`): `compute`, `moneyTime`, `snapshot`, `compare` | v96 (D-100…D-104): obiettivo automatico dalla disponibilità effettiva anche senza budget, manuali con origine; `GOPV86UI.slotTable/softTargets`, `_schMoneyTimeExport`, vista giorno e grafici leggono da qui |
+| Grafici della curva, confronto prima/dopo, editor Money Time | `GOPV100UI` (`app/ui100-curve.js`) | Produttività › Ingressi e obiettivi; Regole e presidi › Money Time |
+| Indicatori del risultato | motore `_v100_indicatori` (`indicatori_v100`) | notebook `_metrics` e finestra A/B li riportano; None = «non disponibile» (D-105) |
 | Settimane (lunedì, numero ISO, etichette, elenco, proposta) e fasi A–G, criticità per tipo | `app/weeks95.js` (`GOPVWeeks`) | fasi dal modello della Home; cambio settimana solo via `onWkChange`; usato da barra, Home, Verifica e pubblica, menu, Prepara la settimana |
 | Barra superiore | `app/topbar91.js` (`GOPVTop`) | chiama le funzioni esistenti; testata storica e `#v75-tools` nascoste ma presenti |
 | Formato data, controlli fissi e stato «pronto» dell’esportazione Zucchetti | `app/zucchetti95.js` (`GOPV95Zuc`) | formato in `scheduler_cfg.zucchetti_profile.date_format` (letto da `analyzeZ63`); `rules_v61.zucchetti.data_format` è solo una copia; matricola/causale/orari e regole delle assenze sempre obbligatorie (D-66) |

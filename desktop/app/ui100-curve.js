@@ -48,7 +48,7 @@ function svg(pts,series,on,{title,lines}={}){
  const x=i=>L+bw*i+bw/2,yP=v=>T+(H-T-B)*(1-Math.min(v,top)/top),yI=v=>T+(H-T-B)*(1-v/maxI);
  let g='';
  for(let v=0;v<=top;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${yP(v).toFixed(1)}" y2="${yP(v).toFixed(1)}" stroke="#EEF1F4"/><text x="${L-5}" y="${(yP(v)+3).toFixed(1)}" font-size="10" text-anchor="end" fill="#5B6B7C">${v}</text>`;
- for(const f of [0,.5,1])g+=`<text x="${W-R+5}" y="${(yI(maxI*f)+3).toFixed(1)}" font-size="10" fill="#7A8794">${fmt(maxI*f)}</text>`;
+ if(showIn)for(const f of [0,.5,1])g+=`<text x="${W-R+5}" y="${(yI(maxI*f)+3).toFixed(1)}" font-size="10" fill="#7A8794">${fmt(maxI*f)}</text>`;
  pts.forEach((p,i)=>{
   if(showMt&&p.mt)g+=`<rect x="${(L+bw*i).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H-T-B}" fill="#FDF1D8"/>`;
   if(p.sep)g+=`<line x1="${(L+bw*i).toFixed(1)}" x2="${(L+bw*i).toFixed(1)}" y1="${T}" y2="${H-B+14}" stroke="#AEB8C2"/><text x="${(L+bw*i+3).toFixed(1)}" y="${H-3}" font-size="10" font-weight="700" fill="#33414F">${p.sep}</text>`;
@@ -84,7 +84,7 @@ function chartCard(D,c){const s=st(c),m=C().compute(D),day=c.day&&c.day!=='*'?c.
  return `<div class="u-card u-c100" id="u-c100-chart"><h2>Curva degli ingressi e dei presidi ${c.day&&c.day!=='*'?`<small class="u-muted">${esc(DAY_LONG[DAYS.indexOf(day)])}</small>`:`<span class="u-actions">${U().seg(MODES,mode,'data-u="c100mode"')}</span>`}</h2>
   ${mode==='giorno'&&!(c.day&&c.day!=='*')?`<div class="u-card-tools">${U().seg(DAYS.map(g=>[g,g]),day,'data-u="c100day"')}</div>`:''}
   ${body}${mode==='confronto'?'':share}
-  <p class="u-note">Barre: ingressi (scala a destra; «?» = ingressi non inseriti). Linee: persone presenti (scala a sinistra). Fondo giallo: Money Time. L’obiettivo inviato a Colab segue gli ingressi entro le ore realmente disponibili e le persone presenti in ogni fascia; non scende mai sotto il minimo.</p></div>`+compareCard(D,c);}
+  ${mode==='confronto'?'':`<p class="u-note">Barre: ingressi (scala a destra; «?» = ingressi non inseriti). Linee: persone presenti (scala a sinistra). Fondo giallo: Money Time. L’obiettivo inviato a Colab segue gli ingressi entro le ore realmente disponibili e le persone presenti in ogni fascia; non scende mai sotto il minimo.</p>`}</div>`+compareCard(D,c);}
 
 /** Confronto prima/dopo la generazione (fotografia del calcolo). */
 function compareCard(D,c){const s=st(c),snaps=Object.values(D.curve_snapshots_v100||{}).filter(x=>x.week===D.week_start).sort((a,b)=>String(b.at).localeCompare(String(a.at)));

@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix='gopv-pilota-') as tmp:
     finally:
         os.chdir(old)
 
-assert conf['motore'] == 'v95.0' and md.startswith('# PROVA PILOTA: NON IMPORTARE')
+assert conf['motore'] == 'v96.0' and md.startswith('# PROVA PILOTA: NON IMPORTARE')
 assert ('Primo orario completo dopo' in md or 'Orario completo NON trovato' in md) and 'primo_orario_completo_s' in conf, 'tempo del primo orario completo assente nel confronto'
 for voce in ('Minimo negozio', 'Money Time', 'Ore oltre contratto', 'Spezzati', 'Cambi reparto', 'Correzioni manuali'):
     assert voce in md, voce

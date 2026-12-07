@@ -2470,6 +2470,23 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 if max_extra > 0:
                     obj_t2.append(-1 * extra_cov)
 
+    # v96 (D-106): distribuzione tra i giorni. Il termine per fascia premia la copertura dell'obiettivo fascia per fascia, ma
+    # spostare un turno intero da un giorno debole a uno forte e' una mossa che la ricerca trova raramente in tempi brevi:
+    # nel benchmark sintetico (curva Ravenna) il weekend restava al 30% delle ore contro il 39% degli obiettivi.
+    # Si aggiunge, allo stesso livello 2, un premio per le ore-persona di ogni giorno fino all'obiettivo del giorno
+    # (min(copertura del giorno, obiettivo del giorno)). Non tocca vincoli ne' minimi; peso 0 = comportamento v95.
+    day_w = max(0, _to_int(cfg.get('peso_giorno_v100', 0), 0)) if v91_hier else 0
+    if day_w:
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, set()))
+            day_target = sum(int(round(curve[d][sl])) for sl in ds)
+            if not ds or day_target <= sum(int(hard_min[d][sl]) for sl in ds):
+                continue
+            day_match = model.NewIntVar(0, day_target, f'day_match_v100_{d}')
+            model.Add(day_match <= sum(cover[(d, sl)] for sl in ds))
+            obj_t2.append(day_w * (2 + 2 * priorities['copertura_picchi']) * day_match)
+        v91_rules_used['peso_giorno_v100'] = day_w
+
     # Spezzati sui picchi: una stella pesa poco, cinque stelle premiano lo
     # spezzato solo nei giorni con reale differenza tra fascia alta e bassa.
     # v91 (gerarchico): la copertura dei picchi e' gia' fissata al livello 2, quindi un premio allo spezzato

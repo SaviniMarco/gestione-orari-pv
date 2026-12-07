@@ -8,7 +8,8 @@
 .u-mt.on{background:#FDF1D8;border-color:#F2B544;color:#8A5A00;font-weight:700}
 .u-mt.man{box-shadow:inset 0 0 0 2px #3F245D}
 .gopv100-card summary{cursor:pointer;padding:2px 0}
-.gopv100-sum{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.3fr);gap:12px;align-items:start}
-.gopv100-sum .u-note{grid-column:1/-1}
+.gopv100-sum{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.gopv100-sum>table{flex:1 1 380px;width:auto}
+.gopv100-sum .u-note{flex:1 1 100%}
 .gopv100-dlg{max-width:860px}
-.gopv100-dlg .gopv100-sum{grid-template-columns:1fr}
+.gopv100-dlg .gopv100-sum>table{flex-basis:100%}

@@ -3,6 +3,14 @@
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
+## T-100 · Curva ingressi, obiettivi e Money Time v96 (2026-12-07, Linux, Node 22.23.5, Python 3 + ortools 9.15.6755)
+Suite completa (`GOPV_REQUIRE_ALL=1`): **66 PASS, 2 FAIL, 0 SKIP**.
+- `test_prepara94_ui.js` FAIL vero: con gli obiettivi ora sempre presenti, sabato 19–20 chiedeva 3 persone con 2 possibili (turno già scritto e bloccato non considerato). Corretto (BUG-104), rieseguito da solo: PASS.
+- `test_v78.js` FAIL per porta occupata: avevo lanciato altri test in parallelo alla suite. Rieseguito da solo: 10/10 PASS.
+- Rieseguiti dopo la correzione: `test_curva100.js`, `test_curva100_ui.js`, `test_fase7.js` (aggiornata l'attesa: obiettivi «automatico» invece di «budget», D-100), `test_productivity86.js`: PASS.
+- Nuovi: `test_curva100.js` (6), `test_curva100_ui.js` (programma reale, dati sintetici), `test_curva100.py` (motore v96.0).
+- Benchmark motore 300 s × 2 core su 6 scenari sintetici: tabella in `docs/CURVA_V96.md`. Non provato su Colab reale, Windows o copia del database.
+
 ## T-70 · Collaudo 95.0.0, settimana 14–20/12 (2026-12-07, Linux, Node 22.23.5, Python + ortools 9.15.6755)
 Suite completa (`GOPV_REQUIRE_ALL=1`): **65 PASS, 0 FAIL, 0 SKIP**. Nuovi controlli: nessuna proposta di riposo senza storico e niente scelte da fare in «Prepara la settimana» (`test_domeniche_mese.js`, `test_prepara94_ui.js`), «—» al posto di «riposo» nella scheda (`test_ui90.js`), reparto «DA ASSEGNARE» come dato da completare (`test_prepara94.js`). Non provato sulla copia del database reale.
 

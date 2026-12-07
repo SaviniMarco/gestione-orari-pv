@@ -123,11 +123,31 @@ function sig(D){return JSON.stringify([D.week_start,D.entries,D.turni_db,D.grupp
 function compute(D){D=D||st();const s=sig(D);if(cache.sig===s)return cache.val;
  const with_=typeof root._prod85With==='function'?root._prod85With:(f=>f());
  const val=with_(()=>build(D));cache={sig:s,val};return val;}
+/** Turni già scritti che il file per Colab blocca (stessa regola di _schExportJSON: «lock» esplicito, oppure
+ * modalità «completa_blocca» per i dipendenti flessibili con turno scritto a mano). Chi ha un turno bloccato
+ * quel giorno conta in una fascia solo se il turno la copre: l'obiettivo non chiede persone che non possono esserci
+ * (stesso limite di «Prepara la settimana»). */
+function fixedFilter(D){
+ let cfg={};try{cfg=(root.GOPVWeekAudit?.effectiveConfig?.(D,root._schCfg())||root._schCfg?.())||{};}catch(_){cfg=D.scheduler_cfg||{};}
+ const mode=cfg.export_mode||(cfg.manual_export_lock_existing!==false?'completa_blocca':'libero');
+ const autoLock=mode==='completa_blocca'&&cfg.manual_export_lock_existing!==false,memo=new Map();
+ const segs=r=>[1,2,3,4].map(i=>[time(r['e'+i]),time(r['u'+i])]).filter(([a,b])=>a!=null&&b!=null&&b>a);
+ const lockedSegs=(n,d)=>{const k=n+'|'+d;if(memo.has(k))return memo.get(k);
+  const db=(D.turni_db||{})[n]||{};let out=null;
+  for(const r of (D.entries?.[d]||[])){if(r.dipendente!==n)continue;const sm=r.solver_mode||'auto',sg=segs(r);if(!sg.length||(r.causale||'').trim())continue;
+   const lock=sm==='locked'||(sm!=='preferred'&&db.fless===true&&autoLock&&r.generated_by_solver!==true);
+   if(lock)(out=out||[]).push(...sg);}
+  memo.set(k,out);return out;};
+ return (n,d,h,dur)=>{const sg=lockedSegs(n,d);if(!sg)return true;const a=time(h);if(a==null)return true;
+  const o=root.GOPV86UI?.open?.(d),st=Math.max(a,o?.[0]??a),en=Math.min(a+60,o?.[1]??a+60);
+  let cur=st;for(const [x,y] of sg.slice().sort((p,q)=>p[0]-q[0])){if(x<=cur&&y>cur)cur=y;if(cur>=en)return true;}return false;};
+}
 function build(D){
  const P=root.GOPV86UI,A=root.GOPV86,R=root.GOPV85;
  const risk=P.riskSummary(),minOf=risk.minimum,curve=curvePeople(D),open=g=>P.open(g);
  const budgetsAll=root._prod86Budgets(),budgets=Object.fromEntries(Object.entries(budgetsAll).filter(([n])=>curve(n)));
- const slots=root._prod85Slots().map(s=>{const people=s.people.filter(curve);const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
+ const lockedOk=fixedFilter(D);
+ const slots=root._prod85Slots().map(s=>{const [d0,h0]=s.key.split('|');const people=s.people.filter(n=>curve(n)&&lockedOk(n,d0,h0,s.duration));const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
  const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
  const base=R.allocate(slots,hours,min),est=A.staffed(slots,budgets,{...base,requested:hours});
  const bdgH=Math.max(0,Number(root.calcOreDispo())||0),hasBudget=bdgH>0;
