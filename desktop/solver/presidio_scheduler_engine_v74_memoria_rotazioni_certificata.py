@@ -47,8 +47,11 @@ def _apply_solver_strategy_params(solver, cfg):
 # Livello 3 «qualita'»: equita' rotazioni, continuita' reparti, spezzati, stabilita', modelli A/B/C, riposi consecutivi.
 # Ogni livello e' ottimizzato tenendo fermo il risultato dei livelli precedenti, ripartendo dalla soluzione trovata.
 # Con solver_strategy.obiettivo = 'pesato' si torna alla somma pesata unica delle versioni precedenti.
-_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 3: 0.25}
-_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 3: 'qualita'}
+_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25}
+_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita'}
+# v96 (D-143): livello «equita'» tra fabbisogno e qualita'. Con il fabbisogno gia' fissato decide CHI lavora sabato,
+# domenica, mattina, pomeriggio, spezzato a parita' di copertura: prima questi termini erano pochi punti in un obiettivo
+# da decine di migliaia e il solver li trascurava.
 
 
 def _v91_hierarchical(cfg):
@@ -1097,10 +1100,13 @@ def _explicit_week_absence_hours(e, frozen_days=None, closed_days=None, reason_m
     return round(sum(out.values()), 4), out
 
 def _solver_excluded(e, countable_groups):
+    """True se la persona NON conta nella copertura (presidio negozio, reparti, cassa). v96 (D-140): non decide piu' se
+    la persona riceve un orario: quello e' _v96_not_planned. Prima escluso_presidio toglieva anche l'orario (collaudo
+    Ravenna: 8 persone e 210 ore di contratto senza turni)."""
     grp = (e.get('gruppo_presidio') or '').strip().upper()
     if e.get('in_ferie_settimana'):
         return True
-    if e.get('escluso_pianificazione') or e.get('escluso_presidio'):
+    if e.get('escluso_presidio'):
         return True
     if grp == 'REGIA':
         return True
@@ -1225,7 +1231,7 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                 continue
             eligible = 0
             for e in data['dipendenti']:
-                if _solver_excluded(e, countable_groups):
+                if _solver_excluded(e, countable_groups) or _v96_not_planned(e):
                     continue
                 if _day_blocked(e, d, blocked_days, frozen_days):
                     continue
@@ -1261,7 +1267,7 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                     continue
                 eligible = 0
                 for e in data['dipendenti']:
-                    if _solver_excluded(e, countable_groups):
+                    if _solver_excluded(e, countable_groups) or _v96_not_planned(e):
                         continue
                     if _day_blocked(e, d, blocked_days, frozen_days):
                         continue
@@ -1302,7 +1308,7 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                     continue
                 eligible = 0
                 for e in data['dipendenti']:
-                    if _solver_excluded(e, countable_groups):
+                    if _solver_excluded(e, countable_groups) or _v96_not_planned(e):
                         continue
                     if not e.get(flag):
                         continue
@@ -1371,14 +1377,236 @@ def _v93_manual_week_counts(data, preserved_rows, blocked_days, frozen_days, day
             if not _day_blocked(emp[n], d, blocked_days, frozen_days):
                 continue  # giorno con variabili del motore: gia' contato dal modello
             segs = _diag_segments_from_row(r)
-            c = out.setdefault(n, {'aperture': 0, 'chiusure': 0, 'spezzati': 0, 'sabati': 0, 'domeniche': 0, 'giorni': []})
+            c = out.setdefault(n, {'aperture': 0, 'chiusure': 0, 'spezzati': 0, 'sabati': 0, 'domeniche': 0, 'giorni': [],
+                                   'mattine': 0, 'pomeriggi': 0, 'intermedi': 0})
             fl = _v93_shift_flags(segs, ds[0], ds[-1] + gran, split_count_min)
+            # v96 (D-142): anche la tipologia del turno fissato conta una volta nella settimana
+            _t96 = _v96_shift_type(segs, ds[0], ds[-1] + gran, split_count_min)
+            if _t96 in ('mattina', 'pomeriggio', 'intermedio'):
+                c[{'mattina': 'mattine', 'pomeriggio': 'pomeriggi', 'intermedio': 'intermedi'}[_t96]] += 1
             c['aperture'] += int(fl['apertura'])
             c['chiusure'] += int(fl['chiusura'])
             c['spezzati'] += int(fl['spezzato'])
             c['sabati'] += int(d == 'SAB'); c['domeniche'] += int(d == 'DOM')
             c['giorni'].append(d)
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# v96 (collaudo reale 95, punti 14 e 17-24): pianificazione distinta dal presidio, classificazione unica dei turni,
+# equita' proporzionale (opportunita' reali, nuovi assunti neutri, cambio anno con finestra mobile) e preferenze.
+# Fonte unica della definizione: app/rotation93.js (classify) <-> _v96_shift_type. D-140..D-146.
+# ---------------------------------------------------------------------------------------------------------------
+_V96_ZONA_CENTRALE_MIN = 60   # +/- 60' attorno a meta' giornata: mattina = non arriva oltre, pomeriggio = non parte prima
+_V96_FINESTRA_SETTIMANE = 8   # finestra mobile (anche a cavallo d'anno) per consecutivita' e recenza
+_V96_RIPORTO_ANNO_PRECEDENTE = 0.25  # quota dello scostamento dell'anno precedente che passa al nuovo anno (mai infinito)
+_V96_TOLLERANZA_WEEKEND = 0.06       # +/- 6% delle opportunita' (minimo 1) = dentro tolleranza
+_V96_TOLLERANZA_TIPI = 0.10          # +/- 10% delle giornate lavorate (minimo 1) per mattine/pomeriggi/spezzati/aperture/chiusure
+_V96_TIPI = ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure')
+
+
+def _v96_not_planned(e):
+    """True se la persona NON riceve un orario dal motore. Distinto dal presidio (D-140): chi e' escluso dal presidio
+    commerciale viene comunque pianificato (ore di contratto, regole, riposi) ma non conta nella copertura."""
+    if e.get('in_ferie_settimana') or e.get('escluso_pianificazione'):
+        return True
+    if str(e.get('pianificazione') or '').strip().lower() in ('manuale', 'non_disponibile', 'non_pianificare'):
+        return True
+    return (e.get('gruppo_presidio') or '').strip().upper() == 'REGIA'
+
+
+def _v96_zones(open_m, close_m):
+    mid = (open_m + close_m) / 2.0
+    return mid - _V96_ZONA_CENTRALE_MIN, mid + _V96_ZONA_CENTRALE_MIN
+
+
+def _v96_shift_type(segs, open_m, close_m, split_min):
+    """'spezzato' | 'mattina' | 'pomeriggio' | 'intermedio' | None. Spezzato = pausa >= soglia di conteggio (una pausa
+    breve obbligatoria NON e' uno spezzato). Mattina = continuato che non lavora dopo meta' giornata + 60';
+    pomeriggio = continuato che non lavora prima di meta' giornata - 60'; intermedio = il resto."""
+    if not segs:
+        return None
+    gaps = [segs[i + 1][0] - segs[i][1] for i in range(len(segs) - 1)]
+    if gaps and max(gaps) >= split_min:
+        return 'spezzato'
+    early_end, late_start = _v96_zones(open_m, close_m)
+    early = segs[0][0] < early_end
+    late = segs[-1][1] > late_start
+    if early and not late:
+        return 'mattina'
+    if late and not early:
+        return 'pomeriggio'
+    return 'intermedio'
+
+
+def _v96_week_monday(iso):
+    try:
+        d = datetime.date.fromisoformat(str(iso)[:10])
+    except Exception:
+        return None
+    return d - datetime.timedelta(days=d.weekday())
+
+
+def _v96_weekend_quota(e_or_giorni):
+    """Quota per le opportunita' del weekend: i contratti da 4-5 giorni valgono 1 (un 30 h non lavora per forza meno
+    domeniche di un 40 h), quelli piu' corti in proporzione ai giorni (minimo 0,4)."""
+    g = e_or_giorni if isinstance(e_or_giorni, (int, float)) else _contract_base_days(e_or_giorni)
+    try:
+        g = float(g)
+    except Exception:
+        g = 5.0
+    return 1.0 if g >= 4 else max(0.4, g / 5.0)
+
+
+def _v96_weekend_only(e):
+    """Contratto solo weekend: non entra nel confronto dei weekend (li lavora per contratto, nessun debito/credito)."""
+    if e.get('contratto_weekend') or e.get('solo_weekend'):
+        return True
+    off = set(e.get('off_days_fissi') or [])
+    return all(d in off for d in DAYS[:5])
+
+
+def _v96_band(s):
+    """Penalita' progressiva sullo scostamento normalizzato s = scostamento / tolleranza.
+    Dentro la tolleranza pendenza lieve, poi 3x e 6x: riequilibrio graduale, mai un vincolo."""
+    s = float(s)
+    if s >= 0:
+        return min(s, 1.0) + 3.0 * max(0.0, min(s, 2.0) - 1.0) + 6.0 * max(0.0, min(s, 4.0) - 2.0)
+    return -(min(-s, 1.0) + 2.0 * max(0.0, min(-s, 3.0) - 1.0))
+
+
+def _v96_history_stats(data, current_week, people):
+    """Statistiche di equita' per persona dallo storico consolidato (settimane validate/pubblicate).
+
+    Anno = settimane PRECEDENTI dello stesso anno di riferimento (D-53); riporto = 25% dello scostamento dell'anno
+    prima; finestra = ultime 8 settimane anche a cavallo d'anno (consecutivita').
+    Opportunita': una settimana conta solo se la persona c'era (record nello storico) e, se lo storico lo dice, era
+    disponibile quel giorno con il negozio aperto. Ferie, assenze e periodi prima dell'assunzione non creano debiti.
+    people: lista di dict dipendente (nome, employee_id, giorni_lav_contratto, wk_disponibile, off_days_fissi...).
+    """
+    rot_payload = data.get('rotazioni_v62') or data.get('rotazioni_v63') or {}
+    hist = rot_payload.get('rotazioni_history') or {}
+    cur = _v96_week_monday(current_week)
+    cur_year = _v93_reference_year(current_week) if current_week else None
+    weeks = []
+    for wk_key, wk_data in (hist or {}).items():
+        m = _v96_week_monday(wk_key)
+        if m is None or (cur is not None and m >= cur):
+            continue  # mai settimane future o la settimana in calcolo (ipotesi precedenti della stessa settimana)
+        weeks.append((m, _v93_reference_year(m.isoformat()), wk_data or {}))
+    weeks.sort(key=lambda t: t[0])
+    # Giorni aperti per settimana (se lo storico non lo dice: aperto se qualcuno ci ha lavorato).
+    def _open(wk_data, field):
+        flag = (wk_data.get('aperto') or {}).get(field)
+        if flag is not None:
+            return bool(flag)
+        return any(int((rv or {}).get(field, 0) or 0) > 0 for rv in (wk_data.get('dipendenti') or {}).values())
+    by_ident = {}
+    for e in people:
+        ident = str(e.get('employee_id') or e.get('nome'))
+        by_ident[ident] = e.get('nome')
+    def _rec(wk_data, e):
+        dips = wk_data.get('dipendenti') or {}
+        ident = str(e.get('employee_id') or '')
+        if ident:
+            for nm, rv in dips.items():
+                if str((rv or {}).get('employee_id') or '') == ident:
+                    return rv or {}
+        return dips.get(e.get('nome'))
+    out = {}
+    for e in people:
+        nm = e['nome']
+        st = {'anno': defaultdict(float), 'opp': defaultdict(float), 'oppq': defaultdict(float),
+              'prev': defaultdict(float), 'prev_opp': defaultdict(float), 'prev_oppq': defaultdict(float),
+              'finestra': [], 'settimane_anno': 0}
+        for m, yr, wk_data in weeks:
+            r = _rec(wk_data, e)
+            if r is None:
+                continue  # non era in servizio / ferie tutta la settimana: nessuna opportunita'
+            q = _v96_weekend_quota(_to_int(r.get('contratto_giorni'), 0) or e)
+            same = (cur_year is None or yr == cur_year)
+            prev = (cur_year is not None and yr == cur_year - 1)
+            giorni = float(r.get('giorni', 0) or 0)
+            if giorni <= 0 and not r.get('dom_disponibile') and not r.get('sab_disponibile'):
+                continue  # settimana non in servizio (riga a zero dell'organico): niente valori, occasioni, finestra
+            # Il programma scrive una riga a zero per TUTTO l'organico (anche chi era in ferie tutta la settimana): senza
+            # i campi di disponibilita' (storico precedente alla v96) conta come opportunita' solo una settimana lavorata.
+            def _disp(field):
+                if field in r:
+                    return r.get(field) is not False
+                return giorni > 0
+            vals = {
+                'domeniche': (float(r.get('domeniche', 0) or 0),
+                              1.0 if (_disp('dom_disponibile') and _open(wk_data, 'domeniche')) else 0.0, q),
+                'sabati': (float(r.get('sabati', 0) or 0),
+                           1.0 if (_disp('sab_disponibile') and _open(wk_data, 'sabati')) else 0.0, q),
+                'festivi': (float(r.get('festivi', 0) or 0), float(r.get('festivi_disponibili', 0) or 0), 1.0),
+                'weekend_liberi': (float(r.get('weekend_libero', 0) or 0), 1.0 if r.get('weekend_libero') is not None else 0.0, 1.0),
+            }
+            for k in _V96_TIPI:
+                vals[k] = (float(r.get(k, 0) or 0), giorni if (k in r or k in ('spezzati', 'aperture', 'chiusure')) else 0.0, 1.0)
+            for k, (v, o, qq) in vals.items():
+                if same:
+                    st['anno'][k] += v; st['opp'][k] += o; st['oppq'][k] += o * qq
+                elif prev:
+                    st['prev'][k] += v; st['prev_opp'][k] += o; st['prev_oppq'][k] += o * qq
+            if same:
+                st['settimane_anno'] += 1
+            st['finestra'].append({'settimana': m.isoformat(), 'sab': float(r.get('sabati', 0) or 0) > 0,
+                                   'dom': float(r.get('domeniche', 0) or 0) > 0})
+        st['finestra'] = st['finestra'][-_V96_FINESTRA_SETTIMANE:]
+        out[nm] = st
+    return out
+
+
+def _v96_equity_targets(stats, people, keys=('domeniche', 'sabati', 'festivi') + _V96_TIPI):
+    """Atteso proporzionale, scostamento e scostamento normalizzato per persona e tipologia.
+
+    atteso[p,k] = tasso del gruppo x opportunita' pesate di p; tasso = somma lavorate / somma opportunita' pesate tra
+    le persone confrontabili (i contratti solo weekend sono esclusi dal confronto dei weekend)."""
+    res = {e['nome']: {} for e in people}
+    for k in keys:
+        weekend_key = k in ('domeniche', 'sabati')
+        pool = [e for e in people if not (weekend_key and (_v96_weekend_only(e) or e.get('wk_disponibile') is False))]
+        for scope, a, o in (('anno', 'anno', 'oppq'), ('prev', 'prev', 'prev_oppq')):
+            tot_v = sum(stats[e['nome']][a][k] for e in pool)
+            tot_o = sum(stats[e['nome']][o][k] for e in pool)
+            rate = (tot_v / tot_o) if tot_o > 0 else 0.0
+            for e in people:
+                s = stats[e['nome']]
+                inpool = e in pool
+                exp = rate * s[o][k] if inpool else s[a][k]
+                dev = (s[a][k] - exp) if inpool else 0.0
+                n_opp = s['opp' if scope == 'anno' else 'prev_opp'][k]
+                tolv = max(1.0, (_V96_TOLLERANZA_WEEKEND if k in ('domeniche', 'sabati', 'festivi') else _V96_TOLLERANZA_TIPI) * n_opp)
+                res[e['nome']].setdefault(k, {})[scope] = {
+                    'lavorate': round(s[a][k], 2), 'opportunita': round(n_opp, 2), 'atteso': round(exp, 2),
+                    'scostamento': round(dev, 2), 'tolleranza': round(tolv, 2), 'tasso_gruppo': round(rate, 4),
+                    'confrontato': inpool}
+        for e in people:
+            r = res[e['nome']][k]
+            eff = r['anno']['scostamento'] + _V96_RIPORTO_ANNO_PRECEDENTE * r['prev']['scostamento']
+            r['scostamento_effettivo'] = round(eff, 2)
+            r['s'] = round(eff / r['anno']['tolleranza'], 3) if r['anno']['confrontato'] else 0.0
+    for e in people:
+        w = stats[e['nome']]['finestra']
+        def _run(field):
+            n = 0
+            for it in reversed(w):
+                if it[field]:
+                    n += 1
+                else:
+                    break
+            return n
+        since_free = 0
+        for it in reversed(w):
+            if it['sab'] or it['dom']:
+                since_free += 1
+            else:
+                break
+        res[e['nome']]['consecutive'] = {'domeniche': _run('dom'), 'sabati': _run('sab'),
+                                         'settimane_senza_weekend_libero': since_free, 'finestra': len(w)}
+    return res
 
 
 def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
@@ -1540,10 +1768,13 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     active = []
     excluded = []
     for e in data['dipendenti']:
-        if _solver_excluded(e, countable_groups):
+        # v96 (D-140): pianificato != conta nel presidio. Chi e' escluso dal presidio commerciale riceve un orario
+        # (ore, riposi, regole) ma non entra nella copertura di negozio, reparti e cassa (lista «counting»).
+        if _v96_not_planned(e):
             excluded.append(e)
         else:
             active.append(e)
+    counting = [e for e in active if not _solver_excluded(e, countable_groups)]
 
     model = cp_model.CpModel()
     x = {}
@@ -1821,7 +2052,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     for d in DAYS:
         for sl in slots:
             cv = model.NewIntVar(0, len(active), f'raw_cover_{d}_{sl}')
-            model.Add(cv == sum(x[(e['nome'], d, sl)] for e in active))
+            model.Add(cv == sum(x[(e['nome'], d, sl)] for e in counting))
             raw_cover[(d, sl)] = cv
 
     # Vincoli hard gruppi/reparti e cassa minima.
@@ -1830,6 +2061,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     # al massimo un reparto nello stesso slot. Questo consente anche di esportare note operative
     # tipo "15:00-21:00 CASSA" quando un dipendente nativo di altro reparto copre la cassa.
     obj_t1, obj_t2, obj_t3 = list(rule_soft_terms), [], []  # v91: livelli dell obiettivo gerarchico
+    obj_eq = []  # v96: livello equita' (D-143)
     group_assign = {}
     group_required_keys = set()
     for gdef in data.get('gruppi_presidio') or []:
@@ -1844,7 +2076,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         if group_mode == 'off':
             continue
         gsafe = _safe_name_key(gname_u)
-        eligible = [e for e in active if _eligible_for_group(e, gdef)]
+        eligible = [e for e in counting if _eligible_for_group(e, gdef)]
         for d in DAYS:
             if not day_slots.get(d):
                 continue
@@ -1946,7 +2178,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         if not gname:
             continue
         gname_u = gname.upper()
-        eligible_all = [e for e in active if _eligible_for_group(e, gdef)]
+        eligible_all = [e for e in counting if _eligible_for_group(e, gdef)]
         if not eligible_all:
             continue
         native_all = [e for e in eligible_all if _employee_is_native_for_group(e, gname_u)]
@@ -2346,83 +2578,186 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         # 12 per quarto d'ora competeva con la copertura); al livello qualita' veniva di fatto ignorata.
                         obj_t2.append(pref_weight * x[(name, d, sl)])
 
-    # v63 — fairness storica su chiusure, weekend e spezzati.
-    rot_payload = data.get('rotazioni_v62') or data.get('rotazioni_v63') or {}
-    rot_hist = rot_payload.get('rotazioni_history') or {}
+    # v96 (collaudo reale 95, punti 17-21; D-141..D-145) — equita' delle rotazioni.
+    # Prima (v63-v95): conteggi ASSOLUTI di tutto lo storico dell'anno, costo (storico+1)*peso per OGNI sabato/domenica
+    # lavorato (spingeva tutti fuori dal weekend), livello qualita' dopo il fabbisogno bloccato: effetto quasi nullo,
+    # nuovi assunti «in credito», preferenze di riposo ignorate (5/20 sabati, 8/17 domeniche a Ravenna).
+    # Ora: (a) annuale proporzionale alle opportunita' reali, centrata sulla media (nessuna spinta a togliere persone dal
+    #      weekend), penalita' progressiva a fasce, riporto 25% dell'anno prima, consecutivita' sulla finestra di 8 settimane;
+    #      (b) settimanale per tipologia (mattine, pomeriggi, spezzati, aperture, chiusure) tra persone confrontabili,
+    #      turni fissati a mano compresi; (c) preferenze di riposo esplicite. Tutto nel livello «equita'» (dopo il
+    #      fabbisogno fissato): chi lavora cambia, quante persone e quando no. Mai vincoli che rendono impossibile.
     current_week = str(data.get('week_start') or '')
-    aggregate = defaultdict(lambda: {'chiusure':0,'sabati':0,'domeniche':0,'weekend':0,'spezzati':0,'cassa_ore':0.0})
-    for wk_key, wk_data in (rot_hist or {}).items():
-        # v93 (D-53): solo settimane PRECEDENTI dello stesso anno di riferimento della settimana pianificata
-        # (anno del giovedi', ISO 8601). Prima si sommava tutto, anni passati e settimane future comprese (AE-04).
-        if not _v93_history_week_ok(wk_key, current_week):
-            continue
-        for nm, rv in ((wk_data or {}).get('dipendenti') or {}).items():
-            identity = str(rv.get('employee_id') or nm)
-            aggregate[identity]['chiusure'] += int(rv.get('chiusure',0) or 0)
-            aggregate[identity]['sabati'] += int(rv.get('sabati',0) or 0)
-            aggregate[identity]['domeniche'] += int(rv.get('domeniche',0) or 0)
-            aggregate[identity]['weekend'] += int(rv.get('weekend',0) or 0)
-            aggregate[identity]['spezzati'] += int(rv.get('spezzati',0) or 0)
-            aggregate[identity]['cassa_ore'] += float(rv.get('cassa_ore',0) or 0)
+    _eq_people = [e for e in active]
+    _eq_stats = _v96_history_stats(data, current_week, _eq_people)
+    _eq_t = _v96_equity_targets(_eq_stats, _eq_people)
+    _w_we = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * max(1, priorities['rotazione_weekend'])
+    _w_ty = max(0, _to_int(rule_weights_v63.get('equita_tipologie', 3), 3))
+    _w_ch = max(1, _to_int(rule_weights_v63.get('equita_chiusure', 3), 3))
+    _w_sp = max(1, _to_int(rule_weights_v63.get('equita_spezzati', 3), 3))
+    # La modalita' HARD a coppie su tutti (AE-09) rendeva il calcolo impossibile con contratti diversi: ora HARD = stessa
+    # logica con peso triplo (resta un obiettivo). D-144.
+    _mul = {'hard': 3, 'soft': 1, 'off': 0}
+    _m_we, _m_ch, _m_sp = _mul.get(fairness_weekend_mode_v63, 1), _mul.get(fairness_chiusure_mode_v63, 1), _mul.get(fairness_spezzati_mode_v63, 1)
+    eq_report = {'persone': {}, 'pesi': {'weekend': _w_we * _m_we, 'tipologie': _w_ty, 'chiusure': _w_ch * _m_ch, 'spezzati': _w_sp * _m_sp}}
     history_by_name = {}
-    for emp in active:
-        name = emp['nome']
-        identity = str(emp.get('employee_id') or name)
-        hist = dict(aggregate[identity] if identity in aggregate else aggregate[name])
-        # v93: i turni fissati di QUESTA settimana si sommano allo storico (pesi invariati): chi ha gia' uno
-        # spezzato/sabato/domenica/chiusura fissato a mano «costa» di piu' per un altro dello stesso tipo.
-        mc = manual_counts_v93.get(name) or {}
-        for key in ('sabati', 'domeniche', 'chiusure', 'spezzati'):
-            hist[key] = int(hist.get(key, 0) or 0) + int(mc.get(key, 0) or 0)
-        hist['weekend'] = int(hist.get('weekend', 0) or 0) + int(mc.get('sabati', 0) or 0) + int(mc.get('domeniche', 0) or 0)
-        history_by_name[name] = hist
-        if fairness_weekend_mode_v63 == 'soft':
-            w = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * priorities['rotazione_weekend']
-            obj_t3.append(-(hist['sabati'] + 1) * w * wd[(name,'SAB')])
-            obj_t3.append(-(hist['domeniche'] + 1) * w * wd[(name,'DOM')])
-        if fairness_chiusure_mode_v63 == 'soft':
-            w = max(1, _to_int(rule_weights_v63.get('equita_chiusure', 3), 3))
-            for d in DAYS:
-                ds = sorted(day_slots.get(d, []))
-                if ds and (name, d, _v93_close_slot(ds, gran)) in x:
-                    obj_t3.append(-(hist['chiusure'] + 1) * w * x[(name,d,_v93_close_slot(ds, gran))])
-        if fairness_spezzati_mode_v63 == 'soft' and split_count_terms.get(name):
-            w = max(1, _to_int(rule_weights_v63.get('equita_spezzati', 3), 3))
-            obj_t3.append(-(hist['spezzati'] + 1) * w * sum(split_count_terms[name]))
 
-    # v94 (fase 11): riposi PREFERITI dal direttore («Lascia come preferenza» nella preparazione). Non vincolano:
-    # livello qualita', stesso peso dell'equita' weekend gia' esistente (nessun peso nuovo). Il riposo CONFERMATO e'
-    # invece una riga bloccata con riposo_esplicito (vincolo). Persone o giorni non pianificabili sono ignorati.
-    _pref_w = max(1, _to_int(rule_weights_v63.get('equita_weekend', 3), 3)) * priorities['rotazione_weekend']
+    # (a) weekend e festivi: coefficiente per persona, centrato sulla media dei confrontabili.
+    _fest = {str(k).upper(): v for k, v in (data.get('festivi_settimana') or {}).items() if str(k).upper() in DAYS}
+    for d_we, key in (('SAB', 'sabati'), ('DOM', 'domeniche')) + tuple((d, 'festivi') for d in DAYS if d in _fest and d not in ('SAB', 'DOM')):
+        coefs = {}
+        for e in active:
+            nm = e['nome']
+            if (nm, d_we) not in wd or _v96_weekend_only(e) or (key != 'festivi' and e.get('wk_disponibile') is False):
+                continue
+            t = _eq_t[nm][key]
+            c = _v96_band(t['s'])
+            cons = _eq_t[nm]['consecutive'].get(key, 0) if key != 'festivi' else 0
+            c += (1.5 if cons >= 2 else 0.0) + (3.0 * (cons - 2) if cons >= 3 else 0.0)
+            coefs[nm] = c
+        if not coefs or _m_we == 0:
+            continue
+        mean_c = sum(coefs.values()) / len(coefs)
+        for nm, c in coefs.items():
+            k = int(round((c - mean_c) * _w_we * _m_we))
+            if k:
+                obj_eq.append(-k * wd[(nm, d_we)])
+            eq_report['persone'].setdefault(nm, {})['costo_' + key] = k
+    # Weekend libero: piccolo premio a chi e' da 3+ settimane senza un weekend intero libero (finestra mobile).
+    for e in active:
+        nm = e['nome']
+        if (nm, 'SAB') not in wd or (nm, 'DOM') not in wd or _v96_weekend_only(e) or e.get('wk_disponibile') is False:
+            continue
+        since = _eq_t[nm]['consecutive']['settimane_senza_weekend_libero']
+        if since >= 3 and _m_we:
+            anywe = model.NewBoolVar(f'v96_we_{_safe_name_key(nm)}')
+            model.Add(anywe >= wd[(nm, 'SAB')]); model.Add(anywe >= wd[(nm, 'DOM')])
+            bonus = min(4, since - 2) * _w_we * _m_we
+            obj_eq.append(bonus * (1 - anywe))
+            eq_report['persone'].setdefault(nm, {})['premio_weekend_libero'] = bonus
+
+    # (b) tipologie della settimana: indicatori esatti per giorno (stessa definizione di app/rotation93.js).
+    type_terms = defaultdict(lambda: defaultdict(list))  # nome -> tipo -> [espressioni 0/1]
+    for e in active:
+        nm = e['nome']
+        mc = manual_counts_v93.get(nm) or {}
+        for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+            if mc.get(k):
+                type_terms[nm][k].append(int(mc[k]))
+        for d in DAYS:
+            ds = sorted(day_slots.get(d, []))
+            if not ds or (nm, d) not in wd:
+                continue
+            early_end, late_start = _v96_zones(ds[0], ds[-1] + gran)
+            sp = split_day_by_emp_day.get((nm, d))
+            if e.get('fisso'):
+                opts = pick.get((nm, d)) or []
+                kinds = defaultdict(list)
+                for b, opt in opts:
+                    if opt.get('minutes', 0) <= 0:
+                        continue
+                    sg = _diag_segments_from_row(opt.get('p') or {})
+                    tt = _v96_shift_type(sg, ds[0], ds[-1] + gran, split_count_min)
+                    fl = _v93_shift_flags(sg, ds[0], ds[-1] + gran, split_count_min)
+                    kinds[{'mattina': 'mattine', 'pomeriggio': 'pomeriggi', 'spezzato': 'spezzati'}.get(tt, 'intermedi')].append(b)
+                    if fl['apertura']:
+                        kinds['aperture'].append(b)
+                    if fl['chiusura']:
+                        kinds['chiusure'].append(b)
+                for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+                    if kinds.get(k):
+                        type_terms[nm][k].append(sum(kinds[k]))
+                continue
+            ex = [x[(nm, d, sl)] for sl in ds if sl < early_end and (nm, d, sl) in x]
+            lx = [x[(nm, d, sl)] for sl in ds if sl + gran > late_start and (nm, d, sl) in x]
+            if not ex and not lx:
+                continue
+            early = model.NewBoolVar(f'v96_e_{_safe_name_key(nm)}_{d}')
+            late = model.NewBoolVar(f'v96_l_{_safe_name_key(nm)}_{d}')
+            model.AddMaxEquality(early, ex or [model.NewConstant(0)])
+            model.AddMaxEquality(late, lx or [model.NewConstant(0)])
+            spv = sp if sp is not None else model.NewConstant(0)
+            mo = model.NewBoolVar(f'v96_m_{_safe_name_key(nm)}_{d}')
+            po = model.NewBoolVar(f'v96_p_{_safe_name_key(nm)}_{d}')
+            for v, a, b_ in ((mo, early, late), (po, late, early)):
+                model.Add(v <= a); model.Add(v <= 1 - b_); model.Add(v <= 1 - spv)
+                model.Add(v >= a - b_ - spv)
+            type_terms[nm]['mattine'].append(mo)
+            type_terms[nm]['pomeriggi'].append(po)
+            if sp is not None:
+                type_terms[nm]['spezzati'].append(sp)
+            if (nm, d, ds[0]) in x:
+                type_terms[nm]['aperture'].append(x[(nm, d, ds[0])])
+            cs = _v93_close_slot(ds, gran)
+            if (nm, d, cs) in x:
+                type_terms[nm]['chiusure'].append(x[(nm, d, cs)])
+    # Gruppi confrontabili della settimana: stesso tipo (fisso/flessibile), ore e giorni di contratto, giorni
+    # pianificabili rimasti, disponibilita' weekend e chiavi. Scarto max-min oltre 1 penalizzato (1x), oltre 2 (3x).
+    groups = defaultdict(list)
+    for e in active:
+        nm = e['nome']
+        mw = (v91_rules_used.get('max_giorni_lavorabili') or {}).get(nm)
+        if mw is None:
+            continue
+        mw = mw + len(preserved_work_days.get(nm, set()))  # i giorni gia' fissati a mano fanno parte della settimana
+        if not mw:
+            continue
+        key_g = (bool(e.get('fisso')), round(float(e.get('fte', 0) or 0)), _contract_base_days(e), mw,
+                 e.get('wk_disponibile') is not False, bool(e.get('chiavi_apertura')), bool(e.get('chiavi_chiusura')))
+        groups[key_g].append(nm)
+    eq_report['gruppi_confrontabili'] = [sorted(v) for v in groups.values() if len(v) > 1]
+    if _w_ty:
+        for gi, (key_g, names) in enumerate(groups.items()):
+            if len(names) < 2:
+                continue
+            for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+                w_k = _w_ty * (_m_sp if k == 'spezzati' else (_m_ch if k == 'chiusure' else 1))
+                if not w_k:
+                    continue
+                cnts = [sum(type_terms[n][k]) if type_terms[n][k] else 0 for n in names]
+                ub = 7
+                mx = model.NewIntVar(0, ub, f'v96_mx_{gi}_{k}'); mn = model.NewIntVar(0, ub, f'v96_mn_{gi}_{k}')
+                for c in cnts:
+                    model.Add(mx >= c); model.Add(mn <= c)
+                ex1 = model.NewIntVar(0, ub, f'v96_x1_{gi}_{k}'); ex2 = model.NewIntVar(0, ub, f'v96_x2_{gi}_{k}')
+                model.Add(ex1 >= mx - mn - 1); model.Add(ex2 >= mx - mn - 2)
+                obj_eq.append(-w_k * ex1); obj_eq.append(-2 * w_k * ex2)
+    # Equita' annuale delle tipologie: criterio SECONDARIO (meta' peso), centrato, solo spezzati e chiusure
+    # (gia' presenti nello storico di tutti gli anni) piu' mattine/pomeriggi/aperture quando lo storico li contiene.
+    for k, w_k in (('spezzati', _w_sp * _m_sp), ('chiusure', _w_ch * _m_ch), ('mattine', _w_ty), ('pomeriggi', _w_ty), ('aperture', _w_ty)):
+        if not w_k:
+            continue
+        coefs = {e['nome']: _v96_band(_eq_t[e['nome']][k]['s']) for e in active if type_terms[e['nome']][k]}
+        if not coefs:
+            continue
+        mean_c = sum(coefs.values()) / len(coefs)
+        for nm, c in coefs.items():
+            kk = int(round((c - mean_c) * w_k / 2.0))
+            if kk:
+                obj_eq.append(-kk * sum(type_terms[nm][k]))
+    for e in active:
+        nm = e['nome']
+        history_by_name[nm] = {k: _eq_t[nm][k]['anno']['lavorate'] for k in ('sabati', 'domeniche', 'chiusure', 'spezzati')}
+        r = eq_report['persone'].setdefault(nm, {})
+        for k in ('domeniche', 'sabati', 'spezzati', 'chiusure', 'mattine', 'pomeriggi', 'aperture', 'festivi'):
+            a = _eq_t[nm][k]['anno']
+            r[k] = {'lavorate': a['lavorate'], 'opportunita': a['opportunita'], 'atteso': a['atteso'],
+                    'scostamento': _eq_t[nm][k]['scostamento_effettivo'], 'tolleranza': a['tolleranza']}
+        r['consecutive'] = _eq_t[nm]['consecutive']
+        r['settimane_storico_anno'] = _eq_stats[nm]['settimane_anno']
+
+    # (c) riposi PREFERITI dal direttore (non vincolanti). v96 (D-145): al livello del fabbisogno con peso pari a circa
+    # 3 quarti d'ora di obiettivo di presidio: rispettati salvo copertura realmente necessaria. Prima: livello qualita'
+    # (quasi mai rispettati). Il riposo CONFERMATO («R») resta una riga bloccata (vincolo).
+    _pref_w = max(1, _to_int(rule_weights_v63.get('preferenze_riposo', 0), 0)) if rule_weights_v63.get('preferenze_riposo') else \
+        3 * (2 + 2 * priorities['copertura_picchi'])
+    eq_report['peso_preferenza_riposo'] = _pref_w
     for _it in data.get('riposi_preferiti_v94') or []:
         _nm, _g = (_it or {}).get('nome'), str((_it or {}).get('giorno') or '').strip().upper()
         if (_nm, _g) in wd:
-            obj_t3.append(-_pref_w * wd[(_nm, _g)])
-
-    # Se l'utente sceglie HARD, l'equità è un vincolo reale: storico + settimana
-    # corrente non può differire di più di una occorrenza tra due dipendenti.
-    for i, emp_a in enumerate(active):
-        na = emp_a['nome'];ha = history_by_name.get(na) or {}
-        for emp_b in active[i+1:]:
-            nb = emp_b['nome'];hb = history_by_name.get(nb) or {}
-            if fairness_weekend_mode_v63 == 'hard':
-                for d, key in [('SAB','sabati'),('DOM','domeniche')]:
-                    ea = int(ha.get(key,0) or 0) + wd[(na,d)]
-                    eb = int(hb.get(key,0) or 0) + wd[(nb,d)]
-                    model.Add(ea - eb <= 1);model.Add(eb - ea <= 1)
-            if fairness_chiusure_mode_v63 == 'hard':
-                ca=[];cb=[]
-                for d in DAYS:
-                    ds=sorted(day_slots.get(d,[]))
-                    if ds and (na, d, _v93_close_slot(ds, gran)) in x and (nb, d, _v93_close_slot(ds, gran)) in x:
-                        ca.append(x[(na,d,_v93_close_slot(ds, gran))]);cb.append(x[(nb,d,_v93_close_slot(ds, gran))])
-                ea=int(ha.get('chiusure',0) or 0)+sum(ca)
-                eb=int(hb.get('chiusure',0) or 0)+sum(cb)
-                model.Add(ea-eb<=1);model.Add(eb-ea<=1)
-            if fairness_spezzati_mode_v63 == 'hard':
-                ea=int(ha.get('spezzati',0) or 0)+sum(split_count_terms.get(na,[]))
-                eb=int(hb.get('spezzati',0) or 0)+sum(split_count_terms.get(nb,[]))
-                model.Add(ea-eb<=1);model.Add(eb-ea<=1)
+            obj_t2.append(-_pref_w * wd[(_nm, _g)])   # vera scelta con la copertura (fabbisogno)
+            obj_eq.append(-_pref_w * wd[(_nm, _g)])   # e, a parita' di copertura, sempre rispettata se possibile
+    v91_rules_used['equita_v96'] = eq_report
 
     v91_hier = _v91_hierarchical(cfg)
     v91_money_time = _v91_money_time(data, curve, hard_min, day_slots)
@@ -2516,7 +2851,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         fallback_weight = (_fb_default if _fb_group == 6 else _fb_group) * priorities['reparto_nativo']
         v91_rules_used.setdefault('fallback_reparto_peso_slot', {})[gname_u] = fallback_weight
         prefer_native = gdef.get('preferisci_gruppo_nativo', True) is not False
-        eligible_all = [e for e in active if _eligible_for_group(e, gdef)]
+        eligible_all = [e for e in counting if _eligible_for_group(e, gdef)]
         native_all = [e for e in eligible_all if _employee_is_native_for_group(e, gname_u)]
         has_native_pool = len(native_all) > 0
         for d in DAYS:
@@ -2635,7 +2970,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     _limit_default = 180 if allow_overtime else 900
     _time_limit_s = float(max(5.0, float(cfg.get(_limit_key, _limit_default) or _limit_default)))
     solver, status_name, lex_report = _v91_lex_solve(
-        model, [(1, obj_t1), (2, obj_t2), (3, obj_t3)], cfg, _time_limit_s,
+        model, [(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3)], cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
@@ -2831,7 +3166,14 @@ def _build_output_v20_base(data, solve_result):
     coverage = {d: {sl: 0 for sl in solve_result['slots']} for d in DAYS}
     curve_gap_by_day = {d: 0.0 for d in DAYS}
 
+    # v96 (D-140): chi e' pianificato fuori presidio ha un orario ma non conta nella copertura commerciale
+    _cg96 = {str(g.get('nome', '')).strip().upper() for g in (data.get('gruppi_presidio') or []) if not g.get('escludi')}
+    if not _cg96:
+        _cg96 = {str(e.get('gruppo_presidio', '')).strip().upper() for e in data.get('dipendenti', []) if str(e.get('gruppo_presidio', '')).strip()}
+    _nc96 = {e.get('nome') for e in data.get('dipendenti', []) if _solver_excluded(e, _cg96)}
     for name, per_day in active_sol.items():
+        if name in _nc96:
+            continue
         for d, worked_slots in per_day.items():
             for sl in worked_slots:
                 coverage[d][sl] += 1
@@ -3100,18 +3442,31 @@ def _diag_round(x, nd=2):
         return x
 
 def _diag_employee_exclusion_reason(e, countable_groups=None):
-    countable_groups = countable_groups or set()
+    """Motivo per cui la persona NON riceve un orario dal motore ('' = pianificata). v96 (D-140): l'esclusione dal
+    presidio non e' piu' un motivo di non pianificazione (vedi _v96_presidio_note)."""
     grp = (e.get('gruppo_presidio') or '').strip().upper()
     if e.get('in_ferie_settimana'):
         return 'FERIE_SETTIMANA'
+    pian = str(e.get('pianificazione') or '').strip().lower()
+    if pian == 'manuale':
+        return 'PIANIFICATO_A_MANO'
+    if pian in ('non_disponibile', 'non_pianificare'):
+        return 'NON_DISPONIBILE'
     if e.get('escluso_pianificazione'):
         return 'ESCLUSO_PIANIFICAZIONE'
-    if e.get('escluso_presidio'):
-        return 'ESCLUSO_PRESIDIO'
     if grp == 'REGIA':
         return 'REGIA_NON_SOLVER'
+    return ''
+
+
+def _v96_presidio_note(e, countable_groups=None):
+    """Persona pianificata che NON conta nella copertura commerciale: motivo, altrimenti ''."""
+    countable_groups = countable_groups or set()
+    grp = (e.get('gruppo_presidio') or '').strip().upper()
+    if e.get('escluso_presidio'):
+        return 'FUORI_PRESIDIO'
     if grp and countable_groups and grp not in countable_groups:
-        return 'GRUPPO_NON_CONTABILE'
+        return 'REPARTO_FUORI_PRESIDIO'
     return ''
 
 def _diag_segments_from_row(row):
@@ -3285,7 +3640,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
         for sl in sorted(day_slots.get(d, [])):
             eligible = []
             for e in data.get('dipendenti', []) or []:
-                if _solver_excluded(e, countable_groups):
+                if (_solver_excluded(e, countable_groups) or _v96_not_planned(e)):
                     continue
                 if _day_blocked(e, d, blocked_days, frozen_days):
                     continue
@@ -3310,7 +3665,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     continue
                 eligible = []
                 for e in data.get('dipendenti', []) or []:
-                    if _solver_excluded(e, countable_groups):
+                    if (_solver_excluded(e, countable_groups) or _v96_not_planned(e)):
                         continue
                     if _day_blocked(e, d, blocked_days, frozen_days):
                         continue
@@ -3335,7 +3690,7 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
             ap_ok = []
             ch_ok = []
             for e in data.get('dipendenti', []) or []:
-                if _solver_excluded(e, countable_groups) or _day_blocked(e, d, blocked_days, frozen_days):
+                if (_solver_excluded(e, countable_groups) or _v96_not_planned(e)) or _day_blocked(e, d, blocked_days, frozen_days):
                     continue
                 if e.get('chiavi_apertura') and ds[0] not in partial[e.get('nome')].get(d, set()):
                     ap_ok.append(e.get('nome'))
@@ -4039,7 +4394,8 @@ def _enhanced_diagnostics(data, output, solve_result):
     active = []
     for e in data.get('dipendenti', []) or []:
         reason = _diag_employee_exclusion_reason(e, countable_groups)
-        rec = {'nome':e.get('nome'),'gruppo':e.get('gruppo_presidio',''),'reason':reason}
+        rec = {'nome':e.get('nome'),'gruppo':e.get('gruppo_presidio',''),'reason':reason,
+               'presidio': _v96_presidio_note(e, countable_groups) or 'CONTA'}
         if reason:
             excluded.append(rec)
         else:
@@ -4077,6 +4433,8 @@ def _enhanced_diagnostics(data, output, solve_result):
             'dipendenti_attivi_solver': len(active),
             'dipendenti_esclusi_solver': len(excluded),
             'esclusi': excluded,
+            # v96 (D-140): pianificati ma fuori dalla copertura commerciale (orario si', presidio no)
+            'pianificati_fuori_presidio': [r for r in active if r.get('presidio') != 'CONTA'],
             'gruppi_presidio': [g.get('nome') for g in data.get('gruppi_presidio', []) or []],
             'giorni_chiusi': [d for d in DAYS if not day_slots.get(d)],
             'gran_slot': gran,
@@ -5547,11 +5905,11 @@ def _v72_emergency_partial(prepared, strict_status):
         }
     active_names = [
         e.get('nome') for e in (prepared.get('dipendenti') or [])
-        if e.get('nome') and not _solver_excluded(e, countable_groups)
+        if e.get('nome') and not _v96_not_planned(e)
     ]
     excluded_names = [
         e.get('nome') for e in (prepared.get('dipendenti') or [])
-        if e.get('nome') and _solver_excluded(e, countable_groups)
+        if e.get('nome') and _v96_not_planned(e)
     ]
     solution = {
         'active': {name: {day: [] for day in DAYS} for name in active_names},

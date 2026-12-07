@@ -1,6 +1,7 @@
 /* Dipendenti e contratti (UI 90): elenco + scheda laterale modificabile, dati del negozio in alto.
  * I campi principali si modificano qui; la scheda completa storica (turni A/B/C, note, avanzate) resta disponibile.
- * Ogni modifica passa da GOPVUI.commit (annulla/ripeti, salvataggio). Nessun campo nuovo nel database.
+ * Ogni modifica passa da GOPVUI.commit (annulla/ripeti, salvataggio). v96: campi facoltativi «pianificazione» e
+ * «contratto_weekend» (assenti = automatica / no): i database esistenti non cambiano.
  */
 (function(root){
 'use strict';
@@ -16,18 +17,22 @@ const FIELDS={ // campo: [etichetta, tipo, min, max, aiuto]
  ore_cassa_max_sett:['Massimo ore in cassa a settimana','num',0,60,'0 = nessun limite'],
  fless:['Orario flessibile','bool'],wk_disponibile:['Disponibile nel weekend','bool',null,null,null,true],
  indennita_cassa:['Abilitato alla cassa','bool'],chiavi_apertura:['Chiavi apertura','bool'],chiavi_chiusura:['Chiavi chiusura','bool'],
- escluso_presidio:['Escluso dal conteggio del presidio','bool']};
+ escluso_presidio:['Non conta nel presidio commerciale (riceve comunque un orario)','bool'],
+ // v96 (D-140): chi pianifica la persona è un'impostazione distinta dal presidio (prima «escluso» toglieva anche l'orario).
+ pianificazione:['Chi pianifica i turni','sel',null,null,'Automatica: li calcola Colab. A mano: li scrivi tu in griglia. Non disponibile: nessun turno finché non cambi.','auto',[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']]],
+ contratto_weekend:['Contratto solo weekend','bool',null,null,'Non entra nel confronto di sabati e domeniche']};
 const STORE=[['nome_pv','Nome punto vendita'],['codice_negozio','Codice negozio'],['nome_manager','Store manager'],['patrono_data','Patrono (MM-GG)'],['patrono_nome','Nome del patrono']];
 
 function list(D){const m=W.model(D),q=(ctx.q||'').trim().toLowerCase(),ft=root.GOPV86?.fullTimeHours?root.GOPV86.fullTimeHours(D):40;
  return {m,ft,rows:m.people.filter(p=>!q||(p.name+' '+p.group+' '+p.matricola).toLowerCase().includes(q))};}
-function flags(db){const f=[];if(db.indennita_cassa)f.push('<span class="u-chip acc" title="Abilitato alla cassa">cassa</span>');if(db.chiavi_apertura)f.push('<span class="u-chip" title="Chiavi apertura">chiavi A</span>');if(db.chiavi_chiusura)f.push('<span class="u-chip" title="Chiavi chiusura">chiavi C</span>');if(db.wk_disponibile===false)f.push('<span class="u-chip warn">no weekend</span>');if(db.escluso_presidio||db.escluso_pianificazione)f.push('<span class="u-chip">escluso</span>');if((db.off_days_fissi||[]).length)f.push(`<span class="u-chip" title="Giorni liberi fissi">off ${esc(db.off_days_fissi.join(' '))}</span>`);return f.join(' ');}
+function flags(db){const f=[];if(db.indennita_cassa)f.push('<span class="u-chip acc" title="Abilitato alla cassa">cassa</span>');if(db.chiavi_apertura)f.push('<span class="u-chip" title="Chiavi apertura">chiavi A</span>');if(db.chiavi_chiusura)f.push('<span class="u-chip" title="Chiavi chiusura">chiavi C</span>');if(db.wk_disponibile===false)f.push('<span class="u-chip warn">no weekend</span>');if(db.escluso_presidio)f.push('<span class="u-chip" title="Ha un orario ma non conta nel presidio commerciale">fuori presidio</span>');if(db.pianificazione==='manuale')f.push('<span class="u-chip" title="Turni scritti a mano dal direttore">a mano</span>');if(db.pianificazione==='non_disponibile'||db.escluso_pianificazione)f.push('<span class="u-chip warn" title="Nessun turno da Colab">non pianificato</span>');if((db.off_days_fissi||[]).length)f.push(`<span class="u-chip" title="Giorni liberi fissi">off ${esc(db.off_days_fissi.join(' '))}</span>`);return f.join(' ');}
 function absYear(D,n){const y=String(new Date((D.week_start||new Date().toISOString().slice(0,10))+'T12:00:00').getFullYear());const m=D.ferie_annuali?.[y]?.[n]||{};const out={};for(const v of Object.values(m)){const t=String(v?.tipo||'altro');out[t]=(out[t]||0)+1;}return {y,out};}
 
 /** Collaudo 95.0.0: «riposo» solo se deciso («R»); una cella vuota è un giorno non ancora pianificato. */
 function dayEmpty(row){return row&&row.riposo_esplicito?'<span class="u-muted">riposo</span>':'<span class="u-muted" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia">—</span>';}
 function field(D,n,k){const [l,t,min,max,help,def]=FIELDS[k],db=D.turni_db[n],v=db[k]??def,id='u-pf-'+k;
  if(t==='bool')return `<label class="u-switch"><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${l}</label>`;
+ if(t==='sel'){const opts=FIELDS[k][6];return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${opts.map(([o,lab])=>`<option value="${o}" ${o===(v||def)?'selected':''}>${esc(lab)}</option>`).join('')}</select>${help?`<small>${help}</small>`:''}</label>`;}
  if(t==='group'){const gs=(D.gruppi_presidio||[]).map(g=>g.nome);return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${(v&&!gs.includes(v)?[v,...gs]:['',...gs]).map(g=>`<option value="${esc(g)}" ${g===v?'selected':''}>${esc(g||'— scegli —')}</option>`).join('')}</select></label>`;}
  const val=t==='num'?String(v??'').replace('.',','):String(v??'');
  return `<label class="u-field" for="${id}"><span>${l}</span><input id="${id}" type="text" ${t!=='text'?'inputmode="decimal" class="num"':''} data-f="${k}" value="${esc(val)}" autocomplete="off">${help?`<small>${help}</small>`:''}<span class="u-err" data-err="${k}"></span></label>`;}
@@ -38,7 +43,8 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
  <div class="u-kv" style="margin-bottom:10px"><span>Questa settimana</span><b>${fmt(p.planned,1)} h su ${fmt(p.due,1)} dovute <span class="${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}">(${sgn(p.delta)} h)</span></b>
  <span>FTE</span><b>${fmt(ft?U.num(db.fte)/ft:0,2)}</b><span>Assenze ${a.y}</span><b>${Object.entries(a.out).map(([t,n])=>`${n} ${esc(t)}`).join(' · ')||'nessuna'}</b></div>
  <div class="u-form">${['matricola','gruppo_presidio','fte','giorni_lav_contratto','riposi_min','ore_cassa_max_sett'].map(k=>field(D,p.name,k)).join('')}</div>
- <h3>Disponibilità e abilitazioni</h3><div class="u-form">${['fless','wk_disponibile','indennita_cassa','chiavi_apertura','chiavi_chiusura','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>
+ <h3>Disponibilità e abilitazioni</h3><div class="u-form">${['fless','wk_disponibile','indennita_cassa','chiavi_apertura','chiavi_chiusura','contratto_weekend'].map(k=>field(D,p.name,k)).join('')}</div>
+ <h3>Pianificazione e presidio</h3><div class="u-form">${['pianificazione','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>
  <h3>Giorni liberi fissi</h3><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>
  ${groups.length?`<h3>Può coprire anche</h3><div class="u-chips">${groups.map(g=>`<label class="u-switch"><input type="checkbox" data-rep="${esc(g)}" ${(db.reparti_abilitati||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`:''}
  <h3>Turni della settimana</h3><table class="u-tab"><tr>${DAYS.map(g=>`<th>${g}</th>`).join('')}</tr><tr>${DAYS.map(g=>`<td>${esc(p.days[g].text)||dayEmpty(p.days[g].row)}</td>`).join('')}</tr></table>
@@ -67,7 +73,7 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  if(t.dataset.rep){const g=t.dataset.rep,on=t.checked;U.commit(D=>{const s=new Set(D.turni_db[n].reparti_abilitati||[]);on?s.add(g):s.delete(g);D.turni_db[n].reparti_abilitati=[...s];});return;}
  const k=t.dataset.f;if(!k)return;const [,type,min,max]=FIELDS[k];let v;
  if(type==='bool')v=t.checked;
- else if(type==='text'||type==='group')v=t.value.trim();
+ else if(type==='text'||type==='group'||type==='sel')v=t.value.trim();
  else{v=U.num(t.value,'decimal');const raw=t.value.trim();if(!raw&&k==='ore_cassa_max_sett')v=0;
   if(!Number.isFinite(v)||(raw===''&&k!=='ore_cassa_max_sett')||v<min||v>max||(type==='int'&&!Number.isInteger(v))){setErr(box,k,`Inserisci un valore ${type==='int'?'intero ':''}tra ${min} e ${max}.`);return;}}
  setErr(box,k,'');

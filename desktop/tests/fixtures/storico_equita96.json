@@ -1,0 +1,468 @@
+{
+ "nota": "Storico SINTETICO per il confronto programma/motore (test_equita96). A tutto l'anno; B assunto a meta' periodo; C solo weekend; D non disponibile nel weekend; E settimana di ferie (riga a zero). Anno di riferimento 2027.",
+ "week_start": "2027-03-01",
+ "turni_db": {
+  "A SINT": {
+   "employee_id": "e-a",
+   "fte": 30,
+   "giorni_lav_contratto": 5,
+   "gruppo_presidio": "VENDITA",
+   "chiavi_apertura": true,
+   "chiavi_chiusura": true
+  },
+  "B SINT": {
+   "employee_id": "e-b",
+   "fte": 30,
+   "giorni_lav_contratto": 5,
+   "gruppo_presidio": "VENDITA",
+   "chiavi_apertura": true,
+   "chiavi_chiusura": true
+  },
+  "C SINT": {
+   "employee_id": "e-c",
+   "fte": 16,
+   "giorni_lav_contratto": 2,
+   "gruppo_presidio": "VENDITA",
+   "contratto_weekend": true
+  },
+  "D SINT": {
+   "employee_id": "e-d",
+   "fte": 30,
+   "giorni_lav_contratto": 5,
+   "gruppo_presidio": "VENDITA",
+   "wk_disponibile": false
+  },
+  "E SINT": {
+   "employee_id": "e-e",
+   "fte": 40,
+   "giorni_lav_contratto": 5,
+   "gruppo_presidio": "VENDITA",
+   "chiavi_apertura": true,
+   "chiavi_chiusura": true
+  }
+ },
+ "rotazioni_history": {
+  "2027-01-04": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-01-11": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-01-18": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 0,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 0,
+     "chiusure": 0,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-01-25": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-02-01": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "B SINT": {
+     "employee_id": "e-b",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 0,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 2,
+     "mattine": 1,
+     "pomeriggi": 2
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-02-08": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "B SINT": {
+     "employee_id": "e-b",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 0,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 2,
+     "mattine": 1,
+     "pomeriggi": 2
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-02-15": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "B SINT": {
+     "employee_id": "e-b",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 0,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 2,
+     "mattine": 1,
+     "pomeriggi": 2
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2027-02-22": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1,
+     "spezzati": 1,
+     "chiusure": 2,
+     "aperture": 1,
+     "mattine": 2,
+     "pomeriggi": 1
+    },
+    "B SINT": {
+     "employee_id": "e-b",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 0,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 2,
+     "mattine": 1,
+     "pomeriggi": 2
+    },
+    "C SINT": {
+     "employee_id": "e-c",
+     "giorni": 2,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 1,
+     "aperture": 0
+    },
+    "D SINT": {
+     "employee_id": "e-d",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 0,
+     "spezzati": 2,
+     "chiusure": 0,
+     "aperture": 3,
+     "dom_disponibile": false,
+     "sab_disponibile": false
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1,
+     "spezzati": 0,
+     "chiusure": 2,
+     "aperture": 1
+    }
+   }
+  },
+  "2026-12-21": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1
+    },
+    "E SINT": {
+     "employee_id": "e-e",
+     "giorni": 5,
+     "domeniche": 0,
+     "sabati": 1
+    }
+   }
+  },
+  "2027-03-08": {
+   "dipendenti": {
+    "A SINT": {
+     "employee_id": "e-a",
+     "giorni": 5,
+     "domeniche": 1,
+     "sabati": 1
+    }
+   }
+  }
+ }
+}

@@ -15,7 +15,8 @@ sys.path.insert(0, str(ROOT / 'tests' / 'bench'))
 import genera_scenari as gen  # noqa: E402
 
 DAYS = ['LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB', 'DOM']
-_p = next((ROOT / 'solver').glob('*.py'))
+import os
+_p = pathlib.Path(os.environ['GOPV_MOTORE']) if os.environ.get('GOPV_MOTORE') else next((ROOT / 'solver').glob('*.py'))
 _sp = importlib.util.spec_from_file_location('motore', _p)
 E = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(E)
 
@@ -37,21 +38,20 @@ def segs(r):
 
 
 def classify(r, open_m, close_m, soglia=120):
+    """Classificazione UNICA (v96, D-142): la stessa del motore (_v96_shift_type) e del programma (rotation93.js)."""
     s = segs(r)
     if not s or (r.get('causale') or '').strip():
         return None
-    gap = max([s[i + 1][0] - s[i][1] for i in range(len(s) - 1)] or [0])
     c = {'ore': sum(b - a for a, b in s) / 60.0}
-    if len(s) > 1 and gap >= soglia:
-        c['tipo'] = 'spezzato'
-    elif s[-1][1] <= 15 * 60:
-        c['tipo'] = 'mattina'
-    elif s[0][0] >= 13 * 60:
-        c['tipo'] = 'pomeriggio'
-    else:
-        c['tipo'] = 'intermedio'
-    c['apertura'] = s[0][0] <= open_m
-    c['chiusura'] = s[-1][1] >= close_m
+    t = E._v96_shift_type(s, open_m, close_m, soglia) if hasattr(E, '_v96_shift_type') else None
+    if t is None:  # motore precedente caricato da solo: stessa definizione, replicata qui
+        gap = max([s[i + 1][0] - s[i][1] for i in range(len(s) - 1)] or [0])
+        mid = (open_m + close_m) / 2.0
+        early, late = s[0][0] < mid - 60, s[-1][1] > mid + 60
+        t = 'spezzato' if len(s) > 1 and gap >= soglia else ('mattina' if early and not late else ('pomeriggio' if late and not early else 'intermedio'))
+    c['tipo'] = t
+    c['apertura'] = s[0][0] <= open_m + 15
+    c['chiusura'] = s[-1][1] >= close_m - 15
     return c
 
 

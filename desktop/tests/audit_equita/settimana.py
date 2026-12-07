@@ -72,7 +72,7 @@ def hist_mario_dom(d):
     h = {}
     for w in range(10):
         wk = f'2026-{9 + w // 4:02d}-{1 + (w % 4) * 7:02d}'
-        h[wk] = {'dipendenti': {n: {'employee_id': '', 'sabati': 0, 'domeniche': int(n == COMP[0]), 'weekend': int(n == COMP[0]),
+        h[wk] = {'dipendenti': {n: {'employee_id': '', 'giorni': 5, 'sabati': 0, 'domeniche': int(n == COMP[0]), 'weekend': int(n == COMP[0]),
                                     'chiusure': 0, 'spezzati': 0} for n in COMP + ['FT1 SINTETICO', 'FT2 SINTETICO']}}
     d['rotazioni_v62'] = {'rotazioni_history': h}
     return d
