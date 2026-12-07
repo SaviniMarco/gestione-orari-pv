@@ -35,6 +35,8 @@ jobs:
         env:
           GOPV_TEST_PYTHON: python
           GOPV_REQUIRE_ALL: '1'
+          # CP-SAT su 2 core condivisi: tempi massimi dei test del motore raddoppiati (test_equita96, test_monitor96)
+          GOPV_TEST_TIME_SCALE: '2'
         run: node tests/run_all.js
       - name: Riepilogo
         if: always()

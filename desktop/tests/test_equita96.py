@@ -102,7 +102,8 @@ from comune import counts  # noqa: E402
 
 def solve(d, t=30):
     d = copy.deepcopy(d)
-    d['config'].update(tempo_max_a_s=t, n_workers=4)
+    # runner lenti: GOPV_TEST_TIME_SCALE allunga il tempo massimo (le verifiche non cambiano)
+    d['config'].update(tempo_max_a_s=int(t * float(__import__('os').environ.get('GOPV_TEST_TIME_SCALE', '1') or 1)), n_workers=4)
     d['config'].setdefault('solver_strategy', {})['random_seed'] = 7
     return E.run_scheduler(d, allow_overtime=False, solution_label='A')
 

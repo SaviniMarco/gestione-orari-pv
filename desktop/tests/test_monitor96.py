@@ -31,7 +31,9 @@ def run(t, arresto=None):
 
 
 # 1-2) arresto per assenza di miglioramenti
-LIM = 180
+# Runner lenti (GitHub, 2 core condivisi): GOPV_TEST_TIME_SCALE allunga i tempi massimi, le verifiche restano uguali.
+SCALE = float(os.environ.get('GOPV_TEST_TIME_SCALE', '1') or 1)
+LIM = int(180 * SCALE)
 out, dur = run(LIM, {'modalita': 'personalizzata', 'min_dopo_prima_s': 5, 'stallo_s': 5, 'soglia_pct': 0.5})
 mon = out['monitoraggio_v96']
 assert out['esito_v93']['codice'] == 'COMPLETO', out['esito_v93']
@@ -57,7 +59,7 @@ for arresto in ({'modalita': 'approfondita', 'stallo_s': 1, 'min_dopo_prima_s': 
 print('PASS approfondita e file senza arresto_v96: nessun arresto anticipato (come 95.0.0)')
 
 # 4) interruzione controllata
-d = copy.deepcopy(base); d['config'].update(tempo_max_a_s=180, n_workers=2)
+d = copy.deepcopy(base); d['config'].update(tempo_max_a_s=int(180 * SCALE), n_workers=2)
 res = {}
 th = threading.Thread(target=lambda: res.setdefault('out', e.run_scheduler(d, allow_overtime=False, solution_label='A')))
 t0 = time.monotonic(); th.start()
