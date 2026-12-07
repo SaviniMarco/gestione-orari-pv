@@ -64,7 +64,53 @@ controllo dei turni a mano non conformi prima di Colab (D-54); identità `employ
   equivalenti (conta come occasione solo una settimana lavorata). Dalla prima settimana validata con la nuova versione i dati sono completi.
 
 ## 6. Test realmente eseguiti
-Vedi `TEST_REPORT.md` (sezione T-140) e §7.
+- Nuovi: `test_equita96.py` (17 controlli), `test_equita96.js` (18), `test_equita96_ui.js` (6, browser con SQLite).
+- Suite completa (`GOPV_TEST_PYTHON=python3 node tests/run_all.js`, Linux, CPU contesa): **66 PASS, 2 FAIL**.
+  `test_equita96.py` (4a: 37,5 h su 40 con esito A_CON_MANCANZE sotto carico) e `test_regole91.py` (82% invece di 85%, test già noto come instabile)
+  rieseguiti da soli: **PASS entrambi**. Il controllo 4a ora chiede 40 h esatte solo con esito A_COMPLETA.
+- Non provato: copia del database reale, Colab reale, Windows.
 
 ## 7. Simulazioni multi-settimana (punto 38)
-Vedi sotto (compilato con i risultati reali).
+Script: `tests/audit_equita/simula96.py` (calcolo settimana per settimana con lo storico che si accumula) e `analizza96.py`.
+Organici sintetici del generatore di benchmark. Eventi: ferie a rotazione, assenza lunga 6 settimane, assunzione a 1/3 del periodo,
+cessazione a 3/4, cambio contratto 30→24 h a metà, contratto solo weekend (da 10 persone), riposo fisso MER, spezzato manuale ogni 4 settimane,
+festività, dicembre con obiettivo +1 persona (picco). Vecchio = motore della PR #18 prima di questa PR, nuovo = questa PR.
+
+| Persone | Motore | Sett. | Complete | Copertura % | Scarto curva | Dom. entro toll. | Sab. entro toll. | Nuovo assunto (dom.) | Max dom. di fila | ≥4 di fila | Tipologie sett. scarto ≤1 | Scarto medio matt/pom/spez | Tempo s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | nuovo | 53 | 36 | 99.18 | 165.7 | 40% | 40% | -4.93 | 8 | 3 | 33% (9) | 1.67/1.11/1 | 8.5 |
+| 5 | vecchio | 53 | 36 | 99.29 | 156.7 | 20% | 0% | -0.23 | 8 | 4 | 22% (9) | 1/1.67/1.44 | 8.5 |
+| 7 | nuovo | 53 | 16 | 87.28 | 231.8 | 43% | 43% | +1.45 | 7 | 6 | 38% (13) | 0.69/0.92/1.23 | 10.0 |
+| 7 | vecchio | 53 | 16 | 88.01 | 228.3 | 14% | 43% | -3.03 | 12 | 5 | 50% (12) | 0.75/0.83/1.33 | 10.1 |
+| 10 | nuovo | 53 | 52 | 99.96 | 366.0 | 38% | 25% | n.d. | 7 | 7 | 65% (69) | 0.64/0.48/0.83 | 11.2 |
+| 10 | vecchio | 53 | 52 | 99.91 | 337.0 | 25% | 38% | n.d. | 14 | 7 | 57% (75) | 0.59/0.48/0.91 | 11.2 |
+| 15 | nuovo | 53 | 0 | 61.28 | 805.8 | 54% | 38% | +0.29 | 8 | 9 | 56% (61) | 0.87/0.98/0.72 | 18.0 |
+| 15 | vecchio | 53 | 1 | 61.09 | 810.1 | 15% | 23% | -3.15 | 8 | 9 | 54% (56) | 0.93/0.88/0.89 | 17.8 |
+| 25 | nuovo | 26 | 19 | 86.77 | 902.4 | 9% | 17% | -1.19 | 12 | 18 | 52% (104) | 0.92/0.82/1.12 | 25.0 |
+| 25 | vecchio | 26 | 24 | 97.91 | 764.9 | 30% | 22% | -4.28 | 14 | 16 | 58% (124) | 0.85/0.82/1.11 | 23.6 |
+| 33 | nuovo | 16 | 0 | 55.24 | 1857.8 | 52% | 45% | +2.7 | 8 | 8 | 72% (61) | 0.62/0.61/0.66 | 28.7 |
+| 33 | vecchio | 16 | 0 | 40.65 | 2101.8 | 55% | 39% | -0.93 | 9 | 7 | 71% (45) | 0.53/0.67/0.6 | 28.8 |
+| 40 | nuovo | 12 | 0 | 13.82 | 2733.2 | 60% | 68% | +0.28 | 12 | 6 | 73% (26) | 0.69/0.77/0.65 | 49.0 |
+| 40 | vecchio | 12 | 0 | 34.11 | 2236.2 | 46% | 65% | +1.52 | 8 | 6 | 67% (45) | 0.71/0.56/0.8 | 48.7 |
+
+Lettura (colonne «entro toll.» = quota di persone entro ±max(1; 6%) dell'atteso proporzionale):
+- **Domeniche**: il nuovo motore porta più persone in tolleranza a 5, 7, 10, 15 e 40 persone (es. 15 persone: 54% contro 15%);
+  peggiora a 25 (9% contro 30%) e di poco a 33 (52% contro 55%). **Sabati**: meglio a 5, 15, 33, 40; peggio a 10 e 25; pari a 7.
+- **Domeniche di fila**: massimo dimezzato a 7 e 10 persone (7 contro 12 e 14), peggiore a 40 (12 contro 8).
+- **Tipologie settimanali** (mattina/pomeriggio/spezzato entro ±1 tra confrontabili): meglio o pari in 5 casi su 7, peggio a 7 e 25.
+- **Nuovo assunto**: più vicino all'atteso a 7, 15, 25, 40; peggio a 5 (-4,9) e 33 (+2,7). A 10 persone «n.d.» perché l'assunto
+  sintetico non è disponibile nel weekend.
+- **Copertura**: pari tra i due motori a 5, 7, 10, 15. A 25 e 40 il nuovo risulta peggiore (86,8% contro 97,9%; 13,8% contro 34,1%), ma
+  le due simulazioni giravano in parallelo sulla stessa macchina con 20–30 s a settimana. Ho rieseguito da sole, con lo stesso storico,
+  le 3 settimane peggiori a 25 persone (28/12, 25/01, 01/02) con 20 s e con 60 s: **100% di copertura con entrambi i motori**.
+  Il calo è quindi dovuto al tempo e alla CPU contesa, non al nuovo livello equità. A 15, 33 e 40 persone l'organico sintetico con
+  questi eventi è sotto il fabbisogno: copertura bassa con entrambi i motori, confronto di equità meno significativo.
+
+Cosa **non** è stato fatto (dichiarato):
+- 25, 33 e 40 persone su 26, 16 e 12 settimane invece di un anno (tempo macchina); 5–15 persone su 53 settimane.
+- Un solo seme per simulazione, tempo 8–30 s a settimana invece dei 900 s predefiniti di Colab.
+- Nessun calcolo su Colab reale né su dati reali; il picco di traffico è simulato solo come +1 persona di obiettivo a dicembre.
+- Le simulazioni a 25 e 40 persone non sono state ripetute per intero in condizioni pulite.
+I file completi `sim96_*.json` non sono nel repository (rigenerabili con lo script); il riepilogo è in `tests/audit_equita/risultati_sim96.json`.
+
+Conclusione: miglioramento misurabile ma non uniforme. La taratura (T-142) va fatta con Marco sulla copia del DB, in locale.

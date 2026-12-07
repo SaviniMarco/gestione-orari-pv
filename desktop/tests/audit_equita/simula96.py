@@ -135,5 +135,6 @@ for w in range(W):
 meta = {'persone': N, 'settimane': W, 'tempo_s': T, 'etichetta': LABEL, 'inizio': START.isoformat(), 'ruoli': roles,
         'durata_totale_s': round(time.time() - t_all),
         'dipendenti': {e['nome']: {'fte': e['fte'], 'giorni': e['giorni_lav_contratto'], 'fisso': e.get('fisso'), 'chiavi_ap': e.get('chiavi_apertura'),
-                                   'chiavi_ch': e.get('chiavi_chiusura')} for e in b0['dipendenti']}}
+                                   'chiavi_ch': e.get('chiavi_chiusura'),
+                                   'wk_disponibile': e.get('wk_disponibile', True)} for e in b0['dipendenti']}}
 pathlib.Path(__file__).with_name(f'sim96_{N}_{LABEL}_{W}.json').write_text(json.dumps({'meta': meta, 'settimane': weeks, 'storico': hist}, ensure_ascii=False))

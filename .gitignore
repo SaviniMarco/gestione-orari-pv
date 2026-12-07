@@ -4,3 +4,4 @@ dist/
 .DS_Store
 Thumbs.db
 __pycache__/
+desktop/tests/audit_equita/sim96_*.json
