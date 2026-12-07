@@ -11,6 +11,9 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 ## Collaudo reale 95.0.0 — import risultati e Colab (T-120, impilata sulla PR #18)
 Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP diretto, import atomico, storico con stati, monitoraggio e arresto nel motore (`_V96`), notebook NB-96.0. Da riprendere: prova su Colab reale e sullo ZIP di Ravenna (copia del database), poi unione nella PR #18.
 
+## v96 — curva ingressi, obiettivi e Money Time (T-100, PR verso il branch della PR #18)
+Branch `claude/project-thread-5m1uqf`. Obiettivi per fascia dalla curva senza budget, automatici/manuali, grafici 4 modalità, confronto prima/dopo, Money Time unico, indicatori «Non disponibile», motore v96.0 con pesi invariati (`docs/CURVA_V96.md`). Da riprendere: collaudo di Marco sulla copia del database (T-101), poi integrazione nella versione unica di collaudo. Non provato su Colab reale né Windows.
+
 ## Fase 12 — presidi per reparto (PR #16, impilata su #13)
 Schermata Reparti a elenco + pannello con fasce (minimo/desiderato, feriali/sabato/domenica/festivi), migrazione automatica, motore v95.0, festività corrette (D-68, T-67). Da riprendere: collaudo di Marco con copia del database (T-68), in particolare la migrazione dei reparti reali e l'effetto della rimozione di «Righe = target».
 

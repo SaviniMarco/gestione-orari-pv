@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## 96 (in preparazione, nella versione unica di collaudo) — curva ingressi, obiettivi e Money Time (T-100)
+Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V96.md`.
+- **Obiettivi per fascia anche senza budget (BUG-100, D-100)**: calcolati dalle ore disponibili (contratti meno ferie/assenze del presidio commerciale) distribuite sulla curva ingressi, partendo dal minimo e senza superare le persone presenti. Prima, con FTE budget 0, Colab riceveva solo il minimo in ogni fascia.
+- **Automatici e manuali (D-101)**: colonna Obiettivo nella vista giorno (vuoto = automatico), origine di ogni valore, avviso se l'automatico è cambiato, «Ripristina il calcolo automatico» per giorno o settimana.
+- **Grafici (punto 4)**: settimana intera, media per ora, giorno, confronto; serie accendibili; quote ingressi/ore per giorno e weekend.
+- **Prima/dopo (D-104)**: fotografia salvata a ogni file per Colab, presidio generato aggiunto all'importazione, confronto con indicatori.
+- **Money Time unico (D-102)**: stessa regola ovunque; automatico/misto/manuale, soglie feriali e weekend, picco del giorno o della settimana, eccezioni della sola settimana.
+- **Controllo prima del file per Colab (D-103)**: riepilogo ore nella pagina Colab; finestra solo se gli obiettivi coincidono con i minimi o ci sono manuali da rivedere.
+- **Indicatori (BUG-101/102, D-105)**: «Non disponibile» al posto di 0%/100% senza dato; `pct_ccnl` corretto; copertura Money Time e minimi di reparto.
+- **Motore v96.0 (D-106)**: pesi invariati; nuova opzione `peso_giorno_v100` provata con benchmark, peggiora, lasciata spenta.
+
 ## 95.0.0 — versione unica di collaudo (non rilasciata)
 
 ### Collaudo reale 95.0.0 (Ravenna), punti 7–13 e 39 — import dei risultati e calcolo su Colab

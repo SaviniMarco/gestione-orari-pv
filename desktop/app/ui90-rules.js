@@ -79,6 +79,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['negozio','Negozio',esc([D.nome_pv||'nome da completare',D.codice_negozio||'codice da completare'].join(' · '))+` · tempo pieno <b>${esc(n(root.GOPV86?.fullTimeHours?root.GOPV86.fullTimeHours(D):40))} h</b>`],
   ['orari','Orari di apertura',esc(openingSummary(D))],
   ['presidio','Presidio minimo',pm==='off'?'<span class="u-muted">disattivato</span>':`<b>${esc(n(c.presidio_min_default??3))} persone</b> in ogni fascia (${mlab(pm)})${ex?` · ${ex} eccezioni orarie`:''}${get(D,V+'presidio_target_curva')!=='off'?` · obiettivo ingressi ${esc(n(get(D,L+'presidio_target_default')))}`:''}`],
+  ['moneytime','Money Time',root.GOPV100UI?root.GOPV100UI.mtSummary(D):'automatico'],
   ['reparti','Reparti',root.GOPV95RepartiUI?root.GOPV95RepartiUI.topicSummary(D):`${gs.length} reparti · minimo attivo in ${gs.filter(g=>g.vincolo_min_attivo!==false).length}${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (${mlab(get(D,V+'presidio_min_reparto'))})`],
   ['durata','Durata dei turni',ruleSummary(D,RULES.durata)],
   ['riposi','Riposi',ruleSummary(D,RULES.riposi)],
@@ -155,8 +156,8 @@ function edCausali(D){const B=typeof CAUSALE_BEHAVIOR!=='undefined'?CAUSALE_BEHA
  <h3>Causali di settimana intera</h3><table class="u-tab"><thead><tr><th>Causale</th><th>Ore pagate</th><th>Conta nel presidio</th><th>Tipo</th><th>Codice Zucchetti</th><th></th></tr></thead><tbody>${week||'<tr><td colspan="6" class="u-empty">Nessuna causale settimanale.</td></tr>'}</tbody></table>
  <p><button class="ds-btn sec" ${U.go('openCausaleWeekModal',[null])}>Nuova causale settimanale</button></p>
  <p class="u-note">Le causali si scrivono nella griglia dei turni (es. <kbd>ferie</kbd>, <kbd>mal</kbd>). I codici Zucchetti delle causali giornaliere sono nel profilo Zucchetti.</p>`;}
-const EDIT={negozio:edNegozio,causali:edCausali,orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
-const HINT={negozio:'Dati del punto vendita usati in report, PDF, backup ed export, e il riferimento delle ore di un tempo pieno.',causali:'Assenze e causali che si possono scrivere nella griglia: se le ore sono pagate e se la persona conta nel presidio.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
+const EDIT={negozio:edNegozio,causali:edCausali,moneytime:D=>root.GOPV100UI?root.GOPV100UI.mtEditor(D):'<p class="u-empty">Non disponibile.</p>',orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
+const HINT={moneytime:'Fasce di maggiore affluenza: Colab dà più peso alla loro copertura. Stessa regola in grafici, file per Colab e motore.',negozio:'Dati del punto vendita usati in report, PDF, backup ed export, e il riferimento delle ore di un tempo pieno.',causali:'Assenze e causali che si possono scrivere nella griglia: se le ore sono pagate e se la persona conta nel presidio.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
 
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
  const rules=Object.values(RULES).flat(),hard=rules.filter(r=>get(D,r[0])==='hard').length;
@@ -173,7 +174,7 @@ const time=v=>root.GOPVWeek?.clock(v);
 function err(box,k,m){const e=box.querySelector(`[data-err="${k}"]`);if(e)e.textContent=m||'';}
 function renameGroup(D,from,to){const up=s=>String(s||'').trim().toUpperCase();for(const p of Object.values(D.turni_db||{}))if(up(p.gruppo_presidio)===up(from))p.gruppo_presidio=to;
  for(const g of DAYS)for(const r of D.entries?.[g]||[]){if(r._grp===from)r._grp=to;if(r.dept===from)r.dept=to;}}
-function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV95RepartiUI?.onChange(e,box,ctx))return;
+function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChange(e))return;if(root.GOPV95RepartiUI?.onChange(e,box,ctx))return;
  if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');err(box,'store','Patrono: scrivi mese e giorno, ad esempio 06-24.');return;}
   if(STORE.find(x=>x[0]===k)?.[2]&&!v){t.setAttribute('aria-invalid','true');err(box,'store','Campo obbligatorio: serve per report, PDF e backup.');return;}
@@ -194,7 +195,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV95RepartiUI?.o
   else if(type==='time'){if(raw===''){v='';}else{v=time(raw)||root.GOPVWeek.clock(raw,true);if(!v){t.setAttribute('aria-invalid','true');err(box,'grp','Orario non valido (es. 09:00).');return;}}}
   t.removeAttribute('aria-invalid');err(box,'grp','');
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
-function action(a,b){const D=U.state();if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
+function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
  if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p))return;setPath(p,v);return;}
  if(a==='ft'){root.gopvSettings?.();return;}

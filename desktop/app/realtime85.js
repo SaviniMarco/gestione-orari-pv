@@ -15,7 +15,7 @@ function format(v,min=2,max=10){
 function allocate(slots,budget,min){
  budget=Math.max(0,budget||0);min=Math.max(0,min||0);
  const observed=slots.filter(x=>x.weight!=null),mean=observed.length?observed.reduce((a,x)=>a+x.weight,0)/observed.length:0;
- const s=slots.map(x=>({...x,missing:x.weight==null,weight:x.weight??mean,hours:Math.min(x.cap,min)*x.duration,limit:x.cap*x.duration}));
+ const s=slots.map(x=>({...x,missing:x.weight==null,weight:x.weight??mean,hours:Math.min(x.cap,x.minimum??min)*x.duration,limit:x.cap*x.duration}));
  const floor=s.reduce((a,x)=>a+x.hours,0);
  if(floor>budget)for(const x of s)x.hours*=budget/floor;
  let left=Math.max(0,budget-s.reduce((a,x)=>a+x.hours,0));
@@ -29,7 +29,7 @@ function allocate(slots,budget,min){
   for(const x of fixed){left-=x.limit-x.hours;x.hours=x.limit;}
   active=active.filter(x=>!fixed.includes(x));
  }
- return {values:Object.fromEntries(s.map(x=>[x.key,x.hours/x.duration])),distributed:s.reduce((a,x)=>a+x.hours,0),missing:s.filter(x=>x.missing).length,minimumShort:s.filter(x=>x.hours+1e-8<min*x.duration).length};
+ return {values:Object.fromEntries(s.map(x=>[x.key,x.hours/x.duration])),distributed:s.reduce((a,x)=>a+x.hours,0),missing:s.filter(x=>x.missing).length,minimumShort:s.filter(x=>x.hours+1e-8<(x.minimum??min)*x.duration).length};
 }
 function patch(a,b){
  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b.cloneNode(true));return;}

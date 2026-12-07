@@ -103,7 +103,7 @@ function presHours(issues,g){return (issues||[]).filter(x=>x.code==='PRESIDIO_MI
 function demand(D){
  if(!root.GOPV86UI?.slotTable||typeof root.calcOreDispo!=='function')return null;
  const run=f=>typeof root._prod85With==='function'?root._prod85With(f):f();
- return run(()=>{const hours=root.calcOreDispo();if(!(hours>0))return null;const theoretical={},estimated={};
+ return run(()=>{const hours=root.calcOreDispo();const theoretical={},estimated={};
   for(const r of root.GOPV86UI.slotTable('*')){theoretical[r.key]=r.goal;estimated[r.key]=r.estimate;}
   return {theoretical,estimated,hours};});}
 

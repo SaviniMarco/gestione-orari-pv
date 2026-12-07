@@ -17,6 +17,14 @@ Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwri
 - Rieseguiti senza errori: `test_rules.js`, `test_ui81.js`, `test_esiti93_ui.js`, `test_privacy84.js`, `test_ui90.js`, `test_prepara94_ui.js`, `test_multinegozio832.js`, `test_notebook84.py`, `test_solver79.py`, `test_pilota91.py`, `test_esiti93.py`, `test_diagnosi91.py`, `test_presidi95.py`, `test_prepara94.py`.
 - **Non eseguito**: Colab reale (cruscotto HTML, tasto ■ e riscaricamento provati solo con Colab simulato), Windows, copia del database di Ravenna.
 
+## T-100 · Curva ingressi, obiettivi e Money Time v96 (2026-12-07, Linux, Node 22.23.5, Python 3 + ortools 9.15.6755)
+Suite completa (`GOPV_REQUIRE_ALL=1`): **66 PASS, 2 FAIL, 0 SKIP**.
+- `test_prepara94_ui.js` FAIL vero: con gli obiettivi ora sempre presenti, sabato 19–20 chiedeva 3 persone con 2 possibili (turno già scritto e bloccato non considerato). Corretto (BUG-104), rieseguito da solo: PASS.
+- `test_v78.js` FAIL per porta occupata: avevo lanciato altri test in parallelo alla suite. Rieseguito da solo: 10/10 PASS.
+- Rieseguiti dopo la correzione: `test_curva100.js`, `test_curva100_ui.js`, `test_fase7.js` (aggiornata l'attesa: obiettivi «automatico» invece di «budget», D-100), `test_productivity86.js`: PASS.
+- Nuovi: `test_curva100.js` (6), `test_curva100_ui.js` (programma reale, dati sintetici), `test_curva100.py` (motore v96.0).
+- Benchmark motore 300 s × 2 core su 6 scenari sintetici: tabella in `docs/CURVA_V96.md`. Non provato su Colab reale, Windows o copia del database.
+
 ## T-70 · Collaudo 95.0.0, settimana 14–20/12 (2026-12-07, Linux, Node 22.23.5, Python + ortools 9.15.6755)
 Suite completa (`GOPV_REQUIRE_ALL=1`): **65 PASS, 0 FAIL, 0 SKIP**. Nuovi controlli: nessuna proposta di riposo senza storico e niente scelte da fare in «Prepara la settimana» (`test_domeniche_mese.js`, `test_prepara94_ui.js`), «—» al posto di «riposo» nella scheda (`test_ui90.js`), reparto «DA ASSEGNARE» come dato da completare (`test_prepara94.js`). Non provato sulla copia del database reale.
 
