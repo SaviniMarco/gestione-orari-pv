@@ -1,6 +1,14 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 12 — Presidi per reparto a fasce (programma + motore v95.0)
+- **Regole e presidi › Reparti riprogettato**: elenco dei reparti a sinistra, pannello del reparto scelto a destra, settimana grafica con minimo e desiderato per giorno (festivi segnati ★). Sostituisce la tabella a 10 colonne (Persone, Minimo, Persone minime, Dalle, Alle, Target, Solo cassa, Escluso, Righe).
+- **Per ogni reparto**: regola attiva/spenta per ora (le fasce restano salvate), obbligatoria / preferibile / come la regola generale, conta o no nel presidio commerciale, pianificato o no da Colab, reparto cassa, persone assegnate e abilitate (abilitazione cambiabile con un clic).
+- **Fasce di presidio** con Dalle, Alle (al quarto d'ora; vuoto = apertura/chiusura), minimo e desiderato; più fasce nello stesso giorno; feriali Lun–Ven con fasce proprie per singolo giorno, sabato, domenica, festivi («come la domenica», «come il giorno», «nessuna fascia» o fasce proprie). Controlli con spiegazione: orari non validi, fasce sovrapposte, desiderato sotto il minimo.
+- **Copia** delle fasce su altri giorni e da un altro reparto.
+- **Migrazione automatica senza perdite**: minimo, Dalle/Alle, griglia ora per ora e target storici diventano fasce; i campi storici restano salvati; una modifica fatta dalla vista classica viene ripresa (vale l'ultima). Il «Target» uguale a «Righe», scritto in automatico dalla vista classica, non è più mandato a Colab come obiettivo (D-68).
+- **Motore v95.0**: legge le fasce per data (`fasce_v95`), il desiderato per fascia e la modalità del singolo reparto; i file senza fasce funzionano come prima. Controllo fattibilità, «Verifica e pubblica» e verificatore indipendente usano le stesse fasce.
+- **Festività corrette**: Pasqua e Pasquetta cadevano un giorno prima (ora UTC); fonte unica `festivi95.js`.
 ### Fase 11 — «Prepara la settimana» (programma + motore)
 - **Nuova schermata «Prepara la settimana»** (da Home, da «Verifica dati e regole» e da «Crea il file per Colab» quando c'è una mancanza certa): prima le decisioni, dettagli espandibili, aggiornamento immediato senza Colab. Esito: «Mancanza certa», «Obiettivo a rischio», «Dati da completare», «Nessuna impossibilità evidente».
 - **Una riga per problema**, es. «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; ore della settimana separate dalle persone per fascia («Servono 50 h-persona · Utilizzabili al massimo 48 h · Mancano almeno 2 h»), con la nota se lo straordinario B la copre. Cause ripetute raggruppate.

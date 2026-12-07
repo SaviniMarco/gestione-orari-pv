@@ -76,7 +76,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
  return [
   ['orari','Orari di apertura',esc(openingSummary(D))],
   ['presidio','Presidio minimo',pm==='off'?'<span class="u-muted">disattivato</span>':`<b>${esc(n(c.presidio_min_default??3))} persone</b> in ogni fascia (${mlab(pm)})${ex?` · ${ex} eccezioni orarie`:''}${get(D,V+'presidio_target_curva')!=='off'?` · obiettivo ingressi ${esc(n(get(D,L+'presidio_target_default')))}`:''}`],
-  ['reparti','Reparti',`${gs.length} reparti · minimo attivo in ${gs.filter(g=>g.vincolo_min_attivo!==false).length}${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (${mlab(get(D,V+'presidio_min_reparto'))})`],
+  ['reparti','Reparti',root.GOPV95RepartiUI?root.GOPV95RepartiUI.topicSummary(D):`${gs.length} reparti · minimo attivo in ${gs.filter(g=>g.vincolo_min_attivo!==false).length}${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (${mlab(get(D,V+'presidio_min_reparto'))})`],
   ['durata','Durata dei turni',ruleSummary(D,RULES.durata)],
   ['riposi','Riposi',ruleSummary(D,RULES.riposi)],
   ['spezzati','Turni spezzati',ruleSummary(D,RULES.spezzati)],
@@ -104,7 +104,8 @@ function edPresidio(D,c){const cfg=D.scheduler_cfg||{},ex=exceptions(D);
  <details ${c.exOpen?'open':''} data-u-det="ex"><summary>Eccezioni per fascia oraria${ex?` (${ex})`:''}</summary><p class="u-note" style="margin-top:4px">Lascia vuoto per usare il valore generale (${esc(n(cfg.presidio_min_default??3))}).</p>
  <div class="u-scroll" style="max-height:300px"><table class="u-tab"><thead><tr><th>Ora</th>${DAYS.map(g=>`<th class="n">${g}</th>`).join('')}</tr></thead><tbody>
  ${used.map(h=>`<tr><td>${h.slice(0,2)}</td>${DAYS.map((g,i)=>{const x=o[i],on=x&&x.a<=h&&h<x.b,v=cfg.presidio_min_fasce?.[g]?.[h];return `<td class="n">${on?`<input type="text" inputmode="numeric" class="num" style="width:40px" data-pf="${g}|${h}" value="${esc(v??'')}" placeholder="${esc(cfg.presidio_min_default??3)}" aria-label="Presidio ${g} ${h}">`:'<span class="u-muted">—</span>'}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></details>`;}
-function edReparti(D,c){const gs=D.gruppi_presidio||[],people=Object.values(D.turni_db||{});
+function edReparti(D,c){if(root.GOPV95RepartiUI)return root.GOPV95RepartiUI.render(D,c,mode(D,V+'presidio_min_reparto','Regola generale dei reparti'));return edRepartiStorico(D,c);}
+function edRepartiStorico(D,c){const gs=D.gruppi_presidio||[],people=Object.values(D.turni_db||{});
  return `<div class="u-rule"><div><b>Copertura minima dei reparti</b><small>Ogni reparto con minimo attivo deve avere le persone indicate nella sua fascia.</small></div><div class="ctl" style="grid-column:1/-1">${mode(D,V+'presidio_min_reparto','Copertura reparti')}</div></div>
  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-groups"><thead><tr><th>Reparto</th><th class="n">Persone</th><th title="Il reparto deve essere coperto">Minimo</th><th class="n">Persone min.</th><th>Dalle</th><th>Alle</th>${c.grpMore?'<th class="n">Target</th><th>Solo cassa</th><th>Escluso dal presidio</th><th class="n" title="Righe della griglia classica">Righe</th>':''}<th></th></tr></thead><tbody>
  ${gs.map((g,i)=>{const k=people.filter(p=>String(p.gruppo_presidio||'').trim().toUpperCase()===String(g.nome).trim().toUpperCase()).length;return `<tr data-key="${'g|'+i}">
@@ -129,7 +130,7 @@ function edZucchetti(D){return `${ZUC.map(([p,l,h])=>`<div class="u-rule"><div><
  <div class="u-rule"><div><b>${esc(ZFMT[1])}</b><small>Deve corrispondere al tracciato aziendale.</small></div><div class="ctl">${sel(D,ZFMT)}</div></div>
  <p class="u-note"><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Codici causali e profilo Zucchetti →</button></p>`;}
 const EDIT={orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
-const HINT={orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Reparti, persone minime e fascia oraria di ciascuno.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
+const HINT={orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
 
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
  const rules=Object.values(RULES).flat(),hard=rules.filter(r=>get(D,r[0])==='hard').length;
@@ -146,7 +147,7 @@ const time=v=>root.GOPVWeek?.clock(v);
 function err(box,k,m){const e=box.querySelector(`[data-err="${k}"]`);if(e)e.textContent=m||'';}
 function renameGroup(D,from,to){const up=s=>String(s||'').trim().toUpperCase();for(const p of Object.values(D.turni_db||{}))if(up(p.gruppo_presidio)===up(from))p.gruppo_presidio=to;
  for(const g of DAYS)for(const r of D.entries?.[g]||[]){if(r._grp===from)r._grp=to;if(r.dept===from)r.dept=to;}}
-function onChange(e,box){const t=e.target,D=U.state();
+function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV95RepartiUI?.onChange(e,box,ctx))return;
  if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
  if(t.dataset.open){const g=t.dataset.open,on=t.checked;U.commit(D=>GOPVOpening.set(D,g,{closed:!on}));return;}
@@ -163,19 +164,19 @@ function onChange(e,box){const t=e.target,D=U.state();
   else if(type==='time'){if(raw===''){v='';}else{v=time(raw)||root.GOPVWeek.clock(raw,true);if(!v){t.setAttribute('aria-invalid','true');err(box,'grp','Orario non valido (es. 09:00).');return;}}}
   t.removeAttribute('aria-invalid');err(box,'grp','');
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
-function action(a,b){const D=U.state();
+function action(a,b){const D=U.state();if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
  if(a==='mode'){const [p,v]=b.dataset.k.split('|');setPath(p,v);return;}
  if(a==='grpmore'){ctx.grpMore=!ctx.grpMore;U.rerender();return;}
  if(a==='adopt'){U.commit(D=>{const k=GOPVOpening.adoptAsEvents(D);root.notify?.(`✓ ${k} eccezioni create negli eventi della Produttività.`);});return;}
  if(a==='dismiss'){U.commit(D=>GOPVOpening.dismiss(D));return;}
  if(a==='reset'){if(!root.confirm||root.confirm('Ripristinare i valori consigliati di tutte le regole dei turni? Reparti, orari e persone non cambiano.')){root._v61Reset?.();try{root.setMod?.();}catch(_){}U.rerender();}return;}
- if(a==='addgrp'){U.commit(D=>{let k=1;while((D.gruppi_presidio||[]).some(g=>g.nome==='REPARTO '+k))k++;(D.gruppi_presidio=D.gruppi_presidio||[]).push({nome:'REPARTO '+k,righe:2,min_persone:1,vincolo_min_attivo:true});});return;}
+ if(a==='addgrp'){U.commit(D=>{let k=1;while((D.gruppi_presidio||[]).some(g=>g.nome==='REPARTO '+k))k++;const g={nome:'REPARTO '+k,righe:2,min_persone:1,vincolo_min_attivo:true};if(root.GOPV95Presidi)g.presidio_v95=root.GOPV95Presidi.blank();(D.gruppi_presidio=D.gruppi_presidio||[]).push(g);if(ctx)ctx.r95sel=D.gruppi_presidio.length-1;});return;}
  if(a==='delgrp'){const i=+b.dataset.k,g=D.gruppi_presidio[i];if(!root.confirm||root.confirm(`Eliminare il reparto ${g.nome}? Le righe vuote dei turni di questo reparto verranno rimosse.`))U.commit(D=>{D.gruppi_presidio.splice(i,1);DAYS.forEach(d=>{D.entries[d]=(D.entries[d]||[]).filter(r=>r._grp!==g.nome||r.dipendente||GOPVHours.rowMinutes(r)||r.causale);});});}}
 function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventListener('change',e=>onChange(e,box));
  box.addEventListener('toggle',e=>{if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').
 root.gopvOpenRules=function(topic){const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
 U.screen({id:'rules',title:'Regole e presidi',panels:['rules'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.scheduler_cfg,D.gruppi_presidio,Object.values(D.turni_db||{}).map(p=>p.gruppo_presidio),c.topic,c.grpMore])});
+ sig:(D,c)=>JSON.stringify([D.scheduler_cfg,D.gruppi_presidio,D.week_start,Object.values(D.turni_db||{}).map(p=>[p.gruppo_presidio,p.reparti_abilitati]),c.topic,c.grpMore,c.r95sel,c.r95tab,c.r95day,c.r95pop])});
 })(typeof window!=='undefined'?window:globalThis);

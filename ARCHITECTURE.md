@@ -45,6 +45,8 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Ore dovute per persona | `week-audit83.js` `auditSchedule(...).due` | griglia, anagrafica e Home |
 | Blocchi prima del calcolo Colab | `GOPVColab.blockers` (`ui90-colab.js`) | usata anche da `renderColab` della vista classica |
 | Orari di apertura (standard e migrazione) | `app/opening90.js` (`GOPVOpening.base/effective/set/migrate`) | standard in `scheduler_cfg.apertura_gg/chiusura_gg/chiuso_gg`, eccezioni per data negli eventi del libro annuale; `produttivita.orari_apertura_gg` non è più letto (archiviato in `_orari_apertura_gg_v89`) |
+| Minimo e desiderato di reparto per fascia | `GOPV95Presidi` (`presidi95.js`): `weekFasce`, `reqAt`, `modeOf` | motore: `_group_min_for_slot` / `_group_target_for_slot` sulle `fasce_v95` già risolte |
+| Festività | `GOPVFestivi` (`festivi95.js`) | calendario, fasce «Festivi», controllo sul server |
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
 | Obiettivo per fascia (persone) | `GOPV86UI.slotTable(g)` (`productivity-ui86.js`) | stessa regola dell'export Colab; letta da Produttività, `GOPVWeek.demand` (vista giorno) e test di coerenza (D-22) |
 | Barra superiore | `app/topbar91.js` (`GOPVTop`) | chiama le funzioni esistenti; testata storica e `#v75-tools` nascoste ma presenti |
@@ -75,6 +77,7 @@ Scritture:    GOPVUI.commit(fn) → setMod() (storico annulla/ripeti, salvataggi
 | `ui90-planning.js` | LUN…DOM | griglia settimanale e vista giorno |
 | `ui90-people.js` | db | elenco + scheda dipendente |
 | `ui90-absences.js` | ferie | matrice del mese, inserimento, approvazione |
+| `ui95-reparti.js` | rules › Reparti | elenco reparti + pannello (fasce, persone, opzioni) + settimana grafica (Fase 12) |
 | `ui90-rules.js` | rules | elenco argomenti con riassunto + un editor (orari, presidio, reparti, durata, riposi, spezzati, cassa, assenze, equità, calcolo, Zucchetti) |
 | `ui90-productivity.js` | prod | Settimana (con stima FTE), Ingressi e obiettivi (confronto per fascia, grafico, incolla), Obiettivi giornalieri (v69), Archivio (sezione 86) |
 | `ui90-colab.js` | colab | 3 passi e storico calcoli |

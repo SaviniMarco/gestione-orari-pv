@@ -16,6 +16,8 @@ const PLANNED=new Set(['FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON R
 const PAID=new Set(['FERIE','MALATTIA','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FESTIVITA']);
 const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e calendario',P_GRIGLIA='Pianificazione turni';
 const up=v=>String(v??'').trim().toUpperCase();
+// v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
+const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
 const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
 function tm(s){if(s==null||s==='')return null;const m=String(s).match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
@@ -63,7 +65,7 @@ function model(payload){
  const ev=cfg.vincoli||{};const mode=(k,alt,def='hard')=>String(ev[k]??vinc[alt||k]??def).trim().toLowerCase();// stessi nomi del motore (config.vincoli)
  const minAll=cfg.presidio_min_fasce||payload.presidio_min||{},defMin=int(cfg.presidio_min_default,3);
  const storeMin=(d,sl)=>{const raw=minAll[d]||{},tgt=(payload.presidio||{})[d]||{};const dd=int(raw._min_default??tgt._min_default??defMin,defMin);return Math.max(0,int(raw[hm(Math.floor(sl/60)*60)]??dd,dd));};
- const groupMin=(g,d,sl)=>{const gd=gdefs[g];if(!gd||gd.vincolo_min_attivo===false||!open[d])return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
+ const groupMin=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v95=P95()?.reqAt(gd,d,sl,open[d]);if(v95)return v95.min;if(gd.vincolo_min_attivo===false)return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
   const grid=gd.presidio_ore||{},active=('presidio_ore_attivo' in gd)?!!gd.presidio_ore_attivo:(grid&&typeof grid==='object'&&Object.keys(grid).length>0);
   if(active)return Math.max(0,int(((grid[d]||{})[hm(Math.floor(sl/60)*60)])||0));return Math.max(0,int(gd.min??gd.target??0));};
  // turni esistenti / bloccati: causali e turni fissati
@@ -192,7 +194,8 @@ function analyze(payload,opt={}){
  // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
  // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
  const on=m=>opt.obiettivi?m!=='off':m==='hard';
- const hardStore=on(M.mode('presidio_min_gen','presidio_min_generale')),hardDept=on(M.mode('presidio_min_rep','presidio_min_reparto'));
+ const hardStore=on(M.mode('presidio_min_gen','presidio_min_generale')),deptMode=M.mode('presidio_min_rep','presidio_min_reparto');
+ const deptOn=g=>on(P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode);// v95: obbligatoria/preferibile per singolo reparto
  const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
  const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
  const pool=(d,sl)=>M.emps.filter(e=>!M.excluded(e)&&!fixedNames(d).has(e.nome)&&!forcedNames(d).has(e.nome)&&!M.absence(e,d,sl));
@@ -202,7 +205,7 @@ function analyze(payload,opt={}){
  for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d);
   for(let sl=op[0];sl<op[1];sl+=gran){
    const fx=fixedAt(M,payload,d,sl);const need={};let curveMin=0;
-   for(const g of groups){const m=hardDept?M.groupMin(g,d,sl):0;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];}
+   for(const g of groups){const m=deptOn(g)?M.groupMin(g,d,sl):0;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,fxGen=fx.filter(x=>x.general).length;const extra=Math.max(0,sm-fxGen-curveMin);
    for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
    const avail=pool(d,sl);const people=avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))}));

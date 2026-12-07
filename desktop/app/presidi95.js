@@ -1,0 +1,121 @@
+/* Fase 12 — Presidi per reparto a fasce (modello `presidio_v95`). Fonte unica per:
+ * - migrazione automatica dai campi storici (min_persone, ore_dal/ore_al, griglia presidio_ore, target_persone);
+ * - scelta delle fasce di ogni data della settimana (feriali, sabato, domenica, festivi);
+ * - file per Colab: ogni reparto riceve `fasce_v95` già risolte per LUN…DOM e `modalita_v95`;
+ * - lettura del minimo e del desiderato per i controlli del programma (fattibilità, «Verifica e pubblica»).
+ *
+ * Modello (in D.gruppi_presidio[i].presidio_v95):
+ *  {versione:1, attivo, modalita:'hard'|'soft'|'' (''=come regola generale), conta_commerciale, pianificato,
+ *   fasce:{FERIALI:[f], SAB:[f], DOM:[f], FESTIVI:'DOM'|'GIORNO'|'chiuso'|[f]}, giorni:{LUN..VEN:[f]} (feriale diverso),
+ *   legacy_sig}   con f = {dal:'HH:MM'|'' , al:'HH:MM'|'', min:int, des:int}; '' = apertura / chiusura del giorno.
+ * I campi storici restano salvati (nessun dato perso). Se vengono cambiati dalla vista classica (legacy_sig diverso)
+ * il reparto viene ricostruito da quelli: vale l'ultima modifica.
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],FERIALI=DAYS.slice(0,5);
+const TYPES=['FERIALI','SAB','DOM','FESTIVI'];
+const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
+const up=v=>String(v??'').trim().toUpperCase();
+const clock=v=>{const m=String(v??'').trim().match(/^(\d{1,2})[:.](\d{2})$/);if(!m)return null;const h=+m[1],mi=+m[2];if(h>24||mi>59||(h===24&&mi))return null;return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0');};
+const tm=s=>{const c=clock(s);if(!c)return null;const[h,m]=c.split(':');return(+h)*60+(+m);};
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const clone=o=>JSON.parse(JSON.stringify(o));
+const START=-1,END=24*60+1;// '' = apertura / chiusura
+const sOf=f=>f.dal===''?START:tm(f.dal),eOf=f=>f.al===''?END:tm(f.al);
+
+function fascia(dal,al,min,des){const m=Math.max(0,int(min,0));return{dal:dal?clock(dal)||'':'',al:al?clock(al)||'':'',min:m,des:Math.max(m,int(des,m))};}
+function sortF(list){return list.slice().sort((a,b)=>sOf(a)-sOf(b));}
+
+// ---------- migrazione dai campi storici ----------
+function gridActive(g){const po=g.presidio_ore;const pos=!!po&&typeof po==='object'&&Object.values(po).some(d=>d&&typeof d==='object'&&Object.values(d).some(v=>int(v,0)>0));
+ return g.presidio_ore_attivo===undefined?pos:g.presidio_ore_attivo===true;}
+/** Target storico davvero scelto dal direttore. La vista classica scriveva da sola target_persone = righe (numero di righe
+ * della griglia turni) e l'esportazione lo mandava a Colab come obiettivo: quel valore automatico non è un desiderato. */
+function legacyTarget(g){const t=int(g.target_persone,0);return t>0&&!(g.righe!=null&&t===int(g.righe,-1))?t:0;}
+function legacySig(g){const grid={};if(gridActive(g))for(const d of DAYS){const x=(g.presidio_ore||{})[d]||{};const k=Object.keys(x).filter(h=>int(x[h],0)>0).sort();if(k.length)grid[d]=k.map(h=>h+'='+int(x[h],0)).join(',');}
+ return JSON.stringify([gridActive(g),grid,int(g.min_persone??g.min,1),clock(g.ore_dal)||'',clock(g.ore_al)||'',legacyTarget(g)]);}
+function clip(list,a,b){// limita alle ore_dal/ore_al storiche
+ return list.map(f=>{let s=sOf(f),e=eOf(f);if(a!=null&&s<a)s=a;if(b!=null&&e>b)e=b;return s<e?{...f,dal:s===START?'':hm(s),al:e===END?'':hm(e)}:null;}).filter(Boolean);}
+function fillTarget(list,T){// target storico: valeva su tutta l'apertura, anche dove il minimo era 0
+ if(!(T>0))return list;const out=[];let cur=START;
+ for(const f of sortF(list)){const s=sOf(f);if(s>cur)out.push(fascia(cur===START?'':hm(cur),hm(s),0,T));out.push({...f,des:Math.max(f.min,T)});cur=eOf(f);}
+ if(cur<END)out.push(fascia(cur===START?'':hm(cur),'',0,T));return out;}
+function legacyDay(g,d){const a=tm(g.ore_dal),b=tm(g.ore_al);let list=[];
+ if(gridActive(g)){const x=(g.presidio_ore||{})[d]||{};const hs=Object.keys(x).map(h=>[tm(h),int(x[h],0)]).filter(([h,v])=>h!=null&&v>0).sort((p,q)=>p[0]-q[0]);
+  for(const [h,v] of hs){const last=list[list.length-1];if(last&&tm(last.al)===h&&last.min===v)last.al=hm(h+60);else list.push(fascia(hm(h),hm(h+60),v,v));}}
+ else{const M=Math.max(0,int(g.min_persone??g.min,1));if(M>0)list.push(fascia('','',M,M));}
+ return fillTarget(clip(list,a,b),legacyTarget(g));}
+function fromLegacy(g){const per=Object.fromEntries(DAYS.map(d=>[d,legacyDay(g,d)]));
+ const key=d=>JSON.stringify(per[d]),count={};FERIALI.forEach(d=>count[key(d)]=(count[key(d)]||0)+1);
+ const best=FERIALI.reduce((p,d)=>count[key(d)]>count[key(p)]?d:p,'LUN');
+ const giorni={};FERIALI.forEach(d=>{if(key(d)!==key(best))giorni[d]=per[d];});
+ return{versione:1,attivo:g.vincolo_min_attivo!==false,modalita:'',conta_commerciale:g.segue_curva_ingressi!==false,pianificato:!g.escludi,
+  fasce:{FERIALI:per[best],SAB:per.SAB,DOM:per.DOM,FESTIVI:'GIORNO'},giorni,legacy_sig:legacySig(g),migrato:true};}
+function blank(){return{versione:1,attivo:true,modalita:'',conta_commerciale:true,pianificato:true,fasce:{FERIALI:[],SAB:[],DOM:[],FESTIVI:'DOM'},giorni:{},legacy_sig:null};}
+/** Garantisce il modello del reparto; ricostruisce dai campi storici se mancano o se la vista classica li ha cambiati. */
+function ensure(g){if(!g||typeof g!=='object')return null;const p=g.presidio_v95;
+ if(!p||typeof p!=='object'||(p.legacy_sig!=null&&p.legacy_sig!==legacySig(g)))g.presidio_v95=fromLegacy(g);
+ else if(p.legacy_sig==null)p.legacy_sig=legacySig(g);
+ return g.presidio_v95;}
+function ensureAll(D){for(const g of D?.gruppi_presidio||[])ensure(g);return D;}
+/** Allinea i campi storici letti da altre parti del programma (esclusione, curva, minimo attivo). */
+function syncLegacy(g){const p=g.presidio_v95;if(!p)return;g.vincolo_min_attivo=!!p.attivo;g.segue_curva_ingressi=!!p.conta_commerciale;g.escludi=!p.pianificato;}
+
+// ---------- fasce di una data ----------
+function dateOf(ws,i){const d=new Date(String(ws)+'T00:00:00');if(isNaN(d))return'';d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const FEST=()=>root.GOPVFestivi||(typeof require==='function'?(()=>{try{return require('./festivi95.js');}catch(_){return null;}})():null);
+function festivoFn(state){const F=FEST(),S=state||(typeof D!=='undefined'?D:root.D);return F?ds=>F.nome(ds,S):()=>null;}
+function typeOf(p,d,festivo){if(festivo&&p.fasce.FESTIVI!=='GIORNO')return'FESTIVI';return d==='SAB'||d==='DOM'?d:(p.giorni?.[d]?d:'FERIALI');}
+function dayFasce(p,d,festivo){const t=typeOf(p,d,festivo);
+ if(t==='FESTIVI'){const v=p.fasce.FESTIVI;if(v==='chiuso')return[];if(v==='DOM')return p.fasce.DOM||[];return Array.isArray(v)?v:[];}
+ if(t==='FERIALI')return p.fasce.FERIALI||[];if(t==='SAB'||t==='DOM')return p.fasce[t]||[];return p.giorni[d]||[];}
+/** Fasce per LUN…DOM della settimana (festivi risolti sulle date reali). */
+function weekFasce(p,weekStart,isFest,state){const f=isFest||festivoFn(state),out={},fest=[];
+ DAYS.forEach((d,i)=>{const ds=dateOf(weekStart,i),fe=ds?f(ds):null;if(fe)fest.push(d);out[d]=sortF(dayFasce(p,d,!!fe)).filter(x=>x.min>0||x.des>0).map(x=>({dal:x.dal,al:x.al,min:x.min,des:Math.max(x.min,x.des)}));});
+ return{fasce:out,festivi:fest};}
+
+// ---------- file per Colab ----------
+function compileGroup(pg,g,weekStart,isFest,state){const p=ensure(g);if(!p)return pg;const w=weekFasce(p,weekStart,isFest,state);
+ Object.assign(pg,{fasce_v95:w.fasce,festivi_v95:w.festivi,modalita_v95:p.modalita||'',vincolo_min_attivo:!!p.attivo,segue_curva_ingressi:!!p.conta_commerciale,
+  // i campi storici non devono contare due volte: il motore usa solo fasce_v95
+  min:0,target:0,presidio_ore_attivo:false,presidio_ore:{},ore_dal:'',ore_al:''});return pg;}
+function compilePayload(D,payload,isFest){if(!payload)return payload;ensureAll(D);const by={};for(const g of D?.gruppi_presidio||[])by[up(g.nome)]=g;
+ const ws=payload.week_start||D?.week_start;
+ payload.gruppi_presidio=(payload.gruppi_presidio||[]).filter(pg=>{const g=by[up(pg.nome)];return !(g&&g.presidio_v95&&!g.presidio_v95.pianificato);});
+ for(const pg of payload.gruppi_presidio){const g=by[up(pg.nome)];if(g)compileGroup(pg,g,ws,isFest,D);}
+ payload.presidi_reparto_v95=true;return payload;}
+
+// ---------- lettura per i controlli ----------
+function fasciaAt(list,sl,open){for(const f of list||[]){const a=f.dal===''?open[0]:tm(f.dal),b=f.al===''?open[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&a<=sl&&sl<b)return f;}return null;}
+/** {min,des} del reparto alla fascia; null = reparto con i campi storici (usare la logica precedente). */
+function reqAt(gd,d,sl,open,weekStart,isFest,state){if(!gd||!open)return null;let list;
+ if(gd.fasce_v95&&typeof gd.fasce_v95==='object'){if(gd.vincolo_min_attivo===false)return{min:0,des:0};list=gd.fasce_v95[d]||[];}
+ else if(gd.presidio_v95&&typeof gd.presidio_v95==='object'){const p=gd.presidio_v95;if(!p.attivo)return{min:0,des:0};const ds=dateOf(weekStart,DAYS.indexOf(d));list=dayFasce(p,d,!!(ds&&(isFest||festivoFn(state))(ds)));}
+ else return null;
+ const f=fasciaAt(list,sl,open);return f?{min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0))}:{min:0,des:0};}
+/** Modalità del minimo del reparto: la sua, altrimenti quella generale. */
+function modeOf(gd,def){const m=String(gd?.modalita_v95??gd?.presidio_v95?.modalita??'').toLowerCase();return['hard','soft','off'].includes(m)?m:def;}
+/** «Modifica il minimo per questa fascia» (una settimana): imposta il minimo in [ora, ora+60) nel file per Colab. */
+function overrideHour(pg,d,ora,minimo,open){if(!pg?.fasce_v95||!open)return false;const h=tm(ora);if(h==null)return false;
+ const a=Math.max(h,open[0]),b=Math.min(h+60,open[1]);if(a>=b)return false;const out=[];let des=minimo;
+ for(const f of pg.fasce_v95[d]||[]){const s=f.dal===''?open[0]:tm(f.dal),e=f.al===''?open[1]:tm(f.al);
+  if(e<=a||s>=b){out.push({...f});continue;}des=Math.max(des,int(f.des,0));
+  if(s<a)out.push({...f,dal:hm(s),al:hm(a)});if(e>b)out.push({...f,dal:hm(b),al:hm(e)});}
+ out.push({dal:hm(a),al:hm(b),min:Math.max(0,int(minimo,0)),des:Math.max(int(minimo,0),minimo>0?des:0)});
+ pg.fasce_v95[d]=out.sort((x,y)=>tm(x.dal||'00:00')-tm(y.dal||'00:00'));return true;}
+
+// ---------- validazione (testi per il direttore) ----------
+function validate(list){const errs=[];const L=list||[];
+ L.forEach((f,i)=>{const n=i+1;if(f.dal!==''&&tm(f.dal)==null)errs.push(`Fascia ${n}: «Dalle» non valido (scrivi ad esempio 09:30).`);
+  if(f.al!==''&&tm(f.al)==null)errs.push(`Fascia ${n}: «Alle» non valido (scrivi ad esempio 20:00).`);
+  if(sOf(f)>=eOf(f))errs.push(`Fascia ${n}: «Alle» deve essere dopo «Dalle».`);
+  if(!(int(f.min,-1)>=0&&int(f.min,-1)<=30))errs.push(`Fascia ${n}: il minimo va da 0 a 30 persone.`);
+  if(int(f.des,0)<int(f.min,0))errs.push(`Fascia ${n}: il desiderato non può essere minore del minimo.`);});
+ const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
+ return errs;}
+
+const api={DAYS,TYPES,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+if(typeof module==='object'&&module.exports)module.exports=api;
+root.GOPV95Presidi=api;
+})(typeof window!=='undefined'?window:globalThis);

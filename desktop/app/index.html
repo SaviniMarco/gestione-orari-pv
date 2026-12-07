@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="icon" href="../icon.ico">
 <script src="version.js"></script><script src="hours.js"></script><script src="dock.js"></script><script src="migration015.js"></script><link rel="stylesheet" href="dock.css">
-<script src="week-audit83.js"></script><script src="opening90.js"></script>
+<script src="festivi95.js"></script><script src="week-audit83.js"></script><script src="opening90.js"></script>
 <script src="realtime85.js"></script><script src="productivity86.js"></script><link rel="stylesheet" href="productivity86.css">
 <style>#prod85-content input[aria-invalid=true]{outline:2px solid #c62828!important;background:#ffebee!important} #prod85-feedback{font-size:12px;padding:7px;color:#8d4700;white-space:normal}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13718,67 +13718,9 @@ function _getTurnoSalvato(nome, annoStr, meseIdx, giorno){
 // ══════════════════════════════════════════════════════════════
 
 // Festività nazionali fisse (MM-DD)
-const FESTIVITA_FISSE = {
-  '01-01': 'Capodanno',
-  '01-06': 'Epifania',
-  '04-25': 'Liberazione',
-  '05-01': 'Festa del Lavoro',
-  '06-02': 'Festa della Repubblica',
-  '08-15': 'Ferragosto',
-  '11-01': 'Ognissanti',
-  '12-08': 'Immacolata Concezione',
-  '12-25': 'Natale',
-  '12-26': 'Santo Stefano',
-};
-// Festività reintrodotte dal 2026
-const FESTIVITA_DAL_2026 = {
-  '10-04': 'San Francesco d\'Assisi (patrono d\'Italia)',
-};
-
-// Calcolo Pasqua (algoritmo di Butcher)
-function _calcolaPasqua(anno){
-  const a=anno%19, b=Math.floor(anno/100), c=anno%100;
-  const d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25);
-  const g=Math.floor((b-f+1)/3), h=(19*a+b-d-g+15)%30;
-  const i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7;
-  const m=Math.floor((a+11*h+22*l)/451);
-  const mese=Math.floor((h+l-7*m+114)/31);
-  const giorno=((h+l-7*m+114)%31)+1;
-  return new Date(anno, mese-1, giorno);
-}
-
-// Ritorna le festività per un anno specifico (oggetto {YYYY-MM-DD: nome})
+// Festività: fonte unica in festivi95.js (GOPVFestivi). Patrono comunale da D.patrono_data (MM-GG).
 function getFestivitaAnno(anno){
-  const feste = {};
-
-  // Fisse (sempre)
-  Object.entries(FESTIVITA_FISSE).forEach(([mmdd, nome])=>{
-    feste[anno+'-'+mmdd] = nome;
-  });
-  // Festività reintrodotte dal 2026
-  if(anno >= 2026){
-    Object.entries(FESTIVITA_DAL_2026).forEach(([mmdd, nome])=>{
-      feste[anno+'-'+mmdd] = nome;
-    });
-  }
-
-  // Pasqua
-  const pasqua = _calcolaPasqua(anno);
-  const pKey = pasqua.toISOString().split('T')[0];
-  feste[pKey] = 'Pasqua';
-
-  // Pasquetta (lunedì dopo Pasqua)
-  const pasquetta = new Date(pasqua);
-  pasquetta.setDate(pasqua.getDate()+1);
-  feste[pasquetta.toISOString().split('T')[0]] = 'Pasquetta';
-
-  // Patrono comunale (se impostato in D)
-  if(D.patrono_data){
-    // Formato MM-DD
-    feste[anno+'-'+D.patrono_data] = D.patrono_nome||'Patrono';
-  }
-
-  return feste;
+  return window.GOPVFestivi.anno(anno, D.patrono_data, D.patrono_nome);
 }
 
 // Verifica se una data è festiva
@@ -16110,6 +16052,8 @@ function _schExportJSON(){
     peso_compattezza_reparto:parseInt(g.peso_compattezza_reparto||4),
     peso_fallback_reparto:parseInt(g.peso_fallback_reparto||6),
   })).filter(g=>!g.escludi);
+  // Fase 12: presidi per reparto a fasce (presidi95.js): fasce della settimana, desiderato, modalità per reparto.
+  if(window.GOPV95Presidi) window.GOPV95Presidi.compilePayload(D,payload);
   payload.dipendenti.forEach(dip=>{
     const _t=D.turni_db[dip.nome]||{};
     // Escluso se il dipendente è marcato escluso O se il suo gruppo ha escludi=True
@@ -20088,5 +20032,5 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
-<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="prepare94.js"></script></body>
+<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="prepare94.js"></script></body>
 </html>
