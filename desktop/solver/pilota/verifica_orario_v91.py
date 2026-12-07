@@ -64,6 +64,19 @@ def can_cover(emp, g):
     return (g in skills) or (g == 'CASSA' and bool(emp.get('indennita_cassa')))
 
 
+def group_min_v95(gd, d, sl, op):
+    """v95: minimo della fascia del reparto (fasce_v95 risolte dal programma); '' = apertura/chiusura."""
+    for it in (gd.get('fasce_v95') or {}).get(d) or []:
+        a = tm(it.get('dal')) if it.get('dal') else op[0]
+        b = tm(it.get('al')) if it.get('al') else op[1]
+        if a <= sl < b:
+            try:
+                return max(0, int(float(it.get('min') or 0)))
+            except (TypeError, ValueError):
+                return 0
+    return 0
+
+
 def group_min(gd, d, sl):
     """Minimo del reparto alla fascia, come lo esporta il programma: griglia min/ora attiva -> solo le celle > 0
     (vuota o 0 = nessun minimo); griglia spenta -> minimo fisso del reparto. Fascia oraria ore_dal/ore_al gia' filtrata."""
@@ -256,10 +269,13 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             for gname, gd in gdefs.items():
                 if gd.get('vincolo_min_attivo') is False:
                     continue
-                gs, ge = tm(gd.get('ore_dal')) or op[0], tm(gd.get('ore_al')) or op[1]
-                if not (gs <= sl < ge):
-                    continue
-                r_req = group_min(gd, d, sl)
+                if isinstance(gd.get('fasce_v95'), dict):
+                    r_req = group_min_v95(gd, d, sl, op)
+                else:
+                    gs, ge = tm(gd.get('ore_dal')) or op[0], tm(gd.get('ore_al')) or op[1]
+                    if not (gs <= sl < ge):
+                        continue
+                    r_req = group_min(gd, d, sl)
                 if r_req <= 0:
                     continue
                 rep_tot += 1

@@ -9,6 +9,8 @@ const endTime=t=>t==='24:00'?1440:pt(t);
 const pt=t=>{const m=String(t||'').trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):-1;};
 const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/;
+// v95: fasce per reparto (presidi95.js, fonte unica)
+const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
 
 function _normStatoPermesso(stato){
   const s=String(stato||'da_approvare').trim().toLowerCase();
@@ -233,6 +235,7 @@ function canCover(name,group){
 function reqGroup(gd,g,sl,op){
   if(!gd||gd.escludi)return 0;
   const ov=minOverride(g,sl,gd.nome);if(ov!=null&&sl>=op.a&&sl<op.b)return ov;
+  const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);if(v95)return v95.min;
   if(gd.vincolo_min_attivo===false)return 0;
   const from=pt(gd.ore_dal),to=pt(gd.ore_al);
   if((from>=0&&sl<from)||(to>=0&&sl>=to)||sl<op.a||sl>=op.b)return 0;
@@ -345,11 +348,12 @@ function auditSchedule(){
       }
       (D.gruppi_presidio||[]).forEach(gd=>{
         const gn=String(gd.nome||'').trim().toUpperCase(),isCash=!!gd.solo_cassa||gn==='CASSA';
-        const checkMin=isCash?hard('cassa_min'):hard('presidio_min_reparto');
+        const checkMin=(P95()?P95().modeOf(gd,mode(isCash?'cassa_min':'presidio_min_reparto','hard')):mode(isCash?'cassa_min':'presidio_min_reparto','hard'))==='hard';
         const checkTarget=hard('presidio_target_reparto','soft');
         if(!checkMin&&!checkTarget)return;
         const req=reqGroup(gd,g,sl,op);
-        const target=Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
+        const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);
+        const target=v95?Math.max(req,v95.des):Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
         if(req<=0&&(!checkTarget||target<=0))return;
         const have=groupHas(activeRows,sl,gn,g);
         if(checkMin&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn}));

@@ -49,6 +49,9 @@ function applyToPayload(payload){
  for(const m of mins){
   if(!m.reparto){const all=cfg.presidio_min_fasce=cfg.presidio_min_fasce||payload.presidio_min||{};const day=all[m.giorno]=all[m.giorno]||{};day[m.ora]=m.minimo;continue;}
   const gd=(payload.gruppi_presidio||[]).find(g=>up(g.nome)===up(m.reparto));if(!gd)continue;
+  if(gd.fasce_v95&&root.GOPV95Presidi){// v95: il minimo della fascia sostituisce quello del reparto solo in quell'ora
+   const o=(cfg.apertura_min_gg||{})[m.giorno]??cfg.apertura_min,c=(cfg.chiusura_min_gg||{})[m.giorno]??cfg.chiusura_min;
+   if(o!=null&&c!=null)root.GOPV95Presidi.overrideHour(gd,m.giorno,m.ora,m.minimo,[o,c]);continue;}
   if(!gd.presidio_ore_attivo){const base=Math.max(0,parseInt(gd.min??gd.target??0,10)||0),grid={};
    for(const g of DAYS){grid[g]={};const o=(cfg.apertura_min_gg||{})[g]??cfg.apertura_min,c=(cfg.chiusura_min_gg||{})[g]??cfg.chiusura_min;
     if(o==null||c==null||(cfg.chiuso_gg||{})[g])continue;const a=tm(gd.ore_dal)??o,b=tm(gd.ore_al)??c;for(let h=Math.floor(a/60)*60;h<b;h+=60)grid[g][hm(h)]=base;}
