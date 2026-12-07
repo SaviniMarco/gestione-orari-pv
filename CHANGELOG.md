@@ -7,6 +7,11 @@ Riunisce in un solo programma le modifiche dalle fasi 8–12 e dal collaudo 91.0
 - **Reparto da assegnare**: una persona con reparto «DA ASSEGNARE», vuoto o non esistente compare tra i «Dati da completare» (non blocca il file per Colab).
 - Integrazione: in «Prepara la settimana» il controllo che evita di ridisegnare la pagina tiene conto sia della settimana (PR #17) sia degli errori raggruppati (PR #15); nella PR #17 la riga era rimasta dentro un commento e la pagina si ridisegnava sempre.
 
+### Revisione dopo il collaudo reale v95 — interfaccia unica (T-160, T-161)
+- **Viste classiche rimosse** (D-160): nessun pulsante «Vista classica» né «Barra della versione precedente». Inventario in `docs/VISTE_CLASSICHE.md`.
+- **Funzioni portate nella nuova interfaccia**: nota e reparto del giorno, «Stampa giorno» e «+ Vincolo» nella vista giorno; «Strumenti» del calendario (controlla, allinea, copia, esporta rotazioni) e ore di assenza mese/anno; causali in Regole e presidi; opzioni avanzate dei reparti (prestiti, continuità, priorità).
+- **Impostazioni del negozio** (D-161): dati del negozio e ore di un tempo pieno in Regole e presidi › Negozio, con spiegazione e conferma.
+
 ### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
 - **Causa reale al posto di «formato non valido»**: il controllo indicava «formato non valido (e2=16:00, u2=20:00)» anche quando l'orario era scritto bene e il problema era l'ordine delle fasce (seconda fascia uguale o dentro la prima, turno scritto solo nella seconda fascia, fasce in ordine inverso o sovrapposte). Ora ogni riga dice cosa non va, con entrambe le fasce (BUG-017).
 - **«Normalizza automaticamente»** in «Prepara la settimana»: sistema da solo i casi con significato certo (spazi e caratteri invisibili, «9.00», «0900», orari Excel, turno solo in seconda fascia, fascia ripetuta, fasce invertite) senza cambiare le ore di lavoro; ogni modifica è registrata con il valore precedente. Un turno scritto due volte non conta più doppie ore per Colab.

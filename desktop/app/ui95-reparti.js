@@ -114,13 +114,28 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   <div class="r95-row" style="margin:8px 0 2px"><h3 style="margin:0">Fasce di presidio</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
   <div class="r95-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${c.r95tab===k?'on':''}" aria-selected="${c.r95tab===k}">${l}</button>`).join('')}</div>
   ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Giorno:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
-  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}`;
+  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${advanced(g,i)}`;
  return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti impostati su «Generale». Ogni reparto può scegliere la sua.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
  <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button></nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
 
+/** T-160: opzioni del reparto che prima erano solo nella tabella classica (continuità, prestiti, priorità). Stessi campi letti dal file per Colab. */
+const ADV_B=[['preferisci_gruppo_nativo','Preferisci le persone del reparto','Prima chi ha questo reparto come principale, poi gli abilitati.'],
+ ['consenti_fallback_reparti','Consenti prestiti da altri reparti','Se mancano persone, Colab può usare gli abilitati di altri reparti.'],
+ ['compact_reparto_attivo','Preferisci pochi turni lunghi','Evita coperture spezzate su troppe persone.'],
+ ['priorita_reparto_prima_curva','Prima il reparto, poi la curva ingressi','Spento: equilibrio tra reparto e curva degli ingressi.']];
+const ADV_N=[['priorita','Priorità (1–10)',1,10,5,1],['min_blocco_reparto_min','Blocco minimo (h)',1,8,5,60],['max_persone_preferite_giorno','Persone ideali al giorno',1,12,2,1],['max_persone_tollerate_giorno','Persone tollerate al giorno',1,12,3,1]];
+function advanced(g,i){const v=(k,d)=>g[k]==null?d:g[k];
+ return`<details class="r95-adv" data-key="adv|${i}"><summary>Opzioni avanzate del reparto</summary>
+ <div class="u-form" style="margin-top:6px">${ADV_B.map(([k,l,h])=>`<label class="u-switch" title="${esc(h)}"><input type="checkbox" data-r95adv="${i}|${k}" ${v(k,true)!==false?'checked':''}> ${esc(l)}</label>`).join('')}</div>
+ <div class="u-form" style="margin-top:6px">${ADV_N.map(([k,l,a,b,d,div])=>`<label class="u-field"><span>${esc(l)}</span><input type="text" inputmode="decimal" class="num" style="width:64px" data-r95advn="${i}|${k}|${a}|${b}|${div}" value="${esc(String(Number(v(k,d*div))/div).replace('.',','))}" aria-label="${esc(l)}"></label>`).join('')}</div>
+ <p class="u-note">Preferenze per Colab, non vincoli obbligatori. Valori abituali: priorità 5, blocco 5 h, 2 persone ideali, 3 tollerate.</p></details>`;}
 function err(box,m){const e=box.querySelector('[data-err="r95"]');if(e)e.textContent=m||'';}
 /** Modifica di un campo di fascia: valida l'elenco risultante; se non è valido non salva e spiega perché. */
 function onChange(e,box,c){const t=e.target;
+ if(t.dataset.r95adv){const [i,k]=t.dataset.r95adv.split('|');U.commit(D=>{D.gruppi_presidio[+i][k]=!!t.checked;});return true;}
+ if(t.dataset.r95advn){const [i,k,a,b,div]=t.dataset.r95advn.split('|'),v=U.num(t.value);
+  if(!Number.isFinite(v)||v<+a||v>+b||(+div===1&&!Number.isInteger(v))){t.setAttribute('aria-invalid','true');err(box,`Valore tra ${a} e ${b}.`);return true;}
+  t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i][k]=Math.round(v*(+div));});return true;}
  if(t.dataset.r95cassa!=null){const i=+t.dataset.r95cassa;U.commit(D=>{D.gruppi_presidio[i].solo_cassa=!!t.checked;});return true;}
  if(!t.dataset.r95f)return false;const [i,k,f]=t.dataset.r95f.split('|'),D0=U.state(),p0=P.clone(D0.gruppi_presidio[+i].presidio_v95);
  const L=target(p0,c),x=L[+k];if(!x)return true;const raw=t.value.trim();
