@@ -6,17 +6,17 @@
 'use strict';
 const U=root.GOPVUI;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TIME=v=>/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(v||'');
 function pendingCount(){try{return root._permessoPendingSettimana?(root._permessoPendingSettimana()||[]).length:0;}catch(_){return 0;}}
 /** Controlli prima di creare il file: [{text, fn, args}] (fn = funzione che porta alla correzione). */
 function blockers(D){const out=[];
  if(!D.week_start)out.push({text:'Seleziona la settimana.',fn:'focusWeek',args:[]});
  if(!Object.keys(D.turni_db||{}).length)out.push({text:'Inserisci i dipendenti.',fn:'v68ShowPeople',args:['db']});
  const p=pendingCount();if(p)out.push({text:`Gestisci ${p===1?'la richiesta':'le '+p+' richieste'} in attesa.`,fn:'v68ShowPeople',args:['ferie']});
- for(const [name,t] of Object.entries(D.turni_db||{})){let count=0;
-  for(const letter of ['A','B','C'])for(const [g,o] of Object.entries(t.turni?.[letter]||{})){if(!o||![o.e1,o.u1,o.e2,o.u2].some(Boolean))continue;
-   if(!TIME(o.e1)||!TIME(o.u1)||o.e1>=o.u1||((o.e2||o.u2)&&(!TIME(o.e2)||!TIME(o.u2)||o.e2<o.u1||o.e2>=o.u2)))out.push({text:name+' · turno '+letter+' '+g+': verifica entrata e uscita.',fn:'gopvOpenPerson',args:[name]});else count++;}
-  if(!t.fless&&!count)out.push({text:name+': manca un turno fisso. Compila A; B e C sono facoltativi.',fn:'gopvOpenPerson',args:[name]});}
+ // Turni A/B/C: fonte unica turni95.js. Le anomalie correggibili da sole sono un'unica riga verso «Prepara la settimana».
+ const T=root.GOPV95Turni,iss=T?T.scan(D):[],fix=iss.filter(i=>i.fixable).length;
+ if(fix)out.push({text:`${fix} orari dei turni A/B/C scritti in modo non standard: si sistemano con «Normalizza automaticamente».`,fn:'v66RunPrecheck',args:[]});
+ const seen=new Set();for(const i of iss.filter(i=>!i.fixable)){const k=i.nome+'|'+i.turno+'|'+i.giorno;if(seen.has(k))continue;seen.add(k);
+  out.push({text:i.code==='FISSO_SENZA_MODELLO'?`${i.nome}: manca un turno fisso. Compila A; B e C sono facoltativi.`:`${i.nome} · turno ${i.turno} ${i.giorno}: ${i.text}.`,fn:i.turno?'gopvOpenTurno':'gopvOpenPerson',args:i.turno?[i.nome,i.turno,i.giorno,i.field]:[i.nome]});}
  return out;}
 function progress(D){try{return root.v81SolverProgress?root.v81SolverProgress():{exported:null,imported:null};}catch(_){return {exported:null,imported:null};}}
 const when=t=>t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';

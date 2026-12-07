@@ -4532,23 +4532,21 @@ function saveDip(){
       const u1=document.getElementById('t'+tk+'-'+gk(g)+'-u1')?.value.trim()||'';
       const e2=document.getElementById('t'+tk+'-'+gk(g)+'-e2')?.value.trim()||'';
       const u2=document.getElementById('t'+tk+'-'+gk(g)+'-u2')?.value.trim()||'';
-      if(e1||u1)turni[T][g]={e1,u1,e2,u2};
+      if(e1||u1||e2||u2)turni[T][g]={e1,u1,e2,u2};
     });
   });
-  // VALIDAZIONE DB TEMPLATE A/B/C: blocca salvataggio se un orario non è HH:MM o manca la coppia entrata/uscita
+  // VALIDAZIONE DB TEMPLATE A/B/C (fonte unica turni95.js): le scritture non standard con significato chiaro vengono
+  // sistemate (formato, turno solo in seconda fascia, fascia ripetuta, fasce in ordine inverso); il resto blocca.
   const _badTurniDb=[];
-  const _okHHMM=v=>!v||/^\d{2}:\d{2}$/.test(String(v));
   Object.entries(turni).forEach(([T,perG])=>{
     Object.entries(perG||{}).forEach(([g,or])=>{
-      [['e1','u1','Fascia 1'],['e2','u2','Fascia 2']].forEach(([a,b,lbl])=>{
-        const va=or[a]||'', vb=or[b]||'';
-        if((va&&!vb)||(!va&&vb)) _badTurniDb.push(`${T} ${g} ${lbl}: coppia incompleta (${a}=${va||'vuoto'}, ${b}=${vb||'vuoto'})`);
-        else if(!_okHHMM(va)||!_okHHMM(vb)) _badTurniDb.push(`${T} ${g} ${lbl}: formato non valido (${a}=${va||'vuoto'}, ${b}=${vb||'vuoto'})`);
-      });
+      const r=window.GOPV95Turni.checkDay(or);
+      if(r.fixed)perG[g]=r.fixed;
+      else r.issues.filter(i=>!i.fixable).forEach(i=>_badTurniDb.push(`Turno ${T} ${g}: ${i.text} → ${i.cosa}`));
     });
   });
   if(_badTurniDb.length){
-    alert('⛔ Salvataggio bloccato: orari template A/B/C non validi.\n\n'+_badTurniDb.slice(0,20).join('\n')+(_badTurniDb.length>20?`\n... altri ${_badTurniDb.length-20}`:'')+'\n\nFormato obbligatorio: HH:MM, esempio 09:00 o 15:30.');
+    alert('⛔ Salvataggio bloccato: turni A/B/C da correggere.\n\n'+_badTurniDb.slice(0,20).join('\n')+(_badTurniDb.length>20?`\n... altri ${_badTurniDb.length-20}`:'')+'\n\nOrari nel formato HH:MM, per esempio 09:00 o 15:30. La seconda fascia inizia quando la prima è finita.');
     return;
   }
 
@@ -16124,30 +16122,11 @@ function _schExportJSON(){
     dip.chiavi_apertura=!!_t.chiavi_apertura;
     dip.chiavi_chiusura=!!_t.chiavi_chiusura;
   });
-  // VALIDAZIONE EXPORT SOLVER: non genera JSON se nel DB template A/B/C ci sono orari sporchi.
-  // Evita crash Colab tipo: ValueError not enough values to unpack in _parse_time().
-  const _badDbExport=[];
-  const _validHHMMExport=v=>!v||/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(String(v));
-  payload.dipendenti.forEach(dip=>{
-    Object.entries(dip.db||{}).forEach(([g,perT])=>{
-      Object.entries(perT||{}).forEach(([T,or])=>{
-        [['e1','u1','Fascia 1'],['e2','u2','Fascia 2']].forEach(([a,b,lbl])=>{
-          const va=or?.[a]||'', vb=or?.[b]||'';
-          if((va&&!vb)||(!va&&vb)){
-            _badDbExport.push(`${dip.nome} — ${g} turno ${T} ${lbl}: coppia incompleta (${a}=${va||'vuoto'}, ${b}=${vb||'vuoto'})`);
-          }else if(!_validHHMMExport(va)||!_validHHMMExport(vb)||(va&&vb&&va>=vb)||(a==='e2'&&va&&(!or.e1||va<or.u1))){
-            _badDbExport.push(`${dip.nome} — ${g} turno ${T} ${lbl}: formato non valido (${a}=${va||'vuoto'}, ${b}=${vb||'vuoto'})`);
-          }
-        });
-      });
-    });
-    const missing=['A','B','C'].filter(T=>!Object.values(dip.db||{}).some(perT=>perT?.[T]?.e1&&perT?.[T]?.u1));
-    if(dip.fisso&&missing.length===3){
-      _badDbExport.push(`${dip.nome} — dipendente FISSO: compila almeno un modello settimanale (basta A)`);
-    }
-  });
+  // VALIDAZIONE EXPORT SOLVER: non genera JSON se i turni A/B/C non sono leggibili dal motore Colab.
+  // Fonte unica: turni95.js (causa reale di ogni anomalia; la correzione è in «Prepara la settimana»).
+  const _badDbExport=window.GOPV95Turni.exportMessages(D);
   if(_badDbExport.length){
-    alert('⛔ Export solver bloccato: correggi prima il DB dipendenti.\n\n'+_badDbExport.slice(0,30).join('\n')+(_badDbExport.length>30?`\n... altri ${_badDbExport.length-30}`:'')+'\n\nFormato orario obbligatorio: HH:MM. Esempio: 09:00, 14:30, 20:00.');
+    alert('⛔ Export solver bloccato: correggi prima i turni A/B/C dei dipendenti.\n\n'+_badDbExport.slice(0,30).join('\n')+(_badDbExport.length>30?`\n... altri ${_badDbExport.length-30}`:'')+'\n\nApri «Prepara la settimana»: gli errori sono raggruppati, con «Normalizza automaticamente» e «Correggi».');
     return;
   }
 
@@ -20087,6 +20066,6 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 })();
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
-<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
+<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
 <link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="prepare94.js"></script></body>
 </html>

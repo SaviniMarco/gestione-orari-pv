@@ -1,6 +1,12 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
+- **Causa reale al posto di «formato non valido»**: il controllo indicava «formato non valido (e2=16:00, u2=20:00)» anche quando l'orario era scritto bene e il problema era l'ordine delle fasce (seconda fascia uguale o dentro la prima, turno scritto solo nella seconda fascia, fasce in ordine inverso o sovrapposte). Ora ogni riga dice cosa non va, con entrambe le fasce (BUG-017).
+- **«Normalizza automaticamente»** in «Prepara la settimana»: sistema da solo i casi con significato certo (spazi e caratteri invisibili, «9.00», «0900», orari Excel, turno solo in seconda fascia, fascia ripetuta, fasce invertite) senza cambiare le ore di lavoro; ogni modifica è registrata con il valore precedente. Un turno scritto due volte non conta più doppie ore per Colab.
+- **Errori raggruppati**: «Sono stati rilevati N valori orari da sistemare…», con problema, perché, dati interessati, dove intervenire, cosa modificare, come verificare; «Correggi» apre la scheda del dipendente sul campo da modificare; il controllo si ripete da solo dopo ogni salvataggio. Niente più «Dove correggere: Vedi il messaggio».
+- La scheda dipendente non salva più fasce sovrapposte o invertite, e spiega perché.
+
 ### Fase 11 — «Prepara la settimana» (programma + motore)
 - **Nuova schermata «Prepara la settimana»** (da Home, da «Verifica dati e regole» e da «Crea il file per Colab» quando c'è una mancanza certa): prima le decisioni, dettagli espandibili, aggiornamento immediato senza Colab. Esito: «Mancanza certa», «Obiettivo a rischio», «Dati da completare», «Nessuna impossibilità evidente».
 - **Una riga per problema**, es. «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; ore della settimana separate dalle persone per fascia («Servono 50 h-persona · Utilizzabili al massimo 48 h · Mancano almeno 2 h»), con la nota se lo straordinario B la copre. Cause ripetute raggruppate.
