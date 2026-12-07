@@ -14,6 +14,9 @@ Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP dire
 ## v96 — curva ingressi, obiettivi e Money Time (T-100, PR verso il branch della PR #18)
 Branch `claude/project-thread-5m1uqf`. Obiettivi per fascia dalla curva senza budget, automatici/manuali, grafici 4 modalità, confronto prima/dopo, Money Time unico, indicatori «Non disponibile», motore v96.0 con pesi invariati (`docs/CURVA_V96.md`). Da riprendere: collaudo di Marco sulla copia del database (T-101), poi integrazione nella versione unica di collaudo. Non provato su Colab reale né Windows.
 
+## Equità v96 — punti 14, 17–24, 38 (PR #21, impilata sulla #18)
+Pianificato distinto dal presidio («Chi pianifica»: Colab / a mano / non disponibile), equità weekend proporzionale, tipologie settimanali, preferenze riposo, storico e report equità, livello «equità» nel motore (D-140…D-147, T-140…T-142). Simulazioni vecchio/nuovo motore in `docs/EQUITA_V96.md` §7: miglioramento misurabile ma non uniforme. Da riprendere: revisione di Marco, taratura T-142 su copia DB in locale; attenzione a chi era «escluso dal presidio» nei DB esistenti (ora riceve l'orario: va messo «A mano» se scrive i turni da sé).
+
 ## Fase 12 — presidi per reparto (PR #16, impilata su #13)
 Schermata Reparti a elenco + pannello con fasce (minimo/desiderato, feriali/sabato/domenica/festivi), migrazione automatica, motore v95.0, festività corrette (D-68, T-67). Da riprendere: collaudo di Marco con copia del database (T-68), in particolare la migrazione dei reparti reali e l'effetto della rimozione di «Righe = target».
 

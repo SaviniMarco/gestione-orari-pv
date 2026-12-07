@@ -25,6 +25,9 @@ Suite completa (`GOPV_REQUIRE_ALL=1`): **66 PASS, 2 FAIL, 0 SKIP**.
 - Nuovi: `test_curva100.js` (6), `test_curva100_ui.js` (programma reale, dati sintetici), `test_curva100.py` (motore v96.0).
 - Benchmark motore 300 s × 2 core su 6 scenari sintetici: tabella in `docs/CURVA_V96.md`. Non provato su Colab reale, Windows o copia del database.
 
+## T-140/T-141 · Equità v96 (2026-12-07, Linux, Node 22.23.5, Python + ortools 9.15.6755), PR #21
+Suite completa con CPU contesa: **66 PASS, 2 FAIL, 0 SKIP**. `test_equita96.py` (4a: 37,5 h su 40, A_CON_MANCANZE) e `test_regole91.py` (82% su soglia 85%, già noto instabile) rieseguiti da soli: PASS. Controllo 4a reso robusto (40 h esatte solo con A_COMPLETA). Nuovi: `test_equita96.py` 17, `test_equita96.js` 18, `test_equita96_ui.js` 6 controlli. Simulazioni vecchio/nuovo motore 5–40 persone: `docs/EQUITA_V96.md` §7. Non provato su copia DB reale, Colab reale, Windows.
+
 ## T-70 · Collaudo 95.0.0, settimana 14–20/12 (2026-12-07, Linux, Node 22.23.5, Python + ortools 9.15.6755)
 Suite completa (`GOPV_REQUIRE_ALL=1`): **65 PASS, 0 FAIL, 0 SKIP**. Nuovi controlli: nessuna proposta di riposo senza storico e niente scelte da fare in «Prepara la settimana» (`test_domeniche_mese.js`, `test_prepara94_ui.js`), «—» al posto di «riposo» nella scheda (`test_ui90.js`), reparto «DA ASSEGNARE» come dato da completare (`test_prepara94.js`). Non provato sulla copia del database reale.
 

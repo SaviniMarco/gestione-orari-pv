@@ -307,7 +307,7 @@ function decisionsHtml(){
 }
 function render(force){
  const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi;
- const s=JSON.stringify([week(),notice,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
+ const s=JSON.stringify([week(),notice,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':r.payload?'Manca qualche dato per verificare la settimana.':'Il file per Colab non si può ancora creare: sistema i punti qui sotto. Ogni punto spiega cosa fare e il controllo si ripete da solo dopo ogni correzione.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
@@ -320,9 +320,11 @@ function render(force){
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}
  <h2 class="p94-h">Decisioni necessarie</h2>${groupedHtml(rows.filter(({x})=>x.categoria!=='obiettivo'))||'<p class="p94-note">Nessuna.</p>'}
  ${a.obiettivi?`<details class="p94-obj"><summary class="p94-h">Obiettivi a rischio (${a.obiettivi}) — non bloccano</summary>${rows.filter(({x})=>x.categoria==='obiettivo').map(({x,i})=>rowHtml(x,i)).join('')}</details>`:''}
+ <div id="p96-pianificazione"></div>
  <div id="p94-equity"></div>
  <h2 class="p94-h">Decisioni registrate</h2><div id="p94-decisions">${decisionsHtml()}</div>
  <div class="p94-foot"><button class="ds-btn" data-go ${canGo?'':'disabled'}>${a.mancanze?'Crea il file per Colab (proposta parziale)':'Crea il file per Colab'}</button><span class="p94-note">${esc(why)}</span><button class="ds-btn sec" data-home>Torna alla Home</button></div>`;
+ root.GOPV96Equita?.renderPlanning?.(document.getElementById('p96-pianificazione'),r.payload);// v96: chi viene pianificato e come (punto 14)
  root.GOPV94Equity?.render?.(document.getElementById('p94-equity'),r.payload);
  p.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=()=>openResolve(a.righe[+b.dataset.resolve]));
  p.querySelector('[data-normalize]')?.addEventListener('click',()=>{normalizeTurni();render(true);});
@@ -397,7 +399,7 @@ function install(){
  if(root.__gopv94)return;root.__gopv94=true;ensureCss();
  // export: prese d'atto nel file per Colab
  const oldPrep=root._v62PrepareExportData;
- root._v62PrepareExportData=function(payload){const r=typeof oldPrep==='function'?oldPrep.apply(this,arguments):undefined;applyToPayload(payload);root.GOPV94Equity?.applyToPayload?.(payload);return r;};
+ root._v62PrepareExportData=function(payload){const r=typeof oldPrep==='function'?oldPrep.apply(this,arguments):undefined;applyToPayload(payload);root.GOPV94Equity?.applyToPayload?.(payload);root.GOPV96Equita?.applyToPayload?.(payload);return r;};
  try{_v62PrepareExportData=root._v62PrepareExportData;}catch(_){}
  // Le aggiunte all'esportazione (identificativo del calcolo, versione) si installano qualche secondo dopo l'apertura:
  // creare il file prima produceva «Settimana o identificativo del calcolo mancante». Si attende il segnale (max 10 s).

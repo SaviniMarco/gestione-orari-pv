@@ -44,10 +44,12 @@ PRIORITA = {'copertura_picchi': 5, 'reparto_nativo': 4, 'straordinari_equi': 6, 
 
 # Composizione per taglia: (minimo generale, reparti curva, magazzino, chiusura straordinaria, ferie settimana intera)
 SIZES = {
+    5: dict(min_gen=1, groups=['VENDITA'], magazzino=False, closed=None, full_leave=0, cash_min=1),  # v96 (test equita')
     7: dict(min_gen=2, groups=['VENDITA'], magazzino=False, closed=None, full_leave=0, cash_min=1),
     10: dict(min_gen=2, groups=['CALZATURE', 'ABBIGLIAMENTO'], magazzino=False, closed='GIO', full_leave=0, cash_min=1),
     15: dict(min_gen=3, groups=['CALZATURE', 'ABBIGLIAMENTO', 'ATTREZZI'], magazzino=False, closed=None, full_leave=1, cash_min=1),
     25: dict(min_gen=5, groups=['CALZATURE', 'ABBIGLIAMENTO', 'ATTREZZI', 'TECNICO'], magazzino=True, closed='GIO', full_leave=2, cash_min=1),
+    33: dict(min_gen=6, groups=['CALZATURE', 'ABBIGLIAMENTO', 'ATTREZZI', 'TECNICO'], magazzino=True, closed=None, full_leave=2, cash_min=1),  # v96
     40: dict(min_gen=8, groups=['CALZATURE', 'ABBIGLIAMENTO', 'ATTREZZI', 'TECNICO', 'BAMBINO'], magazzino=True, closed=None, full_leave=3, cash_min=2),
 }
 # Contratti misti: (ore, giorni contrattuali, riposi minimi)

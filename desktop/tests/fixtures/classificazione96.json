@@ -1,0 +1,16 @@
+{
+ "nota": "Casi della classificazione UNICA dei turni (D-142): stessi risultati in app/rotation93.js e nel motore (_v96_shift_type). Apertura 09:00, chiusura 20:00 (meta' giornata 14:30: mattina = non oltre le 15:30, pomeriggio = non prima delle 13:30); soglia spezzato 120'.",
+ "apertura": "09:00", "chiusura": "20:00", "soglia": 120,
+ "casi": [
+  {"turno": {"e1": "09:00", "u1": "15:00"}, "tipo": "mattina", "apertura": true, "chiusura": false},
+  {"turno": {"e1": "10:00", "u1": "14:00"}, "tipo": "mattina", "apertura": false, "chiusura": false},
+  {"turno": {"e1": "09:00", "u1": "15:30"}, "tipo": "mattina", "apertura": true, "chiusura": false},
+  {"turno": {"e1": "14:00", "u1": "20:00"}, "tipo": "pomeriggio", "apertura": false, "chiusura": true},
+  {"turno": {"e1": "13:30", "u1": "19:45"}, "tipo": "pomeriggio", "apertura": false, "chiusura": true},
+  {"turno": {"e1": "12:00", "u1": "18:00"}, "tipo": "intermedio", "apertura": false, "chiusura": false},
+  {"turno": {"e1": "09:00", "u1": "13:00", "e2": "13:30", "u2": "17:00"}, "tipo": "intermedio", "apertura": true, "chiusura": false},
+  {"turno": {"e1": "09:00", "u1": "13:00", "e2": "16:00", "u2": "20:00"}, "tipo": "spezzato", "apertura": true, "chiusura": true},
+  {"turno": {"e1": "10:00", "u1": "13:00", "e2": "14:30", "u2": "18:00"}, "tipo": "intermedio", "apertura": false, "chiusura": false},
+  {"turno": {"e1": "11:00", "u1": "14:00", "e2": "16:00", "u2": "19:00"}, "tipo": "spezzato", "apertura": false, "chiusura": false}
+ ]
+}

@@ -1132,6 +1132,7 @@
 },
 {
 "nome": "P00007",
+"pianificazione": "manuale",
 "employee_id": "I00003",
 "matricola": "",
 "fte": 40,

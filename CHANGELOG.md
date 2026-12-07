@@ -11,6 +11,15 @@ Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V
 - **Indicatori (BUG-101/102, D-105)**: «Non disponibile» al posto di 0%/100% senza dato; `pct_ccnl` corretto; copertura Money Time e minimi di reparto.
 - **Motore v96.0 (D-106)**: pesi invariati; nuova opzione `peso_giorno_v100` provata con benchmark, peggiora, lasciata spenta.
 
+## Revisione dopo il collaudo reale 95 (Ravenna) — equità e persone da pianificare (punti 14, 17–24, 38; T-140)
+- **Esclusi dal presidio ora hanno un orario** (BUG-140): prima «escluso dal presidio» toglieva la persona dal calcolo (a Ravenna 8 persone, 210 h). Ora riceve le sue ore e non conta nel presidio commerciale. Nella scheda dipendente, sezione «Pianificazione e presidio»: «Chi pianifica i turni» (Automatica (Colab) / A mano dal direttore / Temporaneamente non disponibile) e «Non conta nel presidio commerciale». **Attenzione**: chi scrive da sé i propri turni (es. direttore escluso dal presidio) va impostato «A mano», altrimenti Colab lo completa fino alle ore di contratto.
+- **Prepara la settimana › Persone da pianificare**: persone totali, da Colab, a mano, non pianificate con il motivo, fuori presidio, ore di contratto, ore già scritte a mano, ore residue e ore che non entrano nei giorni rimasti.
+- **Equità delle rotazioni** (BUG-141…144): confronto proporzionale alle occasioni reali (nuovi assunti, ferie, assenze, contratti weekend e non disponibili nel weekend senza debiti), costo centrato sulla media (non spinge più le persone fuori dal weekend), riequilibrio graduale a fasce, domeniche di fila, cambio anno con finestra di 8 settimane e riporto del 25%. Nuovo livello «equità» nel calcolo: a parità di copertura decide chi fa sabato, domenica, mattine, pomeriggi, spezzati, aperture, chiusure, con i turni scritti a mano contati. Equità «HARD» = peso triplo, non più vincolo.
+- **Preferenze di riposo** rispettate ogni volta che non tolgono copertura (prima quasi mai).
+- **Storico**: alla validazione registra anche mattine, pomeriggi, intermedi, festività, disponibilità del weekend, weekend libero, contratto della settimana.
+- **Report e storico › Equità e rotazioni**: tabella comparativa per settimana, mese, trimestre, anno, periodo personalizzato o storico pluriennale, con valore atteso, scostamento, periodo di presenza ed evidenza dei soli squilibri significativi (o giustificati da vincoli).
+- Motore e notebook Colab aggiornati insieme (stesso codice).
+
 ## 95.0.0 — versione unica di collaudo (non rilasciata)
 
 ### Collaudo reale 95.0.0 (Ravenna), punti 7–13 e 39 — import dei risultati e calcolo su Colab
