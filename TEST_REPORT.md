@@ -46,6 +46,17 @@ Il caso che resta parziale impiega 32,4 s contro 27,9 s.
 
 Non eseguito: Windows/Edge reale, Colab reale (T-62).
 
+### Fase 11 — revisione dei commit di Marco `6c771a8` (cassa) e `e57aa61` (domeniche nel mese), 2026-12-07
+Eseguiti in sandbox Linux con dati sintetici: `test_domeniche_mese.js` PASS, `test_domeniche_mese.py` PASS (soluzioni A e B),
+`test_prepara94.js` PASS, `test_prepara94_ui.js` PASS, `test_solver79.py` PASS. Suite completa sui due commit:
+**56 PASS, 1 FAIL, 0 SKIP** (`test_regole91.py` questa volta PASS). Il FAIL è `test_coperture92.py` (fase 9): il suo scenario
+metteva in cassa un direttore **non abilitato**, oggi vietato da D-63, e lo strumento di prova `bench/audit_programma.js` non
+passava a «Verifica e pubblica» le decisioni registrate (→ `COPERTURA_NON_CONFERMATA` + `CASSA_MINIMA`). Corretto il test, non il
+programma: direttore abilitato alla cassa, nuovo controllo «direttore non abilitato rifiutato», decisioni passate al controllo
+finale come nel programma. Dopo la correzione `test_coperture92.py` PASS (6 controlli) e `test_motore91.py` PASS, eseguiti da soli.
+Non coperto: il vincolo rigido della domenica non è nel controllo di fattibilità; il test con browser non prova più i tre
+comportamenti della proposta domenicale (T-64). Non eseguito: Windows/Edge, Colab reale, copia del database di Forlì (T-62).
+
 ## Fase 10 — `claude/fase10-esiti-manuali` (esiti, turni manuali, importazione sicura) — sandbox Linux, dati sintetici
 Suite completa (`GOPV_TEST_PYTHON=<venv> node tests/run_all.js`, 2026-12-06, seconda esecuzione dopo le correzioni sotto):
 **51 PASS, 1 FAIL, 0 SKIP**. Il FAIL è `test_regole91.py` (stabilità turni: 82% contro soglia 85%); rieseguito da solo: **8/8 PASS (91%

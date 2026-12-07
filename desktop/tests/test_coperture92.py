@@ -58,7 +58,7 @@ for x in d['dipendenti']:
         x['indisponibile_settimana'] = sorted(set(x['indisponibile_settimana']) | {'SAB'})
         x.setdefault('dettaglio_indisponibilita', []).append({'giorno': 'SAB', 'motivo': 'FERIE'})
 d['dipendenti'].append({**copy.deepcopy(d['dipendenti'][8]), 'nome': DIR, 'employee_id': 'syn-dir', 'matricola': 'S10099',
-                        'gruppo_presidio': 'REGIA', 'reparti_abilitati': [], 'escluso_presidio': True, 'indennita_cassa': False,
+                        'gruppo_presidio': 'REGIA', 'reparti_abilitati': ['CASSA'], 'escluso_presidio': True, 'indennita_cassa': False,
                         'chiavi_apertura': False, 'chiavi_chiusura': False, 'indisponibile_settimana': [], 'off_days_fissi': [],
                         'dettaglio_indisponibilita': [], 'fasce_orarie_indisp': {}})
 d.setdefault('turni_esistenti', {}).setdefault('SAB', []).append({'nome': DIR, 'e1': '14:00', 'u1': '20:00', 'e2': '', 'u2': '', 'causale': '', 'solver_mode': 'auto'})
@@ -73,6 +73,15 @@ print(f"PASS controllo: «{gap[0]['dove']}: {gap[0]['perche'][:95]}...» (solo q
 
 # 2) il direttore assegnato alla cassa 17-19
 dec = {'coperture': [{'nome': DIR, 'giorno': 'SAB', 'dal': '17:00', 'al': '19:00', 'reparto': 'CASSA', 'ore_aggiunte': False}]}
+# D-63: la cassa richiede l'abilitazione anche per il direttore escluso dal presidio
+d_no = copy.deepcopy(d)
+next(x for x in d_no['dipendenti'] if x['nome'] == DIR)['reparti_abilitati'] = []
+try:
+    js('coperture_programma.js', d_no, dec)
+    raise AssertionError('direttore non abilitato alla cassa: la decisione doveva essere rifiutata')
+except subprocess.CalledProcessError as ex:
+    assert 'non abilitato' in (ex.stderr + ex.stdout), ex.stderr[-300:]
+print('PASS cassa: direttore non abilitato rifiutato (D-63)')
 d2 = js('coperture_programma.js', d, dec)
 lv2 = problems(d2)
 assert not cassa_gap(lv2), f'la scopertura deve sparire subito: {cassa_gap(lv2)}'

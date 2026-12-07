@@ -9,6 +9,8 @@
 - **Orario finale coerente con la decisione**: «Verifica e pubblica» accetta la copertura decisa (prima rifiutava il direttore in cassa) e la contesta di nuovo se la decisione viene annullata.
 - Motore v94.0: con tempi brevi l'orario completo ha fino al 60% del tempo (prima 35%): org10 a 10-15 s da 6/10 a 10/10 completi; il controllo preliminare conta chi ha un turno scritto a mano (prima poteva dichiarare impossibile un orario possibile).
 - «Crea il file per Colab» subito dopo l'apertura del programma non fallisce più («identificativo del calcolo mancante»).
+- **Cassa solo per chi è abilitato**: anche direttore e vice possono coprire la cassa solo se abilitati (D-63).
+- **Al massimo 2 domeniche di riposo nel mese**: niente proposta né blocco della terza; il calcolo fa lavorare la domenica chi ha già 2 riposi nel mese; «Verifica e pubblica» segnala persona e date (D-64).
 
 ### Fase 10 — turni manuali affidabili, esito del calcolo, importazione sicura (programma + motore)
 - **Esito chiaro dopo Colab**: «Orario completo», «Orario parziale con mancanze dichiarate», «Nessun orario trovato nel tempo disponibile» (non significa che manchino persone), «Orario impossibile con i dati attuali» (con i turni a mano da correggere), «Errore tecnico». Il notebook lo stampa con persone con turno, ore, scoperture e tempo del primo orario completo.
