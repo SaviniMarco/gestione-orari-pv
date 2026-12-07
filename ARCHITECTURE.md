@@ -47,6 +47,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Orari di apertura (standard e migrazione) | `app/opening90.js` (`GOPVOpening.base/effective/set/migrate`) | standard in `scheduler_cfg.apertura_gg/chiusura_gg/chiuso_gg`, eccezioni per data negli eventi del libro annuale; `produttivita.orari_apertura_gg` non è più letto (archiviato in `_orari_apertura_gg_v89`) |
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
 | Obiettivo per fascia (persone) | `GOPV86UI.slotTable(g)` (`productivity-ui86.js`) | stessa regola dell'export Colab; letta da Produttività, `GOPVWeek.demand` (vista giorno) e test di coerenza (D-22) |
+| Settimane (lunedì, numero ISO, etichette, elenco, proposta) e fasi A–G, criticità per tipo | `app/weeks95.js` (`GOPVWeeks`) | fasi dal modello della Home; cambio settimana solo via `onWkChange`; usato da barra, Home, Verifica e pubblica, menu, Prepara la settimana |
 | Barra superiore | `app/topbar91.js` (`GOPVTop`) | chiama le funzioni esistenti; testata storica e `#v75-tools` nascoste ma presenti |
 
 ## Stato del codice dell'interfaccia (B3)

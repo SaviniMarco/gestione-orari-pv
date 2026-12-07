@@ -1,6 +1,15 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 12 — settimane e stati A–G (collaudo 91.0.0, punti 5 e 7)
+- **Scelta della settimana** («Settimane ▾» nella barra, «Cambia settimana» in Home e in Prepara la settimana): settimana corrente, prossima, prima da pianificare (proposta automatica: la prima futura non validata né pubblicata), giorno dal calendario, numero di settimana + anno, elenco di 17 settimane (e quelle con dati entro un anno) con la fase di ognuna.
+- **Passaggio dicembre → gennaio**: numerazione ISO (28 dic 2026 – 3 gen 2027 = settimana 53 del 2026), etichette con due anni, date sempre locali (nessuno slittamento con ora legale/solare); settimana inesistente (53 del 2027) = messaggio chiaro.
+- **Ogni settimana tiene i suoi dati**: verificato che budget, ingressi, turni, decisioni di «Prepara la settimana», ferie e storico rotazioni non passano da una settimana all'altra e tornano al rientro.
+- **Fasi della settimana A–G** (non iniziata, in compilazione, dati da completare, da controllare, con criticità, validata, pubblicata) nella barra, in Home e in «Verifica e pubblica».
+- **Settimana vuota senza decine di errori**: nelle fasi A–C i controlli che dipendono dai turni (coperture, chiavi, ore) sono «in attesa» e raggruppati; si vede l'elenco di cosa manca con il pulsante «Apri». I dati veramente mancanti (es. matricola) restano visibili. Validazione e pubblicazione restano bloccate come prima.
+- **Criticità raggruppate per tipo** (errori tecnici, dati mancanti, errori nei turni, coperture insufficienti, preferenze ed equità, avvisi), ognuna con problema, perché, dati interessati, dove intervenire, cosa modificare, come verificare e «Correggi».
+- Prepara la settimana resta aperta e aggiornata quando si cambia settimana (prima si passava a «Genera con Colab» e il titolo poteva restare sulla settimana precedente).
+
 ### Fase 11 — «Prepara la settimana» (programma + motore)
 - **Nuova schermata «Prepara la settimana»** (da Home, da «Verifica dati e regole» e da «Crea il file per Colab» quando c'è una mancanza certa): prima le decisioni, dettagli espandibili, aggiornamento immediato senza Colab. Esito: «Mancanza certa», «Obiettivo a rischio», «Dati da completare», «Nessuna impossibilità evidente».
 - **Una riga per problema**, es. «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; ore della settimana separate dalle persone per fascia («Servono 50 h-persona · Utilizzabili al massimo 48 h · Mancano almeno 2 h»), con la nota se lo straordinario B la copre. Cause ripetute raggruppate.

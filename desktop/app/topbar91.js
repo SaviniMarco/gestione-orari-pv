@@ -33,7 +33,7 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
  bar.innerHTML=`<div class="brand"><b>Gestione Orari PV</b><small id="gopv-top-ver"></small></div>
  <div class="week" role="group" aria-label="Settimana"><button type="button" class="ic" data-t="prev" title="Settimana precedente" aria-label="Settimana precedente">‹</button>
   <label class="wk"><span id="gopv-top-wk"></span><input type="date" id="gopv-top-date" aria-label="Scegli la settimana (lunedì)"></label>
-  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button></div>
+  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button><button type="button" class="w95-open" data-t="weeks" title="Elenco delle settimane con il loro stato, settimana corrente, prossima e da pianificare">Settimane ▾</button></div>
  <button type="button" class="st" id="gopv-top-state" data-t="state" title="Stato della settimana: apri Verifica e pubblica"></button>
  <span class="sp"></span>
  <span class="sv" id="gopv-top-save" role="status"></span>
@@ -43,7 +43,7 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
   <div class="grp"><div class="gl">Dimensione del testo</div><div class="zoom"><button type="button" data-z="-10" aria-label="Riduci">−</button><span id="gopv-top-zoom">100%</span><button type="button" data-z="10" aria-label="Ingrandisci">+</button><button type="button" data-z="0" class="link">Ripristina</button></div></div>
   ${items}<div class="grp"><button type="button" data-t="classic" class="link">Barra della versione precedente</button></div></div></details>`;
  bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();
-  if(t==='prev')return shift(-7);if(t==='next')return shift(7);
+  if(t==='weeks')return root.GOPVWeeks?.open?.();if(t==='prev')return shift(-7);if(t==='next')return shift(7);
   if(t==='state')return fn('v68ShowFinal')?.('controls');
   if(t==='save')return fn('v75Save')?.();
   if(t==='undo')return fn('undo')?.(),setTimeout(sync,0);if(t==='redo')return fn('redo')?.(),setTimeout(sync,0);
@@ -64,7 +64,11 @@ function sync(){const bar=document.getElementById('gopv-top');if(!bar)return;con
  text(bar.querySelector('#gopv-top-ver'),root.GOPVVersion?.version?root.GOPVVersion.version:(root.__GESTIONE_ORARI_VERSION__||''));
  const {w,label}=weekInfo();text(bar.querySelector('#gopv-top-wk'),label);const di=bar.querySelector('#gopv-top-date');if(di&&document.activeElement!==di&&di.value!==w)di.value=w;
  const st=document.getElementById('v63-week-state'),cls=[...(st?.classList||[])].find(c=>c!=='v63-state')||'bozza',sb=bar.querySelector('#gopv-top-state');
- const lab=(st?.textContent||'Bozza').replace(/^●\s*/,'').toLowerCase();text(sb,lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
+ const lab=(st?.textContent||'Bozza').replace(/^●\s*/,'').toLowerCase();
+ // Fase 12: la barra mostra la fase A–G (stessa fonte di Home e Verifica e pubblica); lo stato salvato resta nel titolo.
+ let ph=null;try{ph=root.GOPVWeeks&&S?.week_start?root.GOPVWeeks.phase(S):null;}catch(_){ph=null;}
+ text(sb,ph?ph.code+' · '+ph.short:lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
+ const ttl=ph?ph.label+' (stato salvato: '+lab+'). Apri Verifica e pubblica':'Stato della settimana: apri Verifica e pubblica';if(sb.title!==ttl)sb.title=ttl;if(ph&&sb.dataset.phase!==ph.code)sb.dataset.phase=ph.code;
  const sv=document.getElementById('v75-save-status');text(bar.querySelector('#gopv-top-save'),sv?.textContent||'');bar.querySelector('#gopv-top-save').classList.toggle('error',!!sv?.classList.contains('error'));
  for(const [id,src] of [['gopv-top-undo','btn-undo'],['gopv-top-redo','btn-redo']]){const s=document.getElementById(src),b=bar.querySelector('#'+id);const off=!s||Number(s.style.opacity||1)<.5;if(b.disabled!==off)b.disabled=off;}
  text(bar.querySelector('#gopv-top-zoom'),document.getElementById('zoomlbl')?.textContent||'100%');
