@@ -276,6 +276,18 @@ function analyze(payload,opt={}){
     add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'}`,`servono ${need} persone con le chiavi, disponibili ${ok.length}`+(away.length?`; non disponibili: ${names(away)}`:holders.length?'':'; nessuno ha le chiavi'),
      `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}}};
  key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
+ // D-64/D-65: chi ha già 2 domeniche di riposo nel mese deve lavorare la domenica (vincolo del motore). Se non può,
+ // il motore non trova nessun orario: lo si dice qui, con persona e causa.
+ const lim=M.lim||{},minTurno='min_ore_turno' in lim?Math.round(num(lim.min_ore_turno)*60):int(M.cfg.min_turno_min,180);
+ for(const e of M.emps){if(!e.domenica_lavoro_per_limite||!M.open.DOM||M.fixed[e.nome]?.DOM||forcedNames('DOM').has(e.nome))continue;
+  const rm=up(((e.dettaglio_indisponibilita||[]).find(x=>up(x.giorno)==='DOM')||{}).motivo||'');
+  if(rm||(e.indisponibile_settimana||[]).includes('DOM')||(e.off_days_fissi||[]).includes('DOM')||e.wk_disponibile===false)continue;// il motore non la impone
+  let why=M.absence(e,'DOM',null);
+  if(!why){let m=0;for(let sl=M.open.DOM[0];sl<M.open.DOM[1];sl+=gran)if(!M.absence(e,'DOM',sl))m+=gran;if(m<Math.min(minTurno,M.open.DOM[1]-M.open.DOM[0]))why=`disponibile solo ${h1(m/60)} h la domenica, turno minimo ${h1(minTurno/60)} h`;}
+  if(!why&&M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).giorni<1)why='nessun giorno lavorabile rimasto dopo riposi e turni già fissati';
+  if(!why&&on(M.mode('ore_contrattuali'))&&Math.round(M.netHours(e)*60)<minTurno)why=`restano ${h1(M.netHours(e))} h di contratto, meno del turno minimo di ${h1(minTurno/60)} h`;
+  if(why)add('Domenica obbligatoria non pianificabile',`${e.nome} · DOM`,`ha già 2 domeniche di riposo nel mese, quindi questa domenica deve lavorare; ma ${why}`,
+   `${P_GRIGLIA}: turni fissati di ${e.nome}; ${P_PERSONE} -> disponibilità e turni fissi; ${P_FERIE}: se è un'assenza, registrala come tale`,{giorno:'DOM',persona:e.nome});}
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
 }
 

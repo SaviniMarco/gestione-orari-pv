@@ -49,7 +49,16 @@ function canOffer(payload,names){
  const locks={...(payload.turni_manual_locked||{}),DOM:[...(payload.turni_manual_locked?.DOM||[]),...names.map(nome=>({nome,riposo_esplicito:true,tipo:'riposo'}))]};
  const issues=F().analyze({...payload,turni_manual_locked:locks}).problemi;
  const old=F().analyze(payload).problemi;
- return !issues.some(x=>x.giorno==='DOM'||(x.settimana&&!old.some(y=>y.tipo===x.tipo&&y.dove===x.dove&&Number(y.ore_mancanti)>=Number(x.ore_mancanti))));
+ return !issues.some(x=>worsens(x,old));
+}
+/** Un problema conta solo se nasce o peggiora con il riposo: una mancanza della domenica già presente e non
+ * aggravata (es. obiettivo o chiavi già scoperti per altri motivi) non blocca le domeniche libere degli altri. */
+function worsens(x,old){
+ const y=old.find(o=>o.tipo===x.tipo&&o.dove===x.dove);if(!y)return true;
+ const n=v=>Number.isFinite(Number(v))?Number(v):null;
+ if(n(x.ore_mancanti)!=null&&n(y.ore_mancanti)!=null&&n(x.ore_mancanti)>n(y.ore_mancanti))return true;
+ if(n(x.utilizzabili)!=null&&n(y.utilizzabili)!=null&&n(x.utilizzabili)<n(y.utilizzabili))return true;
+ return false;
 }
 function motive(day,s,g){
  if(s.nuovo)return `nuovo nello storico di quest'anno: nessun debito di ${LABP[day]}; proposto solo per completare il turno di riposo del gruppo`;

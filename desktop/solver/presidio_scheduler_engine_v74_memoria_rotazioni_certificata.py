@@ -2147,7 +2147,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         replan_days = [d for d in DAYS if d not in frozen_days]
         if (e.get('domenica_lavoro_per_limite') and 'DOM' in replan_days and 'DOM' not in closed_future
                 and reason_map.get('DOM') not in (PLANNED_ABS | SICKLIKE_ABS)
-                and 'DOM' not in outside_days and 'DOM' not in preserved_work_days.get(name, set())):
+                and 'DOM' not in outside_days and 'DOM' not in preserved_work_days.get(name, set())
+                # D-65: giorno libero fisso, weekend non disponibile o indisponibilità del giorno non sono riposi
+                # scelti: imporre la domenica renderebbe il modello impossibile senza spiegazione.
+                and 'DOM' not in (e.get('off_days_fissi') or []) and not _is_weekend_blocked(e, 'DOM')
+                and 'DOM' not in (e.get('indisponibile_settimana') or [])):
             model.Add(wd[(name, 'DOM')] == 1)
         preserved_workday_count = len(preserved_work_days.get(name, set()))
         remaining_rest = max(0, rest_budget - closure_rest_count)

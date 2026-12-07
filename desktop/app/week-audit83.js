@@ -119,6 +119,8 @@ function sundayLedger(d,name,w=d.week_start){
   const emp=d.turni_db?.[name]||{},event=d.ferie_annuali?.[day.slice(0,4)]?.[name]?.[day];
   const rows=(entries?.DOM||[]).filter(r=>r.dipendente===name);
   if(rows.some(r=>validSegments(r).length))return 'work';
+  // D-65: giorno libero fisso la domenica o weekend non disponibile = condizione del contratto, non riposo scelto (come le ferie)
+  if((emp.off_days_fissi||[]).includes('DOM')||emp.wk_disponibile===false)return 'other';
   if((emp.data_inizio_contratto||emp.data_assunzione||'')>day||(emp.data_fine_contratto&&emp.data_fine_contratto<day))return 'other';
   if(event?.tipo&&!/respint|rifiutat|annull|pending|approvare|attesa/i.test(event.stato||'')&&!event.fascia_dal&&!event.fasce_orarie?.length)return 'other';
   if(rows.some(r=>r.causale&&!/^(r|riposo|off)$/i.test(r.causale)))return 'other';

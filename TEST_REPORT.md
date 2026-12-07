@@ -54,8 +54,19 @@ metteva in cassa un direttore **non abilitato**, oggi vietato da D-63, e lo stru
 passava a «Verifica e pubblica» le decisioni registrate (→ `COPERTURA_NON_CONFERMATA` + `CASSA_MINIMA`). Corretto il test, non il
 programma: direttore abilitato alla cassa, nuovo controllo «direttore non abilitato rifiutato», decisioni passate al controllo
 finale come nel programma. Dopo la correzione `test_coperture92.py` PASS (6 controlli) e `test_motore91.py` PASS, eseguiti da soli.
-Non coperto: il vincolo rigido della domenica non è nel controllo di fattibilità; il test con browser non prova più i tre
-comportamenti della proposta domenicale (T-64). Non eseguito: Windows/Edge, Colab reale, copia del database di Forlì (T-62).
+
+### Fase 11 — correzioni D-65 (domenica obbligatoria e proposte di domenica), 2026-12-07
+Riprodotto prima della correzione (motore, dati sintetici): persona con limite mensile e giorno libero fisso la domenica, oppure
+non disponibile nel weekend → esito **IMPOSSIBILE** (INFEASIBLE) senza spiegazione; dopo la correzione **COMPLETO**, domenica non imposta.
+Test nuovi o ripristinati:
+- `test_domeniche_mese.py`: +2 controlli (giorno libero fisso; weekend non disponibile) → PASS.
+- `test_domeniche_mese.js`: +3 controlli: proposta di domenica con un problema già presente e non legato al riposo (con il codice
+  precedente **falliva**: nessuna proposta); «Domenica obbligatoria non pianificabile» con persona e causa; giorno libero fisso non
+  contato tra i riposi del mese → PASS.
+- `test_prepara94_ui.js` passo 7b ripristinato (browser + SQLite): proposta con motivo «0/2 domeniche…», «Lascia come preferenza» = solo
+  indicazione nel file, «Conferma e blocca» = «R» vincolante, cella vuota né riposo né preferenza → PASS.
+Suite completa `GOPV_TEST_PYTHON=<venv> node tests/run_all.js`: **57 PASS, 0 FAIL, 0 SKIP**.
+Non eseguito: Windows/Edge, Colab reale, copia del database di Forlì (T-62).
 
 ## Fase 10 — `claude/fase10-esiti-manuali` (esiti, turni manuali, importazione sicura) — sandbox Linux, dati sintetici
 Suite completa (`GOPV_TEST_PYTHON=<venv> node tests/run_all.js`, 2026-12-06, seconda esecuzione dopo le correzioni sotto):

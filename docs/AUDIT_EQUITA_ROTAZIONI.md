@@ -453,6 +453,8 @@ Usare una copia del database (mai quello operativo per le prove che modificano d
 4. Chiudere e riaprire il programma: la decisione è in «Decisioni registrate»; nella settimana successiva non c'è.
 5. «Crea il file per Colab» subito dopo la riapertura (entro 10 s): il file si crea.
 6. Colab reale (notebook di questo branch): `solver_engine_build` = `v94.0`; esito COMPLETO o PARZIALE; importare: nella griglia il direttore ha lo stesso turno e la cassa nella fascia decisa; «Verifica e pubblica» non segnala «non abilitato».
-7. Domeniche: «Lascia come preferenza» non scrive nulla in griglia; «Conferma e blocca» scrive «R» e, se manca qualcuno con le chiavi, avvisa prima. Dopo Colab: con «R» la persona non lavora; con la preferenza può lavorare (non vincolante).
+7. Domeniche: «Lascia come preferenza» non scrive nulla in griglia; «Conferma e blocca» scrive «R» se la copertura resta garantita, altrimenti «Riposo non assegnato» con la causa (la domenica non c'è «Blocca comunque»). Dopo Colab: con «R» la persona non lavora; con la preferenza può lavorare.
+7b. Domeniche nel mese (D-64/D-65): per una persona con già 2 domeniche di riposo nel mese nessuna proposta; Colab la fa lavorare la domenica; «Verifica e pubblica» segnala la terza domenica di riposo con persona e date. Chi ha il giorno libero fisso la domenica non viene obbligato. Se la domenica obbligatoria non è pianificabile, «Prepara la settimana» mostra «Domenica obbligatoria non pianificabile» con la causa.
+7c. Cassa (D-63): «Risolvi» su una fascia di cassa non offre persone non abilitate alla cassa, nemmeno direttore o vice.
 8. Settimana pubblicata: la schermata è in sola lettura.
 Riportare in TASKS (T-62) solo l'esito, senza nomi.

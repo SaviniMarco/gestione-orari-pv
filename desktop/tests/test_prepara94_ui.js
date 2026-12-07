@@ -10,7 +10,8 @@
 //    cassa coperta, nessuna regola violata.
 // 5. «Annulla» la decisione: il controllo finale contesta di nuovo il direttore in cassa.
 // 6. Presa d'atto contro minimo ridotto: la presa d'atto lascia minimo e segnalazione; il minimo cambia solo la fascia.
-// 7. Domenica: nessun riposo proposto o confermabile per l’unico disponibile con le chiavi.
+// 7. Domenica: nessun riposo proposto o confermabile per l’unico disponibile con le chiavi; con un secondo titolare
+//    la proposta esiste: «Lascia come preferenza» (solo indicazione) -> «Conferma e blocca» = «R»; cella vuota ≠ riposo.
 // 8. Settimana pubblicata: sola lettura, nessuna modifica possibile dalla schermata.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFileSync}=require('child_process'),{chromium}=require('playwright');
 const {DatabaseSync}=require('node:sqlite');const seed=require('./fixtures/prepara94_seed.js');
@@ -133,6 +134,21 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  a.equal(await p.evaluate(()=>GOPV94Equity.confirm('CASSA UNO','DOM','prova')),false);
  a.equal(await p.evaluate(()=>GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))),'');
  console.log('PASS domenica: niente riposo per l’unico disponibile con le chiavi');
+ // 7b. con un secondo titolare di chiavi la proposta esiste: preferenza, poi «Conferma e blocca» = «R»; cella vuota ≠ riposo
+ await p.evaluate(()=>{D.entries.DOM=D.entries.DOM.filter(r=>r.dipendente!=='VENDITA DUE');setMod();GOPV94Prepare.show();});
+ await eq.locator('[data-eq="CASSA UNO|DOM"]').waitFor();
+ a.match(await eq.innerText(),/CASSA UNO · domenica libera/i);
+ const mot=await eq.locator('[data-eq="CASSA UNO|DOM"] details p').textContent();a.match(mot,/0\/2 domeniche di riposo nel mese/);
+ await eq.locator('[data-eq="CASSA UNO|DOM"] [data-pref]').click();await eq.locator('[data-eq="CASSA UNO|DOM"] [data-cancel]').waitFor();
+ const pr=await p.evaluate(()=>{const pl=GOPV92Coverage.dryRunPayload().payload;return {pref:pl.riposi_preferiti_v94,lk:(pl.turni_manual_locked.DOM||[]).filter(r=>r.nome==='CASSA UNO').length,cell:GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))};});
+ a.deepEqual(pr,{pref:[{nome:'CASSA UNO',giorno:'DOM'}],lk:0,cell:''},'preferenza: solo indicazione per Colab, niente «R»');
+ await eq.locator('[data-eq="CASSA UNO|DOM"] [data-lock]').click();
+ await p.waitForFunction(()=>GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))==='R');
+ const cf=await p.evaluate(()=>{const pl=GOPV92Coverage.dryRunPayload().payload;const lk=(pl.turni_manual_locked.DOM||[]).find(r=>r.nome==='CASSA UNO');
+  return {pref:pl.riposi_preferiti_v94,lk:!!(lk&&lk.riposo_esplicito),empty:(pl.turni_manual_locked.DOM||[]).some(r=>r.nome==='CASSA TRE'),emptyPref:pl.riposi_preferiti_v94.some(x=>x.nome==='CASSA TRE')};});
+ a.deepEqual(cf,{pref:[],lk:true,empty:false,emptyPref:false});
+ await saved(d=>(d.riposi_v94?.[W]||[]).some(x=>x.nome==='CASSA UNO'&&x.stato==='confermato'),'riposo confermato');
+ console.log('PASS domenica: proposta («'+mot.trim().slice(0,80)+'…»), preferenza = solo indicazione per Colab, «Conferma e blocca» = «R» vincolante; cella vuota di CASSA TRE: né riposo né preferenza');
 
  // 8. settimana pubblicata: sola lettura
  await p.evaluate(W=>{D.week_status_by_week[W]='pubblicata';D.week_status='pubblicata';GOPV94Prepare.show();},W);

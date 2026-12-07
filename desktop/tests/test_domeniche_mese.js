@@ -27,3 +27,30 @@ const sunday={week_start:W,config:{apertura_min:540,chiusura_min:780,presidio_mi
  presidio:{DOM:{'09:00':8,'10:00':8,'11:00':8,'12:00':8}}};
 a.deepEqual(eq.proposals(sunday,{days:['DOM']}).map(x=>x.nome),['Collega']);
 console.log('PASS domenica proposta solo al collega, senza lasciare scoperta la chiusura');
+
+// Una mancanza della domenica già presente e non aggravata (nessuno ha le chiavi di apertura) non blocca la
+// domenica libera di chi non c'entra; un riposo che la aggrava resta escluso.
+const pre={...sunday,config:{...sunday.config,apertura_min_chiavi:1},presidio:{},
+ dipendenti:[{nome:'Chiavi',fte:24,chiavi_chiusura:true},{nome:'Collega',fte:24},{nome:'Terzo',fte:24}]};
+const F=globalThis.GOPV92Feasibility;
+a.ok(F.analyze(pre).problemi.some(x=>x.giorno==='DOM'),'scenario: problema della domenica già presente');
+const names=eq.proposals(pre,{days:['DOM']}).map(x=>x.nome);
+a.ok(names.length>=1&&!names.includes('Chiavi'),'proposte: '+names);
+console.log('PASS domenica con un problema già presente e non legato al riposo: proposta a',names.join(', '));
+
+// D-65: «Prepara la settimana» spiega quando la domenica obbligatoria (2 riposi già nel mese) non è pianificabile.
+{
+ const cfgB={apertura_min:540,chiusura_min:1200,presidio_min_default:0};
+ const emp=(x={})=>({nome:'Obbligata',fte:24,domenica_lavoro_per_limite:true,...x});
+ const prob=p=>F.analyze(p).problemi.filter(x=>x.tipo==='Domenica obbligatoria non pianificabile');
+ const base={week_start:W,config:cfgB,dipendenti:[emp()]};
+ a.equal(prob(base).length,0,'domenica libera da altri vincoli: nessun problema');
+ const p1=prob({...base,dipendenti:[emp({fasce_orarie_indisp:{DOM:[{dal:'09:00',al:'19:00'}]}})]});
+ a.equal(p1.length,1);a.match(p1[0].perche,/2 domeniche di riposo.*disponibile solo/);a.equal(p1[0].persona,'Obbligata');
+ a.equal(prob({...base,dipendenti:[emp({off_days_fissi:['DOM']})]}).length,0,'giorno libero fisso: il motore non la impone');
+ console.log('PASS domenica obbligatoria non pianificabile segnalata con persona e causa:',p1[0].perche);
+ // registro mensile: con giorno libero fisso la domenica non è un riposo scelto
+ global.D={week_start:W,turni_db:{[n]:{fte:20,off_days_fissi:['DOM']}},week_archive:{'2027-01-04':archived(rest),'2027-01-18':archived(rest)},entries:{LUN:[work],DOM:[]}};
+ a.deepEqual(audit.sundayLedger(D,n,W).dates,[]);a.equal(eq.applyToPayload(payload()).dipendenti[0].domenica_lavoro_per_limite,false);
+ console.log('PASS giorno libero fisso la domenica: non conta tra i riposi del mese');
+}

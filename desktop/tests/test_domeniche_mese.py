@@ -15,3 +15,12 @@ for overtime in [False,True]:
  out=e.run_scheduler(data,allow_overtime=overtime,solution_label='B' if overtime else 'A')
  assert works(out),out['esito_v93']
  print('PASS domenica lavorata con due riposi precedenti e preferenza contraria, soluzione', 'B' if overtime else 'A')
+
+# D-65: giorno libero fisso la domenica / weekend non disponibile non sono riposi scelti: il motore non impone la
+# domenica (prima: IMPOSSIBILE senza spiegazione).
+for label, extra in [('giorno libero fisso DOM', {'off_days_fissi': ['DOM']}), ('weekend non disponibile', {'wk_disponibile': False})]:
+    data = copy.deepcopy(base); data['dipendenti'][0].update(domenica_lavoro_per_limite=True, **extra)
+    out = e.run_scheduler(data)
+    assert out['esito_v93']['codice'] == 'COMPLETO', (label, out['esito_v93'])
+    assert not works(out), label
+    print('PASS', label, '+ limite mensile: orario completo, domenica non imposta')

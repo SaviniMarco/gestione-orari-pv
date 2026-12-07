@@ -11,6 +11,7 @@
 - «Crea il file per Colab» subito dopo l'apertura del programma non fallisce più («identificativo del calcolo mancante»).
 - **Cassa solo per chi è abilitato**: anche direttore e vice possono coprire la cassa solo se abilitati (D-63).
 - **Al massimo 2 domeniche di riposo nel mese**: niente proposta né blocco della terza; il calcolo fa lavorare la domenica chi ha già 2 riposi nel mese; «Verifica e pubblica» segnala persona e date (D-64).
+- **Domenica obbligatoria senza sorprese su Colab**: chi ha un giorno libero fisso la domenica o non è disponibile nel weekend non viene obbligato (e quelle domeniche non contano come riposi); se la domenica obbligatoria non si può pianificare, «Prepara la settimana» lo dice con persona e causa. Le domeniche libere non vengono più negate per un problema della domenica che il riposo non peggiora (D-65).
 
 ### Fase 10 — turni manuali affidabili, esito del calcolo, importazione sicura (programma + motore)
 - **Esito chiaro dopo Colab**: «Orario completo», «Orario parziale con mancanze dichiarate», «Nessun orario trovato nel tempo disponibile» (non significa che manchino persone), «Orario impossibile con i dati attuali» (con i turni a mano da correggere), «Errore tecnico». Il notebook lo stampa con persone con turno, ore, scoperture e tempo del primo orario completo.

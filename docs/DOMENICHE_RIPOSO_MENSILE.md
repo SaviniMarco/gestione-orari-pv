@@ -11,3 +11,9 @@ Decisione operativa: da zero a due domeniche di riposo per persona nel mese civi
 Comandi dalla cartella desktop: `node tests/test_domeniche_mese.js`, `node tests/test_prepara94.js`, `python tests/test_domeniche_mese.py`, `python tests/test_solver79.py`, `node tests/test_prepara94_ui.js`.
 
 Verifica eseguita in Linux con dati sintetici: tutti i comandi sopra superati, compreso il percorso Chromium + SQLite + motore + import + controllo finale. Non eseguita l'intera suite del repository.
+
+## Aggiornamento dopo la revisione (D-65, 2026-12-07)
+- Il motore non impone la domenica a chi ha il giorno libero fisso la domenica, non è disponibile nel weekend o è indisponibile quel giorno: prima il calcolo risultava IMPOSSIBILE senza spiegazione (riprodotto con dati sintetici). Queste domeniche non contano come riposi del mese.
+- «Prepara la settimana» segnala «Domenica obbligatoria non pianificabile» con persona e causa negli altri casi in cui la persona non può lavorare la domenica.
+- Le proposte di domenica libera sono bloccate solo se il riposo crea o aggrava una mancanza, non per un problema della domenica già presente.
+- Ripristinata nel test con browser la prova di proposta, preferenza, «R» e cella vuota. Suite completa eseguita: esito in `TEST_REPORT.md`.
