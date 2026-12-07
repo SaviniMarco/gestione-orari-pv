@@ -82,7 +82,7 @@ function onClick(e,box){const b=e.target.closest('[data-u]');if(!b||!box.contain
  if(a==='undo'){e.preventDefault();root.undo?.();return;}
  if(a==='redo'){e.preventDefault();root.redo?.();return;}
  s?.action?.(a,b,e,ctxFor(s),box);}
-function run(fn,args){if(fn==='focusWeek'){const w=document.getElementById('wkstart');w?.focus();w?.showPicker?.();return;}const f=root[fn];if(typeof f==='function')return f(...(args||[]));}
+function run(fn,args){if(fn==='focusWeek'){if(root.GOPVWeeks?.open){root.GOPVWeeks.open();return;}const w=document.getElementById('wkstart');w?.focus();w?.showPicker?.();return;}const f=root[fn];if(typeof f==='function')return f(...(args||[]));}
 const go=(fn,args=[])=>`data-u="go" data-args="${esc(JSON.stringify([fn,args]))}"`;
 
 // ---------- Modifica dei dati: una sola via (storico annulla/ripeti, salvataggio, stato settimana) ----------

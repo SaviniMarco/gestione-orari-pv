@@ -56,9 +56,8 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  await p.evaluate(()=>{D.entries.LUN[1].u1='20:00';GOPVHome.render(true);});
  a.match(counts.next,new RegExp('Risolvi '+counts.blocking+' criticità'));
  console.log(`PASS criticità: badge, prossima azione ed elenco riportano lo stesso numero (${counts.blocking})`);
-
- // Criticità → funzione che la risolve.
- const day=await p.evaluate(()=>{const i=[...document.querySelectorAll('.gopv-home .issue')].findIndex(r=>/presidio minimo/.test(r.textContent));const r=document.querySelectorAll('.gopv-home .issue')[i];const d=r.textContent.match(/(LUN|MAR|MER|GIO|VEN|SAB|DOM)/)[1];r.querySelector('button').click();return d;});
+ // Criticità → funzione che la risolve (Fase 12: righe dentro i gruppi per tipo, .w95-it).
+ const day=await p.evaluate(()=>{const i=[...document.querySelectorAll('.gopv-home .w95-it')].findIndex(r=>/presidio minimo/.test(r.textContent));const r=document.querySelectorAll('.gopv-home .w95-it')[i];const d=r.textContent.match(/(LUN|MAR|MER|GIO|VEN|SAB|DOM)/)[1];r.querySelector('button').click();return d;});
  await until(p,d=>document.getElementById('p-'+d)?.classList.contains('on'),day);
  a.equal(await p.evaluate(()=>document.querySelector('#gopv-nav [data-nav="planning"]').classList.contains('on')),true);
  console.log('PASS «Risolvi» su un presidio scoperto apre la pianificazione di '+day);

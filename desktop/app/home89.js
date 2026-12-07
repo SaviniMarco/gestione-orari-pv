@@ -75,11 +75,18 @@ function nextAction(m){
 
 const call=(fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args]))}"`;
 function kpi(l,v,d,na){return `<div class="kpi"><div class="l">${l}</div><div class="v ${na?'na':''}">${v}</div><div class="d">${d}</div></div>`;}
-function html(m){const n=nextAction(m);const date=m.week?new Date(m.week+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
+/** Fase 12: fase A–G della settimana (weeks95.js) se disponibile. */
+function phaseOf(m){try{const W=root.GOPVWeeks,S=state();return W&&S?W.phase(S,m,{prep:true}):null;}catch(_){return null;}}
+function proposeHtml(m){const W=root.GOPVWeeks,S=state();if(!W||!S)return '';let p,ph;try{p=W.proposed(S);ph=W.lightPhase(S,p);}catch(_){return '';}
+ const cur=W.currentWeek(),st=String(m.status||'');
+ if(!m.week||p===m.week)return m.week?'':`<div class="w95-propose" data-w95-propose="${esc(p)}">Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn" ${call('gopvWeeksGo',[p])}>Apri questa settimana</button></div>`;
+ if(m.week>=cur&&st!=='validata'&&st!=='pubblicata')return '';
+ return `<div class="w95-propose" data-w95-propose="${esc(p)}">${m.week<cur?'Stai guardando una settimana passata.':'Questa settimana è già '+esc(st)+'.'} Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn sec" ${call('gopvWeeksGo',[p])}>Apri</button> <button class="ds-btn link" ${call('gopvWeeksOpen',[])}>Altre settimane…</button></div>`;}
+function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=root.GOPVWeeks;const date=m.week?new Date(m.week+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
  const prep=m.headcount>0&&m.sales>0,calc=m.rows>0,chk=calc&&!m.blocking,pub=m.status==='pubblicata';const st=[['Prepara',prep,'v68ShowDemand',['prod']],['Calcola',calc,'v68ShowFinal',['colab']],['Controlla',chk,'v68ShowFinal',['controls']],['Pubblica',pub,'v68ShowFinal',['controls']]];
  const cur=st.findIndex(x=>!x[1]);const show=m.issues.slice(0,12);
  return `<div class="gopv-home" data-gopv-home="1">
- <div class="head"><div><h1>${esc(m.store||'Il mio negozio')} · settimana ${esc(date||'da scegliere')}</h1><p class="sub">Stato <span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span> · tempo pieno ${fmt(m.ft)} h</p></div>
+ <div class="head"><div><h1>${esc(m.store||'Il mio negozio')} · settimana ${esc(W&&m.week?W.label(m.week):date||'da scegliere')}</h1><p class="sub">${ph?`${W.numLabel(m.week)} · ${W.pillHtml(ph.code,ph.label)} · <button class="ds-btn link" ${call('gopvWeeksOpen',[])}>Cambia settimana</button>`:`Stato <span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`} · tempo pieno ${fmt(m.ft)} h</p></div>
  <button class="ds-btn next" ${call(n.fn,n.args)}>${esc(n.t)} <span aria-hidden="true">→</span></button></div>
  <div class="kpis">
  ${kpi('Persone in turno',`${m.worked} / ${m.headcount}`,`${fmt(m.fte,1)} FTE a contratto`)}
@@ -87,16 +94,22 @@ function html(m){const n=nextAction(m);const date=m.week?new Date(m.week+'T12:00
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
  ${kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute')}
  ${m.prod?kpi('Produttività pianificata',fmt(m.prod,1)+' €/h',m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget?' · <span class="bad">sotto target</span>':''):'target non impostato'):kpi('Produttività pianificata','—',`<button class="ds-btn link" ${call('v68ShowDemand',['prod'])}>${m.sales?'mancano i turni':'inserisci i ricavi budget'} →</button>`,true)}
- ${m.rows?kpi('Presidio minimo',m.presSlots?`<span class="bad">${fmt(m.presHours,1)} h scoperte</span>`:'<span class="ok">Coperto</span>',m.presSlots?`${m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').length} intervalli sotto il minimo`:'in tutte le fasce'):kpi('Presidio minimo','—','nessun turno pianificato',true)}
+ ${m.rows&&ph&&ph.early?kpi('Presidio minimo','—','si verifica quando l’orario è generato',true):m.rows?kpi('Presidio minimo',m.presSlots?`<span class="bad">${fmt(m.presHours,1)} h scoperte</span>`:'<span class="ok">Coperto</span>',m.presSlots?`${m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').length} intervalli sotto il minimo`:'in tutte le fasce'):kpi('Presidio minimo','—','nessun turno pianificato',true)}
  ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'settimana':'<button class="ds-btn link" '+call('v68ShowDemand',['prod'])+'>inserisci →</button>',!m.sales)}
- </div>
- <div class="cols"><section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
+ </div>${proposeHtml(m)}
+ <div class="cols">${ph?phaseCard(ph):`<section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
  ${show.map(x=>`<div class="issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Risolvi <span aria-hidden="true">→</span></button></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}
- ${m.issues.length>show.length?`<div class="more">Altre ${m.issues.length-show.length} criticità: <button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri il controllo completo →</button></div>`:''}</section>
+ ${m.issues.length>show.length?`<div class="more">Altre ${m.issues.length-show.length} criticità: <button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri il controllo completo →</button></div>`:''}</section>`}
  <section class="card"><h2>Avanzamento</h2><div class="steps">${st.map(([l,ok,fn,a],i)=>`<button class="${ok?'done':i===cur?'cur':''}" ${call(fn,a)}>${ok?'✓ ':''}${l}</button>`).join('')}</div>
  <table><tr><th>Giorno</th><th class="n">Ore</th><th class="n">Persone</th><th class="n">Ricavi bdg</th><th></th></tr>
  ${m.byDay.map(d=>`<tr><td>${d.g}</td><td class="n">${fmt(d.h,1)}</td><td class="n">${d.people}</td><td class="n">${d.sales?fmt(d.sales)+' €':'—'}</td><td><button class="ds-btn link" ${call('v68ShowPlanning',[d.g])}>apri</button></td></tr>`).join('')}</table></section></div></div>`;}
 
+/** Fase 12: riquadro «Criticità» coerente con la fase: nelle fasi A–C l'elenco delle cose da fare; poi le criticità per tipo. */
+function phaseCard(ph){const W=root.GOPVWeeks,nb=ph.blockingShown;
+ const body=ph.early?`<p class="sub">${esc(ph.text)}</p>${W.todoHtml(ph)}${ph.groups.length?`<h3>Da sistemare già adesso</h3>${W.groupsHtml(ph.groups,{limit:4})}`:''}${W.waitingHtml(ph)}`
+  :ph.groups.length?W.groupsHtml(ph.groups,{limit:4}):'<p class="ok">Nessuna criticità.</p>';
+ return `<section class="card" data-w95-home="${ph.code}"><h2>${ph.early?'Cosa manca':'Criticità'} <span class="ds-pill ${nb?'bozza':'validata'}">${ph.early?ph.todo.filter(x=>!x.ok).length+' da fare':nb+' bloccanti'}</span></h2>${W.stepsHtml(ph.code)}${body}
+ ${!ph.early&&ph.groups.length?`<div class="more"><button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri Verifica e pubblica →</button></div>`:''}</section>`;}
 let lastSig='',cache={sig:null,m:null};
 const sigOf=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.last_solver_import_v70]);
 /** Modello calcolato una sola volta per stato dei dati (condiviso da Home e menu). */
@@ -109,7 +122,7 @@ function render(force){const D=state(),p=typeof document!=='undefined'&&document
  if(!force&&sig===lastSig&&p.querySelector(':scope>[data-gopv-home]'))return false;
  const a=document.activeElement;if(a&&p.contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return false;
  lastSig=sig;p.innerHTML=html(current(D));root.GOPVShell?.badges?.();return true;}
-function run(fn,args){if(fn==='focusWeek'){const w=document.getElementById('wkstart');w?.focus();w?.showPicker?.();return;}const f=root[fn];if(typeof f==='function')f(...args);}
+function run(fn,args){if(fn==='focusWeek'){if(root.GOPVWeeks?.open){root.GOPVWeeks.open();return;}const w=document.getElementById('wkstart');w?.focus();w?.showPicker?.();return;}const f=root[fn];if(typeof f==='function')f(...args);}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e.target.closest('[data-gopv-go]');if(!b)return;e.preventDefault();const [fn,args]=JSON.parse(b.dataset.gopvGo);run(fn,args);});
 const api={model,current,nextAction,target,render,run,html};
 root.GOPVHome=api;
