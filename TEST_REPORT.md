@@ -1,5 +1,11 @@
 # TEST_REPORT.md
 
+## 2026-12-07 — Revisione v95, interfaccia unica (`claude/project-thread-k85vka`, PR #19)
+Sandbox Linux, Node 22, Chromium Playwright, Python 3 con ortools 9.15.6755. Suite completa `node tests/run_all.js`:
+**65 PASS, 1 FAIL, 0 SKIP**. L'unico fallimento (`test_workflow88.js`) cercava il pulsante «Reparti e regole», ora nel menu
+«Excel e reparti» della pagina Dipendenti: test aggiornato e rieseguito da solo, PASS. Nuovo `test_viste_classiche160.js` PASS.
+Non verificato: Windows/Edge, Colab reale, passo `release` del workflow (parte solo con un tag).
+
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
