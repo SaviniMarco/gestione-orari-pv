@@ -82,7 +82,8 @@ print('PASS file per Colab: fasce per data (feriali, venerdi proprio, sabato, fe
 gran, slots, hard_min, curve, day_slots, open_ranges = E._build_slot_grid(d)
 assert E._group_min_for_slot(g, 'LUN', 13 * 60 + 15, open_ranges) == 2 and E._group_min_for_slot(g, 'LUN', 13 * 60 + 30, open_ranges) == 0
 assert E._group_min_for_slot(g, 'MAR', 11 * 60, open_ranges) == 0 and E._group_target_for_slot(g, 'SAB', 16 * 60, open_ranges) == 3
-d2 = copy.deepcopy(d); d2['config'].setdefault('vincoli', {})['target_rep'] = 'hard'
+d2 = copy.deepcopy(d)  # obiettivo di reparto obbligatorio, come dalla pagina Regole (rules_v61 vince su config.vincoli)
+d2['config']['rules_v61']['vincoli']['presidio_target_reparto'] = 'hard'
 out = run(d2)
 assert out['solver_solution_mode'] == 'A_COMPLETA', (out['solver_solution_mode'], (out['diagnostics'].get('tentativo_completo_v91') or {}).get('motivi'))
 det = []
