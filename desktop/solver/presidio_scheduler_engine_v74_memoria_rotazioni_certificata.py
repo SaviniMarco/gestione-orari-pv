@@ -227,7 +227,7 @@ def _v91_group_capacity_issues(data, active, emp_cap, group_required_keys, group
     open_ranges = {d: _day_open_range(data, d) for d in DAYS}
     for g, gdef in gdefs.items():
         is_cash = bool(gdef.get('solo_cassa')) or g == 'CASSA'
-        if (cash_mode if is_cash else rep_mode) != 'hard':
+        if _group_mode_v95(gdef, cash_mode if is_cash else rep_mode) != 'hard':
             continue
         need = 0
         for (gg, d, sl) in group_required_keys:  # solo fasce davvero richieste (giorni congelati esclusi)
@@ -776,12 +776,47 @@ def _group_compact_int(gdef, key, default, min_value=0, max_value=10_000):
 def _group_required_slots(gdef, d, slots, day_slots, open_ranges):
     return [sl for sl in sorted(day_slots.get(d, set())) if _group_min_for_slot(gdef, d, sl, open_ranges) > 0]
 
+def _v95_fascia_at(group, d, sl, rng):
+    """v95: fascia del reparto (fasce_v95 gia' risolte dal programma per LUN..DOM) che contiene lo slot.
+    Ritorna None se il reparto usa ancora i campi storici, {} se nessuna fascia copre lo slot."""
+    fasce = group.get('fasce_v95')
+    if not isinstance(fasce, dict):
+        return None
+    for it in fasce.get(d) or []:
+        if not isinstance(it, dict):
+            continue
+        a = _parse_time(it.get('dal')) if it.get('dal') else rng[0]
+        b = 1440 if it.get('al') == '24:00' else (_parse_time(it.get('al')) if it.get('al') else rng[1])
+        if a is not None and b is not None and a <= sl < b:
+            return it
+    return {}
+
+def _group_mode_v95(gdef, default):
+    """v95: obbligatoria/preferibile per singolo reparto; vuoto = regola generale."""
+    m = str((gdef or {}).get('modalita_v95') or '').strip().lower()
+    return m if m in ('hard', 'soft', 'off') else default
+
+def _group_target_for_slot(group, d, sl, open_ranges, req=None):
+    """Persone desiderate nel reparto allo slot (>= minimo). v95: desiderato della fascia; storico: target fisso."""
+    if req is None:
+        req = _group_min_for_slot(group, d, sl, open_ranges)
+    if isinstance(group.get('fasce_v95'), dict):
+        rng = open_ranges.get(d)
+        if group.get('vincolo_min_attivo') is False or not rng:
+            return 0
+        it = _v95_fascia_at(group, d, sl, rng) or {}
+        return max(req, _to_int(it.get('des'), 0))
+    return max(req, _to_int(group.get('target', 0), 0))
+
 def _group_min_for_slot(group, d, sl, open_ranges):
     if group.get('vincolo_min_attivo') is False:
         return 0
     rng = open_ranges.get(d)
     if not rng:
         return 0
+    if isinstance(group.get('fasce_v95'), dict):
+        it = _v95_fascia_at(group, d, sl, rng) or {}
+        return max(0, _to_int(it.get('min'), 0))
     start = _parse_time(group.get('ore_dal')) if group.get('ore_dal') else rng[0]
     end = _parse_time(group.get('ore_al')) if group.get('ore_al') else rng[1]
     if start is None:
@@ -1213,7 +1248,7 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
         if not gname or gdef.get('escludi'):
             continue
         solo_cassa = bool(gdef.get('solo_cassa')) or gname.strip().upper() == 'CASSA'
-        if (solo_cassa and mode_cash != 'hard') or (not solo_cassa and mode_group != 'hard'):
+        if _group_mode_v95(gdef, mode_cash if solo_cassa else mode_group) != 'hard':
             continue
         for d in DAYS:
             if not day_slots.get(d):
@@ -1805,7 +1840,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             continue
         gname_u = gname.upper()
         is_cash_group = bool(gdef.get('solo_cassa')) or gname_u == 'CASSA'
-        group_mode = cassa_min_mode_v63 if is_cash_group else presidio_rep_mode_v63
+        group_mode = _group_mode_v95(gdef, cassa_min_mode_v63 if is_cash_group else presidio_rep_mode_v63)
         if group_mode == 'off':
             continue
         gsafe = _safe_name_key(gname_u)
@@ -1815,7 +1850,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 continue
             for sl in sorted(day_slots[d]):
                 req = _group_min_for_slot(gdef, d, sl, open_ranges)
-                target_req = max(req, _to_int(gdef.get('target', 0), 0)) if presidio_target_rep_mode_v63 != 'off' else req
+                target_req = _group_target_for_slot(gdef, d, sl, open_ranges, req) if presidio_target_rep_mode_v63 != 'off' else req
                 if req <= 0 and target_req <= 0:
                     continue
                 locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
@@ -2486,7 +2521,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         has_native_pool = len(native_all) > 0
         for d in DAYS:
             req_slots = _group_required_slots(gdef, d, slots, day_slots, open_ranges)
-            if presidio_target_rep_mode_v63 != 'off' and _to_int(gdef.get('target', 0), 0) > 0:
+            if presidio_target_rep_mode_v63 != 'off' and isinstance(gdef.get('fasce_v95'), dict):
+                req_slots = [sl for sl in sorted(day_slots.get(d, set())) if _group_target_for_slot(gdef, d, sl, open_ranges) > 0]
+            elif presidio_target_rep_mode_v63 != 'off' and _to_int(gdef.get('target', 0), 0) > 0:
                 req_slots = sorted(day_slots.get(d, set()))
             if not req_slots or not eligible_all:
                 continue
@@ -4466,6 +4503,15 @@ def _v46_validate_input_schema(data):
         ctx = {'gruppo': nome, 'indice': idx, 'origine': 'gruppi_presidio'}
         _v46_validate_time_field(issues, 'REPARTI/GRUPPI', ctx, 'ore_dal', g.get('ore_dal'), required=False)
         _v46_validate_time_field(issues, 'REPARTI/GRUPPI', ctx, 'ore_al', g.get('ore_al'), required=False)
+        for d, fl in (g.get('fasce_v95') or {}).items() if isinstance(g.get('fasce_v95'), dict) else []:
+            if d not in DAYS:
+                issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'GRUPPO_GIORNO_INVALIDO', 'Giorno non valido nelle fasce del reparto.', gruppo=nome, giorno=d))
+            for it in fl or []:
+                for field in ('dal', 'al'):
+                    if it.get(field):
+                        _v46_validate_time_field(issues, 'REPARTI/GRUPPI', {**ctx, 'giorno': d}, field, it.get(field), required=False)
+                if _to_int(it.get('min'), 0) < 0:
+                    issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'MIN_REPARTO_NEGATIVO', 'Minimo reparto negativo.', gruppo=nome, giorno=d, valore=it.get('min')))
         for d, daymap in (g.get('presidio_ore') or {}).items():
             if d not in DAYS:
                 issues.append(_v46_issue('ERROR', 'REPARTI/GRUPPI', 'GRUPPO_GIORNO_INVALIDO', 'Giorno non valido nella griglia reparto.', gruppo=nome, giorno=d))
@@ -4977,11 +5023,11 @@ def _v63_prepare_data(data):
         d['presidio_min'] = {day:{} for day in DAYS}
     if _v63_mode(modes.get('presidio_min_reparto'),'hard') == 'off':
         for g in d.get('gruppi_presidio') or []:
-            if not (g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA'):
+            if not (g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA') and _group_mode_v95(g, '') not in ('hard', 'soft'):
                 g['min'] = 0; g['min_persone'] = 0; g['presidio_ore'] = {}; g['vincolo_min_attivo'] = False
     if _v63_mode(modes.get('cassa_min'),'hard') == 'off':
         for g in d.get('gruppi_presidio') or []:
-            if g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA':
+            if (g.get('solo_cassa') or str(g.get('nome','')).upper() == 'CASSA') and _group_mode_v95(g, '') not in ('hard', 'soft'):
                 g['min'] = 0; g['min_persone'] = 0; g['presidio_ore'] = {}; g['vincolo_min_attivo'] = False
     if _v63_mode(modes.get('riposi_minimi'),'hard') == 'off':
         for emp in d.get('dipendenti') or []: emp['riposi_min'] = 0
@@ -5629,7 +5675,7 @@ def _v72_decorate(prepared, out, strict_status=None, fallback_used=False):
         d = out.get('diagnostics') or {}
         groups = _coverage_group_defs(prepared)
         hard_group_gap = any(
-            _v63_mode(vin.get('cassa' if (groups.get(x['gruppo'].upper(), {}).get('solo_cassa') or x['gruppo'].upper() == 'CASSA') else 'presidio_min_rep'), 'hard') == 'hard'
+            _group_mode_v95(groups.get(x['gruppo'].upper(), {}), _v63_mode(vin.get('cassa' if (groups.get(x['gruppo'].upper(), {}).get('solo_cassa') or x['gruppo'].upper() == 'CASSA') else 'presidio_min_rep'), 'hard')) == 'hard'
             for x in (d.get('post_solve_groups') or {}).get('deficits', [])
         )
         hard_curve_gap = _v63_mode(vin.get('presidio_min_gen'), 'hard') == 'hard' and bool((d.get('post_solve_coverage') or {}).get('hard_gap_slots'))
@@ -5920,7 +5966,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v94.0'  # fase 11 (prima v93.0)
+_V93_ENGINE_BUILD = 'v95.0'  # fase 12: presidi per reparto a fasce (prima v94.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

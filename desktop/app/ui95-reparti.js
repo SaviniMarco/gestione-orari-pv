@@ -1,0 +1,158 @@
+/* Fase 12 — Regole e presidi › Reparti: elenco dei reparti + pannello del reparto scelto + settimana grafica.
+ * Sostituisce la tabella a 10 colonne (Fase 7). Dati: D.gruppi_presidio[i].presidio_v95 (presidi95.js, fonte unica);
+ * nome, eliminazione e «Aggiungi reparto» restano quelli di ui90-rules.js (stessi data-g / data-u).
+ * Le persone abilitate si cambiano anche da qui: D.turni_db[nome].reparti_abilitati (come nella scheda persona).
+ */
+(function(root){
+'use strict';
+const U=root.GOPVUI,P=root.GOPV95Presidi;if(!U||!P)return;
+const {DAYS,esc}=U;
+const LAB={LUN:'Lun',MAR:'Mar',MER:'Mer',GIO:'Gio',VEN:'Ven',SAB:'Sab',DOM:'Dom'};
+const TABS=[['FERIALI','Feriali (Lun–Ven)'],['SAB','Sabato'],['DOM','Domenica'],['FESTIVI','Festivi']];
+const H0=6,H1=23;
+const CSS=`.r95{display:grid;grid-template-columns:220px minmax(0,1fr);border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg);overflow:hidden;background:var(--ds-surface);margin-top:10px}
+.r95-list{background:var(--ds-surface-2);border-right:1px solid var(--ds-line);padding:8px}
+.r95-rep{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;font:inherit;color:inherit;padding:7px 9px;border-radius:var(--ds-radius);cursor:pointer;margin-bottom:3px}
+.r95-rep b{display:block}.r95-rep span{font-size:var(--ds-fs-xs);color:var(--ds-muted)}
+.r95-rep.on{background:var(--ds-acc-bg);border-color:var(--ds-acc);box-shadow:inset 3px 0 0 var(--ds-acc)}.r95-rep.off b{color:var(--ds-muted);text-decoration:line-through}
+.r95-pane{padding:12px 14px;min-width:0}.r95-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.r95-opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:4px 0 10px}
+.r95-box{border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:8px 10px;background:var(--ds-surface-2)}.r95-box b{display:block;margin-bottom:4px}.r95-box small{display:block;color:var(--ds-muted);margin-top:4px}
+.r95-chips{display:flex;flex-wrap:wrap;gap:5px}.r95-chip{border:1px solid var(--ds-line);border-radius:12px;padding:1px 9px;background:var(--ds-surface);font:var(--ds-fs-sm) var(--ds-font);color:var(--ds-ink);cursor:pointer}
+.r95-chip.nat{background:var(--ds-acc-bg);border-color:var(--ds-acc);color:var(--ds-acc);cursor:default}.r95-chip.ab{background:var(--ds-ok-bg);border-color:var(--ds-ok);color:var(--ds-ok)}
+.r95-tabs{display:flex;flex-wrap:wrap;gap:3px;border-bottom:1px solid var(--ds-line);margin-top:4px}
+.r95-tabs button{border:1px solid transparent;border-bottom:0;background:none;color:var(--ds-muted);font:inherit;padding:6px 11px;cursor:pointer;border-radius:6px 6px 0 0}
+.r95-tabs button.on{background:var(--ds-surface);border-color:var(--ds-line);color:var(--ds-ink);font-weight:600;margin-bottom:-1px}
+.r95 .u-mode button.on{background:var(--ds-acc-bg);color:var(--ds-acc)}.r95 .u-mode button.on.hard{background:var(--ds-bad-bg);color:var(--ds-bad)}.r95 .u-mode button.on.soft{background:var(--ds-warn-bg);color:var(--ds-warn)}.r95 .u-mode{flex-wrap:wrap}
+.r95 input.t{width:84px}.r95 input.k{width:44px;text-align:right}
+.r95-pop{border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:8px 10px;margin:6px 0;background:var(--ds-surface-2)}
+.r95-say{background:var(--ds-acc-bg);border-radius:var(--ds-radius);padding:7px 10px;margin:8px 0;font-size:var(--ds-fs-sm)}
+.r95-wk{margin-top:10px}.r95-wr,.r95-wh{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center}.r95-wr{height:26px;border-bottom:1px dashed var(--ds-line)}
+.r95-wr>span{font-size:var(--ds-fs-xs);color:var(--ds-muted)}
+.r95-tr{position:relative;height:22px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/${H1-H0} - 1px),var(--ds-line) calc(100%/${H1-H0} - 1px),var(--ds-line) calc(100%/${H1-H0}))}
+.r95-cl{position:absolute;top:0;bottom:0;background:#eef1f5}.r95-b{position:absolute;bottom:0;border-radius:3px 3px 0 0;border-left:1px solid #fff}.r95-b.m{background:var(--ds-acc)}.r95-b.d{background:#9cbcec}
+.r95-l{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center}.r95-l b{font-size:var(--ds-fs-xs);line-height:15px;padding:0 5px;border-radius:8px;background:#fff;border:1px solid var(--ds-line);white-space:nowrap}
+.r95-hrs{display:flex;justify-content:space-between;font-size:var(--ds-fs-xs);color:var(--ds-muted)}
+.r95-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:var(--ds-fs-xs);color:var(--ds-muted);margin-top:4px}.r95-leg i{display:inline-block;width:12px;height:9px;border-radius:2px;margin-right:4px;vertical-align:middle}
+@media(max-width:900px){.r95{grid-template-columns:1fr}.r95-list{border-right:0;border-bottom:1px solid var(--ds-line);display:flex;overflow-x:auto;gap:4px}.r95-rep{min-width:140px}}`;
+function css(){if(typeof document==='undefined'||document.getElementById('r95-css'))return;const s=document.createElement('style');s.id='r95-css';s.textContent=CSS;document.head.append(s);}
+
+const MODES={hard:'obbligatoria',soft:'preferibile',off:'disattivata'};
+const gmode=D=>String(D.scheduler_cfg?.rules_v61?.vincoli?.presidio_min_reparto||'hard').toLowerCase();
+const people=D=>Object.entries(D.turni_db||{}).filter(([,p])=>p&&!p.cessato);
+function summary(g){const p=g.presidio_v95;if(!p)return'';if(!p.pianificato)return'non pianificato da Colab';if(!p.attivo)return'regola spenta';
+ const all=[...Object.values(p.fasce).filter(Array.isArray).flat(),...Object.values(p.giorni||{}).flat()];if(!all.length)return'nessuna fascia';
+ return`${(p.fasce.FERIALI||[]).length} fasce feriali · fino a ${Math.max(...all.map(x=>x.min))} pers.`;}
+function seg(i,field,val,opts,label){return`<div class="u-mode" role="group" aria-label="${esc(label)}">${opts.map(([k,l,c])=>`<button type="button" data-u="r95set" data-k="${esc(i+'|'+field+'|'+k)}" class="${String(val)===String(k)?'on '+(c||''):''}" aria-pressed="${String(val)===String(k)}">${esc(l)}</button>`).join('')}</div>`;}
+/** Fasce mostrate/modificate nella scheda corrente (null = festivi che rimandano ad altro). */
+function shown(p,c){if(c.r95tab==='FERIALI')return c.r95day?(p.giorni[c.r95day]||p.fasce.FERIALI):p.fasce.FERIALI;
+ if(c.r95tab==='FESTIVI')return Array.isArray(p.fasce.FESTIVI)?p.fasce.FESTIVI:null;return p.fasce[c.r95tab]||[];}
+/** Elenco da modificare (in una copia di D dentro commit): crea le fasce proprie del giorno al primo cambio. */
+function target(p,c){if(c.r95tab==='FERIALI'&&c.r95day){if(!p.giorni[c.r95day])p.giorni[c.r95day]=P.clone(p.fasce.FERIALI);return p.giorni[c.r95day];}
+ if(c.r95tab==='FESTIVI'){if(!Array.isArray(p.fasce.FESTIVI))p.fasce.FESTIVI=[];return p.fasce.FESTIVI;}return p.fasce[c.r95tab]=p.fasce[c.r95tab]||[];}
+const tabLabel=c=>c.r95tab==='FERIALI'&&c.r95day?({LUN:'Lunedì',MAR:'Martedì',MER:'Mercoledì',GIO:'Giovedì',VEN:'Venerdì'})[c.r95day]:TABS.find(t=>t[0]===c.r95tab)[1];
+
+function table(i,p,c){const fs=shown(p,c);
+ const fest=c.r95tab==='FESTIVI'?`<div class="r95-row" style="margin-top:8px"><span class="u-muted">Nei giorni festivi della settimana il reparto usa</span>${seg(i,'festivi',Array.isArray(p.fasce.FESTIVI)?'PROPRIE':p.fasce.FESTIVI,[['DOM','le fasce della domenica'],['GIORNO','le fasce del giorno'],['chiuso','nessuna fascia'],['PROPRIE','fasce proprie']],'Festivi')}</div>`:'';
+ if(!fs)return fest;
+ const same=c.r95tab==='FERIALI'&&c.r95day&&!p.giorni[c.r95day];
+ return fest+`${same?`<p class="u-note">${esc(tabLabel(c))} è uguale agli altri feriali: se cambi qualcosa avrà fasce proprie.</p>`:''}
+ <table class="u-tab" style="margin-top:6px"><thead><tr><th>Dalle</th><th>Alle</th><th class="n">Minimo</th><th class="n">Desiderato</th><th></th></tr></thead><tbody>
+ ${fs.map((x,k)=>`<tr data-key="${'f|'+k}"><td><input type="text" class="t" data-r95f="${i}|${k}|dal" value="${esc(x.dal)}" placeholder="apertura" aria-label="Dalle, fascia ${k+1}"></td>
+  <td><input type="text" class="t" data-r95f="${i}|${k}|al" value="${esc(x.al)}" placeholder="chiusura" aria-label="Alle, fascia ${k+1}"></td>
+  <td class="n"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|min" value="${esc(x.min)}" aria-label="Minimo, fascia ${k+1}"></td>
+  <td class="n"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|des" value="${esc(x.des)}" aria-label="Desiderato, fascia ${k+1}"></td>
+  <td class="n"><button type="button" class="ds-btn link" data-u="r95delf" data-k="${i}|${k}" aria-label="Elimina fascia ${k+1}">Elimina</button></td></tr>`).join('')||'<tr><td colspan="5" class="u-empty">Nessuna fascia: in questi giorni il reparto non è richiesto.</td></tr>'}
+ </tbody></table>
+ <div class="u-err" data-err="r95" role="alert"></div>
+ <div class="u-chips" style="margin-top:6px"><button type="button" class="ds-btn sec" data-u="r95addf" data-k="${i}">Aggiungi fascia</button>
+  <button type="button" class="ds-btn link" data-u="r95pop" data-k="days">Copia su altri giorni…</button>
+  ${c.r95tab==='FERIALI'&&c.r95day&&p.giorni[c.r95day]?`<button type="button" class="ds-btn link" data-u="r95reset" data-k="${i}">Torna uguale ai feriali</button>`:''}</div>
+ <p class="u-note">«Dalle» vuoto = apertura del negozio, «Alle» vuoto = chiusura. Fuori dalle fasce il reparto non è richiesto.</p>`;}
+function popup(D,i,c){const gs=D.gruppi_presidio;
+ if(c.r95pop==='days')return`<div class="r95-pop"><b>Copia le fasce di ${esc(tabLabel(c))} su:</b><div class="r95-chips" style="margin:6px 0">${[...DAYS,'FESTIVI'].map(d=>`<label class="r95-chip"><input type="checkbox" data-r95cp="${d}"> ${d==='FESTIVI'?'Festivi':LAB[d]}</label>`).join('')}</div>
+  <button type="button" class="ds-btn" data-u="r95cpdays" data-k="${i}">Copia</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button><p class="u-note">Copiare su un feriale gli dà fasce proprie; copiare su Lun–Ven insieme cambia tutti i feriali.</p></div>`;
+ if(c.r95pop==='rep')return`<div class="r95-pop"><b>Copia tutte le fasce (ogni tipo di giorno) da</b> <select id="r95cprep" aria-label="Reparto da cui copiare">${gs.map((g,j)=>j===i?'':`<option value="${j}">${esc(g.nome)}</option>`).join('')}</select>
+  <button type="button" class="ds-btn" data-u="r95cprep" data-k="${i}">Copia</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button><p class="u-note">Sostituisce le fasce di ${esc(gs[i].nome)}. Persone e opzioni non cambiano.</p></div>`;return'';}
+function week(D,g){const p=g.presidio_v95,F=root.GOPVFestivi,ws=D.week_start;const pct=m=>(Math.max(0,Math.min(1,(m-H0*60)/((H1-H0)*60)))*100).toFixed(2)+'%';
+ let MX=2;const rows=DAYS.map((d,i)=>{const ds=P.dateOf(ws,i),fe=ds&&F?F.nome(ds,D):null,o=root.GOPVOpening?.base(D,d);
+  const open=o?[P.tm(o.a),o.b==='24:00'?1440:P.tm(o.b)]:null;const fs=open&&p.attivo&&p.pianificato?P.dayFasce(p,d,!!fe):[];
+  const segs=fs.map(x=>{const a=x.dal===''?open[0]:P.tm(x.dal),b=x.al===''?open[1]:P.tm(x.al);if(a==null||b==null||b<=a)return null;MX=Math.max(MX,x.des,x.min);return{a:Math.max(a,open[0]),b:Math.min(b,open[1]),x};}).filter(s=>s&&s.b>s.a);
+  return{d,fe,open,segs};});
+ const h=v=>Math.round(Math.min(v,MX)/MX*100)+'%';
+ const lines=rows.map(r=>`<div class="r95-wr"><span title="${esc(r.fe||'')}">${LAB[r.d]}${r.fe?' ★':''}</span><div class="r95-tr">${r.open?`<div class="r95-cl" style="left:0;width:${pct(r.open[0])}"></div><div class="r95-cl" style="left:${pct(r.open[1])};right:0"></div>`:'<div class="r95-cl" style="left:0;right:0"></div>'}
+  ${r.segs.map(({a,b,x})=>{const w=`left:${pct(a)};width:calc(${pct(b)} - ${pct(a)})`;return`<div class="r95-b d" style="${w};height:${h(x.des)}"></div><div class="r95-b m" style="${w};height:${h(x.min)}"></div><div class="r95-l" style="${w}" title="${esc((x.dal||'apertura')+'–'+(x.al||'chiusura')+': minimo '+x.min+', desiderato '+x.des)}"><b>${x.min}${x.des>x.min?'→'+x.des:''}</b></div>`;}).join('')}</div></div>`).join('');
+ const hrs=[];for(let k=H0;k<=H1;k+=2)hrs.push(`<span>${k}</span>`);
+ return`<div class="r95-wk"><h3 style="margin:6px 0">${esc(g.nome)} nella settimana ${esc(U.weekLabel?U.weekLabel(D):ws||'')}</h3>${lines}<div class="r95-wh"><span></span><div class="r95-hrs">${hrs.join('')}</div></div>
+ <div class="r95-leg"><span><i style="background:var(--ds-acc)"></i>minimo</span><span><i style="background:#9cbcec"></i>desiderato (altezza = persone)</span><span><i style="background:#eef1f5;border:1px solid var(--ds-line)"></i>negozio chiuso</span>${rows.some(r=>r.fe)?'<span>★ festivo</span>':''}</div></div>`;}
+function say(D,g){const p=g.presidio_v95;if(!p.pianificato)return`Colab non mette in orario il reparto ${esc(g.nome)} né le persone che vi appartengono.`;
+ if(!p.attivo)return`Regola spenta: Colab non chiede presenze per ${esc(g.nome)}. Le fasce restano salvate.`;
+ const fe=(p.fasce.FERIALI||[]).map(x=>`${x.dal||'apertura'}–${x.al||'chiusura'} almeno ${x.min}${x.des>x.min?' (meglio '+x.des+')':''}`).join(', ');
+ const m=p.modalita||gmode(D);
+ return`Colab capirà: nei feriali ${esc(g.nome)} ha ${esc(fe||'nessuna fascia')}. Il minimo è <b>${MODES[m]||m}</b>${p.modalita?'':' (regola generale)'}; ${p.conta_commerciale?'chi è nel reparto conta anche nel presidio commerciale':'chi è nel reparto <b>non</b> conta nel presidio commerciale'}.`;}
+
+function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[];
+ if(c.r95sel==null||c.r95sel>=gs.length)c.r95sel=0;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
+ const list=gs.map((g,i)=>`<button type="button" class="r95-rep ${i===c.r95sel?'on':''} ${g.presidio_v95.attivo&&g.presidio_v95.pianificato?'':'off'}" data-u="r95sel" data-k="${i}" aria-current="${i===c.r95sel}"><b>${esc(g.nome)}</b><span>${esc(summary(g))}</span></button>`).join('');
+ if(!gs.length)return`<p class="u-empty">Nessun reparto.</p><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button>`;
+ const i=c.r95sel,g=gs[i],p=g.presidio_v95,ps=people(D),up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome);
+ const nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).map(([n])=>n),oth=ps.filter(([,x])=>up(x.gruppo_presidio)!==G);
+ const gm=MODES[gmode(D)]||gmode(D);
+ const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:170px;font-weight:600" aria-label="Nome reparto">
+   ${seg(i,'attivo',p.attivo,[[true,'Regola attiva'],[false,'Spenta per ora']],'Regola attiva')}
+   <button type="button" class="ds-btn link" data-u="delgrp" data-k="${i}" ${nat.length?`disabled title="${nat.length} persone assegnate: spostale prima di eliminare"`:''} style="margin-left:auto">Elimina reparto</button></div>
+  <div class="u-err" data-err="grp" role="status"></div>
+  <div class="r95-opt">
+   <div class="r95-box"><b>Se manca il minimo</b>${seg(i,'modalita',p.modalita,[['hard','Obbligatoria','hard'],['soft','Preferibile','soft'],['','Generale']],'Se manca il minimo')}<small>Obbligatoria blocca la validazione. «Generale» segue la regola generale (ora: ${esc(gm)}).</small></div>
+   <div class="r95-box"><b>Conta nel presidio commerciale</b>${seg(i,'conta_commerciale',p.conta_commerciale,[[true,'Sì'],[false,'No']],'Conta nel presidio commerciale')}<small>No per reparti di servizio (magazzino, direzione): chi è qui non copre la sala.</small></div>
+   <div class="r95-box"><b>Pianificato da Colab</b>${seg(i,'pianificato',p.pianificato,[[true,'Sì'],[false,'No']],'Pianificato da Colab')}<small>No = reparto e sue persone fuori dal calcolo.</small></div>
+  </div>
+  <h3 style="margin:6px 0 4px">Persone</h3>
+  <div class="r95-chips">${nat.map(n=>`<span class="r95-chip nat" title="Reparto principale">${esc(n)}</span>`).join('')}${oth.map(([n,x])=>{const on=(x.reparti_abilitati||[]).map(up).includes(G);return`<button type="button" class="r95-chip ${on?'ab':''}" data-u="r95ab" data-k="${esc(i+'|'+n)}" aria-pressed="${on}">${on?'✓ ':''}${esc(n)}</button>`;}).join('')||(nat.length?'':'<span class="u-muted">Nessuna persona in anagrafica.</span>')}</div>
+  <p class="u-note">Blu: assegnati (reparto principale, si cambia nella scheda persona). Verde: abilitati a coprirlo, clic per aggiungere o togliere.
+   <label class="u-switch" style="display:inline-flex;margin-left:6px"><input type="checkbox" data-r95cassa="${i}" ${g.solo_cassa?'checked':''}> Reparto cassa: lo coprono anche le persone con indennità cassa</label></p>
+  <div class="r95-row" style="margin:8px 0 2px"><h3 style="margin:0">Fasce di presidio</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
+  <div class="r95-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${c.r95tab===k?'on':''}" aria-selected="${c.r95tab===k}">${l}</button>`).join('')}</div>
+  ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Giorno:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
+  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}`;
+ return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti impostati su «Generale». Ogni reparto può scegliere la sua.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
+ <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button></nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
+
+function err(box,m){const e=box.querySelector('[data-err="r95"]');if(e)e.textContent=m||'';}
+/** Modifica di un campo di fascia: valida l'elenco risultante; se non è valido non salva e spiega perché. */
+function onChange(e,box,c){const t=e.target;
+ if(t.dataset.r95cassa!=null){const i=+t.dataset.r95cassa;U.commit(D=>{D.gruppi_presidio[i].solo_cassa=!!t.checked;});return true;}
+ if(!t.dataset.r95f)return false;const [i,k,f]=t.dataset.r95f.split('|'),D0=U.state(),p0=P.clone(D0.gruppi_presidio[+i].presidio_v95);
+ const L=target(p0,c),x=L[+k];if(!x)return true;const raw=t.value.trim();
+ if(f==='dal'||f==='al'){if(raw===''){x[f]='';}else{const v=P.clock(raw);if(!v){t.setAttribute('aria-invalid','true');err(box,'Orario non valido: scrivi ad esempio 09:30 (vuoto = '+(f==='dal'?'apertura':'chiusura')+').');return true;}x[f]=v;}}
+ else{const v=/^\d{1,2}$/.test(raw)?Number(raw):NaN;if(!Number.isInteger(v)||v<0||v>30){t.setAttribute('aria-invalid','true');err(box,'Scrivi un numero intero di persone tra 0 e 30.');return true;}x[f]=v;if(f==='min'&&x.des<v)x.des=v;}
+ const errs=P.validate(L);if(errs.length){t.setAttribute('aria-invalid','true');err(box,errs[0]);return true;}
+ t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i].presidio_v95=p0;});return true;}
+function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;const [i,rest]=String(b.dataset.k||'').split(/\|(.*)/s);
+ const edit=fn=>U.commit(D=>{const g=D.gruppi_presidio[+i];P.ensure(g);fn(g.presidio_v95,g,D);P.syncLegacy(g);});
+ if(a==='r95sel'){c.r95sel=+b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}
+ if(a==='r95tab'){c.r95tab=b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}
+ if(a==='r95day'){c.r95day=b.dataset.k;c.r95pop='';U.rerender();return true;}
+ if(a==='r95pop'){c.r95pop=b.dataset.k;U.rerender();return true;}
+ if(a==='r95set'){const [f,v]=rest.split('|');const val=v==='true'?true:v==='false'?false:v;
+  if(f==='festivi')edit(p=>{p.fasce.FESTIVI=v==='PROPRIE'?(Array.isArray(p.fasce.FESTIVI)?p.fasce.FESTIVI:P.clone(p.fasce.DOM||[])):v;});
+  else edit(p=>{p[f]=val;});return true;}
+ if(a==='r95ab'){const name=rest;U.commit(D=>{const G=String(D.gruppi_presidio[+i].nome).trim().toUpperCase(),p=D.turni_db[name];if(!p)return;
+  const s=(p.reparti_abilitati||[]).filter(x=>String(x).trim().toUpperCase()!==G);if(s.length===(p.reparti_abilitati||[]).length)s.push(D.gruppi_presidio[+i].nome);p.reparti_abilitati=s;});return true;}
+ if(a==='r95addf'){const p0=D0.gruppi_presidio[+i].presidio_v95,cur=shown(p0,c)||[];const last=P.sortF(cur).at(-1);
+  if(last&&last.al===''){err(b.closest('.ui90')||document,'Le fasce arrivano già alla chiusura: accorcia l’ultima fascia per fare spazio a una nuova.');return true;}
+  edit(p=>{target(p,c).push(P.fascia(last?last.al:'','',1,1));});return true;}
+ if(a==='r95delf'){const k=+rest;edit(p=>{target(p,c).splice(k,1);});return true;}
+ if(a==='r95reset'){edit(p=>{delete p.giorni[c.r95day];});c.r95day='';return true;}
+ if(a==='r95cpdays'){const box=b.closest('.ui90')||document,src=P.clone(shown(D0.gruppi_presidio[+i].presidio_v95,c)||[]);
+  const sel=[...box.querySelectorAll('[data-r95cp]:checked')].map(x=>x.dataset.r95cp);if(!sel.length){err(box,'Scegli almeno un giorno.');return true;}
+  edit(p=>{const fer=DAYS.slice(0,5);if(fer.every(d=>sel.includes(d))){p.fasce.FERIALI=P.clone(src);p.giorni={};}else sel.filter(d=>fer.includes(d)).forEach(d=>p.giorni[d]=P.clone(src));
+   if(sel.includes('SAB'))p.fasce.SAB=P.clone(src);if(sel.includes('DOM'))p.fasce.DOM=P.clone(src);if(sel.includes('FESTIVI'))p.fasce.FESTIVI=P.clone(src);});
+  c.r95pop='';return true;}
+ if(a==='r95cprep'){const j=+(document.getElementById('r95cprep')?.value);const src=D0.gruppi_presidio[j]?.presidio_v95;if(!src)return true;
+  edit(p=>{p.fasce=P.clone(src.fasce);p.giorni=P.clone(src.giorni||{});});c.r95pop='';return true;}
+ return false;}
+function topicSummary(D){P.ensureAll(D);const gs=D.gruppi_presidio||[],on=gs.filter(g=>g.presidio_v95.attivo&&g.presidio_v95.pianificato);
+ return`${gs.length} reparti · ${on.length} con presidio attivo${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (regola generale ${MODES[gmode(D)]||gmode(D)})`;}
+root.GOPV95RepartiUI={render,onChange,action,topicSummary};
+})(typeof window!=='undefined'?window:globalThis);

@@ -13,6 +13,11 @@ Prima della correzione, sul branch della PR #13: «Disattivata» sulla matricola
 - `test_turni95_ui.js` (6 controlli): blocco dell'esportazione con la causa reale, gruppi in «Prepara la settimana», «Normalizza automaticamente» salvato in SQLite, «Correggi» sul campo, ricontrollo automatico e file per Colab creato, scheda che rifiuta le fasce sovrapposte.
 - Suite completa: **59 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22.23.5). Non provato sulla copia del database reale né su Windows.
 
+## Fase 12 — presidi per reparto a fasce (2026-12-07, Linux, Node 22.23.5, Python 3 + ortools 9.15.6755)
+- Suite completa (`GOPV_REQUIRE_ALL=1`): **59 PASS, 1 FAIL, 0 SKIP**. Il FAIL era `test_presidi95.py`: il test impostava l'obiettivo di reparto obbligatorio solo in `config.vincoli`, che il motore sovrascrive con la regola della pagina Regole; corretto il test (`rules_v61.vincoli.presidio_target_reparto = hard`), poi `test_presidi95.py` rieseguito da solo due volte: 6/6 PASS entrambe le volte.
+- Nuovi: `test_presidi95.js` (migrazione, festività, controlli), `test_presidi95.py` (programma → motore v95.0 → verificatore e «Verifica e pubblica»), `test_reparti95_ui.js` (schermata reale con SQLite, file per Colab, 1024/1920 px).
+- Adeguati: `test_browser78.js`, `test_layout87.js`, `test_prepara94_ui.js`, `test_motore91.py`, `test_pilota91.py`.
+
 ## CI GitHub Actions (esecuzioni reali)
 | Branch / PR | Desktop Test (Ubuntu, Node 24.14.0) | Desktop Windows (setup Inno + smoke test) |
 |---|---|---|
