@@ -100,10 +100,9 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  a.equal(await p.locator('#gopv-top-wk').innerText(),await p.evaluate(()=>GOPVUI.weekLabel(D)),'etichetta della settimana aggiornata');
  await p.locator('#gopv-top [data-t="prev"]').click();await until(p,w=>D.week_start===w,w0,'settimana precedente');
  await p.locator('#gopv-top-state').click();await p.locator('#p-controls.on').waitFor();
- await p.locator('#gopv-top-more summary').click();await p.locator('#gopv-top [data-t="classic"]').click();
- a.equal(await p.evaluate(()=>!!document.querySelector('header').getClientRects().length&&!document.getElementById('gopv-top').getClientRects().length),true,'barra precedente ripristinabile');
- await p.locator('#gopv-top-back').click();a.equal(await p.evaluate(()=>document.body.classList.contains('gopv-top91')),true,'ritorno alla barra nuova');
- console.log('PASS barra superiore: una sola barra, voci esistenti e senza doppioni, settimana ‹ ›, stato → Verifica e pubblica, barra precedente ripristinabile');
+ // T-160: la barra della versione precedente non esiste più.
+ a.equal(await p.evaluate(()=>!!document.querySelector('#gopv-top [data-t="classic"]')||!!document.getElementById('gopv-top-back')||!document.body.classList.contains('gopv-top91')),false,'nessuna barra precedente');
+ console.log('PASS barra superiore: una sola barra, voci esistenti e senza doppioni, settimana ‹ ›, stato → Verifica e pubblica, nessuna barra precedente');
 
  // 5. Verifica di ogni schermata: pulsanti con un’azione esistente, campi con un nome leggibile, schede e argomenti apribili senza errori.
  const screens=['home','db','rules','prod','ferie','planning','colab','controls','report'],report=[];
