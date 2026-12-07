@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
+  # T-163 (punto 40): un tag «v95.0.0» crea una Release in bozza con l'installer da scaricare e inoltrare.
+  push:
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
@@ -32,3 +35,37 @@ jobs:
           name: Gestione-Orari-PV-Windows
           path: desktop/setup/dist/Gestione-Orari-PV-Setup.exe
           if-no-files-found: error
+      - name: Installer con nome e impronta della versione
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $version = node -p "require('./app/version').version"
+          Copy-Item setup/dist/Gestione-Orari-PV-Setup.exe "setup/dist/Gestione-Orari-PV-Setup-$version.exe"
+          (Get-FileHash "setup/dist/Gestione-Orari-PV-Setup-$version.exe" -Algorithm SHA256).Hash + "  Gestione-Orari-PV-Setup-$version.exe" | Out-File -Encoding ascii "setup/dist/Gestione-Orari-PV-Setup-$version.sha256.txt"
+          if ("${{ github.ref_type }}" -eq 'tag' -and "${{ github.ref_name }}" -ne "v$version") { throw "Il tag ${{ github.ref_name }} non corrisponde alla versione $version di app/version.js" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows-versione
+          path: |
+            desktop/setup/dist/Gestione-Orari-PV-Setup-*.exe
+            desktop/setup/dist/Gestione-Orari-PV-Setup-*.sha256.txt
+          if-no-files-found: error
+  release:
+    # Solo per i tag: Release in BOZZA (non pubblica nulla da sola). Marco la controlla e la pubblica a mano.
+    if: github.ref_type == 'tag'
+    needs: setup
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows-versione
+          path: dist
+      - name: Crea la Release in bozza con installer e impronta SHA256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --draft \
+            --title "Gestione Orari PV ${{ github.ref_name }}" \
+            --notes "Installer Windows completo (runtime incluso, nessun Python o OR-Tools da installare). Istruzioni: docs/DISTRIBUZIONE.md. Database e backup restano sul PC anche dopo la disinstallazione."

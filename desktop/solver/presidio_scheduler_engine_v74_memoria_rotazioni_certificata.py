@@ -99,6 +99,218 @@ class _V91FirstSolution(cp_model.CpSolverSolutionCallback):
     def on_solution_callback(self):
         if self.t is None:
             self.t = time.monotonic()
+        try:
+            _V96.on_solution(self)  # v96: monitoraggio reale (solo lettura)
+        except Exception:
+            pass
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v96 — MONITORAGGIO REALE, ARRESTO INTELLIGENTE E INTERRUZIONE CONTROLLATA (D-124..D-126)
+# ═══════════════════════════════════════════════════════════════════════
+# Ogni Solve del motore passa da _V96.solve(): una callback CP-SAT (on_solution_callback) registra le soluzioni reali
+# (tempo, obiettivo del livello, indicatori di copertura letti dalle variabili del modello). Nessuna percentuale
+# inventata: il tempo usato e la qualita' della soluzione sono misure separate.
+# Arresto (config.arresto_v96): una ricerca con almeno una soluzione si ferma quando, dopo il tempo minimo di
+# ottimizzazione dalla prima soluzione completa, l'obiettivo non migliora di almeno soglia_pct per stallo_s secondi.
+# Senza arresto_v96 (o modalita' approfondita) il comportamento e' quello della v95 (tutto il tempo impostato).
+# Interruzione controllata: request_stop() ferma la ricerca in corso con StopSearch e salta i livelli successivi;
+# l'orario gia' trovato viene completato e verificato come al solito (nessuna soluzione persa).
+class _V96Monitor:
+    MAX_TIMELINE = 240
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.active = []
+        self.stop_requested = False
+        self.stop_reason = None
+        self.policy = {}
+        self.reset()
+
+    def reset(self, label='', policy=None, meta=None):
+        with self.lock:
+            self.label = label
+            self.policy = dict(policy or {})
+            self.meta = dict(meta or {})
+            self.t0 = time.monotonic()
+            self.phase = ''
+            self.tier = ''
+            self.timeline = []
+            self.solutions = 0
+            self.improvements = 0
+            self.first_complete = None
+            self.last = None
+            self.last_improvement_t = None
+            self.stops = []
+            self.overhead = 0.0
+            self.ctx = None
+            self.limit_s = None
+            self._solve = None
+            self._last_metrics_t = -1.0
+            self.stop_requested = False
+            self.stop_reason = None
+            self.finished = False
+
+    # --- contesto fornito da _solve: variabili di copertura per gli indicatori ---
+    def set_context(self, phase, cover, hard_min, curve, money, slots, day_slots, gran, limit_s):
+        with self.lock:
+            self.phase = str(phase or '')
+            self.limit_s = float(limit_s or 0)
+            keys = [(d, sl) for d in DAYS for sl in sorted(day_slots.get(d, set())) if (d, sl) in cover]
+            self.ctx = {'cover': cover, 'keys': keys, 'hard': {k: int(hard_min[k[0]][k[1]]) for k in keys},
+                        'target': {k: int(round(float(curve[k[0]][k[1]]))) for k in keys},
+                        'money': set(k for k in keys if k in (money or set())), 'gran': gran}
+
+    def set_tier(self, name):
+        self.tier = str(name or '')
+
+    def is_strict(self):
+        return 'MANCANZE' not in self.phase.upper() and 'EMERGENZA' not in self.phase.upper()
+
+    def metrics(self, cb):
+        c = self.ctx
+        if not c:
+            return {}
+        vals = {k: int(cb.Value(c['cover'][k])) for k in c['keys']}
+        tot_t = sum(t for t in c['target'].values() if t > 0)
+        got_t = sum(min(vals[k], t) for k, t in c['target'].items() if t > 0)
+        mon = [k for k in c['money'] if c['target'][k] > 0]
+        tot_m = sum(c['target'][k] for k in mon)
+        got_m = sum(min(vals[k], c['target'][k]) for k in mon)
+        return {
+            'fasce_sotto_minimo': sum(1 for k in c['keys'] if vals[k] < c['hard'][k]),
+            'fabbisogno_pct': round(100.0 * got_t / tot_t, 1) if tot_t else None,
+            'money_time_pct': round(100.0 * got_m / tot_m, 1) if tot_m else None,
+            'ore_presidio': round(sum(vals.values()) * c['gran'] / 60.0, 1),
+        }
+
+    # --- chiamato dalla callback CP-SAT a ogni soluzione ---
+    def on_solution(self, cb):
+        t_in = time.monotonic()
+        try:
+            with self.lock:
+                now = t_in - self.t0
+                sv = self._solve
+                obj = None
+                try:
+                    obj = float(cb.ObjectiveValue())
+                except Exception:
+                    pass
+                self.solutions += 1
+                improved = False
+                if sv is not None:
+                    best = sv.get('best')
+                    thr = float(self.policy.get('soglia_pct') or 0.0) / 100.0
+                    if best is None or (obj is not None and obj - best > max(1e-9, abs(best) * thr)):
+                        improved = True
+                    if best is None or (obj is not None and obj > best):
+                        sv['best'] = obj
+                    if improved:
+                        sv['last_improve'] = t_in
+                    if sv.get('first') is None:
+                        sv['first'] = t_in
+                if improved:
+                    self.improvements += 1
+                    self.last_improvement_t = round(now, 1)
+                need = self.first_complete is None and self.is_strict() or now - self._last_metrics_t >= 1.0
+                m = self.metrics(cb) if need else (self.last or {}).get('indicatori', {})
+                if need:
+                    self._last_metrics_t = now
+                point = {'t': round(now, 1), 'fase': self.phase, 'livello': self.tier, 'obiettivo': obj, 'indicatori': m}
+                self.last = point
+                if self.first_complete is None and self.is_strict():
+                    self.first_complete = dict(point)
+                if need and len(self.timeline) < self.MAX_TIMELINE:
+                    self.timeline.append(point)
+        finally:
+            self.overhead += time.monotonic() - t_in
+
+    # --- ogni ricerca CP-SAT del motore passa da qui ---
+    def solve(self, solver, model, cb=None):
+        cb = cb if cb is not None else _V91FirstSolution()
+        if self.stop_requested:
+            try:
+                solver.parameters.stop_after_first_solution = True  # interrotto: si tiene la prima soluzione utile
+            except Exception:
+                pass
+        sv = {'solver': solver, 'start': time.monotonic(), 'first': None, 'last_improve': None, 'best': None}
+        with self.lock:
+            self._solve = sv
+            self.active.append(solver)
+        done = threading.Event()
+        watcher = threading.Thread(target=self._watch, args=(sv, done), daemon=True)
+        watcher.start()
+        try:
+            return solver.Solve(model, cb)
+        finally:
+            done.set()
+            with self.lock:
+                if solver in self.active:
+                    self.active.remove(solver)
+                if self._solve is sv:
+                    self._solve = None
+
+    def _watch(self, sv, done):
+        stall = self.policy.get('stallo_s')
+        min_after = float(self.policy.get('min_dopo_prima_s') or 0)
+        while not done.wait(0.25):
+            if self.stop_requested:
+                self._stop(sv, self.stop_reason or 'interrotto dall\'utente')
+                return
+            if not stall or sv.get('first') is None or self.first_complete is None:
+                continue
+            now = time.monotonic()
+            first_abs = self.t0 + float(self.first_complete['t'])
+            if now - first_abs < min_after or now - sv['start'] < min(float(stall), 30.0):
+                continue
+            if now - (sv.get('last_improve') or sv['first']) >= float(stall):
+                self._stop(sv, f'nessun miglioramento significativo da {int(stall)} s')
+                return
+
+    def _stop(self, sv, reason):
+        try:
+            sv['solver'].StopSearch()
+        except Exception:
+            pass
+        with self.lock:
+            self.stops.append({'t': round(time.monotonic() - self.t0, 1), 'fase': self.phase, 'livello': self.tier, 'motivo': reason})
+
+    def request_stop(self, reason='interrotto dall\'utente'):
+        with self.lock:
+            self.stop_requested = True
+            self.stop_reason = reason
+            for s in list(self.active):
+                try:
+                    s.StopSearch()
+                except Exception:
+                    pass
+
+    def snapshot(self):
+        with self.lock:
+            el = time.monotonic() - self.t0
+            return {'soluzione': self.label, 'fase': self.phase, 'livello': self.tier, 'trascorso_s': round(el, 1),
+                    'tempo_max_s': self.limit_s, 'soluzioni': self.solutions, 'miglioramenti': self.improvements,
+                    'ultimo_miglioramento_s': self.last_improvement_t, 'prima_soluzione_completa': self.first_complete,
+                    'ultima': self.last, 'arresti': list(self.stops), 'interrotto': self.stop_requested,
+                    'timeline': list(self.timeline), 'meta': dict(self.meta), 'finito': self.finished}
+
+    def summary(self):
+        snap = self.snapshot()
+        last_stop = (snap['arresti'] or [None])[-1]
+        if self.stop_requested:
+            motivo = self.stop_reason or 'interrotto dall\'utente'
+        elif last_stop:
+            motivo = last_stop['motivo']
+        else:
+            motivo = 'tempo massimo o ottimo dimostrato'
+        return {'versione': 'v96', 'modalita': self.policy.get('modalita') or ('approfondita' if not self.policy.get('stallo_s') else 'personalizzata'),
+                'politica': dict(self.policy), 'prima_soluzione_completa': snap['prima_soluzione_completa'], 'finale': snap['ultima'],
+                'soluzioni': snap['soluzioni'], 'miglioramenti': snap['miglioramenti'], 'ultimo_miglioramento_s': snap['ultimo_miglioramento_s'],
+                'arresto': {'motivo': motivo, 't': snap['trascorso_s']}, 'arresti_livelli': snap['arresti'],
+                'overhead_s': round(self.overhead, 3), 'durata_s': snap['trascorso_s'], 'timeline': snap['timeline']}
+
+
+_V96 = _V96Monitor()
 
 
 def _v93_solve_first(model, cfg, planned_s, max_s):
@@ -132,7 +344,7 @@ def _v93_solve_first(model, cfg, planned_s, max_s):
         watcher = threading.Thread(target=_watch, daemon=True)
         watcher.start()
     try:
-        st = solver.StatusName(solver.Solve(model, first))
+        st = solver.StatusName(_V96.solve(solver, model, first))
     finally:
         done.set()
     return solver, st, first
@@ -150,7 +362,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
         cap = time_limit_s if not first_cap_s else min(time_limit_s, float(first_cap_s))
         solver = _v91_new_solver(cfg, cap)
         first = _V91FirstSolution()
-        st = solver.StatusName(solver.Solve(model, first))
+        st = solver.StatusName(_V96.solve(solver, model, first))
         report['prima_soluzione_t'] = first.t
         report['livelli'].append({'livello': 'unico', 'stato': st, 'tempo_s': round(solver.WallTime(), 2)})
         report['tempo_s'] = round(time.monotonic() - started, 2)
@@ -162,6 +374,12 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
     for idx, (k, terms) in enumerate(tiers):
         elapsed = time.monotonic() - started
         remaining = max(0.0, time_limit_s - elapsed)
+        _V96.set_tier(_V91_TIER_NAMES.get(k, k))
+        if _V96.stop_requested and best_solver is not None:
+            # v96: interruzione controllata, si tiene l'orario gia' trovato senza ottimizzare i livelli successivi.
+            report['livelli'].append({'livello': _V91_TIER_NAMES.get(k, k), 'stato': 'SALTATO_INTERROTTO'})
+            all_optimal = False
+            continue
         if remaining < 1.0 and best_solver is not None:
             report['livelli'].append({'livello': _V91_TIER_NAMES.get(k, k), 'stato': 'SALTATO_TEMPO'})
             all_optimal = False
@@ -184,7 +402,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
             solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
         else:
             solver = _v91_new_solver(cfg, max(1.0, slice_s))
-            st = solver.StatusName(solver.Solve(model))
+            st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
@@ -2651,6 +2869,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     _limit_key = 'tempo_max_b_s' if allow_overtime else 'tempo_max_a_s'
     _limit_default = 180 if allow_overtime else 900
     _time_limit_s = float(max(5.0, float(cfg.get(_limit_key, _limit_default) or _limit_default)))
+    try:
+        _V96.set_context(solution_label, cover, hard_min, curve, v91_money_time, slots, day_slots, gran, _time_limit_s)
+    except Exception:
+        pass  # il monitoraggio non deve mai impedire il calcolo
     solver, status_name, lex_report = _v91_lex_solve(
         model, [(1, obj_t1), (2, obj_t2), (3, obj_t3)], cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
@@ -6221,4 +6443,28 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
             _v93_esito(data if isinstance(data, dict) else {}, out, is_a)
         except Exception as ex:  # la classificazione non deve mai far perdere l'orario calcolato
             out.setdefault('diagnostics', {})['esito_v93_errore'] = repr(ex)
+    return out
+
+
+# v96: involucro pubblico finale. Imposta la regola di arresto del file (config.arresto_v96) e allega il riepilogo
+# del monitoraggio (prima soluzione completa, soluzione finale, miglioramenti, motivo dell'arresto) a ogni soluzione.
+_run_scheduler_v95_public = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    cfg = (data or {}).get('config') or {}
+    pol = cfg.get('arresto_v96') if isinstance(cfg.get('arresto_v96'), dict) else {}
+    if str(pol.get('modalita') or '').lower() == 'approfondita':
+        pol = {**pol, 'stallo_s': None}
+    _V96.reset(label=str(solution_label or 'A'), policy=pol,
+               meta={'tempo_max_s': cfg.get('tempo_max_b_s' if allow_overtime else 'tempo_max_a_s')})
+    try:
+        out = _run_scheduler_v95_public(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    finally:
+        _V96.finished = True
+    if isinstance(out, dict):
+        try:
+            out['monitoraggio_v96'] = _V96.summary()
+        except Exception as ex:
+            out.setdefault('diagnostics', {})['monitoraggio_v96_errore'] = repr(ex)
     return out

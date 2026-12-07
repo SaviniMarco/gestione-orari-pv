@@ -12,11 +12,25 @@ Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V
 - **Motore v96.0 (D-106)**: pesi invariati; nuova opzione `peso_giorno_v100` provata con benchmark, peggiora, lasciata spenta.
 
 ## 95.0.0 — versione unica di collaudo (non rilasciata)
+
+### Collaudo reale 95.0.0 (Ravenna), punti 7–13 e 39 — import dei risultati e calcolo su Colab
+- **Risultato di un calcolo precedente importabile** (BUG-121): ogni file per Colab è registrato con la sua mappa dei nomi e l'impronta dei dati. Il risultato del primo calcolo si importa anche dopo averne creato un secondo; se i dati sono cambiati il programma dice cosa (assenze/persone: bloccato; turni a mano, regole, ingressi: chiede conferma).
+- **Calcoli fatti con la 95.0.0** (come quello di Ravenna): premi «Crea il file per Colab» e reimporta lo ZIP; se i dati sono identici il risultato viene recuperato senza rifare il calcolo.
+- **ZIP diretto**: si sceglie (o si trascina) lo ZIP scaricato da Colab, anche se il file è in una cartella; ZIP con più risultati o prova pilota respinti con il motivo. Avviso se si crea due volte lo stesso file.
+- **Import tutto o niente**: se il salvataggio fallisce, la griglia torna com'era.
+- **Storico dei calcoli**: stati «Input creato · risultato non ancora acquisito», «Risultato disponibile · Completo / Completo con avvisi / Parziale / Non utilizzabile», «Importato (soluzione A/B)», «Sostituito», «Dati cambiati dopo il calcolo», «Non più compatibile»; mai «in esecuzione». «Dettagli» con file, versioni, mappa, esito, miglioramento dalla prima soluzione.
+- **Colab**: versioni di programma, notebook (NB-96.0), motore (v95.0) e protocollo stampate e controllate prima del calcolo; cruscotto aggiornato con prima soluzione completa, miglioramenti, copertura fabbisogno e Money Time, grafico; durata Rapida / Bilanciata (predefinita) / Approfondita / Personalizzata; ■ ferma il calcolo tenendo la migliore soluzione; cella per riscaricare lo ZIP.
+- Pannello avvisi: il controllo turno + ferie nello stesso giorno andava in errore (BUG-120).
 Riunisce in un solo programma le modifiche dalle fasi 8–12 e dal collaudo 91.0.0 (PR #13 domeniche e «Prepara la settimana», #14 Zucchetti, #15 turni A/B/C, #16 presidi per reparto con motore v95.0, #17 settimane e stati A–G). Il numero di versione cambia da 91.0.0 a 95.0.0 per distinguere l'installazione di collaudo: all'aggiornamento al primo avvio il programma crea da solo una copia protetta del database (`PROTETTO_da_91.0.0_a_95.0.0_….db` nella cartella dei backup).
 - **Domeniche libere (D-73)**: «Prepara la settimana» non chiede più a chi dare la domenica (prima 40 proposte, una per persona, senza storico). Mostra solo se il presidio permette domeniche libere; le assegna Colab con l'equità, il massimo di 2 al mese, giorno libero fisso e chiavi. Per decidere tu un riposo: «R» in griglia.
 - **Scheda dipendente**: «Turni della settimana» mostra «—» per i giorni non ancora pianificati; «riposo» solo dove c'è «R». «Giorni lavorativi a settimana» 0 = automatico.
 - **Reparto da assegnare**: una persona con reparto «DA ASSEGNARE», vuoto o non esistente compare tra i «Dati da completare» (non blocca il file per Colab).
 - Integrazione: in «Prepara la settimana» il controllo che evita di ridisegnare la pagina tiene conto sia della settimana (PR #17) sia degli errori raggruppati (PR #15); nella PR #17 la riga era rimasta dentro un commento e la pagina si ridisegnava sempre.
+
+### Revisione dopo il collaudo reale v95 — interfaccia unica (T-160, T-161)
+- **Viste classiche rimosse** (D-160): nessun pulsante «Vista classica» né «Barra della versione precedente». Inventario in `docs/VISTE_CLASSICHE.md`.
+- **Funzioni portate nella nuova interfaccia**: nota e reparto del giorno, «Stampa giorno» e «+ Vincolo» nella vista giorno; «Strumenti» del calendario (controlla, allinea, copia, esporta rotazioni) e ore di assenza mese/anno; causali in Regole e presidi; opzioni avanzate dei reparti (prestiti, continuità, priorità).
+- **Impostazioni del negozio** (D-161): dati del negozio e ore di un tempo pieno in Regole e presidi › Negozio, con spiegazione e conferma.
 
 ### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
 - **Causa reale al posto di «formato non valido»**: il controllo indicava «formato non valido (e2=16:00, u2=20:00)» anche quando l'orario era scritto bene e il problema era l'ordine delle fasce (seconda fascia uguale o dentro la prima, turno scritto solo nella seconda fascia, fasce in ordine inverso o sovrapposte). Ora ogni riga dice cosa non va, con entrambe le fasce (BUG-017).

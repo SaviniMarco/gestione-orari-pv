@@ -70,13 +70,17 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  console.log('PASS tempo reale: +1 h su un turno → Home aggiornata a '+expected+' senza ricaricare');
 
  // Impostazioni: tempo pieno; focus conservato durante aggiornamenti; valore non valido rifiutato.
- await p.locator('#gopv-nav [data-nav="settings"]').click();const ft=p.locator('#gopv-ft');await ft.fill('7');
+ await p.locator('#gopv-nav [data-nav="settings"]').click();await p.locator('#p-rules #u-ft-rule').waitFor();
+ a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/FTE.*Produttività/s,'spiegazione di a cosa serve');
+ await p.locator('#p-rules #u-ft-rule [data-u="ft"]').click();const ft=p.locator('#gopv-ft');await ft.fill('7');
  await p.evaluate(()=>{D.entries.LUN[0].u2='18:00';setMod();document.body.dispatchEvent(new Event('change',{bubbles:true}));});await delay(1800);
  a.equal(await ft.evaluate(x=>x===document.activeElement&&x.value),'7','focus o testo persi durante un aggiornamento');
  await p.locator('#gopv-settings [data-x="1"]').click();a.match(await p.locator('#gopv-ft-err').textContent(),/tra 10 e 60/);
  a.equal(await p.evaluate(()=>D.ore_full_time),undefined);
  await ft.fill('38');await ft.press('Enter');await p.locator('#gopv-settings').waitFor({state:'detached'});
  a.equal(await p.evaluate(()=>D.ore_full_time),38);a.equal(await p.evaluate(()=>GOPV86.fullTimeHours(D)),38);
+ await until(p,()=>/tempo pieno: 38 h/.test(document.querySelector('#p-rules #u-ft-rule')?.textContent||''),null,3000);
+ await p.locator('#gopv-nav [data-nav="home"]').click();
  await until(p,()=>/tempo pieno 38 h/.test(document.querySelector('.gopv-home .sub').textContent)&&/5,5 FTE/.test(document.querySelector('.gopv-home .kpi .d').textContent));
  console.log('PASS impostazioni: tempo pieno 38 h salvato, FTE ricalcolati (208/38 = 5,5), 7 h rifiutato, focus conservato');
 

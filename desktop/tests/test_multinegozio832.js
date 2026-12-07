@@ -69,7 +69,7 @@ async function check(browser,f){
    D.produttivita.orari_apertura_gg={};D.produttivita.presidio_min=f.min;D.scheduler_cfg.presidio_min_default=f.min;
    document.getElementById('wkstart').value=W;updateWkLbl();v68ShowPeople('db');
   },{f,days,W});
-  try{await page.getByRole('button',{name:'Importa da Excel',exact:true}).click({timeout:5000});}catch(e){console.error(f.code,exceptions,await page.evaluate(()=>({tab:document.querySelector('#panels>.panel.on')?.id,tools:document.getElementById('people82-tools')?.textContent,page:document.getElementById('p-db')?.innerText?.slice(0,600)})));throw e;}
+  try{await page.locator('#p-db .ui90 .u-more-actions>summary').click({timeout:5000});await page.locator('#p-db .ui90 [data-u="xls"]').click({timeout:5000});}catch(e){console.error(f.code,exceptions,await page.evaluate(()=>({tab:document.querySelector('#panels>.panel.on')?.id,tools:document.getElementById('people82-tools')?.textContent,page:document.getElementById('p-db')?.innerText?.slice(0,600)})));throw e;}
   A(await page.locator('#people82-apply').isDisabled());
   await page.locator('#people82-file').setInputFiles({name:'dipendenti.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await workbook(f)});
   try{await page.locator('#people82-apply:enabled').waitFor({timeout:3500});}catch(e){throw Error(f.code+' '+await page.locator('#people82-preview').innerText()+': '+e.message);}

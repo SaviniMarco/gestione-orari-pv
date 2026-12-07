@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-06 · **Versione in sviluppo:** 91.0.0 (`desktop/app/version.js`) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-07 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
@@ -11,8 +11,18 @@ Il branch più avanzato contiene tutto il lavoro precedente.
 ## v96 — curva ingressi, obiettivi e Money Time (T-100, PR verso il branch della PR #18)
 Branch `claude/project-thread-5m1uqf`. Obiettivi per fascia dalla curva senza budget, automatici/manuali, grafici 4 modalità, confronto prima/dopo, Money Time unico, indicatori «Non disponibile», motore v96.0 con pesi invariati (`docs/CURVA_V96.md`). Da riprendere: collaudo di Marco sulla copia del database (T-101), poi integrazione nella versione unica di collaudo. Non provato su Colab reale né Windows.
 
+## Collaudo reale 95.0.0 — import risultati e Colab (T-120, impilata sulla PR #18)
+Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP diretto, import atomico, storico con stati, monitoraggio e arresto nel motore (`_V96`), notebook NB-96.0. Da riprendere: prova su Colab reale e sullo ZIP di Ravenna (copia del database), poi unione nella PR #18.
+
 ## Fase 12 — presidi per reparto (PR #16, impilata su #13)
 Schermata Reparti a elenco + pannello con fasce (minimo/desiderato, feriali/sabato/domenica/festivi), migrazione automatica, motore v95.0, festività corrette (D-68, T-67). Da riprendere: collaudo di Marco con copia del database (T-68), in particolare la migrazione dei reparti reali e l'effetto della rimozione di «Righe = target».
+
+## Revisione dopo il collaudo reale v95 (Ravenna) — interfaccia unica (branch `claude/project-thread-k85vka`, base PR #18)
+- **Viste classiche rimosse** (T-160, D-160): inventario in `docs/VISTE_CLASSICHE.md`; le funzioni che c'erano solo lì sono nella nuova interfaccia. Il contenuto storico resta nel DOM nascosto (stampe/export): rimozione progressiva in T-41b.
+- **Impostazioni del negozio** (T-161, D-161): Regole › Negozio con dati del negozio e ore del tempo pieno (con conferma e spiegazione).
+- **PR #9 recuperata in parte** (T-162): menu contestuali, Colab con tutti i problemi, disinstallazione separata. Non ripresi: modifiche a Verifica e pubblica e alla tabella per fascia (superate dalle fasi A–G e in carico al lavoro sulla curva).
+- Test nuovo `test_viste_classiche160.js`; `test_browser85.js`, `test_c4_b6_ui.js`, `test_fase7.js`, `test_shell89.js`, `test_multinegozio832.js` aggiornati alla nuova interfaccia. Esito suite: `TEST_REPORT.md`.
+- Residui dei punti 15, 16, 25–29, 31, 32, 36, 40 della revisione: vedi `TASKS.md` (T-163…).
 
 ## Completato e verificato (test eseguiti in questa sessione, Linux)
 - Fase 1 (A1–A3): 35/35 test.
@@ -51,7 +61,7 @@ Schermata Reparti a elenco + pannello con fasce (minimo/desiderato, feriali/saba
 - Esecuzione su Google Colab reale. Il notebook è eseguito localmente con OR-Tools 9.15.6755; upload e download sono simulati (T-08).
 
 ## Residui (non fatti, dichiarati)
-- **Viste classiche** ancora caricate come soluzione di sicurezza (richiesto fino al collaudo): «Vista classica» in ogni pagina e «Barra della versione precedente». La rimozione (T-41) va fatta dopo il collaudo.
+- **Viste classiche**: rimosse (T-160). Resta il contenuto storico nascosto nel DOM (T-41b).
 - Nella **vista classica** della Produttività il campo «Presidio min» è ora solo lettura (minimo unico); il campo «presidio minimo» delle regole semplificate classiche scrive ancora solo `rules_v61` (BUG-008, solo vista classica).
 - **Report e storico / Note / Riepilogo stampabile**: intestazione nuova, contenuto esistente restilizzato.
 - **Smoke test Windows esteso** (backup conservati dopo la disinstallazione): scritto ma eseguibile solo sul runner Windows di GitHub; esito nella PR.

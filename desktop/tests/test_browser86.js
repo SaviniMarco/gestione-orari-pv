@@ -112,7 +112,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  await rejected('Senza.json.zip',await missingZip.generateAsync({type:'nodebuffer'}),/manca pianificazione_unificata/);
  const rows=[{nome:'P00001',e1:'10:00',u1:'12:00'},{nome:'P99999',e1:'10:00',u1:'12:00'}];
  await rejected('Alias.json',JSON.stringify(makeResult(rows)),/dipendente sconosciuto o un alias/);
- await rejected('Altro_calcolo.json',JSON.stringify(makeResult(rows.slice(0,1),{solver_input_id:'solver-altro'})),/appartiene a un altro calcolo/);
+ await rejected('Altro_calcolo.json',JSON.stringify(makeResult(rows.slice(0,1),{solver_input_id:'solver-altro'})),/appartiene a un calcolo che non risulta creato|appartiene a un altro calcolo/);// D-121: un calcolo non registrato è respinto dal registro
  await rejected('Altra_settimana.json',JSON.stringify(makeResult(rows.slice(0,1),{week_start:'2027-01-11'})),/risultato della settimana/);
  await rejected('Altro_motore.json',JSON.stringify(makeResult(rows.slice(0,1),{solver_engine_version:'VECCHIO'})),/motore non compatibile/);
  console.log('PASS browser: ZIP/JSON troncato, ZIP incompleto, alias, ID, settimana e motore errati; turni invariati');
