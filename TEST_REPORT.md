@@ -3,6 +3,14 @@
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
+## T-120 · Import risultati e monitoraggio Colab (2026-12-07, Linux, Node 22.23.5, Python 3 + ortools 9.15.6755)
+- `test_calcoli96.js` (12 controlli): impronta, due esportazioni identiche/diverse, primo risultato dopo la seconda esportazione, mappe diverse per calcolo, altra settimana, motore incompatibile, calcolo non registrato, dati cambiati, recupero 95.0.0, stati, doppione, ZIP, import atomico, versioni e modalità.
+- `test_calcoli96_ui.js` (8 scenari, programma reale + SQLite + Chromium): ZIP corrotto/altra settimana/estraneo/motore vecchio respinti con griglia e database invariati; salvataggio fallito → griglia e database identici, backup creato; risultato del primo calcolo importato dallo ZIP dopo la seconda esportazione (soluzione B); storico e dettagli; turni a mano → autorizzazione, assenza nuova → blocco; recupero di un calcolo 95.0.0; riavvio con stati conservati.
+- `test_monitor96.py` (4 controlli, org07 sintetico): arresto per assenza di miglioramenti (due esecuzioni: fermo a 35 s e 58 s su 180 s, orario COMPLETO, fabbisogno 83%→89%), approfondita senza arresti, interruzione controllata (orario COMPLETO 0,1 s dopo la richiesta), notebook che respinge un motore diverso prima del calcolo. Costo del monitoraggio 0,008–0,021 s.
+- Misura indicativa (org07, 150 s, regola di prova 6 s): approfondita 150 s → fabbisogno 90,1%, Money Time 83,8%; con arresto 50 s → 87,2% e 78,5%. Il guadagno dipende dalla regola: per questo la predefinita è Bilanciata (3 minuti), non Rapida.
+- Rieseguiti senza errori: `test_rules.js`, `test_ui81.js`, `test_esiti93_ui.js`, `test_privacy84.js`, `test_ui90.js`, `test_prepara94_ui.js`, `test_multinegozio832.js`, `test_notebook84.py`, `test_solver79.py`, `test_pilota91.py`, `test_esiti93.py`, `test_diagnosi91.py`, `test_presidi95.py`, `test_prepara94.py`.
+- **Non eseguito**: Colab reale (cruscotto HTML, tasto ■ e riscaricamento provati solo con Colab simulato), Windows, copia del database di Ravenna.
+
 ## T-70 · Collaudo 95.0.0, settimana 14–20/12 (2026-12-07, Linux, Node 22.23.5, Python + ortools 9.15.6755)
 Suite completa (`GOPV_REQUIRE_ALL=1`): **65 PASS, 0 FAIL, 0 SKIP**. Nuovi controlli: nessuna proposta di riposo senza storico e niente scelte da fare in «Prepara la settimana» (`test_domeniche_mese.js`, `test_prepara94_ui.js`), «—» al posto di «riposo» nella scheda (`test_ui90.js`), reparto «DA ASSEGNARE» come dato da completare (`test_prepara94.js`). Non provato sulla copia del database reale.
 

@@ -8,6 +8,9 @@
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
 
+## Collaudo reale 95.0.0 — import risultati e Colab (T-120, impilata sulla PR #18)
+Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP diretto, import atomico, storico con stati, monitoraggio e arresto nel motore (`_V96`), notebook NB-96.0. Da riprendere: prova su Colab reale e sullo ZIP di Ravenna (copia del database), poi unione nella PR #18.
+
 ## Fase 12 — presidi per reparto (PR #16, impilata su #13)
 Schermata Reparti a elenco + pannello con fasce (minimo/desiderato, feriali/sabato/domenica/festivi), migrazione automatica, motore v95.0, festività corrette (D-68, T-67). Da riprendere: collaudo di Marco con copia del database (T-68), in particolare la migrazione dei reparti reali e l'effetto della rimozione di «Righe = target».
 
