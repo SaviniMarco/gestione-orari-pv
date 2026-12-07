@@ -52,8 +52,10 @@ const CALC=[['scheduler_cfg.freeze_mode','Giorni da conservare','I turni bloccat
  ['scheduler_cfg.solver_strategy.mode','Tipo di calcolo','Per settimane complesse lascia il calcolo completo.',[['heavy_colab','Calcolo completo (consigliato)'],['feasible_first','Prima una soluzione possibile'],['diagnostic_30min','Controllo rapido a 30 minuti'],['quality_refine','Migliora una soluzione esistente']]],
  ['scheduler_cfg.solver_strategy.gran_slot_final','Precisione dell’orario','15 minuti è più preciso, 30 minuti più veloce.',[[15,'15 minuti'],[30,'30 minuti']]]];
 const CALC_NUM=[['scheduler_cfg.solver_strategy.tempo_max_a_min','Tempo massimo soluzione A','senza straordinari',5,180,1,'min'],['scheduler_cfg.solver_strategy.tempo_max_b_min','Tempo massimo soluzione B','con straordinari',1,90,1,'min'],['scheduler_cfg.solver_strategy.n_workers','Potenza di calcolo','thread Colab',1,16,1,'']];
-const ZUC=[[V+'zucchetti_matricola','Matricola obbligatoria','Blocca l’esportazione se manca.'],[V+'zucchetti_causale','Causale con codice','Blocca l’esportazione se una causale non ha codice.'],[V+'zucchetti_orari','Orari validi','Blocca fasce incomplete, sovrapposte o non valide.']];
-const ZFMT=['scheduler_cfg.rules_v61.zucchetti.data_format','Formato data',[['DD/MM/YYYY','GG/MM/AAAA'],['YYYY-MM-DD','AAAA-MM-GG']]];
+// Esportazione Zucchetti (D-66): i tre controlli sono sempre obbligatori e il formato data vive nel profilo Zucchetti
+// (scheduler_cfg.zucchetti_profile.date_format, letto dall'esportazione). Logica in zucchetti95.js (GOPV95Zuc).
+const Z=()=>root.GOPV95Zuc;
+const fixed=p=>!!Z()?.isFixed(p);
 
 function ensure(){try{root._v61EnsureRules?.();}catch(_){}}
 function setPath(path,val){ensure();U.commit(D=>{let o=D;const ps=path.split('.');for(let i=0;i<ps.length-1;i++)o=o[ps[i]]||(o[ps[i]]={});o[ps.at(-1)]=val;
@@ -84,7 +86,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['assenze','Assenze e turni fissati',ruleSummary(D,RULES.assenze)],
   ['equita','Equità e stabilità',ruleSummary(D,RULES.equita)],
   ['calcolo','Calcolo con Colab',esc(`${STRAT[c.solver_strategy?.mode]||'calcolo completo'} · precisione ${c.solver_strategy?.gran_slot_final||15} min · fino a ${n(c.solver_strategy?.tempo_max_a_min??'—')} min`)],
-  ['zucchetti','Esportazione Zucchetti',esc(`${ZUC.filter(z=>get(D,z[0])==='hard').length} controlli bloccanti · data ${get(D,ZFMT[0])==='YYYY-MM-DD'?'AAAA-MM-GG':'GG/MM/AAAA'}`)]];}
+  ['zucchetti','Esportazione Zucchetti',esc(`3 controlli sempre obbligatori · data ${Z()?Z().formatLabel(Z().dateFormat(D)):'GG/MM/AAAA'} · profilo ${D.scheduler_cfg?.zucchetti_profile?.confirmed?'verificato':'da verificare'}`)]];}
 
 // ---------- Editor dei singoli argomenti ----------
 function edOrari(D){const m=D.scheduler_cfg?._opening_migration90;
@@ -121,12 +123,15 @@ function edReparti(D,c){const gs=D.gruppi_presidio||[],people=Object.values(D.tu
  <div class="u-err" data-err="grp" role="status"></div>
  <div class="u-chips" style="margin-top:8px"><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button><button class="ds-btn link" data-u="grpmore">${c.grpMore?'Meno colonne':'Altre impostazioni (target, cassa, esclusione, righe)'}</button></div>
  <p class="u-note">Rinominare un reparto aggiorna anche le persone e i turni che lo usano. Vuoto in «Dalle/Alle» = tutto l’orario di apertura.</p>`;}
-function edRules(D,rows){return rows.map(([p,l,h,lim])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('');}
+function edRules(D,rows){return rows.map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('');}
 function edCalcolo(D){return `${CALC.map(([p,l,h,opts])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${sel(D,[p,l,opts])}</div></div>`).join('')}
  ${CALC_NUM.map(([p,l,h,a,b,s,u])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${numIn(D,[p,l,a,b,s,u])}</div></div>`).join('')}
  <p class="u-note">Il calcolo avviene solo su Google Colab. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab →</button></p>`;}
-function edZucchetti(D){return `${ZUC.map(([p,l,h])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('')}
- <div class="u-rule"><div><b>${esc(ZFMT[1])}</b><small>Deve corrispondere al tracciato aziendale.</small></div><div class="ctl">${sel(D,ZFMT)}</div></div>
+function edZucchetti(D){const z=Z();if(!z)return '<p class="u-empty">Impostazioni Zucchetti non disponibili.</p>';const f=z.dateFormat(D),ok=!!D.scheduler_cfg?.zucchetti_profile?.confirmed;
+ return `<p class="u-note" style="margin-top:0">Questi controlli non si possono disattivare: proteggono il file che Zucchetti importa in busta paga. Se uno non è rispettato, l’esportazione si blocca e l’anteprima indica chi correggere.</p>
+ ${z.ZUC_KEYS.map(k=>z.fixedRow(k)).join('')}
+ <div class="u-rule"><div><b>Formato della data</b><small>Usato nel file CSV per Zucchetti: deve corrispondere al tracciato aziendale. Cambiarlo rende il profilo «da verificare».</small></div><div class="ctl"><select data-zfmt="1" aria-label="Formato della data">${z.FORMATS.map(([v,l,ex])=>`<option value="${esc(v)}" ${v===f?'selected':''}>${esc(l)} (${esc(ex)})</option>`).join('')}</select></div></div>
+ <div class="u-rule"><div><b>Profilo Zucchetti</b><small>${ok?'Verificato sul tracciato aziendale.':'Non ancora verificato: confronta un CSV con il tracciato aziendale e segnalo come verificato.'}</small></div><div class="ctl"><span class="u-chip ${ok?'ok':'warn'}">${ok?'Verificato':'Da verificare'}</span></div></div>
  <p class="u-note"><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Codici causali e profilo Zucchetti →</button></p>`;}
 const EDIT={orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
 const HINT={orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Reparti, persone minime e fascia oraria di ciascuno.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
@@ -139,7 +144,7 @@ function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=a
   <nav class="u-topics" aria-label="Argomenti">${all.map(([k,l,s])=>`<button type="button" class="u-topic ${k===cur[0]?'on':''}" aria-current="${k===cur[0]?'true':'false'}" data-u="topic" data-k="${k}"><b>${esc(l)}</b><span>${s}</span></button>`).join('')}</nav>
   <section class="u-card u-topic-ed" aria-label="${esc(cur[1])}"><h2>${esc(cur[1])}</h2><p class="u-muted" style="margin:-4px 0 10px">${esc(HINT[cur[0]])}</p>
    ${RULES[cur[0]]?edRules(D,RULES[cur[0]]):EDIT[cur[0]](D,c)}
-   ${RULES[cur[0]]||['presidio','reparti','zucchetti'].includes(cur[0])?'<p class="u-note"><b class="bad">Obbligatoria</b>: blocca la validazione e Colab non la viola · <b class="warn">Preferibile</b>: Colab prova a rispettarla, il controllo segnala un avviso · <b>Disattivata</b>: ignorata.</p>':''}
+   ${RULES[cur[0]]||['presidio','reparti'].includes(cur[0])?'<p class="u-note"><b class="bad">Obbligatoria</b>: blocca la validazione e Colab non la viola · <b class="warn">Preferibile</b>: Colab prova a rispettarla, il controllo segnala un avviso · <b>Disattivata</b>: ignorata.</p>':''}
   </section></div></div>`;}
 
 const time=v=>root.GOPVWeek?.clock(v);
@@ -148,6 +153,7 @@ function renameGroup(D,from,to){const up=s=>String(s||'').trim().toUpperCase();f
  for(const g of DAYS)for(const r of D.entries?.[g]||[]){if(r._grp===from)r._grp=to;if(r.dept===from)r.dept=to;}}
 function onChange(e,box){const t=e.target,D=U.state();
  if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
+ if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
  if(t.dataset.open){const g=t.dataset.open,on=t.checked;U.commit(D=>GOPVOpening.set(D,g,{closed:!on}));return;}
  if(t.dataset.oa||t.dataset.ob){const g=t.dataset.oa||t.dataset.ob,isA=!!t.dataset.oa,v=isA?time(t.value):root.GOPVWeek.clock(t.value,true);
@@ -165,7 +171,7 @@ function onChange(e,box){const t=e.target,D=U.state();
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
 function action(a,b){const D=U.state();
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
- if(a==='mode'){const [p,v]=b.dataset.k.split('|');setPath(p,v);return;}
+ if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p))return;setPath(p,v);return;}
  if(a==='grpmore'){ctx.grpMore=!ctx.grpMore;U.rerender();return;}
  if(a==='adopt'){U.commit(D=>{const k=GOPVOpening.adoptAsEvents(D);root.notify?.(`✓ ${k} eccezioni create negli eventi della Produttività.`);});return;}
  if(a==='dismiss'){U.commit(D=>GOPVOpening.dismiss(D));return;}

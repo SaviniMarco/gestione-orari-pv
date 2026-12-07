@@ -48,6 +48,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
 | Obiettivo per fascia (persone) | `GOPV86UI.slotTable(g)` (`productivity-ui86.js`) | stessa regola dell'export Colab; letta da Produttività, `GOPVWeek.demand` (vista giorno) e test di coerenza (D-22) |
 | Barra superiore | `app/topbar91.js` (`GOPVTop`) | chiama le funzioni esistenti; testata storica e `#v75-tools` nascoste ma presenti |
+| Formato data, controlli fissi e stato «pronto» dell’esportazione Zucchetti | `app/zucchetti95.js` (`GOPV95Zuc`) | formato in `scheduler_cfg.zucchetti_profile.date_format` (letto da `analyzeZ63`); `rules_v61.zucchetti.data_format` è solo una copia; matricola/causale/orari e regole delle assenze sempre obbligatorie (D-66) |
 
 ## Stato del codice dell'interfaccia (B3)
 `index.html` (≈20.100 righe, 36 blocchi `<script>`) è cresciuto per **patch successive** che ridefiniscono funzioni globali
