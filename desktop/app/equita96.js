@@ -94,25 +94,32 @@ function planning(payload){
   let manMin=0,manTurni=0,manRiposi=0;
   for(const d of DAYS)for(const r of locked[d]||[]){if(r?.nome!==e.nome)continue;if(String(r.causale||'').trim())continue;const m=rowMinutes(r);if(m>0){manMin+=m;manTurni++;}else if(r.riposo_esplicito)manRiposi++;}
   let residue=null;try{residue=F?.netHours?F.netHours(payload,e):null;}catch(_){residue=null;}
+  // Ore residue che non entrano nei giorni rimasti (giorni liberi × massimo ore al giorno): «ore non distribuibili».
+  let nonDistr=0;if(chi==='colab'&&residue!=null){const cfg=payload.config||{},maxDay=(num(cfg.max_turno_min)||480)/60;
+   const lockedDays=new Set(DAYS.filter(d=>(locked[d]||[]).some(r=>r?.nome===e.nome)));const absent=new Set([...(e.indisponibile_settimana||[]),...(e.off_days_fissi||[])].map(x=>String(x).toUpperCase()));
+   const free=DAYS.filter(d=>!(cfg.chiuso_gg||{})[d]&&!lockedDays.has(d)&&!absent.has(d)).length;
+   const workedLocked=DAYS.filter(d=>(locked[d]||[]).some(r=>r?.nome===e.nome&&rowMinutes(r)>0&&!String(r.causale||'').trim())).length;
+   const gg=parseInt(e.giorni_lav_contratto,10)>0?parseInt(e.giorni_lav_contratto,10):Math.max(1,7-(parseInt(e.riposi_min??2,10)||2));
+   const cap=Math.max(0,Math.min(free,gg-workedLocked))*maxDay;if(residue>cap+0.01)nonDistr=residue-cap;}
   return{nome:e.nome,reparto:e.gruppo_presidio||'',contratto:num(e.fte),chi,motivo,presidio,presidio_motivo:pm,ore_mano:manMin/60,turni_mano:manTurni,riposi_mano:manRiposi,
-   ore_residue:residue==null?null:Math.max(0,residue)};});
+   ore_residue:residue==null?null:Math.max(0,residue),ore_non_distribuibili:Math.round(nonDistr*100)/100};});
  const sum=(arr,k)=>arr.reduce((t,x)=>t+(x[k]||0),0);
  const by=c=>people.filter(x=>x.chi===c);
  return{persone:people,totali:{persone:people.length,colab:by('colab').length,mano:by('mano').length,no:by('no').length,
   fuori_presidio_pianificate:people.filter(x=>x.chi!=='no'&&x.presidio==='fuori').length,con_turni_a_mano:people.filter(x=>x.turni_mano>0).length,
   ore_contratto:sum(people,'contratto'),ore_mano:sum(people,'ore_mano'),ore_non_pianificate:sum(by('no'),'contratto'),
-  ore_fuori_presidio:sum(people.filter(x=>x.chi!=='no'&&x.presidio==='fuori'),'contratto')}};
+  ore_fuori_presidio:sum(people.filter(x=>x.chi!=='no'&&x.presidio==='fuori'),'contratto'),ore_non_distribuibili:sum(people,'ore_non_distribuibili')}};
 }
 function renderPlanning(host,payload){
  if(!host)return;const p=planning(payload);if(!p){host.innerHTML='';return;}const t=p.totali;
  const row=x=>`<tr data-p96="${esc(x.nome)}"><td>${esc(x.nome)}</td><td>${esc(x.reparto)}</td><td class="n">${fmt(x.contratto)} h</td>
   <td>${x.chi==='colab'?'Colab':x.chi==='mano'?'a mano':'<b>non pianificata</b>'}${x.motivo?`<br><small>${esc(x.motivo)}</small>`:''}</td>
   <td>${x.presidio==='conta'?'conta':'<b>fuori presidio</b>'}${x.presidio_motivo?`<br><small>${esc(x.presidio_motivo)}</small>`:''}</td>
-  <td class="n">${x.turni_mano?`${x.turni_mano} turni · ${fmt(x.ore_mano)} h`:'—'}${x.riposi_mano?` · ${x.riposi_mano} R`:''}</td><td class="n">${x.ore_residue==null||x.chi==='no'?'—':fmt(x.ore_residue)+' h'}</td></tr>`;
- const notable=p.persone.filter(x=>x.chi!=='colab'||x.presidio!=='conta'||x.turni_mano);
+  <td class="n">${x.turni_mano?`${x.turni_mano} turni · ${fmt(x.ore_mano)} h`:'—'}${x.riposi_mano?` · ${x.riposi_mano} R`:''}</td><td class="n">${x.ore_residue==null||x.chi==='no'?'—':fmt(x.ore_residue)+' h'}${x.ore_non_distribuibili?`<br><small class="bad">${fmt(x.ore_non_distribuibili)} h non entrano nei giorni rimasti</small>`:''}</td></tr>`;
+ const notable=p.persone.filter(x=>x.chi!=='colab'||x.presidio!=='conta'||x.turni_mano||x.ore_non_distribuibili);
  host.innerHTML=`<details class="p94-eq" data-p96-plan ${t.no||t.fuori_presidio_pianificate?'open':''}><summary class="p94-h">Persone da pianificare: ${t.colab} da Colab, ${t.mano} a mano, ${t.no} non pianificate</summary>
  <p class="p94-note" data-p96-sintesi>${t.persone} persone, ${fmt(t.ore_contratto)} h di contratto. Già scritte a mano: ${t.con_turni_a_mano} persone, ${fmt(t.ore_mano)} h (Colab completa solo le ore residue e conta questi turni nella copertura e nell'equità).
- ${t.fuori_presidio_pianificate?`${t.fuori_presidio_pianificate} persone (${fmt(t.ore_fuori_presidio)} h) ricevono un orario ma <b>non contano nel presidio commerciale</b>. `:''}${t.no?`${t.no} persone non vengono pianificate (${fmt(t.ore_non_pianificate)} h di contratto): motivo nella tabella.`:'Nessuna persona esclusa dalla pianificazione.'}</p>
+ ${t.fuori_presidio_pianificate?`${t.fuori_presidio_pianificate} persone (${fmt(t.ore_fuori_presidio)} h) ricevono un orario ma <b>non contano nel presidio commerciale</b>. `:''}${t.no?`${t.no} persone non vengono pianificate (${fmt(t.ore_non_pianificate)} h di contratto): motivo nella tabella.`:'Nessuna persona esclusa dalla pianificazione.'}${t.ore_non_distribuibili?` <b class="bad">${fmt(t.ore_non_distribuibili)} h di contratto non entrano nei giorni rimasti</b>: Colab non può rispettare il monte ore (controlla turni a mano, giorni liberi e assenze, oppure scegli «a mano» nella scheda).`:''}</p>
  ${notable.length?`<table class="u-tab p96-tab"><thead><tr><th>Persona</th><th>Reparto</th><th class="n">Contratto</th><th>Chi la pianifica</th><th>Presidio</th><th class="n">Già a mano</th><th class="n">Ore residue</th></tr></thead><tbody>${notable.map(row).join('')}</tbody></table>`:''}
  <p class="p94-note">Per cambiare: scheda della persona › «Pianificazione e presidio». Escludere dal presidio non toglie più l'orario.</p></details>`;
 }

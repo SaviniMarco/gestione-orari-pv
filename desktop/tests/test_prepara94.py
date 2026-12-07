@@ -2,7 +2,7 @@
 tests/test_prepara94_ui.js e anonimizzato: P00001..P00007).
 
 Eseguito dalla cartella desktop: python tests/test_prepara94.py
-Scenario: sabato 14-20; cassa 3 persone 17-19 (P00003 in ferie); P00007 = direttore (fuori presidio) in turno 14-20
+Scenario: sabato 14-20; cassa 3 persone 17-19 (P00003 in ferie); P00007 = direttore (fuori presidio, pianificato a mano: v96) in turno 14-20
 assegnato alla cassa 17-19 (copertura decisa); P00004 = unico in vendita sabato, turno scritto a mano bloccato 14-17.
 1) controllo preliminare del motore: chi ha un turno bloccato conta tra gli idonei del reparto nelle fasce del turno.
    Prima del correttivo il motore dichiarava «vendita SAB 14-17 non copribile» (INPUT_ERROR, nessun orario calcolato)
@@ -52,7 +52,7 @@ v1 = next(r for r in out['turni']['SAB'] if r['nome'] == V1)
 assert (v1['e1'], v1['u1']) == ('14:00', '17:00'), v1
 print('PASS motore: COMPLETO; direttore SAB 14:00-20:00 (6 h) con cassa 17:00-19:00; turno bloccato 14:00-17:00 invariato')
 
-# 3) preferenza di riposo: entra nell'obiettivo (un termine in piu' al livello qualita', peso dell'equita' weekend),
+# 3) preferenza di riposo: entra nell'obiettivo (v96: un termine nel fabbisogno e uno nel livello equita', D-145),
 #    e' riportata nel risultato con «rispettata» calcolata sull'orario, non diventa mai un vincolo.
 #    NB: in questo scenario non viene rispettata (altri criteri dello stesso livello prevalgono): il test non lo pretende.
 orig = E._v91_lex_solve; seen = []
@@ -61,17 +61,17 @@ def spy(model, tiers, cfg, t, first_cap_s=None):
 E._v91_lex_solve = spy
 worked = lambda o, n, g: any(r['nome'] == n and r.get('e1') and not (r.get('causale') or '').strip() for r in o['turni'].get(g) or [])
 cand = next(n for n in ('P00005', 'P00006', 'P00001', 'P00002') if worked(out, n, 'LUN'))
-seen.clear(); run(BASE, 6); n0 = seen[0][-1]
+seen.clear(); run(BASE, 6); n0 = sum(seen[0])
 d3 = copy.deepcopy(BASE); d3['riposi_preferiti_v94'] = [{'nome': cand, 'giorno': 'LUN'}]
-seen.clear(); o3 = run(d3); n1 = seen[0][-1]
+seen.clear(); o3 = run(d3); n1 = sum(seen[0])
 E._v91_lex_solve = orig
-assert n1 == n0 + 1, (n0, n1)
+assert n1 == n0 + 2, (n0, n1)  # v96 (D-145): livello fabbisogno + livello equita'
 rp = o3.get('riposi_preferiti_v94') or []
 assert rp and rp[0]['nome'] == cand and rp[0]['giorno'] == 'LUN', rp
 assert rp[0]['rispettata'] is (not worked(o3, cand, 'LUN')), (rp, worked(o3, cand, 'LUN'))
 assert o3['esito_v93']['codice'] == 'COMPLETO', o3['esito_v93']
 assert not any(r.get('riposo_esplicito') for r in (d3['turni_manual_locked'].get('LUN') or [])), 'la preferenza non diventa un vincolo'
-print(f"PASS preferenza: {cand} LUN entra nell'obiettivo (+1 termine di livello 3), riportata con rispettata={rp[0]['rispettata']}, nessun vincolo")
+print(f"PASS preferenza: {cand} LUN entra nell'obiettivo (fabbisogno + equita', D-145), riportata con rispettata={rp[0]['rispettata']}, nessun vincolo")
 # il riposo CONFERMATO e' vincolante: riga bloccata con riposo_esplicito
 d4 = copy.deepcopy(BASE); d4['turni_manual_locked'].setdefault('LUN', []).append({'nome': cand, 'e1': '', 'u1': '', 'tipo': 'riposo', 'riposo_esplicito': True, 'solver_mode': 'locked', 'causale': ''})
 o4 = run(d4)

@@ -25,6 +25,9 @@ const p=E.planning(payload),t=p.totali,by=n=>p.persone.find(x=>x.nome===n);
 ok(t.persone===6&&t.colab===3&&t.mano===1&&t.no===2,'pianificazione: 3 da Colab (compresi fuori presidio), 1 a mano, 2 non pianificate');
 ok(by('P SINT').chi==='colab'&&by('P SINT').presidio==='fuori'&&by('M SINT').chi==='colab'&&by('M SINT').presidio==='fuori'&&t.fuori_presidio_pianificate===2,'escluso dal presidio e reparto fuori presidio: pianificati, non contano');
 ok(by('A SINT').ore_mano===6&&by('A SINT').turni_mano===1&&by('A SINT').riposi_mano===1&&t.ore_mano===14,'ore già scritte a mano e riposi decisi conteggiati');
+const pl2=E.planning({...payload,config:{max_turno_min:480,chiuso_gg:{DOM:true}},dipendenti:[{nome:'DIR',fte:40,giorni_lav_contratto:5,escluso_presidio:true}],turni_manual_locked:{SAB:[{nome:'DIR',e1:'14:00',u1:'20:00'}]}});
+globalThis.GOPV92Feasibility={netHours:()=>34};const pl3=E.planning({...payload,config:{max_turno_min:480,chiuso_gg:{DOM:true}},dipendenti:[{nome:'DIR',fte:40,giorni_lav_contratto:5,escluso_presidio:true}],turni_manual_locked:{SAB:[{nome:'DIR',e1:'14:00',u1:'20:00'}]}});delete globalThis.GOPV92Feasibility;
+ok(pl2.persone[0].ore_non_distribuibili===0&&pl3.persone[0].ore_non_distribuibili===2&&pl3.totali.ore_non_distribuibili===2,'ore residue che non entrano nei giorni rimasti segnalate (40 h, 6 h a mano, 4 giorni × 8 h)');
 ok(/motivo|scheda|ferie/.test(by('N SINT').motivo)&&/ferie/.test(by('F SINT').motivo),'motivo di ogni esclusione in chiaro');
 // export
 globalThis.D={turni_db:{'H SINT':{pianificazione:'manuale',contratto_weekend:true}},week_start:'2026-12-07'};
