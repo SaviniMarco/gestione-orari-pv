@@ -51,3 +51,7 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-160 | Revisione v95 punto 35: inventario e rimozione delle viste classiche, funzioni mancanti portate nella nuova interfaccia (D-160); test `test_viste_classiche160.js` | Claude | In revisione | `claude/project-thread-k85vka` |
 | T-161 | Revisione v95 punto 30: ore di un tempo pieno e dati del negozio in Regole › Negozio (D-161) | Claude | In revisione | `claude/project-thread-k85vka` |
 | T-41b | Rimozione progressiva del contenuto storico nascosto delle schede (renderer v62–v75) funzione per funzione, con test su stampe ed export | — | Da fare | — |
+| T-162 | Recupero PR #9: menu contestuali «Altro», Colab con tutti i problemi, disinstallazione separata, ore contratto con decimali | Claude | In revisione | `claude/project-thread-k85vka` |
+| T-163 | Punto 40: Release in bozza dal tag con installer versionato e SHA256, guida `docs/DISTRIBUZIONE.md` | Claude | In revisione | `claude/project-thread-k85vka` |
+| T-164 | Revisione v95 punti 15–16: diagnostica scoperture di reparto (obbligo/preferenza/impossibile/migliorabile) con apertura della fascia | Claude | Da fare | — |
+| T-165 | Revisione v95 punti 25–29, 31–32: verifica Prepara la settimana, turni A/B/C, stati, settimane, Zucchetti, produttività, aggiornamento automatico | Claude | Da fare | — |
