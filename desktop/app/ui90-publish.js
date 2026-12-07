@@ -36,7 +36,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
    <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
   <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
  <div class="u-card"><h2>Esporta per Zucchetti</h2><p class="${z?.cls||'u-muted'}" data-z95="${esc(z?.key||'na')}" style="margin:0 0 8px">${esc(z?.text||'Il controllo del tracciato avviene al momento dell’esportazione.')}</p>
-  <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'title="Consigliato dopo la validazione"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
+  <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'title="Disponibile dopo la validazione della settimana"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
  <div class="u-card"><h2>Stampa e backup</h2><div class="u-chips"><button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button><button class="ds-btn sec" data-u="backup">Backup ora</button><button class="ds-btn link" ${U.go('v64OpenDesktop')}>Gestione dati e ripristino</button></div></div></div></div></div>`;}
 function action(a,b){
  if(a==='all'){ctx.all=true;U.rerender();return;}

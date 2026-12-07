@@ -7,6 +7,7 @@
 //    Anche forzando la modalità dal codice della schermata classica la regola resta obbligatoria.
 // 3. Formato data: la scelta è salvata in SQLite, resta dopo la riapertura, rende il profilo «da verificare» ed è
 //    applicata davvero nel CSV scaricato.
+// 3b. Il CSV per Zucchetti si scarica solo da settimana validata o pubblicata; il CSV di controllo sempre.
 // 4. Verifica e pubblica › Esporta per Zucchetti: settimana vuota = «Niente da esportare» (mai «senza errori»);
 //    matricola mancante = non esportabile; settimana in bozza = tracciato corretto ma non validata.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
@@ -64,8 +65,21 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  await p.evaluate(()=>v63OpenZucchettiProfile());a.equal(await p.locator('#z63-date').inputValue(),'YYYY-MM-DD','il profilo mostra la stessa scelta');
  await p.evaluate(()=>document.getElementById('v63-zprofile').remove());
  // nel programma installato il CSV va nella cartella Documenti › Export › Zucchetti (desktop-api.js → server)
- await p.evaluate(()=>esportaZucchetti(true));
+ const findAll=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?findAll(path.join(d,e.name)):/\.csv$/.test(e.name)?[path.join(d,e.name)]:[]);
  const find=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?find(path.join(d,e.name)):/^zucchetti_presenze_.*\.csv$/.test(e.name)?[path.join(d,e.name)]:[]);
+ // in bozza il CSV non si scarica, nemmeno forzando dall'anteprima (decisione di Marco, 07/12/2026)
+ // i messaggi «alert» del programma sono avvisi a schermo (correttiva82.js): li registro senza cambiarli
+ await p.evaluate(()=>{window.__z95msg=[];const o=window.alert;window.alert=m=>{__z95msg.push(String(m));return o(m);};});
+ const msgs=async()=>p.evaluate(()=>__z95msg);
+ for(const force of [false,true])await p.evaluate(f=>esportaZucchetti(f),force);await delay(1500);
+ a.equal(find(root).length,0,'settimana in bozza: nessun CSV Zucchetti');let m=await msgs();a.equal(m.length,2);a.match(m[0],/bloccata: la settimana è in bozza[\s\S]*valida la settimana/);
+ await p.evaluate(()=>{D.week_status_by_week[D.week_start]='modificata';});await p.evaluate(()=>esportaZucchetti(true));await delay(800);
+ a.equal(find(root).length,0);m=await msgs();a.match(m[2],/modificata dopo la validazione/);
+ await p.evaluate(()=>v63ExportZucchettiControllo());let ctl;for(let i=0;i<50&&!ctl;i++){await delay(100);ctl=findAll(root).find(f=>/zucchetti_controllo_/.test(f));}a.ok(ctl,'il CSV di controllo resta disponibile');
+ a.match(await p.locator('body').innerText(),/Esportazione Zucchetti bloccata: la settimana è modificata dopo la validazione/,'avviso visibile a schermo');
+ console.log('PASS in bozza e modificata: CSV Zucchetti bloccato con spiegazione, anche forzando; CSV di controllo disponibile');
+ await p.evaluate(()=>{D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
+ await p.evaluate(()=>esportaZucchetti(true));
  let file;for(let i=0;i<100&&!file;i++){await delay(100);file=find(root)[0];}a.ok(file,'CSV Zucchetti scritto');a.match(file,/Export[\\/]Zucchetti/);
  const csv=fs.readFileSync(file,'utf8').split('\r\n');
  a.match(csv[1],/^S\d{3};[^;]*;[^;]*;2026-12-\d\d;/,'il CSV usa AAAA-MM-GG');a.equal(csv.some(r=>/\d\d\/\d\d\/2026/.test(r)),false);
@@ -77,7 +91,7 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
 
  // 4. Verifica e pubblica › Esporta per Zucchetti
  const zcard=async()=>{await nav('controls');const el=p.locator('#p-controls .ui90 [data-z95]');await el.waitFor();return {key:await el.getAttribute('data-z95'),text:await el.innerText()};};
- let z=await zcard();a.equal(z.key,'notvalid',z.text);a.match(z.text,/Tracciato corretto \(\d+ righe\), ma la settimana non è ancora validata/);
+ let z=await zcard();a.equal(z.key,'notvalid',z.text);a.match(z.text,/Tracciato corretto \(\d+ righe\)\. L’esportazione si sblocca quando la settimana è validata/);
  await p.evaluate(()=>{delete D.turni_db['ROSSI ANNA'].matricola;setMod();});
  z=await zcard();a.equal(z.key,'bad');a.match(z.text,/Non esportabile: \d+ errori? bloccant/);
  await p.evaluate(()=>{D.turni_db['ROSSI ANNA'].matricola='S000';D.week_status_by_week[D.week_start]='validata';D.week_status='validata';setMod();D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
