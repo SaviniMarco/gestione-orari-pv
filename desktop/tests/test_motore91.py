@@ -24,7 +24,7 @@ def short(data, t=20):
 # 1) Diagnostica: cassa con ore abilitate insufficienti -> motivo chiaro, A con mancanze, nessuna violazione delle assenze.
 cassa = gen.build(7, 'cassa_insufficiente')
 out = e.run_scheduler(short(cassa), allow_overtime=False, solution_label='A')
-assert out['solver_engine_build'] == 'v93.0'  # fase 10 (D-49); prima v91.1_PILOTA
+assert out['solver_engine_build'] == 'v94.0'  # fase 11; prima v93.0 (D-49), v91.1_PILOTA
 assert out['solver_engine_version'] == 'v80_COPERTURA_REPARTI'  # protocollo con il programma invariato
 assert out['solver_solution_mode'] in ('A_CON_MANCANZE', 'A_CON_MANCANZE_EMERGENZA'), out['solver_solution_mode']
 reasons = out['diagnostics']['tentativo_completo_v91']['motivi']

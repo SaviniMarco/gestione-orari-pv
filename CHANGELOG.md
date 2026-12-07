@@ -1,6 +1,18 @@
 # CHANGELOG.md
 
 ## 91.0.0 — in sviluppo (non rilasciata)
+### Fase 11 — «Prepara la settimana» (programma + motore)
+- **Nuova schermata «Prepara la settimana»** (da Home, da «Verifica dati e regole» e da «Crea il file per Colab» quando c'è una mancanza certa): prima le decisioni, dettagli espandibili, aggiornamento immediato senza Colab. Esito: «Mancanza certa», «Obiettivo a rischio», «Dati da completare», «Nessuna impossibilità evidente».
+- **Una riga per problema**, es. «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; ore della settimana separate dalle persone per fascia («Servono 50 h-persona · Utilizzabili al massimo 48 h · Mancano almeno 2 h»), con la nota se lo straordinario B la copre. Cause ripetute raggruppate.
+- **«Risolvi»**: assegna una persona abilitata (anche di un reparto secondario) o il direttore/vice/un collega escluso solo per quella fascia; prima della conferma mostra prima e dopo e le conseguenze (reparto di provenienza scoperto, chiavi, ore aggiunte, regole). Oppure apre richiesta/turno, cambia il minimo solo per quella fascia e settimana, o **prende atto** (il minimo resta, la segnalazione resta, Colab produce una proposta parziale). Tutto salvato nella settimana, annullabile, in sola lettura se la settimana è validata o pubblicata.
+- **Riposi e domeniche libere secondo equità**: proposte con motivo leggibile; «Lascia come preferenza» (indicazione al motore) o «Conferma e blocca» («R» vincolante) con avviso se nasce una mancanza certa (es. domenica senza chiavi).
+- **Orario finale coerente con la decisione**: «Verifica e pubblica» accetta la copertura decisa (prima rifiutava il direttore in cassa) e la contesta di nuovo se la decisione viene annullata.
+- Motore v94.0: con tempi brevi l'orario completo ha fino al 60% del tempo (prima 35%): org10 a 10-15 s da 6/10 a 10/10 completi; il controllo preliminare conta chi ha un turno scritto a mano (prima poteva dichiarare impossibile un orario possibile).
+- «Crea il file per Colab» subito dopo l'apertura del programma non fallisce più («identificativo del calcolo mancante»).
+- **Cassa solo per chi è abilitato**: anche direttore e vice possono coprire la cassa solo se abilitati (D-63).
+- **Al massimo 2 domeniche di riposo nel mese**: niente proposta né blocco della terza; il calcolo fa lavorare la domenica chi ha già 2 riposi nel mese; «Verifica e pubblica» segnala persona e date (D-64).
+- **Domenica obbligatoria senza sorprese su Colab**: chi ha un giorno libero fisso la domenica o non è disponibile nel weekend non viene obbligato (e quelle domeniche non contano come riposi); se la domenica obbligatoria non si può pianificare, «Prepara la settimana» lo dice con persona e causa. Le domeniche libere non vengono più negate per un problema della domenica che il riposo non peggiora (D-65).
+
 ### Fase 10 — turni manuali affidabili, esito del calcolo, importazione sicura (programma + motore)
 - **Esito chiaro dopo Colab**: «Orario completo», «Orario parziale con mancanze dichiarate», «Nessun orario trovato nel tempo disponibile» (non significa che manchino persone), «Orario impossibile con i dati attuali» (con i turni a mano da correggere), «Errore tecnico». Il notebook lo stampa con persone con turno, ore, scoperture e tempo del primo orario completo.
 - **Un risultato senza orario non tocca l'orario presente**: niente sostituzione, niente backup d'importazione, finestra con motivo e cosa fare. Prima una griglia vuota poteva cancellare la settimana.

@@ -1,0 +1,58 @@
+[
+ {
+  "settimana": "2027-01-04",
+  "indice": 0,
+  "tempo_impostato_s": 20.0,
+  "tempo_totale_s": 32.4,
+  "esito": "PARZIALE",
+  "modo": "A_CON_MANCANZE",
+  "stato": "PARTIAL",
+  "persone_con_turno": 16,
+  "ore_assegnate": 308.0,
+  "fasce_sotto_minimo": 110,
+  "fasce_reparti_sotto_minimo": 546,
+  "primo_completo_s": null
+ },
+ {
+  "settimana": "2027-01-04",
+  "indice": 0,
+  "tempo_impostato_s": 40.0,
+  "tempo_totale_s": 44.3,
+  "esito": "COMPLETO",
+  "modo": "A_COMPLETA",
+  "stato": "FEASIBLE",
+  "persone_con_turno": 25,
+  "ore_assegnate": 626.0,
+  "fasce_sotto_minimo": 0,
+  "fasce_reparti_sotto_minimo": 0,
+  "primo_completo_s": 17.4
+ },
+ {
+  "settimana": "2027-02-08",
+  "indice": 5,
+  "tempo_impostato_s": 20.0,
+  "tempo_totale_s": 24.2,
+  "esito": "COMPLETO",
+  "modo": "A_COMPLETA",
+  "stato": "FEASIBLE",
+  "persone_con_turno": 25,
+  "ore_assegnate": 640.0,
+  "fasce_sotto_minimo": 0,
+  "fasce_reparti_sotto_minimo": 0,
+  "primo_completo_s": 15.0
+ },
+ {
+  "settimana": "2027-02-08",
+  "indice": 5,
+  "tempo_impostato_s": 40.0,
+  "tempo_totale_s": 46.0,
+  "esito": "COMPLETO",
+  "modo": "A_COMPLETA",
+  "stato": "FEASIBLE",
+  "persone_con_turno": 25,
+  "ore_assegnate": 640.0,
+  "fasce_sotto_minimo": 0,
+  "fasce_reparti_sotto_minimo": 0,
+  "primo_completo_s": 16.8
+ }
+]
