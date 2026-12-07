@@ -110,6 +110,32 @@ function effectiveConfig(D,base=D.scheduler_cfg||{}){
  });
  return result;
 }
+// I riposi mensili seguono la data civile della domenica, non quella del lunedì.
+function sundayLedger(d,name,w=d.week_start){
+ const sunday=k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return '';const dt=new Date(k+'T00:00:00Z');if(!Number.isFinite(+dt)||dt.getUTCDay()!==1)return '';dt.setUTCDate(dt.getUTCDate()+6);return dt.toISOString().slice(0,10);};
+ const date=sunday(w),dates=[],month=date.slice(0,7);
+ function classify(k,entries,final){
+  const day=sunday(k);if(!day||day.slice(0,7)!==month)return 'other';
+  const emp=d.turni_db?.[name]||{},event=d.ferie_annuali?.[day.slice(0,4)]?.[name]?.[day];
+  const rows=(entries?.DOM||[]).filter(r=>r.dipendente===name);
+  if(rows.some(r=>validSegments(r).length))return 'work';
+  if((emp.data_inizio_contratto||emp.data_assunzione||'')>day||(emp.data_fine_contratto&&emp.data_fine_contratto<day))return 'other';
+  if(event?.tipo&&!/respint|rifiutat|annull|pending|approvare|attesa/i.test(event.stato||'')&&!event.fascia_dal&&!event.fasce_orarie?.length)return 'other';
+  if(rows.some(r=>r.causale&&!/^(r|riposo|off)$/i.test(r.causale)))return 'other';
+  const cfg=effectiveConfig({...d,week_start:k});
+  if(cfg.chiuso_gg?.DOM)return 'other';
+  if(rows.some(r=>r.riposo_esplicito||/^(r|riposo|off)$/i.test(r.causale||r.turno||'')))return 'rest';
+  if(final&&Object.values(entries||{}).some(rs=>Array.isArray(rs)&&rs.some(r=>r.dipendente===name&&validSegments(r).length)))return 'rest';
+  return 'blank';
+ }
+ for(const k of new Set([...Object.keys(d.week_archive||{}),...Object.keys(d.riposi_v94||{})])){
+  if(k===w||sunday(k).slice(0,7)!==month)continue;
+  const v=d.week_archive?.[k]||{},final=['validata','pubblicata'].includes(d.week_status_by_week?.[k]||v.status);
+  const state=classify(k,v.entries,final);
+  if(state==='rest'||(state==='blank'&&!v.entries&&(d.riposi_v94?.[k]||[]).some(it=>it.nome===name&&it.giorno==='DOM'&&it.stato==='confermato')))dates.push(sunday(k));
+ }
+ return {date,dates:dates.sort(),current:classify(w,d.entries,false),atApproval:classify(w,d.entries,true)};
+}
 function forState(D){
 const currentCfg=effectiveConfig(D);
 function cfg(){return currentCfg;}
@@ -234,6 +260,7 @@ function auditSchedule(){
   const pendingSwap=(D.richieste_cambio_turno_v69||[]).filter(r=>r.week_start===D.week_start&&r.status==='da_approvare');
   if(pendingSwap.length)pushUnique(errors,makeIssue('CAMBI_TURNO_IN_ATTESA','swap',`${pendingSwap.length} cambi turno ancora in attesa.`,pendingSwap.length));
 
+  for(const name of people){const m=sundayLedger(D,name);if(m.dates.length>=2&&m.atApproval==='rest')pushUnique(errors,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo 2 domeniche di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
   const perPerson=Object.create(null);
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
   people.forEach(name=>perPerson[name]={hours:0,days:0,splits:0,day:{}});
@@ -441,7 +468,7 @@ function coverage(g){
 }
 return {auditSchedule,coverage,contractDays,rowFor};
 }
-const api={effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
+const api={sundayLedger,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.GOPVWeekAudit=api;
 })(globalThis);

@@ -10,8 +10,7 @@
 //    cassa coperta, nessuna regola violata.
 // 5. «Annulla» la decisione: il controllo finale contesta di nuovo il direttore in cassa.
 // 6. Presa d'atto contro minimo ridotto: la presa d'atto lascia minimo e segnalazione; il minimo cambia solo la fascia.
-// 7. Domenica: proposta -> «Lascia come preferenza» (solo preferenza nel file) -> «Conferma e blocca» avvisa che la
-//    domenica resta senza chiavi in chiusura -> «Blocca comunque» = «R» vincolante; la cella vuota non è un riposo.
+// 7. Domenica: nessun riposo proposto o confermabile per l’unico disponibile con le chiavi.
 // 8. Settimana pubblicata: sola lettura, nessuna modifica possibile dalla schermata.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFileSync}=require('child_process'),{chromium}=require('playwright');
 const {DatabaseSync}=require('node:sqlite');const seed=require('./fixtures/prepara94_seed.js');
@@ -129,23 +128,11 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
   D.entries.DOM=['CASSA DUE','VENDITA UNO','VENDITA DUE'].map(n=>({dipendente:n,causale:'FERIE',_grp:D.turni_db[n].gruppo_presidio}));
   D.rotazioni_history={};for(const w of ['2026-11-02','2026-11-09','2026-11-16','2026-11-23','2026-11-30'])D.rotazioni_history[w]={week_start:w,dipendenti:Object.fromEntries(Object.keys(D.turni_db).map(n=>[n,{ore:30,giorni:5,domeniche:n==='CASSA UNO'?1:0,sabati:1}]))};
   setMod();GOPV94Prepare.show();});
- const eq=pan.locator('#p94-equity');await eq.locator('[data-eq="CASSA UNO|DOM"]').waitFor();
- a.match(await eq.innerText(),/CASSA UNO · domenica libera/i);
- const mot=await eq.locator('[data-eq="CASSA UNO|DOM"] details p').textContent();
- await eq.locator('[data-eq="CASSA UNO|DOM"] [data-pref]').click();await eq.locator('[data-eq="CASSA UNO|DOM"] [data-cancel]').waitFor();
- const pr=await p.evaluate(()=>{const pl=GOPV92Coverage.dryRunPayload().payload;return {pref:pl.riposi_preferiti_v94,lk:(pl.turni_manual_locked.DOM||[]).filter(r=>r.nome.startsWith('CASSA UNO')||r.riposo_esplicito).length,cell:GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))};});
- a.deepEqual(pr,{pref:[{nome:'CASSA UNO',giorno:'DOM'}],lk:0,cell:''});
- await eq.locator('[data-eq="CASSA UNO|DOM"] [data-lock]').click();
- const warn=await eq.locator('[data-eq="CASSA UNO|DOM"] [data-eq-check]').innerText();a.match(warn,/Attenzione:[\s\S]*Domenica[\s\S]*chiav/i,warn);
- await eq.locator('[data-eq="CASSA UNO|DOM"] [data-no]').click();
- a.equal(await p.evaluate(()=>GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))),'','«Non bloccare»: nessun riposo scritto');
- await eq.locator('[data-eq="CASSA UNO|DOM"] [data-lock]').click();await eq.locator('[data-eq="CASSA UNO|DOM"] [data-force]').click();
- await p.waitForFunction(()=>GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))==='R');
- const cf=await p.evaluate(()=>{const pl=GOPV92Coverage.dryRunPayload().payload;const lk=(pl.turni_manual_locked.DOM||[]).find(r=>r.nome==='CASSA UNO');
-  return {pref:pl.riposi_preferiti_v94,lk:!!(lk&&lk.riposo_esplicito),empty:(pl.turni_manual_locked.DOM||[]).some(r=>r.nome==='CASSA TRE'),emptyPref:pl.riposi_preferiti_v94.some(x=>x.nome==='CASSA TRE')};});
- a.deepEqual(cf,{pref:[],lk:true,empty:false,emptyPref:false});
- await saved(d=>(d.riposi_v94?.[W]||[]).some(x=>x.nome==='CASSA UNO'&&x.stato==='confermato'),'riposo confermato');
- console.log('PASS domenica: proposta («'+mot.trim().slice(0,90)+'…»), preferenza = solo indicazione per Colab, «Conferma e blocca» avvisa «'+warn.split('\n')[0].slice(0,110)+'», poi «R» vincolante; cella vuota di CASSA TRE: né riposo né preferenza');
+ const eq=pan.locator('#p94-equity');await eq.locator('summary.p94-h').waitFor();
+ a.equal(await eq.locator('[data-eq="CASSA UNO|DOM"]').count(),0,'unico con chiavi: niente proposta');
+ a.equal(await p.evaluate(()=>GOPV94Equity.confirm('CASSA UNO','DOM','prova')),false);
+ a.equal(await p.evaluate(()=>GOPVWeek.editText(GOPVWeek.rowFor(D,'DOM','CASSA UNO'))),'');
+ console.log('PASS domenica: niente riposo per l’unico disponibile con le chiavi');
 
  // 8. settimana pubblicata: sola lettura
  await p.evaluate(W=>{D.week_status_by_week[W]='pubblicata';D.week_status='pubblicata';GOPV94Prepare.show();},W);

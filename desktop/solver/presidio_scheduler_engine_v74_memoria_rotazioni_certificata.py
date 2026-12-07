@@ -2145,6 +2145,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             # OFF: nessuna uguaglianza al monte ore; restano gli altri vincoli di copertura e disponibilità.
             pass
         replan_days = [d for d in DAYS if d not in frozen_days]
+        if (e.get('domenica_lavoro_per_limite') and 'DOM' in replan_days and 'DOM' not in closed_future
+                and reason_map.get('DOM') not in (PLANNED_ABS | SICKLIKE_ABS)
+                and 'DOM' not in outside_days and 'DOM' not in preserved_work_days.get(name, set())):
+            model.Add(wd[(name, 'DOM')] == 1)
         preserved_workday_count = len(preserved_work_days.get(name, set()))
         remaining_rest = max(0, rest_budget - closure_rest_count)
         outside_workday_count = len(outside_days)
