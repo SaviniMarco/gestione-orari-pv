@@ -9,9 +9,10 @@ const U=root.GOPVUI;if(!U)return;
 const {esc,fmt}=U;
 let ctx=null;
 const ORDER=['Orari','Presidio','Reparti','Ore','Assenze','Apertura','Chiusura','Anagrafica','Settimana','Regole'];
-function zuc(){try{return root.v63AnalyzeZucchetti?.()||null;}catch(_){return null;}}
+// Esito «pronto per l'esportazione» (D-66): settimana vuota, errori, non validata, pronta. Fonte: GOPV95Zuc.readiness.
+function zuc(D){try{return root.GOPV95Zuc?.readiness(D)||null;}catch(_){return null;}}
 function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.current(D):{issues:[],blocking:0,planned:0,rows:0};
- const iss=m.issues||[],block=iss.filter(x=>x.sev==='blocca'),warn=iss.filter(x=>x.sev!=='blocca'),z=zuc();
+ const iss=m.issues||[],block=iss.filter(x=>x.sev==='blocca'),warn=iss.filter(x=>x.sev!=='blocca'),z=zuc(D);
  const areas={};for(const x of iss){const a=areas[x.area]=areas[x.area]||{b:0,w:0};x.sev==='blocca'?a.b++:a.w++;}
  const steps=[['bozza','Bozza','turni in preparazione'],['validata','Validata','controllata e consolidata nello storico'],['pubblicata','Pubblicata','orario comunicato']];
  const cur=st==='modificata'?0:Math.max(0,steps.findIndex(s=>s[0]===st));
@@ -34,8 +35,8 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
    ${st!=='bozza'?`<button class="ds-btn sec" data-u="status" data-k="bozza">Riporta in bozza</button>`:''}
    <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
   <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
- <div class="u-card"><h2>Esporta per Zucchetti</h2><p class="${z?.bad?'bad':z?.warn?'warn':'u-muted'}" style="margin:0 0 8px">${z?z.bad?`${z.bad} errori bloccanti nel tracciato.`:z.warn?`${z.warn} avvisi da verificare.`:'Controllo formale senza errori.':'Controllo del tracciato al momento dell’esportazione.'}</p>
-  <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'title="Consigliato dopo la validazione"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
+ <div class="u-card"><h2>Esporta per Zucchetti</h2><p class="${z?.cls||'u-muted'}" data-z95="${esc(z?.key||'na')}" style="margin:0 0 8px">${esc(z?.text||'Il controllo del tracciato avviene al momento dell’esportazione.')}</p>
+  <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'title="Disponibile dopo la validazione della settimana"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
  <div class="u-card"><h2>Stampa e backup</h2><div class="u-chips"><button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button><button class="ds-btn sec" data-u="backup">Backup ora</button><button class="ds-btn link" ${U.go('v64OpenDesktop')}>Gestione dati e ripristino</button></div></div></div></div></div>`;}
 function action(a,b){
  if(a==='all'){ctx.all=true;U.rerender();return;}
