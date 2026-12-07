@@ -5,6 +5,7 @@ Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwri
 
 ## T-65 · Esportazione Zucchetti (2026-12-07, sandbox Linux, Node 22.23.5, Python con ortools 9.15.6755)
 Suite completa `node tests/run_all.js`: **58 PASS, 0 FAIL, 0 SKIP**. Nuovo `test_zucchetti95.js` (7 controlli, rieseguito dopo l'ultima modifica: PASS).
+Blocco export in bozza (stesso giorno): `test_zucchetti95.js` 8 controlli PASS; test correlati test_zucchetti80, test_ui90, test_fase7, test_workflow88, test_c4_b6_ui, test_correttiva82, test_db_personale_visibility, test_rules PASS. CI della PR #14 sul commit precedente: verde.
 Prima della correzione, sul branch della PR #13: «Disattivata» sulla matricola tornava a obbligatoria; formato AAAA-MM-GG scelto in Regole ma CSV con 07/12/2026; settimana vuota = «Controllo formale senza errori».
 
 ## 2026-12-07 · Collaudo 91.0.0 punti 3 e 4 (BUG-017, D-67), `claude/project-thread-r3f45z`
