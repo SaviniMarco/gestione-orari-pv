@@ -3,6 +3,12 @@
 Solo esecuzioni reali. Ambiente sviluppo: Linux, Node 22.23.5, Chromium (Playwright 1.63), Python 3.13 con
 `ortools==9.15.6755`, `reportlab`, `openpyxl` in virtualenv temporaneo. CI: workflow `Desktop Test` (Node 24.14.0).
 
+## 2026-12-07 · Collaudo 91.0.0 punti 3 e 4 (BUG-017, D-66), `claude/project-thread-r3f45z`
+- Riproduzione nel programma reale (dati sintetici): turno A lunedì 09–17 + 16–20, oppure 16–20 scritto in entrambe le fasce, oppure solo nella seconda fascia → «Fascia 2: formato non valido (e2=16:00, u2=20:00)» con formato corretto.
+- `test_turni95.js` (5 controlli): causa reale per i tre esempi del collaudo, formati e caratteri invisibili, normalizzazione con registro e idempotenza, ore del motore non più doppie.
+- `test_turni95_ui.js` (6 controlli): blocco dell'esportazione con la causa reale, gruppi in «Prepara la settimana», «Normalizza automaticamente» salvato in SQLite, «Correggi» sul campo, ricontrollo automatico e file per Colab creato, scheda che rifiuta le fasce sovrapposte.
+- Suite completa: **59 PASS, 0 FAIL, 0 SKIP** (Linux, Node 22.23.5). Non provato sulla copia del database reale né su Windows.
+
 ## CI GitHub Actions (esecuzioni reali)
 | Branch / PR | Desktop Test (Ubuntu, Node 24.14.0) | Desktop Windows (setup Inno + smoke test) |
 |---|---|---|
