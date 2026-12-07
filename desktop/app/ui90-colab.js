@@ -37,11 +37,12 @@ function render(c,D){const b=blockers(D),{exported,imported}=progress(D),hist=Ob
   <section class="u-step ${s3}"><h2>Importa e rivedi</h2><p>Scegli il file risultato scaricato da Colab. Se Colab propone due soluzioni (A senza straordinari, B con straordinari) potrai scegliere quale applicare.</p>
    <div class="row"><button class="ds-btn ${s3==='cur'?'':'sec'}" ${U.go('v66ImportColabResult')}>Importa il risultato</button>${imported?`<button class="ds-btn sec" ${U.go('gopvShowWeek')}>Apri la griglia</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`:''}</div></section>
  </div>
+ ${root.GOPV100Curve?root.GOPV100Curve.colabCard(D):''}
  ${hist.length?`<div class="u-card" style="margin-top:10px"><h2>Calcoli di questa settimana</h2><table class="u-tab"><thead><tr><th>Data</th><th>Calcolo</th><th>Esito</th><th>Soluzione</th></tr></thead><tbody>${hist.map(([id,r])=>`<tr><td>${esc(when(r.exported_at||r.imported_at))}</td><td>${esc(id.slice(-12))}</td><td>${esc(r.status||'in attesa')}</td><td>${esc(r.mode||'—')}</td></tr>`).join('')}</tbody></table></div>`:''}
  <p class="u-hint">Il calcolo avviene solo su Google Colab: sul PC non viene installato alcun motore di calcolo. I nomi dei dipendenti nel file sono pseudonimizzati.</p></div>`;}
 
 const api={blockers,progress};root.GOPVColab=api;
 if(U)U.screen({id:'colab',title:'Genera con Colab',panels:['colab'],render,
- sig:D=>JSON.stringify([D.week_start,D.turni_db,D.ui_v66,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length])});
+ sig:D=>JSON.stringify([D.week_start,D.turni_db,D.ui_v66,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -3435,7 +3435,7 @@ def _diag_coverage_from_output(data, output, slots, hard_min, curve, day_slots, 
         ds['min_media'] = _diag_round(ds['min_required_person_slots']/slots_open)
     top_target_gaps = sorted([r for r in by_slot if r['gap_target'] > 0], key=lambda r:(-r['gap_target'], r['giorno'], r['ora']))[:40]
     hard_gap_slots = [r for r in by_slot if r['gap_hard'] > 0]
-    return {'day_summary': day_summary, 'top_target_gaps': top_target_gaps, 'hard_gap_slots': hard_gap_slots}
+    return {'day_summary': day_summary, 'top_target_gaps': top_target_gaps, 'hard_gap_slots': hard_gap_slots, 'by_slot': by_slot}
 
 def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges):
     rows_by_day = output.get('turni') or {}
@@ -5644,7 +5644,71 @@ def _v79_real_coverage(original, out):
     summary = diag.setdefault('summary', {})
     summary['postsolve_hard_gap_slots'] = gap
     summary['postsolve_group_deficits'] = len(groups.get('deficits') or [])
+    try:
+        out['indicatori_v100'] = _v100_indicatori(original, out, coverage, groups, hard_min, curve, day_slots)
+    except Exception as exc:  # gli indicatori non devono mai impedire il risultato
+        out['indicatori_v100'] = {'errore': str(exc)}
     return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v96 — INDICATORI CON DEFINIZIONE VERIFICABILE (D-105, BUG-101/102)
+# Ogni indicatore e' una percentuale 0-100 oppure None = «non disponibile» (mai 0 o 100 per convenzione).
+#   pct_min_reale   fasce aperte con il presidio minimo generale coperto / fasce aperte
+#   pct_curva       copertura dell'obiettivo commerciale: somma min(presenti, obiettivo) / somma obiettivo (persone x fascia).
+#                   None se nessuna fascia ha un obiettivo sopra il minimo (obiettivo commerciale non significativo): prima
+#                   valeva 100% anche quando l'obiettivo coincideva con il minimo (collaudo Ravenna).
+#   pct_mt          stessa misura sulle sole fasce Money Time lette dal motore (None se nessuna)
+#   pct_reparti     fasce di reparto con il minimo coperto / fasce di reparto controllate
+#   pct_ore_esatte  dipendenti con ore assegnate = ore dovute (+-15 min) / dipendenti misurati
+#   pct_ccnl        dipendenti senza violazioni delle regole individuali obbligatorie / dipendenti pianificati.
+#                   Prima: 100 - 10 x (violazioni individuali + fasce sotto minimo + fasce di reparto scoperte): le scoperture
+#                   di reparto (69 fasce nel collaudo) portavano a 0% una «compliance CCNL» senza alcuna violazione individuale.
+#   score           0.40 minimo + 0.25 curva + 0.20 ore + 0.15 regole, sui soli indicatori disponibili (pesi rinormalizzati)
+# ═══════════════════════════════════════════════════════════════════════
+def _v100_indicatori(original, out, coverage, groups, hard_min, curve, day_slots):
+    def pct(num, den):
+        return round(100.0 * num / den, 1) if den and den > 0 else None
+    by_slot = coverage.get('by_slot') or []
+    open_n = len(by_slot)
+    gap_n = sum(1 for r in by_slot if r.get('gap_hard', 0) > 0)
+    significant = any(float(curve[d][sl]) > float(hard_min[d][sl]) + 1e-9 for d in DAYS for sl in day_slots.get(d, set()))
+    tgt = sum(float(r.get('target') or 0) for r in by_slot)
+    got = sum(min(float(r.get('actual') or 0), float(r.get('target') or 0)) for r in by_slot)
+    mt_set = {(d, _fmt_time(sl)) for d, sl in _v91_money_time(original, curve, hard_min, day_slots)}
+    mts = [r for r in by_slot if (r.get('giorno'), r.get('ora')) in mt_set]
+    mt_t = sum(float(r.get('target') or 0) for r in mts)
+    mt_g = sum(min(float(r.get('actual') or 0), float(r.get('target') or 0)) for r in mts)
+    gsum = (groups or {}).get('summary_by_group') or {}
+    g_slots = sum(int(x.get('slot_controllati', 0) or 0) for x in gsum.values())
+    g_def = sum(int(x.get('deficit_slots', 0) or 0) for x in gsum.values())
+    diag = out.get('diagnostics') or {}
+    emps = ((diag.get('employee_audit') or {}).get('employees') or [])
+    measured = [x for x in emps if x.get('delta_vs_target') is not None and not x.get('excluded_reason')]
+    exact = [x for x in measured if abs(float(x.get('delta_vs_target', 0) or 0)) < 0.26]
+    viol = ((diag.get('employee_audit') or {}).get('hard_violations') or [])
+    viol_names = {v.get('dipendente') or v.get('nome') for v in viol if isinstance(v, dict)}
+    planned = [n for n, st in (out.get('stats') or {}).items() if not str(n).startswith('_') and isinstance(st, dict) and float(st.get('ore_assegnate', 0) or 0) > 0]
+    ind = {
+        'pct_min_reale': pct(open_n - gap_n, open_n),
+        'pct_curva': pct(got, tgt) if significant else None,
+        'pct_mt': pct(mt_g, mt_t) if (significant and mts) else None,
+        'pct_reparti': pct(g_slots - g_def, g_slots),
+        'pct_ore_esatte': pct(len(exact), len(measured)),
+        'pct_ccnl': pct(len(planned) - len(viol_names & set(planned)), len(planned)),
+    }
+    weights = {'pct_min_reale': .40, 'pct_curva': .25, 'pct_ore_esatte': .20, 'pct_ccnl': .15}
+    avail = {k: w for k, w in weights.items() if ind[k] is not None}
+    ind['score'] = round(sum(ind[k] * w for k, w in avail.items()) / sum(avail.values()), 1) if avail else None
+    ind['score_su'] = sorted(avail)
+    ind['obiettivo_commerciale_significativo'] = bool(significant)
+    ind['ore_persona_mancanti_obiettivo'] = round((tgt - got) * (_to_int((original.get('config') or {}).get('gran_slot', 15), 15) / 60.0), 2)
+    ind['straordinario_ore'] = round(sum(float((st or {}).get('ore_straordinario_solver', 0) or 0) for n, st in (out.get('stats') or {}).items() if not str(n).startswith('_') and isinstance(st, dict)), 2)
+    ind['non_disponibili'] = sorted(k for k in ('pct_min_reale', 'pct_curva', 'pct_mt', 'pct_reparti', 'pct_ore_esatte', 'pct_ccnl') if ind[k] is None)
+    if not significant:
+        ind['avviso'] = ('Obiettivo commerciale non significativo: in tutte le fasce coincide con il presidio minimo. '
+                         'La copertura della curva non e\' misurabile e non viene dichiarata.')
+    return ind
 
 
 def _v72_decorate(prepared, out, strict_status=None, fallback_used=False):
@@ -5966,7 +6030,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v95.0'  # fase 12: presidi per reparto a fasce (prima v94.0)
+_V93_ENGINE_BUILD = 'v96.0'  # v96: obiettivi commerciali dalla curva, indicatori verificabili (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

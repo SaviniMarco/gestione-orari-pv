@@ -1,0 +1,300 @@
+/* Curva degli ingressi, obiettivi per fascia e Money Time — fonte unica (v96, D-100…D-106).
+ *
+ * Problema del collaudo reale v95 (BUG-100): senza budget (FTE budget = 0) GOPV86UI.softTargets() restituiva null e il file
+ * per Colab conteneva solo il presidio minimo: il motore riceveva «3 persone» come obiettivo commerciale in ogni fascia
+ * e distribuiva le ore senza guardare gli ingressi.
+ *
+ * Regola nuova (D-100): l'obiettivo automatico per fascia è il PRESIDIO STIMATO SULLA DISPONIBILITÀ EFFETTIVA:
+ *   ore realmente disponibili delle persone che contano nel presidio commerciale (contratto − ferie/assenze)
+ *   → distribuite sulle fasce aperte in proporzione agli ingressi, partendo dal minimo di ogni fascia
+ *   → con il limite delle persone fisicamente disponibili in quella fascia e delle ore di ciascuno (flusso massimo GOPV86.staffed)
+ *   → arrotondate a persone giorno per giorno senza perdere ore (resti più grandi).
+ * Il budget non serve più per avere una distribuzione coerente: se c'è, resta un riferimento (Presidio a budget, Fabbisogno teorico).
+ *
+ * Livelli per fascia (persone, mai FTE):
+ *   theory    fabbisogno teorico ideale: ore di riferimento (budget, altrimenti disponibili) sugli ingressi senza limite di persone
+ *   budget    presidio a budget: ore budget sugli ingressi con il limite delle persone presenti (null senza budget)
+ *   estimate  presidio stimato sulla disponibilità effettiva (decimale)
+ *   minimum   presidio minimo obbligatorio
+ *   auto      obiettivo automatico (estimate arrotondato, mai sotto il minimo)
+ *   manual    obiettivo impostato a mano (scheduler_cfg.presidio_bdg, per settimana) con la sua origine
+ *   sent      obiettivo inviato a Colab = manuale se presente, altrimenti automatico; mai sotto il minimo
+ *   planned   presidio pianificato dai turni (persone del presidio commerciale, pause escluse)
+ *
+ * Money Time (D-102): una sola regola per vista giorno, vista settimana, file Colab e motore: moneyTime().
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const DAY_LONG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
+const isWE=d=>d==='SAB'||d==='DOM';
+const pad=n=>String(n).padStart(2,'0');
+const fmtN=(v,d=0)=>v==null||!Number.isFinite(+v)?'—':(+v).toLocaleString('it-IT',{minimumFractionDigits:0,maximumFractionDigits:d});
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const META='_v100';
+// Stato del programma: D è una variabile globale lessicale di index.html (non una proprietà di window).
+const st=()=>{try{return D;}catch(_){return root.D;}};
+
+// ───────────────────────── Money Time ─────────────────────────
+const MT_SOURCES={auto:'automatica',manuale:'impostata dal direttore',settimana:'eccezione della settimana'};
+function mtConfig(D){const c=D?.scheduler_cfg?.money_time_v100||{};
+ const n=(v,d)=>{v=Number(v);return Number.isFinite(v)&&v>=1&&v<=100?v:d;};
+ const soglia=n(c.soglia,80);
+ return {mode:['auto','manuale','misto'].includes(c.mode)?c.mode:'auto',soglia,soglia_weekend:n(c.soglia_weekend,soglia),
+  criterio:c.criterio==='settimana'?'settimana':'giorno',manuale:c.manuale||{},settimane:c.settimane||{}};}
+/** rows: [{key:'LUN|10:00', day, hour, ingress (null = non inserito)}]. Ritorna {key:{on,auto,src,why,share}}.
+ *  criterio «giorno»: soglia sul picco del giorno (regola storica, predefinita); «settimana»: soglia sul picco della settimana,
+ *  così un picco modesto di un giorno debole non vale quanto il picco del sabato. */
+function moneyTime(rows,cfg,week){cfg=cfg||mtConfig({});
+ const peakDay={};let peakWeek=0;
+ for(const r of rows)if(r.ingress>0){peakDay[r.day]=Math.max(peakDay[r.day]||0,r.ingress);peakWeek=Math.max(peakWeek,r.ingress);}
+ const exc=(cfg.settimane||{})[week]||{},out={};
+ for(const r of rows){
+  const soglia=isWE(r.day)?cfg.soglia_weekend:cfg.soglia,peak=cfg.criterio==='settimana'?peakWeek:(peakDay[r.day]||0);
+  const share=peak>0&&r.ingress>0?r.ingress/peak*100:0,autoOn=peak>0&&r.ingress>0&&share>=soglia-1e-9;
+  const base=r.ingress==null?'ingressi non inseriti':!(peak>0)?'nessun ingresso '+(cfg.criterio==='settimana'?'nella settimana':'nel giorno')
+   :`${fmtN(r.ingress)} ingressi = ${fmtN(share)}% del picco ${cfg.criterio==='settimana'?'della settimana':'del giorno'} (${fmtN(peak)}); soglia ${fmtN(soglia)}%`;
+  let on=autoOn,src='auto',why=base;
+  const man=cfg.manuale?.[r.day]?.[r.hour];
+  if(cfg.mode==='manuale'){on=man===true;src='manuale';why=on?'impostata dal direttore':'non impostata dal direttore (modalità manuale)';}
+  else if(cfg.mode==='misto'&&typeof man==='boolean'&&man!==autoOn){on=man;src='manuale';why=(man?'aggiunta':'tolta')+' dal direttore · calcolo automatico: '+base;}
+  const ex=exc?.[r.day]?.[r.hour];
+  if(typeof ex==='boolean'){on=ex;src='settimana';why=(ex?'aggiunta':'tolta')+' solo per questa settimana · calcolo automatico: '+base;}
+  out[r.key]={on,auto:autoOn,src,why,share};}
+ return out;}
+
+// ───────────────────────── Arrotondamento senza perdere ore ─────────────────────────
+/** items [{key,day,value,duration,lo,hi}] → {key:intero}. Per ogni giorno conserva le ore-persona (resti più grandi),
+ *  rispetta lo ≤ x ≤ hi (hi = persone disponibili, mai sotto il minimo). */
+function roundByDay(items){const out={},byDay={};
+ for(const it of items)(byDay[it.day]??=[]).push(it);
+ for(const list of Object.values(byDay)){
+  const total=list.reduce((a,x)=>a+Math.max(0,x.value)*x.duration,0);
+  for(const x of list){x.hiE=Math.max(x.lo,x.hi);out[x.key]=Math.min(x.hiE,Math.max(x.lo,Math.floor(x.value+1e-9)));}
+  let left=total-list.reduce((a,x)=>a+out[x.key]*x.duration,0);
+  const order=[...list].sort((a,b)=>((b.value-Math.floor(b.value+1e-9))-(a.value-Math.floor(a.value+1e-9)))||b.value-a.value);
+  for(let pass=0;pass<3&&left>1e-6;pass++)for(const x of order){if(left<x.duration/2-1e-9)continue;if(out[x.key]>=x.hiE)continue;
+   if(pass===0&&out[x.key]>x.value+1e-9)continue;out[x.key]++;left-=x.duration;}
+ }
+ return out;}
+
+// ───────────────────────── Obiettivi impostati a mano ─────────────────────────
+const MANUAL_KIND={direttore:'impostato dal direttore',evento:'modificato per un evento o una promozione',settimana:'eccezione solo di questa settimana',
+ giornaliero:'da «Obiettivi giornalieri»',storico:'impostato in una versione precedente (origine non registrata)'};
+function metaOf(D){const p=D?.scheduler_cfg?.presidio_bdg;return p&&typeof p[META]==='object'&&p[META]?p[META]:{};}
+/** Valori manuali presenti: {key:{value,kind,at,auto}}. Un valore senza registrazione è «storico». */
+function manual(D){const p=D?.scheduler_cfg?.presidio_bdg||{},meta=metaOf(D),out={};
+ for(const g of DAYS)for(const [h,v] of Object.entries(p[g]||{})){if(v===''||v==null)continue;const n=Number(v);if(!Number.isFinite(n))continue;
+  const m=meta[g+'|'+h]||{};out[g+'|'+h]={value:n,kind:MANUAL_KIND[m.kind]?m.kind:'storico',at:m.at||null,auto:Number.isFinite(m.auto)?m.auto:null};}
+ return out;}
+function setManual(D,key,value,kind='direttore',auto=null){const c=D.scheduler_cfg=D.scheduler_cfg||{},p=c.presidio_bdg=c.presidio_bdg||{};
+ const [g,h]=key.split('|');p[g]=p[g]||{};const meta=p[META]=p[META]&&typeof p[META]==='object'?p[META]:{};
+ if(value===null||value===''){delete p[g][h];delete meta[key];return;}
+ p[g][h]=value;meta[key]={kind:MANUAL_KIND[kind]?kind:'direttore',at:new Date().toISOString(),...(Number.isFinite(auto)?{auto}:{})};}
+/** Ripristina il calcolo automatico: tutte le fasce (keys omesso), un giorno ('LUN') o un elenco di chiavi. */
+function restoreAuto(D,keys){const p=D?.scheduler_cfg?.presidio_bdg;if(!p)return 0;let n=0;const meta=p[META]||{};
+ const match=k=>!keys||(Array.isArray(keys)?keys.includes(k):k.startsWith(keys+'|'));
+ for(const g of DAYS)for(const h of Object.keys(p[g]||{})){const k=g+'|'+h;if(match(k)){delete p[g][h];delete meta[k];n++;}}
+ return n;}
+/** Registra l'origine dei valori appena scritti da un comando (es. «Obiettivi giornalieri → Applica»). */
+function tagDay(D,g,kind,autoMap){const p=D?.scheduler_cfg?.presidio_bdg;if(!p)return;const meta=p[META]=p[META]&&typeof p[META]==='object'?p[META]:{};
+ for(const h of Object.keys(p[g]||{}))meta[g+'|'+h]={kind,at:new Date().toISOString(),...(Number.isFinite(autoMap?.[g+'|'+h])?{auto:autoMap[g+'|'+h]}:{})};}
+
+// ───────────────────────── Calcolo (programma) ─────────────────────────
+function upper(s){return String(s||'').trim().toUpperCase();}
+function followsCurve(gdef){if(!gdef)return true;if(gdef.escludi)return false;
+ if('segue_curva_ingressi' in gdef)return gdef.segue_curva_ingressi!==false;if('conta_curva_ingressi' in gdef)return gdef.conta_curva_ingressi!==false;
+ return !['solo_presidio','presidio','minimo'].includes(String(gdef.logica_copertura||'').trim().toLowerCase());}
+/** Persone che contano nel presidio commerciale (stessa regola del motore _group_counts_curve sul reparto di appartenenza). */
+function curvePeople(D){const gd=Object.fromEntries((D.gruppi_presidio||[]).map(g=>[upper(g.nome),g]));
+ return n=>followsCurve(gd[upper(D.turni_db?.[n]?.gruppo_presidio)]);}
+const time=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v||'').trim());return m?(+m[1])*60+(+m[2]):null;};
+/** Presenza media nella fascia [a,b) delle sole persone indicate (pause escluse, una persona conta una volta). */
+function plannedAt(D,g,a,b,ok){if(b<=a)return 0;const byId=new Map();
+ for(const r of D.entries?.[g]||[]){if(!r?.dipendente||!ok(r.dipendente))continue;if(typeof root.tipoOre==='function'&&root.tipoOre(r)!=='effettive')continue;
+  for(let i=1;i<=4;i++){const s=time(r['e'+i]),e=time(r['u'+i]);if(s==null||e==null||e<=s)continue;const f=Math.max(a,s),t=Math.min(b,e);if(t>f){if(!byId.has(r.dipendente))byId.set(r.dipendente,[]);byId.get(r.dipendente).push([f,t]);}}}
+ let sum=0;for(const xs of byId.values()){let last=a;for(const [f,t] of xs.sort((x,y)=>x[0]-y[0])){sum+=Math.max(0,t-Math.max(f,last));last=Math.max(last,t);}}
+ return sum/(b-a);}
+function rowHours(r){try{return root.GOPVHours?root.GOPVHours.rowMinutes(r)/60:0;}catch(_){return 0;}}
+
+/** Modello completo della settimana (solo nel programma: usa le funzioni della Produttività). Memorizzato per firma dei dati. */
+let cache={sig:null,val:null};
+function sig(D){return JSON.stringify([D.week_start,D.entries,D.turni_db,D.gruppi_presidio,D.produttivita?.curva_ingressi,D.produttivita?.fte_bdg,D.produttivita?.fte_cons,D.produttivita?._fteConsMode85,D.produttivita?.ferie_ore_sett,D.produttivita?.strao_bdg,D.produttivita?.annual86?.years,D.scheduler_cfg,D.ferie_annuali,D.calendario,D.ore_full_time]);}
+function compute(D){D=D||st();const s=sig(D);if(cache.sig===s)return cache.val;
+ const with_=typeof root._prod85With==='function'?root._prod85With:(f=>f());
+ const val=with_(()=>build(D));cache={sig:s,val};return val;}
+function build(D){
+ const P=root.GOPV86UI,A=root.GOPV86,R=root.GOPV85;
+ const risk=P.riskSummary(),minOf=risk.minimum,curve=curvePeople(D),open=g=>P.open(g);
+ const budgetsAll=root._prod86Budgets(),budgets=Object.fromEntries(Object.entries(budgetsAll).filter(([n])=>curve(n)));
+ const slots=root._prod85Slots().map(s=>{const people=s.people.filter(curve);const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
+ const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
+ const base=R.allocate(slots,hours,min),est=A.staffed(slots,budgets,{...base,requested:hours});
+ const bdgH=Math.max(0,Number(root.calcOreDispo())||0),hasBudget=bdgH>0;
+ const refH=hasBudget?bdgH:hours,theory=R.allocate(slots.map(s=>({...s,cap:Math.max(s.minimum,refH/s.duration)})),refH,min);
+ const bdg=hasBudget?R.allocate(slots,bdgH,min):null;
+ const auto=roundByDay(slots.map(s=>({key:s.key,day:s.day,value:est.values[s.key]||0,duration:s.duration,lo:s.minimum,hi:Math.max(s.minimum,s.cap)})));
+ const man=manual(D),mtc=mtConfig(D);
+ const mt=moneyTime(slots.map(s=>({key:s.key,day:s.day,hour:s.hour,ingress:s.weight})),mtc,D.week_start);
+ const rows=slots.map(s=>{const o=open(s.day)||[0,0],k=time(s.hour),a=Math.max(k,o[0]),b=Math.min(k+60,o[1]),m=man[s.key];
+  const sent=m?Math.max(m.value,s.minimum):auto[s.key];
+  return {key:s.key,day:s.day,gi:s.gi,hour:s.hour,from:pad(Math.floor(a/60))+':'+pad(a%60),to:pad(Math.floor(b/60))+':'+pad(b%60),duration:s.duration,
+   ingress:s.weight,minimum:s.minimum,cap:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
+   auto:auto[s.key],manual:m||null,stale:!!(m&&m.auto!=null&&m.auto!==auto[s.key]),sent,source:m?'manuale':'automatico',
+   moneyTime:!!mt[s.key]?.on,mt:mt[s.key],planned:plannedAt(D,s.day,a,b,n=>curve(n)&&root._isDipPresidioAttivo(n))};});
+ // Riepilogo ore (persone fisiche → ore; FTE solo come informazione)
+ const names=Object.keys(D.turni_db||{}).filter(n=>{const p=D.turni_db[n];return p&&p.attivo!==false&&p.inattivo!==true;});
+ const contract=n=>Math.max(0,Number(A.contractHours?A.contractHours(D.turni_db[n]):D.turni_db[n]?.fte)||0);
+ const presidio=names.filter(n=>root._isDipPresidioAttivo(n)),excluded=names.filter(n=>!root._isDipPresidioAttivo(n)),nonCurve=presidio.filter(n=>!curve(n));
+ const manualRows=DAYS.flatMap(g=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&curve(r.dipendente)&&root._isDipPresidioAttivo(r.dipendente)&&['locked','preferred'].includes(r.solver_mode)&&rowHours(r)>0));
+ const sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
+ const dayOf=(g,f)=>sum(rows.filter(r=>r.day===g),r=>f(r)*r.duration);
+ const minHours=sum(rows,r=>r.minimum*r.duration),distributed=est.distributed||0;
+ const summary={
+  contrattuali:sum(names,contract),esclusi_presidio:sum(excluded,contract),persone_escluse:excluded.length,
+  reparti_non_commerciali:sum(nonCurve,n=>budgetsAll[n]||0),persone_non_commerciali:nonCurve.length,
+  assenze:sum(presidio.filter(curve),n=>Math.max(0,contract(n)-(budgetsAll[n]??contract(n)))),
+  disponibili:hours,persone:Object.keys(budgets).length,manuali:sum(manualRows,rowHours),
+  residue:Math.max(0,hours-sum(manualRows,rowHours)),minimi:minHours,distribuite:distributed,non_distribuibili:Math.max(0,hours-distributed),
+  budget:hasBudget?bdgH:null,fonte_teorico:hasBudget?'budget':'disponibilità',
+  per_giorno:Object.fromEntries(DAYS.map(g=>[g,{ingressi:sum(rows.filter(r=>r.day===g&&r.ingress>0),r=>r.ingress),stimate:dayOf(g,r=>r.estimate),obiettivo:dayOf(g,r=>r.sent),minimo:dayOf(g,r=>r.minimum),pianificate:dayOf(g,r=>r.planned),aperto:!!open(g)}])),
+  fasce_mt:rows.filter(r=>r.moneyTime).length,fasce:rows.length,fasce_manuali:rows.filter(r=>r.manual).length};
+ return {rows,summary,issues:issues(rows,summary),mt:mtc,hasBudget};}
+
+/** Criticità sugli obiettivi (prima del file per Colab). */
+function issues(rows,s){const out=[],withIn=rows.filter(r=>r.ingress>0);
+ const significant=rows.some(r=>r.sent>r.minimum);
+ if(withIn.length&&!significant){
+  out.push({code:'NESSUN_OBIETTIVO',level:'bad',text:s.disponibili<=s.minimi+1e-6
+   ?`Ci sono gli ingressi ma le ore disponibili (${fmtN(s.disponibili,1)} h) bastano solo per i minimi (${fmtN(s.minimi,1)} h): l’orario non potrà seguire il traffico.`
+   :`Ci sono gli ingressi ma gli obiettivi inviati a Colab coincidono con i minimi: il calcolo non seguirebbe il traffico.`,
+   fix:s.disponibili>s.minimi+1e-6?'auto':null});}
+ const missing=rows.filter(r=>r.ingress==null).length;
+ if(missing)out.push({code:'INGRESSI_MANCANTI',level:'warn',text:`${missing} fasce aperte senza ingressi inseriti: per queste fasce si usa la media delle fasce compilate.`});
+ const hist=rows.filter(r=>r.manual?.kind==='storico').length;
+ if(hist)out.push({code:'MANUALI_STORICI',level:'warn',text:`${hist} fasce hanno un obiettivo scritto a mano in passato, senza origine registrata: non si aggiorna da solo quando cambiano ingressi o persone.`,fix:'auto'});
+ const stale=rows.filter(r=>r.stale);
+ if(stale.length)out.push({code:'MANUALI_SUPERATI',level:'warn',text:`${stale.length} obiettivi manuali sono stati impostati con dati diversi da quelli attuali (es. ${stale[0].day} ${stale[0].hour}: automatico allora ${stale[0].manual.auto}, oggi ${stale[0].auto}).`,fix:'auto'});
+ if(s.non_distribuibili>0.5)out.push({code:'NON_DISTRIBUIBILI',level:'warn',text:`${fmtN(s.non_distribuibili,1)} h non distribuibili sulle fasce aperte per il limite delle persone disponibili (fasce in cui non c'è nessuno libero).`});
+ const imp=rows.filter(r=>r.minimum>r.cap);
+ if(imp.length)out.push({code:'MINIMO_IMPOSSIBILE',level:'bad',text:`${imp.length} fasce con minimo superiore alle persone disponibili (es. ${imp[0].day} ${imp[0].hour}: ${imp[0].minimum} richiesti, ${imp[0].cap} disponibili).`});
+ return out;}
+
+// ───────────────────────── Fotografia prima del calcolo e confronto ─────────────────────────
+const SNAP_MAX=30;
+function snapshot(D,payload){try{const m=compute(D),id=String(payload?.solver_input_id||'');if(!id)return null;
+  const store=D.curve_snapshots_v100=D.curve_snapshots_v100&&typeof D.curve_snapshots_v100==='object'?D.curve_snapshots_v100:{};
+  if(store[id])return store[id];// il riferimento iniziale non si sovrascrive mai
+  store[id]={id,week:payload.week_start||D.week_start||'',at:new Date().toISOString(),mt_mode:m.mt.mode,
+   rows:m.rows.map(r=>({k:r.key,f:r.from,t:r.to,d:r.duration,i:r.ingress,min:r.minimum,th:+r.theory.toFixed(3),b:r.budget==null?null:+r.budget.toFixed(3),e:+r.estimate.toFixed(3),s:r.sent,src:r.source==='manuale'?r.manual.kind:'auto',mt:r.moneyTime?1:0,p0:+r.planned.toFixed(3)})),
+   summary:m.summary,generated:null};
+  const ids=Object.keys(store).sort((a,b)=>String(store[a].at).localeCompare(String(store[b].at)));while(ids.length>SNAP_MAX)delete store[ids.shift()];
+  return store[id];}catch(e){console.error('GOPV100 snapshot',e);return null;}}
+/** Dopo l'importazione: presidio generato da Colab (prima di qualsiasi modifica manuale). */
+function recordGenerated(D,id){const snap=D?.curve_snapshots_v100?.[id];if(!snap||snap.generated)return snap||null;
+ const curve=curvePeople(D),ok=n=>curve(n)&&(typeof root._isDipPresidioAttivo!=='function'||root._isDipPresidioAttivo(n));
+ snap.generated={};for(const r of snap.rows){const [g]=r.k.split('|');snap.generated[r.k]=+plannedAt(D,g,time(r.f),time(r.t),ok).toFixed(3);}
+ snap.imported_at=new Date().toISOString();return snap;}
+function latestSnapshot(D,week){const s=Object.values(D?.curve_snapshots_v100||{}).filter(x=>x.week===(week??D.week_start));
+ return s.sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0]||null;}
+/** Indicatori di confronto. rows: [{day,duration,ingress,target,estimate,minimum,mt,value}] dove value = presidio da valutare.
+ *  Scoperture ed eccedenze sono sommate separatamente: un'eccedenza non compensa una scopertura in un'altra fascia. */
+function indicators(rows){const sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
+ const totIn=sum(rows,r=>r.ingress>0?r.ingress:0),totH=sum(rows,r=>r.value*r.duration);
+ const significant=rows.some(r=>r.target>r.minimum);
+ const cov=xs=>{const t=sum(xs,r=>r.target*r.duration);return t>0&&significant?sum(xs,r=>Math.min(r.value,r.target)*r.duration)/t*100:null;};
+ const byDay=Object.fromEntries(DAYS.map(g=>{const xs=rows.filter(r=>r.day===g);if(!xs.length)return [g,null];
+  const inn=sum(xs,r=>r.ingress>0?r.ingress:0),h=sum(xs,r=>r.value*r.duration);
+  return [g,{ingressi:inn,ore:h,quota_ingressi:totIn>0?inn/totIn*100:null,quota_ore:totH>0?h/totH*100:null,
+   scarto_pp:totIn>0&&totH>0?h/totH*100-inn/totIn*100:null,copertura:cov(xs),mancanti:sum(xs,r=>Math.max(0,r.target-r.value)*r.duration),
+   eccedenti:sum(xs,r=>Math.max(0,r.value-r.target)*r.duration)}];}));
+ const mts=rows.filter(r=>r.mt);
+ return {ore:totH,copertura_obiettivo:cov(rows),copertura_mt:mts.length?cov(mts):null,obiettivo_significativo:significant,
+  sotto_minimo:rows.filter(r=>r.value+1e-6<r.minimum).length,sotto_obiettivo:rows.filter(r=>r.value+1e-6<r.target).length,
+  mancanti:sum(rows,r=>Math.max(0,r.target-r.value)*r.duration),eccedenti:sum(rows,r=>Math.max(0,r.value-r.target)*r.duration),
+  scarto_stimato:sum(rows,r=>Math.abs(r.value-r.estimate)*r.duration),byDay};}
+/** Confronto prima/dopo: obiettivo originale, stimato originale, generato, attuale. */
+function compare(D,snap){snap=snap||latestSnapshot(D);if(!snap)return null;
+ const curve=curvePeople(D),ok=n=>curve(n)&&(typeof root._isDipPresidioAttivo!=='function'||root._isDipPresidioAttivo(n));
+ const rows=snap.rows.map(r=>{const [day]=r.k.split('|');return {key:r.k,day,from:r.f,to:r.t,duration:r.d,ingress:r.i,minimum:r.min,target:r.s,estimate:r.e,mt:!!r.mt,
+  generated:snap.generated?snap.generated[r.k]??0:null,current:plannedAt(D,day,time(r.f),time(r.t),ok)};});
+ const pick=k=>rows.map(r=>({...r,value:r[k]??0}));
+ return {snap,rows,generated:snap.generated?indicators(pick('generated')):null,current:indicators(pick('current'))};}
+
+// ───────────────────────── Programma: integrazione ─────────────────────────
+function softTargets(){const m=compute(st());return Object.fromEntries(m.rows.map(r=>[r.key,r.auto]));}
+function moneyTimeExport(){const m=compute(st()),out={};for(const r of m.rows)if(r.moneyTime)(out[r.day]??={})[r.hour]=true;return out;}
+/** Informazioni aggiuntive nel file per Colab (lette dal motore per diagnostica e indicatori, non sono vincoli). */
+function exportInfo(){const m=compute(st()),s=m.summary;
+ return {versione:1,regola:'presidio_stimato_disponibilita',money_time:{modalita:m.mt.mode,criterio:m.mt.criterio,soglia:m.mt.soglia,soglia_weekend:m.mt.soglia_weekend},
+  fonte:Object.fromEntries(m.rows.map(r=>[r.key,r.source==='manuale'?'manuale_'+r.manual.kind:'automatico'])),
+  stimato:Object.fromEntries(m.rows.map(r=>[r.key,+r.estimate.toFixed(3)])),
+  ingressi:Object.fromEntries(m.rows.map(r=>[r.key,r.ingress])),
+  riepilogo:{ore_disponibili:+s.disponibili.toFixed(2),ore_minimi:+s.minimi.toFixed(2),ore_non_distribuibili:+s.non_distribuibili.toFixed(2),budget:s.budget},
+  obiettivo_significativo:m.rows.some(r=>r.sent>r.minimum)};}
+
+// ── Finestra di controllo prima del file per Colab (solo se ci sono problemi da decidere) ──
+function dialog(html,buttons){return new Promise(res=>{const d=document.createElement('dialog');d.className='p86-dialog gopv100-dlg';
+ d.innerHTML=`<form method="dialog">${html}<div class="p86-actions">${buttons.map(([v,l,c])=>`<button value="${v}" class="ds-btn ${c||'sec'}">${esc(l)}</button>`).join('')}</div></form>`;
+ d.addEventListener('close',()=>{const v=d.returnValue;d.remove();res(v||'cancel');},{once:true});document.body.append(d);d.showModal();});}
+function summaryHtml(m,compact=false){const s=m.summary,h=v=>fmtN(v,1)+' h';
+ const dayRows=DAYS.map((g,i)=>{const x=s.per_giorno[g];if(!x.aperto)return `<tr><td>${DAY_LONG[i]}</td><td class="n" colspan="4"><small class="u-muted">chiuso</small></td></tr>`;
+  const inS=sumIn(s)>0?x.ingressi/sumIn(s)*100:null,hS=s.distribuite>0?x.stimate/s.distribuite*100:null;
+  return `<tr><td>${DAY_LONG[i]}</td><td class="n">${fmtN(x.ingressi)}${inS!=null?` <small class="u-muted">${fmtN(inS,1)}%</small>`:''}</td><td class="n">${h(x.minimo)}</td><td class="n"><b>${h(x.obiettivo)}</b></td><td class="n">${h(x.stimate)}${hS!=null?` <small class="u-muted">${fmtN(hS,1)}%</small>`:''}</td></tr>`;}).join('');
+ return `<div class="gopv100-sum"><table class="u-tab"><tbody>
+  <tr><td>Ore di contratto</td><td class="n">${h(s.contrattuali)}</td></tr>
+  <tr><td>Escluse dal presidio commerciale <small class="u-muted">${s.persone_escluse} fuori presidio${s.persone_non_commerciali?` · ${s.persone_non_commerciali} in reparti che non seguono gli ingressi (${h(s.reparti_non_commerciali)})`:''}</small></td><td class="n">${h(s.esclusi_presidio+s.reparti_non_commerciali)}</td></tr>
+  <tr><td>Ferie e assenze delle persone di presidio</td><td class="n">${h(s.assenze)}</td></tr>
+  <tr><td><b>Ore effettivamente disponibili</b> <small class="u-muted">${s.persone} persone</small></td><td class="n"><b>${h(s.disponibili)}</b></td></tr>
+  <tr><td>Già assegnate a mano (turni bloccati o preferiti)</td><td class="n">${h(s.manuali)}</td></tr>
+  <tr><td>Residue da pianificare</td><td class="n">${h(s.residue)}</td></tr>
+  <tr><td>Necessarie per i minimi</td><td class="n">${h(s.minimi)}</td></tr>
+  ${s.non_distribuibili>0.05?`<tr><td class="warn">Non distribuibili (nessuno libero nelle fasce)</td><td class="n warn">${h(s.non_distribuibili)}</td></tr>`:''}
+  ${s.budget!=null?`<tr><td>Ore a budget <small class="u-muted">solo riferimento</small></td><td class="n">${h(s.budget)}</td></tr>`:'<tr><td>Budget</td><td class="n"><small class="u-muted">non inserito: si usano le ore disponibili</small></td></tr>'}
+ </tbody></table>
+ ${compact?'':`<table class="u-tab"><thead><tr><th>Giorno</th><th class="n">Ingressi</th><th class="n">Minimi</th><th class="n">Obiettivo a Colab</th><th class="n">Stimato</th></tr></thead><tbody>${dayRows}</tbody></table>`}
+ <p class="u-note">Obiettivi per fascia: ${s.fasce-s.fasce_manuali} automatici, ${s.fasce_manuali} impostati a mano · Money Time: ${s.fasce_mt} fasce (${esc(({auto:'automatico',manuale:'manuale',misto:'misto'})[m.mt.mode])}, soglia ${fmtN(m.mt.soglia)}%${m.mt.soglia_weekend!==m.mt.soglia?`, weekend ${fmtN(m.mt.soglia_weekend)}%`:''}, sul picco ${m.mt.criterio==='settimana'?'della settimana':'del giorno'}) · presidi di reparto: in Regole e presidi › Reparti.</p></div>`;}
+function sumIn(s){return DAYS.reduce((a,g)=>a+(s.per_giorno[g]?.ingressi||0),0);}
+async function beforeExport(){const D=st();let m;try{m=compute(D);}catch(e){console.error('GOPV100',e);return true;}
+ const need=m.issues.filter(i=>['NESSUN_OBIETTIVO','MANUALI_STORICI','MANUALI_SUPERATI','MINIMO_IMPOSSIBILE'].includes(i.code));
+ if(!need.length)return true;
+ const fixable=need.some(i=>i.fix==='auto');
+ // Test automatici: risposta predefinita senza finestra (api.autoAnswer), salvo richiesta esplicita della finestra.
+ const auto=api.autoAnswer??(root.navigator?.webdriver&&!api.forceDialog?'go':null);
+ const v=auto||await dialog(`<h3>Obiettivi commerciali da controllare</h3>${need.map(i=>`<p class="${i.level==='bad'?'bad':'warn'}">${esc(i.text)}</p>`).join('')}
+  ${fixable?'<p>«Usa il calcolo automatico» ricalcola gli obiettivi di tutte le fasce dagli ingressi e dalle ore realmente disponibili (i valori scritti a mano vengono tolti).</p>':''}${summaryHtml(m,true)}`,
+  [...(fixable?[['auto','Usa il calcolo automatico','']]:[]),['go','Prosegui così','sec'],['cancel','Annulla','sec']]);
+ if(v==='cancel')return false;
+ if(v==='auto'){restoreAuto(D);cache.sig=null;try{root.setMod?.();}catch(_){} }
+ return true;}
+function colabCard(D){let m;try{m=compute(D);}catch(e){return '';}
+ const bad=m.issues.filter(i=>i.level==='bad');
+ return `<details class="u-card gopv100-card" ${bad.length?'open':''}><summary><b>Ore e obiettivi commerciali inviati a Colab</b> · ${fmtN(m.summary.disponibili,1)} h disponibili, ${m.summary.fasce_mt} fasce Money Time${m.issues.length?` · <span class="${bad.length?'bad':'warn'}">${m.issues.length} da controllare</span>`:''}</summary>
+  ${m.issues.map(i=>`<p class="${i.level==='bad'?'bad':'warn'}">${esc(i.text)}${i.fix==='auto'?` <button type="button" class="ds-btn sec" data-u="go" data-args="${esc(JSON.stringify(['gopv100RestoreAuto',[]]))}">Usa il calcolo automatico</button>`:''}</p>`).join('')}
+  ${summaryHtml(m)}<p class="u-note"><button type="button" class="ds-btn link" data-u="go" data-args="${esc(JSON.stringify(['gopv100OpenCurve',[]]))}">Vedi le curve per fascia</button></p></details>`;}
+
+let inExport=false;
+function install(){
+ // Prima del file per Colab: controllo obiettivi (finestra solo se c'è qualcosa da decidere). Si avvolge _schExportJSON, il punto
+ // per cui passano tutti i percorsi (Colab, Prepara la settimana, vista classica); la prova a secco del controllo coperture salta il dialogo.
+ const exp=root._schExportJSON;
+ if(typeof exp==='function'&&!exp.__v100){const w=function(){const self=this,args=arguments;
+   if(inExport||root.GOPV92Coverage?.isDryRun?.()||root.__gopv92Dry)return exp.apply(self,args);
+   return (async()=>{if(!(await beforeExport()))return null;inExport=true;try{return await exp.apply(self,args);}finally{inExport=false;}})();};
+  w.__v100=true;root._schExportJSON=w;try{root.eval('_schExportJSON=window._schExportJSON');}catch(_){}}
+ // Dopo l'importazione: registra il presidio generato da Colab nella fotografia del calcolo.
+ const arc=root.v832ArchiveSolverResult;
+ if(typeof arc==='function'&&!arc.__v100){root.v832ArchiveSolverResult=function(raw){try{if(recordGenerated(st(),raw?.solver_input_id))root.setModSilent?.();}catch(e){console.error(e);}return arc.apply(this,arguments);};root.v832ArchiveSolverResult.__v100=true;}
+}
+root.gopv100RestoreAuto=function(scope){const U=root.GOPVUI;const f=D=>{const n=restoreAuto(D,scope||undefined);cache.sig=null;root.notify?.(n?`✓ Calcolo automatico ripristinato su ${n} fasce.`:'Nessun obiettivo manuale da togliere.');};
+ if(U)U.commit(f);else{f(st());root.setMod?.();}};
+root.gopv100OpenCurve=function(){root.v68ShowDemand?.('prod');const U=root.GOPVUI;if(U){const c=U.ctxFor({id:'productivity'});c.tab='traffic';c.day='*';U.rerender();}};
+
+const api={DAYS,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
+ snapshot,recordGenerated,latestSnapshot,indicators,compare,issues,summaryHtml,colabCard,beforeExport,install,MANUAL_KIND,MT_SOURCES,_reset:()=>{cache={sig:null,val:null};}};
+root.GOPV100Curve=api;
+if(typeof module==='object'&&module.exports)module.exports=api;
+else if(typeof document!=='undefined'){const go=()=>setTimeout(install,0);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
+ // altri moduli (prepare94, coverage92) avvolgono v66ExportForColab dopo il caricamento: si ricontrolla a intervalli brevi.
+ let n=0;const t=setInterval(()=>{install();if(++n>20)clearInterval(t);},500);}
+})(typeof window!=='undefined'?window:globalThis);

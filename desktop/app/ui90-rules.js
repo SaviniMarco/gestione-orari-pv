@@ -78,6 +78,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
  return [
   ['orari','Orari di apertura',esc(openingSummary(D))],
   ['presidio','Presidio minimo',pm==='off'?'<span class="u-muted">disattivato</span>':`<b>${esc(n(c.presidio_min_default??3))} persone</b> in ogni fascia (${mlab(pm)})${ex?` · ${ex} eccezioni orarie`:''}${get(D,V+'presidio_target_curva')!=='off'?` · obiettivo ingressi ${esc(n(get(D,L+'presidio_target_default')))}`:''}`],
+  ['moneytime','Money Time',root.GOPV100UI?root.GOPV100UI.mtSummary(D):'automatico'],
   ['reparti','Reparti',root.GOPV95RepartiUI?root.GOPV95RepartiUI.topicSummary(D):`${gs.length} reparti · minimo attivo in ${gs.filter(g=>g.vincolo_min_attivo!==false).length}${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (${mlab(get(D,V+'presidio_min_reparto'))})`],
   ['durata','Durata dei turni',ruleSummary(D,RULES.durata)],
   ['riposi','Riposi',ruleSummary(D,RULES.riposi)],
@@ -134,8 +135,8 @@ function edZucchetti(D){const z=Z();if(!z)return '<p class="u-empty">Impostazion
  <div class="u-rule"><div><b>Formato della data</b><small>Usato nel file CSV per Zucchetti: deve corrispondere al tracciato aziendale. Cambiarlo rende il profilo «da verificare».</small></div><div class="ctl"><select data-zfmt="1" aria-label="Formato della data">${z.FORMATS.map(([v,l,ex])=>`<option value="${esc(v)}" ${v===f?'selected':''}>${esc(l)} (${esc(ex)})</option>`).join('')}</select></div></div>
  <div class="u-rule"><div><b>Profilo Zucchetti</b><small>${ok?'Verificato sul tracciato aziendale.':'Non ancora verificato: confronta un CSV con il tracciato aziendale e segnalo come verificato.'}</small></div><div class="ctl"><span class="u-chip ${ok?'ok':'warn'}">${ok?'Verificato':'Da verificare'}</span></div></div>
  <p class="u-note"><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Codici causali e profilo Zucchetti →</button></p>`;}
-const EDIT={orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
-const HINT={orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
+const EDIT={orari:edOrari,presidio:edPresidio,moneytime:D=>root.GOPV100UI?root.GOPV100UI.mtEditor(D):'<p class="u-empty">Non disponibile.</p>',reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
+const HINT={moneytime:'Fasce di maggiore affluenza: Colab dà più peso alla loro copertura. Stessa regola in grafici, file per Colab e motore.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
 
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
  const rules=Object.values(RULES).flat(),hard=rules.filter(r=>get(D,r[0])==='hard').length;
@@ -152,7 +153,7 @@ const time=v=>root.GOPVWeek?.clock(v);
 function err(box,k,m){const e=box.querySelector(`[data-err="${k}"]`);if(e)e.textContent=m||'';}
 function renameGroup(D,from,to){const up=s=>String(s||'').trim().toUpperCase();for(const p of Object.values(D.turni_db||{}))if(up(p.gruppo_presidio)===up(from))p.gruppo_presidio=to;
  for(const g of DAYS)for(const r of D.entries?.[g]||[]){if(r._grp===from)r._grp=to;if(r.dept===from)r.dept=to;}}
-function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV95RepartiUI?.onChange(e,box,ctx))return;
+function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChange(e))return;if(root.GOPV95RepartiUI?.onChange(e,box,ctx))return;
  if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
  if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
@@ -170,7 +171,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV95RepartiUI?.o
   else if(type==='time'){if(raw===''){v='';}else{v=time(raw)||root.GOPVWeek.clock(raw,true);if(!v){t.setAttribute('aria-invalid','true');err(box,'grp','Orario non valido (es. 09:00).');return;}}}
   t.removeAttribute('aria-invalid');err(box,'grp','');
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
-function action(a,b){const D=U.state();if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
+function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
  if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p))return;setPath(p,v);return;}
  if(a==='grpmore'){ctx.grpMore=!ctx.grpMore;U.rerender();return;}

@@ -1,0 +1,14 @@
+/* v96 — curve ingressi/presidi, Money Time, controllo obiettivi (ui100-curve.js, curva100.js) */
+.u-c100-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 4px;font-size:12px}
+.u-c100-lg{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.u-c100-lg i{display:inline-block;width:16px;height:4px;border-radius:2px}
+.u-c100-share td,.u-c100-share th{font-size:12px;padding:3px 6px}
+.u-mt-grid td{padding:2px 4px}
+.u-mt{min-width:34px;border:1px solid var(--ds-line,#D5DCE3);background:#fff;border-radius:6px;cursor:pointer;font-size:11px;padding:2px 4px;color:#7A8794}
+.u-mt.on{background:#FDF1D8;border-color:#F2B544;color:#8A5A00;font-weight:700}
+.u-mt.man{box-shadow:inset 0 0 0 2px #3F245D}
+.gopv100-card summary{cursor:pointer;padding:2px 0}
+.gopv100-sum{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.3fr);gap:12px;align-items:start}
+.gopv100-sum .u-note{grid-column:1/-1}
+.gopv100-dlg{max-width:860px}
+.gopv100-dlg .gopv100-sum{grid-template-columns:1fr}

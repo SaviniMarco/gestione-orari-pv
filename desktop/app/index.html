@@ -15487,28 +15487,12 @@ function _schFillDefault(){
 }
 
 function _schFillFromCurva(){
-  // v41: importa nello Scheduler il PRESIDIO STIMATO CONSUNTIVO, non il BDG.
-  // Motivo: per la pianificazione reale deve pesare FTE consuntivo/attivo e assenze reali,
-  // non solo il monte ore BDG teorico.
-  const cfg=_schCfg();
-  const pr=D.produttivita;
-  if(!pr){alert('Nessun dato produttività trovato.');return;}
-  const GGS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-  const presMin=_prod85Min();
-  const fteCons=_prod86FteEstimate(pr);
-  const oreCons=typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():calcOreDisposCons();
-
-  GGS.forEach((g,gi)=>{
-    for(let h=0;h<24;h++){
-      if(!_prod85Duration(gi,h))continue;
-      const k=String(h).padStart(2,'0')+':00';
-      const pres=Math.max(1, Math.round(calcPresidioOraGiornoStimaCons(gi, h)));
-      cfg.presidio_bdg[g][k]=pres;
-    }
-  });
-
-  setMod(); _schBuildGrid();
-  alert(`✅ Presidio Scheduler aggiornato da STIMATO CONSUNTIVO.\nFTE consuntivo/attivo: ${Number(fteCons||0).toFixed(1)} · Ore stimate: ${Number(oreCons||0).toFixed(1)}\nVerifica la griglia prima di esportare a Colab.`);
+  // v96 (D-101): gli obiettivi automatici si calcolano sempre dagli ingressi e dalle ore disponibili (GOPV100Curve) e si aggiornano
+  // da soli. Prima questo comando copiava i valori in presidio_bdg, dove restavano fissi anche dopo un cambio di dati.
+  // Ora toglie gli obiettivi scritti a mano e torna al calcolo automatico.
+  const n=window.GOPV100Curve?GOPV100Curve.restoreAuto(D):0;
+  setMod(); if(typeof _schBuildGrid==='function')_schBuildGrid();
+  alert(n?`Calcolo automatico ripristinato su ${n} fasce: gli obiettivi seguono ingressi e ore disponibili.`:'Gli obiettivi sono già automatici: seguono ingressi e ore disponibili.');
 }
 
 // ── PASTE DA EXCEL ──
@@ -15537,8 +15521,9 @@ function _schHandlePaste(ev){
 function _schMoneyTimeExport(){
   const out={};
   try{
-    if(!window.GOPV86UI||typeof GOPV86UI.slotTable!=='function')return out;
-    ['LUN','MAR','MER','GIO','VEN','SAB','DOM'].forEach(g=>{(GOPV86UI.slotTable(g)||[]).forEach(r=>{if(r.moneyTime&&r.hour)(out[g]??={})[r.hour]=true;});});
+    // v96 (D-102): stessa regola di vista giorno e vista settimana (GOPV100Curve.moneyTime), non più ricalcolata per giorno qui.
+    if(!window.GOPV100Curve)return out;
+    return GOPV100Curve.moneyTimeExport();
   }catch(_){return {};}
   return out;
 }
@@ -15588,6 +15573,7 @@ function _schExportJSON(){
     domenica_precedente: _domPrecData,
     config:{
       money_time: _schMoneyTimeExport(),
+      obiettivi_v100: (window.GOPV100Curve? (()=>{try{return GOPV100Curve.exportInfo();}catch(_){return null;}})() : null),
       ore_full_time: (window.GOPV86?.fullTimeHours ? window.GOPV86.fullTimeHours(D) : 40),
       apertura: cfg.apertura||'09:00',
       chiusura: cfg.chiusura||'21:00',
@@ -16087,6 +16073,8 @@ function _schExportJSON(){
 
 function saveSolverInput81(payload){
   payload.solver_engine_expected='v80_COPERTURA_REPARTI';
+  // v96 (D-104): fotografia degli obiettivi usati per questo calcolo (non viene mai sovrascritta all'importazione).
+  try{window.GOPV100Curve?.snapshot(D,payload);}catch(_){}
   const t=window.GOPV82.timing(payload.config?.solver_complexity_hint,payload.config?.tempo_max_a_s/60);
   if(payload.config){payload.config.attesa_stimata_a_min=t.estimate;payload.config.budget_a_s={massimo:t.max,ricerca:t.search,riserva:t.reserve};}
   const privacy=window.GOPV84Privacy.anonymize(payload,D);
@@ -16155,7 +16143,7 @@ function _schImportUnificato(raw){
   const metR=(label,vA,vB)=>{
     const diff=vB!=null?((vB-vA)>0.05?`<span style="color:#2E7D32">+${(vB-vA).toFixed(1)}</span>`:(vB-vA)<-0.05?`<span style="color:#C62828">${(vB-vA).toFixed(1)}</span>`:'='):'';
     return `<tr><td style="padding:4px 8px;font-size:12px">${label}</td>
-      <td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vA??'—'}%</td>
+      <td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vA==null?'<span title="Non calcolabile con i dati del calcolo">Non disponibile</span>':vA+'%'}</td>
       ${vB!=null?`<td style="text-align:center;padding:4px;font-family:monospace;font-size:12px">${vB}%</td><td style="text-align:center;padding:4px">${diff}</td>`:'<td colspan="2" style="color:#AAA;text-align:center">N/D</td>'}
       </tr>`;
   };
@@ -16188,9 +16176,11 @@ function _schImportUnificato(raw){
           ${solB?'<th style="padding:5px 8px;text-align:center">Sol. B</th><th style="padding:5px 8px;text-align:center">Diff.</th>':''}
         </tr></thead><tbody>
           ${metR('Presidio minimo reale',mA.pct_min_reale,solB?mB.pct_min_reale:null)}
-          ${metR('Forma curva presidio',mA.pct_curva,solB?mB.pct_curva:null)}
-          ${metR('Ore contrattuali',mA.pct_ore_esatte,solB?mB.pct_ore_esatte:null)}
-          ${metR('Compliance CCNL',mA.pct_ccnl,solB?mB.pct_ccnl:null)}
+          ${metR('Copertura obiettivo commerciale',mA.pct_curva,solB?mB.pct_curva:null)}
+          ${metR('Copertura Money Time',mA.pct_mt,solB?mB.pct_mt:null)}
+          ${metR('Minimi di reparto coperti',mA.pct_reparti,solB?mB.pct_reparti:null)}
+          ${metR('Ore contrattuali esatte',mA.pct_ore_esatte,solB?mB.pct_ore_esatte:null)}
+          ${metR('Persone senza violazioni di regole obbligatorie',mA.pct_ccnl,solB?mB.pct_ccnl:null)}
         </tbody></table>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
         <button onclick="_schApplicaSoluzione('A')"
@@ -18664,6 +18654,8 @@ function applyTarget(g,silent=false){
     out[h.key]=Math.max(h.hard,Math.round(h.hard+addPeople));
   });
   D.scheduler_cfg.presidio_bdg[g]=out;
+  // v96 (D-101): obiettivi scritti da «Obiettivi giornalieri»: registrati come manuali (evento se ci sono correzioni promo/evento).
+  window.GOPV100Curve?.tagDay(D,g,(num(x.cfg?.promo_pct)||num(x.cfg?.event_pct)||num(x.cfg?.traffic_pct)||num(x.cfg?.tourism_pct))?'evento':'giornaliero');
   D.wfm_v69.calibration[g]={at:new Date().toISOString(),base_hours:Number(target.toFixed(2)),factor:Number(x.factor.toFixed(4)),recommended_hours:Number(x.recommended.toFixed(2)),source:x.source};
   if(!silent){markDirty();if(typeof notify==='function')notify('Fabbisogno '+LABELS[g]+' aggiornato');renderDemand();}
   return target;
@@ -20010,6 +20002,6 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 })();
 </script>
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
-<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script>
-<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script></body>
+<script src="solver79.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
+<link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="ui90-planning.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script></body>
 </html>
