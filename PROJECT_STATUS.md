@@ -8,6 +8,9 @@
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
 
+## Copertura per reparto in Pianificazione turni (T-280, branch `claude/project-thread-lexp78`, PR verso il branch della PR #18)
+Secondo collaudo Ravenna, punti 2–6: presidio generale/per reparto, matrice giorno a 15 min, dettaglio reparto, spostamento per fascia, matrice settimanale, filtri, reparto effettivo per fascia (D-280, D-281, BUG-280, BUG-281). Verificato con dati sintetici (`test_reparti280.js`, `test_reparti280_ui.js`). Da riprendere: collaudo di Marco su copia DB (T-281), riallineamento con la PR #24 se unita prima (conflitto atteso solo nelle righe `<script>` di `index.html`). Non provato su Windows né sul risultato Colab reale.
+
 ## Copertura dei reparti e menu (T-180, T-182, branch `claude/project-thread-xropop`, unito nella PR #18)
 Elimina reparto con persone (BUG-180, D-181), «Le ore bastano per i minimi?» e copertura ridotta accettata per reparto (D-180, motore v96.1, notebook NB-96.1), menu ripulito e inventario `docs/MENU_E_SCHERMATE_VECCHIE.md`. Verificato con dati sintetici (`test_copertura180.py`, `test_reparti180_ui.js`). Da riprendere: collaudo di Marco (T-181) e decisioni sui punti A–H dell'inventario. Non provato su Colab reale né Windows.
 

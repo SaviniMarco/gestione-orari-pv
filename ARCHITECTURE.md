@@ -45,6 +45,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Ore dovute per persona | `week-audit83.js` `auditSchedule(...).due` | griglia, anagrafica e Home |
 | Blocchi prima del calcolo Colab | `GOPVColab.blockers` (`ui90-colab.js`) | usata anche da `renderColab` della vista classica |
 | Orari di apertura (standard e migrazione) | `app/opening90.js` (`GOPVOpening.base/effective/set/migrate`) | standard in `scheduler_cfg.apertura_gg/chiusura_gg/chiuso_gg`, eccezioni per data negli eventi del libro annuale; `produttivita.orari_apertura_gg` non è più letto (archiviato in `_orari_apertura_gg_v89`) |
+| Copertura pianificata per reparto e fascia (persone assegnate, esito, ore-persona), spostamento di reparto per una fascia, filtri della griglia | `week-audit83.js` `forState(D).deptCoverage(g)` + `app/reparti280.js` (`GOPVReparti`) | interfaccia `app/ui280-copertura.js`; non confondere con `GOPV92Feasibility.groupCoverage` (massimo ottenibile prima di Colab) |
 | Minimo e desiderato di reparto per fascia | `GOPV95Presidi` (`presidi95.js`): `weekFasce`, `reqAt`, `modeOf` | motore: `_group_min_for_slot` / `_group_target_for_slot` sulle `fasce_v95` già risolte |
 | Festività | `GOPVFestivi` (`festivi95.js`) | calendario, fasce «Festivi», controllo sul server |
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
