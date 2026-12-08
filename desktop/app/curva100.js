@@ -192,8 +192,21 @@ function build(D){
   budget:hasBudget?bdgH:null,fonte_teorico:hasBudget?'budget':'disponibilità',
   per_giorno:Object.fromEntries(DAYS.map(g=>[g,{ingressi:sum(rows.filter(r=>r.day===g&&r.ingress>0),r=>r.ingress),stimate:dayOf(g,r=>r.estimate),obiettivo:dayOf(g,r=>r.sent),minimo:dayOf(g,r=>r.minimum),pianificate:dayOf(g,r=>r.planned),ottenibili:ottenibili(g),aperto:!!open(g)}])),
   fasce_mt:rows.filter(r=>r.moneyTime).length,fasce:rows.length,fasce_manuali:rows.filter(r=>r.manual).length};
+ summary.scostamento=decompose(rows);
  return {rows,summary,issues:issues(rows,summary),mt:mtc,hasBudget};}
 
+/** P2-1 (D-346): scostamento tra quota ore e quota ingressi per giorno, scomposto per causa (punti percentuali, somma esatta):
+ *  minimi     = quota del fabbisogno teorico (con i minimi) − quota ingressi
+ *  persone    = quota del presidio stimato (persone presenti, ore e massimo al giorno) − quota teorica
+ *  manuali    = quota dell'obiettivo inviato (manuali, desiderato del calendario, arrotondamento) − quota stimata
+ *  calcolo    = quota pianificata (turni) − quota obiettivo  → scostamento finale = somma delle quattro voci */
+function decompose(rows){const tot=f=>rows.reduce((a,r)=>a+(f(r)||0)*r.duration,0),inT=rows.reduce((a,r)=>a+(r.ingress>0?r.ingress:0),0);
+ const T={th:tot(r=>r.theory),es:tot(r=>r.estimate),se:tot(r=>r.sent),pl:tot(r=>r.planned)};if(!inT||!T.se)return null;
+ const q=(g,f,t)=>t>0?rows.filter(r=>r.day===g).reduce((a,r)=>a+(f(r)||0)*r.duration,0)/t*100:0;
+ const out={};for(const g of DAYS){if(!rows.some(r=>r.day===g))continue;
+  const qi=rows.filter(r=>r.day===g).reduce((a,r)=>a+(r.ingress>0?r.ingress:0),0)/inT*100,qt=q(g,r=>r.theory,T.th),qe=q(g,r=>r.estimate,T.es),qs=q(g,r=>r.sent,T.se),qp=T.pl>0?q(g,r=>r.planned,T.pl):null;
+  out[g]={quota_ingressi:qi,minimi:qt-qi,persone:qe-qt,manuali:qs-qe,obiettivo:qs-qi,calcolo:qp==null?null:qp-qs,finale:qp==null?null:qp-qi,ore_per_punto:T.se/100};}
+ return out;}
 /** Criticità sugli obiettivi (prima del file per Colab). */
 function issues(rows,s){const out=[],withIn=rows.filter(r=>r.ingress>0);
  const significant=rows.some(r=>r.sent>r.minimum);
@@ -328,7 +341,7 @@ root.gopv100RestoreAuto=function(scope){const U=root.GOPVUI;const f=D=>{const n=
  if(U)U.commit(f);else{f(st());root.setMod?.();}};
 root.gopv100OpenCurve=function(){root.v68ShowDemand?.('prod');const U=root.GOPVUI;if(U){const c=U.ctxFor({id:'productivity'});c.tab='traffic';c.day='*';U.rerender();}};
 
-const api={DAYS,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
+const api={DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
  snapshot,recordGenerated,latestSnapshot,indicators,compare,issues,summaryHtml,colabCard,beforeExport,install,MANUAL_KIND,MT_SOURCES,_reset:()=>{cache={sig:null,val:null};}};
 root.GOPV100Curve=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
