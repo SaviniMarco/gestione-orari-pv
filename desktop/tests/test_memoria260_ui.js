@@ -157,6 +157,14 @@ async function start(){srv=spawn(process.execPath,['app/server.js'],{env,stdio:'
  a.equal(rep26.n,3,'report anno 2026: 3 settimane');a.equal(rep26.p,8);
  ok('Report «anno 2026» dopo il passaggio al 2027: 3 settimane, 8 persone (storico precedente conservato e separato)');
 
+ // riepilogo nel programma (stesso criterio del motore) e settimane passate con turni ma non validate
+ const mm=await p.evaluate(W=>{const a=GOPV96Equita.memory(D);const fake=JSON.parse(JSON.stringify(D));fake.week_start='2026-12-28';
+  delete fake.rotazioni_history['2026-12-21'];fake.week_status_by_week['2026-12-21']='modificata';fake.week_archive['2026-12-21'].status='modificata';
+  const b=GOPV96Equita.memory(fake);return {a,b,html:GOPV96Equita.memoryHtml(fake)};},WEEKS[3]);
+ a.deepEqual([mm.a.settimane_anno,mm.a.settimane_anno_precedente,mm.a.ultima],[0,3,'2026-12-28']);
+ a.deepEqual([mm.b.settimane_anno,mm.b.non_validate],[1,['2026-12-21']]);a.match(mm.html,/1 settimane passate hanno turni ma non sono validate/);
+ ok('«Prepara la settimana»: storico usato da Colab (0 nel 2027, 3 del 2026) e settimane passate con turni ma non validate segnalate');
+
  // ---------------------------------------------------------------- riapertura: storico identico da SQLite
  const before=await hist();await saved(d=>Object.keys(d.rotazioni_history||{}).length===4,'storico');
  await p.close();srv.kill();await delay(500);info=await start();p=await ctx.newPage();wire(p);await p.goto('http://127.0.0.1:'+info.port);await ready();

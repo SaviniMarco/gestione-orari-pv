@@ -121,8 +121,26 @@ function renderPlanning(host,payload){
  <p class="p94-note" data-p96-sintesi>${t.persone} persone, ${fmt(t.ore_contratto)} h di contratto. Già scritte a mano: ${t.con_turni_a_mano} persone, ${fmt(t.ore_mano)} h (Colab completa solo le ore residue e conta questi turni nella copertura e nell'equità).
  ${t.fuori_presidio_pianificate?`${t.fuori_presidio_pianificate} persone (${fmt(t.ore_fuori_presidio)} h) ricevono un orario ma <b>non contano nel presidio commerciale</b>. `:''}${t.no?`${t.no} persone non vengono pianificate (${fmt(t.ore_non_pianificate)} h di contratto): motivo nella tabella.`:'Nessuna persona esclusa dalla pianificazione.'}${t.ore_non_distribuibili?` <b class="bad">${fmt(t.ore_non_distribuibili)} h di contratto non entrano nei giorni rimasti</b>: Colab non può rispettare il monte ore (controlla turni a mano, giorni liberi e assenze, oppure scegli «a mano» nella scheda).`:''}</p>
  ${notable.length?`<table class="u-tab p96-tab"><thead><tr><th>Persona</th><th>Reparto</th><th class="n">Contratto</th><th>Chi la pianifica</th><th>Presidio</th><th class="n">Già a mano</th><th class="n">Ore residue</th></tr></thead><tbody>${notable.map(row).join('')}</tbody></table>`:''}
- <p class="p94-note">Per cambiare: scheda della persona › «Pianificazione e presidio». Escludere dal presidio non toglie più l'orario.</p></details>`;
+ <p class="p94-note">Per cambiare: scheda della persona › «Pianificazione e presidio». Escludere dal presidio non toglie più l'orario.</p></details>${memoryHtml()}`;
 }
+// ---------------------------------------------------------------- memoria delle rotazioni (secondo collaudo, punto 13, T-260)
+/** Quante settimane consolidate (validate/pubblicate) usa Colab per la settimana aperta, con lo stesso criterio del motore
+ * (_v97_memoria_summary): settimane PRECEDENTI dello stesso anno di riferimento e dell'anno prima. Elenca anche le settimane
+ * passate con turni ma non validate: non entrano nello storico (causa tipica di «0 settimane analizzate»). */
+function memory(state){
+ const st=state||S()||{},week=st.week_start||'',ry=R()?.referenceYear?.(week),hist=st.rotazioni_history||{};
+ const out={anno:ry,settimane_anno:0,settimane_anno_precedente:0,ultima:null,non_validate:[]};if(!week)return out;
+ for(const k of Object.keys(hist)){const m=monday(k);if(!m||m>=monday(week))continue;const y=R().referenceYear(m);
+  if(y===ry)out.settimane_anno++;else if(y===ry-1)out.settimane_anno_precedente++;else continue;if(!out.ultima||m>out.ultima)out.ultima=m;}
+ const status=w=>st.week_status_by_week?.[w]||st.week_archive?.[w]?.status||'bozza';
+ const hasShifts=e=>Object.values(e||{}).some(rows=>Array.isArray(rows)&&rows.some(r=>r&&(r.e1||r.e2)&&!String(r.causale||'').trim()));
+ for(const [w,a] of Object.entries(st.week_archive||{})){const m=monday(w);if(!m||m>=monday(week)||hist[w])continue;
+  if(R().referenceYear(m)!==ry||['validata','pubblicata'].includes(status(w)))continue;if(hasShifts(a?.entries))out.non_validate.push(m);}
+ out.non_validate.sort();return out;
+}
+function memoryHtml(state){const m=memory(state);
+ const nv=m.non_validate.length?` <b class="warn">${m.non_validate.length} settimane passate hanno turni ma non sono validate</b> (${m.non_validate.slice(-6).map(esc).join(', ')}${m.non_validate.length>6?'…':''}): non entrano nello storico finché non le validi.`:'';
+ return `<p class="p94-note" data-p260-memoria>Storico rotazioni usato da Colab: <b>${m.settimane_anno}</b> settimane validate o pubblicate nel ${esc(m.anno||'')}${m.settimane_anno_precedente?`, ${m.settimane_anno_precedente} dell'anno prima`:''}${m.ultima?` (ultima: ${esc(m.ultima)})`:''}.${m.settimane_anno?'':' Senza settimane consolidate le rotazioni annuali (domeniche, sabati, chiusure) partono da zero.'}${nv}</p>`;}
 function signature(){const st=S();return JSON.stringify(Object.entries(st?.turni_db||{}).map(([n,x])=>[n,x?.pianificazione||'',!!x?.escluso_presidio,!!x?.contratto_weekend]));}
 
 // ---------------------------------------------------------------- report equità (punto 24)
@@ -202,7 +220,7 @@ function reportHtml(state,ctx={}){
 function bindReport(box,ctx,rerender){if(!box||box.__eq96)return;box.__eq96=true;
  box.addEventListener('change',e=>{const t=e.target;if(t.matches('[data-eq96-p]'))ctx.eq96p=t.value;else if(t.matches('[data-eq96-dal]'))ctx.eq96dal=t.value;else if(t.matches('[data-eq96-al]'))ctx.eq96al=t.value;else return;rerender?.();});}
 
-const api={enrich,applyToPayload,planning,renderPlanning,signature,report,periodOf,reportHtml,bindReport,PARAMETRI:P,KEYS};
+const api={memory,memoryHtml,enrich,applyToPayload,planning,renderPlanning,signature,report,periodOf,reportHtml,bindReport,PARAMETRI:P,KEYS};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV96Equita=api;
 })(typeof window!=='undefined'?window:globalThis);
