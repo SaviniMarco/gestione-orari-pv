@@ -211,7 +211,9 @@ function decided(name,g,a){const L=((typeof D!=='undefined'&&D?.coperture_forzat
 function forcedAt(row,sl){const seg=(Array.isArray(row?.reparti_assegnati)?row.reparti_assegnati:[]).find(x=>x&&x.forzata&&pt(x.da)<=sl&&sl<pt(x.a));return seg?String(seg.gruppo||'').trim().toUpperCase():'';}
 function minOverride(g,sl,group){const L=(D.minimi_fascia_v92||{})[D.week_start]||[];const it=L.find(x=>x&&x.giorno===g&&x.ora===hourKey(sl)&&String(x.reparto||'').trim().toUpperCase()===String(group||'').trim().toUpperCase());return it?Math.max(0,Math.round(num(it.minimo,0))):null;}
 function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));}
-function groupHas(rows,sl,gn,g){return rows.filter(r=>{if(!covers(r,sl))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}).length;}
+// T-280: chi conta in un reparto in una fascia (una persona conta in un solo reparto per fascia). groupHas = quanti.
+function countsIn(r,sl,gn,g){if(!covers(r,sl))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}
+function groupHas(rows,sl,gn,g){return rows.filter(r=>countsIn(r,sl,gn,g)).length;}
 function groupDef(group){return (D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===String(group||'').trim().toUpperCase())||null;}
 function forcedValid(row,f,sl,g){return (!(f==='CASSA'||groupDef(f)?.solo_cassa)||canCover(row.dipendente,f))&&(!isExcluded(row.dipendente)||decided(row.dipendente,g,{group:f,a:sl,b:sl+1}));}
 function countsGeneral(row,sl,giorno){
@@ -479,7 +481,52 @@ function coverage(g){
   }
   return {day:g,open:op.a,close:op.b,gran,slots};
 }
-return {auditSchedule,coverage,contractDays,rowFor};
+/** T-280: copertura per reparto di un giorno, fascia per fascia (stesse regole di auditSchedule e coverage).
+ * Per ogni reparto: modalità del minimo (hard = obbligatorio, soft = preferibile, ridotta = copertura ridotta accettata,
+ * off = regola disattivata, escluso = reparto non pianificato) e, per fascia, have (persone realmente assegnate e
+ * conteggiate), min, des (desiderato), names. Una regola disattivata NON azzera la richiesta mostrata: ruleMin/ruleDes
+ * riportano le fasce configurate, ma la fascia è grigia (non controllata).
+ * people: per persona in turno, i tratti del giorno con il reparto effettivo (group), se conta (counted) e se è
+ * diverso dal reparto principale (moved). Il numero in fascia è calcolato all'inizio di ciascuna fascia di gran minuti. */
+function deptCoverage(g){
+  const c=cfg(),op=opening(g);if(!op)return null;
+  const gran=[15,30].includes(Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)))?Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)):15;
+  const rows=(D.entries?.[g]||[]).filter(e=>e?.dipendente&&!isAbsRow(e)&&validSegments(e).length);
+  const P=P95();
+  const groups=(D.gruppi_presidio||[]).filter(gd=>String(gd?.nome||'').trim()).map(gd=>{
+    const gn=String(gd.nome||'').trim().toUpperCase(),isCash=!!gd.solo_cassa||gn==='CASSA';
+    const defMode=mode(isCash?'cassa_min':'presidio_min_reparto','hard'),pctR=P?.reducedPct?.(gd,defMode)||null;
+    const pv=gd.presidio_v95&&typeof gd.presidio_v95==='object'?gd.presidio_v95:null;
+    const excluded=!!gd.escludi||(pv&&pv.pianificato===false);
+    const active=pv?pv.attivo!==false:gd.vincolo_min_attivo!==false;
+    let m=P?P.modeOf(gd,defMode):defMode;if(m!=='hard'&&m!=='soft')m='off';
+    const kind=excluded?'escluso':!active||m==='off'?'off':pctR?'ridotta':m;
+    // fasce configurate anche se la regola è disattivata (per mostrarle in grigio)
+    const shadow=pv&&!active?{...gd,presidio_v95:{...pv,attivo:true}}:(!active&&gd.fasce_v95?{...gd,vincolo_min_attivo:true}:gd);
+    const slots=[];
+    for(let sl=op.a;sl<op.b;sl+=gran){
+      const who=rows.filter(r=>countsIn(r,sl,gn,g)).map(r=>r.dipendente);
+      const req=reqGroup(shadow,g,sl,op),v95=P?.reqAt(shadow,g,sl,[op.a,op.b],D.week_start,null,D);
+      const des=v95?Math.max(req,v95.des):req;
+      const on=kind==='hard'||kind==='soft'||kind==='ridotta';
+      slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:who.length,names:who,min:on?req:0,des:on?des:0,ruleMin:req,ruleDes:des});
+    }
+    return {name:gn,label:String(gd.nome||'').trim(),kind,pct:pctR,cash:isCash,slots};
+  });
+  const people={};
+  for(const r of rows){const n=r.dipendente,nat=nativeGroup(n,r),segs=[];
+    for(const s of validSegments(r))for(let sl=s.a;sl<s.b;sl+=gran){
+      const f=forcedAt(r,sl),grp=f||groupAt(r,n,sl),counted=groups.some(x=>x.name===grp)?countsIn(r,sl,grp,g):countsGeneral(r,sl,g);
+      const last=segs[segs.length-1],end=Math.min(sl+gran,s.b);
+      if(last&&last.b===sl&&last.group===grp&&last.counted===counted)last.b=end;else segs.push({a:sl,b:end,group:grp,counted,moved:!!grp&&grp!==nat,forced:!!f});}
+    people[n]={native:nat,segs,excluded:isExcluded(n)};}
+  return {day:g,open:op.a,close:op.b,gran,groups,people};
+}
+/** Lo spostamento di name in group nel giorno g violerebbe la regola «ripiego su altro reparto» obbligatoria? */
+function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase();if(!hard('fallback_reparto')||group===nativeGroup(name,rowFor(g,name)))return false;
+  return Object.keys(D.turni_db||{}).some(n=>n!==name&&nativeGroup(n,rowFor(g,n))===group&&validSegments(rowFor(g,n)).length);}
+function enabledFor(name,group){return !isExcluded(name)&&canCover(name,group);}
+return {auditSchedule,coverage,deptCoverage,contractDays,rowFor,canCover:enabledFor,fallbackBlocks,nativeGroup:n=>nativeGroup(n,null),isExcluded};
 }
 const api={sundayLedger,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;

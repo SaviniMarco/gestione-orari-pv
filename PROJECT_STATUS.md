@@ -8,6 +8,8 @@
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
 
+## Copertura per reparto in Pianificazione turni (T-280, branch `claude/project-thread-lexp78`, PR verso il branch della PR #18)
+Secondo collaudo Ravenna, punti 2–6: presidio generale/per reparto, matrice giorno a 15 min, dettaglio reparto, spostamento per fascia, matrice settimanale, filtri, reparto effettivo per fascia (D-280, D-281, BUG-280, BUG-281). Verificato con dati sintetici (`test_reparti280.js`, `test_reparti280_ui.js`). Da riprendere: collaudo di Marco su copia DB (T-281), riallineamento con la PR #24 se unita prima (conflitto atteso solo nelle righe `<script>` di `index.html`). Non provato su Windows né sul risultato Colab reale.
 ## Colab senza cercare i file (T-200, branch `claude/project-thread-acxycu`, PR verso il branch della PR #18)
 Cartella unica Colab (notebook + file della settimana), percorsi copiabili, «Mostra il file», ultimo ZIP dei Download importabile con un clic, area di trascinamento nel programma e nel notebook NB-96.2 (include anche il motore v96.1) (D-200…D-203). Da riprendere: prova di Marco su Windows/Edge e Colab reale (il riquadro del notebook è provato solo in Chromium e con Colab simulato).
 
