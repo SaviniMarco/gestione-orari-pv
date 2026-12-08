@@ -1,12 +1,15 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-07 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-08 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
 ← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia` ← PR #7 `claude/fase6-revisione-completa` (90.0.0)
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
+
+## Copertura dei reparti e menu (T-180, T-182, branch `claude/project-thread-xropop`, unito nella PR #18)
+Elimina reparto con persone (BUG-180, D-181), «Le ore bastano per i minimi?» e copertura ridotta accettata per reparto (D-180, motore v96.1, notebook NB-96.1), menu ripulito e inventario `docs/MENU_E_SCHERMATE_VECCHIE.md`. Verificato con dati sintetici (`test_copertura180.py`, `test_reparti180_ui.js`). Da riprendere: collaudo di Marco (T-181) e decisioni sui punti A–H dell'inventario. Non provato su Colab reale né Windows.
 
 ## Collaudo reale 95.0.0 — import risultati e Colab (T-120, impilata sulla PR #18)
 Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP diretto, import atomico, storico con stati, monitoraggio e arresto nel motore (`_V96`), notebook NB-96.0. Da riprendere: prova su Colab reale e sullo ZIP di Ravenna (copia del database), poi unione nella PR #18.

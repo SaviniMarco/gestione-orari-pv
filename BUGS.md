@@ -52,3 +52,4 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | BUG-142 | P1 | Equità e preferenze di riposo quasi ignorate: termini piccoli nel livello qualità, risolto dopo il fabbisogno bloccato e spesso senza tempo (Ravenna: 5/20 sabati, 8/17 domeniche preferiti rispettati) | Risolta (D-143, D-145) | `test_equita96.py` |
 | BUG-143 | P1 | Equità settimanale di mattine, pomeriggi, aperture inesistente; turni scritti a mano non contati nelle tipologie della settimana | Risolta (D-142, D-143) | `test_equita96.py` |
 | BUG-144 | P2 | Equità HARD a coppie su tutto l'organico: calcolo impossibile con contratti diversi (AE-09) | Risolta (D-144) | — |
+| BUG-180 | P1 | Regole e presidi › Reparti: «Elimina reparto» disattivato quando il reparto aveva persone assegnate; il motivo compariva solo come suggerimento al passaggio del mouse, quindi sembrava non funzionare | Risolta (T-180) | `test_reparti180_ui.js` |

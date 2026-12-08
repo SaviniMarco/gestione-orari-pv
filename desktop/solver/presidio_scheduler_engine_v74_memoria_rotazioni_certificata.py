@@ -448,12 +448,16 @@ def _v91_group_capacity_issues(data, active, emp_cap, group_required_keys, group
     open_ranges = {d: _day_open_range(data, d) for d in DAYS}
     for g, gdef in gdefs.items():
         is_cash = bool(gdef.get('solo_cassa')) or g == 'CASSA'
-        if _group_mode_v95(gdef, cash_mode if is_cash else rep_mode) != 'hard':
+        gmode = _group_mode_v95(gdef, cash_mode if is_cash else rep_mode)
+        gpct = _v96_group_pct(gdef) if gmode == 'soft' else None
+        if gmode != 'hard' and not gpct:
             continue
         need = 0
         for (gg, d, sl) in group_required_keys:  # solo fasce davvero richieste (giorni congelati esclusi)
             if gg == g:
                 need += max(0, _group_min_for_slot(gdef, d, sl, open_ranges) - int(locked_group_cov.get((g, d, sl), 0) or 0))
+        if gpct:
+            need = -(-need * gpct // 100)  # v96.1: basta la quota accettata
         if need <= 0:
             continue
         avail = 0
@@ -471,7 +475,8 @@ def _v91_group_capacity_issues(data, active, emp_cap, group_required_keys, group
             issues.append({
                 'tipo': 'REPARTO_ORE_INSUFFICIENTI', 'gruppo': g,
                 'ore_richieste': round(need * gran / 60.0, 2), 'ore_disponibili_massime': round(avail * gran / 60.0, 2),
-                'messaggio': (f"{g}: il minimo richiede {round(need * gran / 60.0, 2)} ore persona nella settimana, ma le persone "
+                'copertura_accettata_pct': gpct or 100,
+                'messaggio': (f"{g}: il minimo{' (al ' + str(gpct) + '% accettato)' if gpct else ''} richiede {round(need * gran / 60.0, 2)} ore persona nella settimana, ma le persone "
                               f"abilitate possono coprirne al massimo {round(avail * gran / 60.0, 2)}. Abilitare altre persone "
                               f"al reparto, ridurre il minimo o le fasce richieste."),
             })
@@ -1016,6 +1021,13 @@ def _group_mode_v95(gdef, default):
     """v95: obbligatoria/preferibile per singolo reparto; vuoto = regola generale."""
     m = str((gdef or {}).get('modalita_v95') or '').strip().lower()
     return m if m in ('hard', 'soft', 'off') else default
+
+def _v96_group_pct(gdef):
+    """v96.1 (D-180): copertura ridotta accettata. Percentuale (1-99) delle ore-persona del minimo del reparto che la
+    settimana deve comunque avere; il programma manda il reparto come 'soft' (minimo flessibile fascia per fascia)
+    e il motore impone il totale. None = nessuna soglia (minimo pieno oppure solo preferibile)."""
+    v = _to_int((gdef or {}).get('copertura_min_pct_v96'), 0)
+    return v if 0 < v < 100 else None
 
 def _group_target_for_slot(group, d, sl, open_ranges, req=None):
     """Persone desiderate nel reparto allo slot (>= minimo). v95: desiderato della fascia; storico: target fisso."""
@@ -2295,6 +2307,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             continue
         gsafe = _safe_name_key(gname_u)
         eligible = [e for e in counting if _eligible_for_group(e, gdef)]
+        group_pct = _v96_group_pct(gdef) if group_mode == 'soft' else None
+        pct_shorts, pct_need = [], 0
         for d in DAYS:
             if not day_slots.get(d):
                 continue
@@ -2327,6 +2341,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short >= 0)
                     weight_key = 'cassa' if is_cash_group else 'presidio_reparto'
                     obj_t1.append(-max(1, _to_int(rule_weights_v63.get(weight_key, 10), 10)) * short)
+                    if group_pct:
+                        pct_shorts.append(short)
+                        pct_need += req
                 if target_req > req and presidio_target_rep_mode_v63 == 'hard':
                     model.Add(sum(vars_req) >= target_req)
                 elif target_req > req and presidio_target_rep_mode_v63 == 'soft':
@@ -2337,6 +2354,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     # compete con continuita' e blocchi minimi di reparto, invece di imporre frammenti di 15'.
                     (obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
                         -max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
+        if group_pct and pct_shorts:
+            # v96.1: ore-persona mancanti nella settimana <= (100 - soglia)% di quelle richieste dal minimo
+            model.Add(100 * sum(pct_shorts) <= (100 - group_pct) * pct_need)
 
     # v50 — dipendenti nativi di reparti "solo presidio reparto".
     # Se non sono abilitati ad alcun reparto che segue la curva ingressi, tutti i loro slot
@@ -6627,7 +6647,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v96.0'  # v96: obiettivi commerciali dalla curva, indicatori verificabili (prima v95.0)
+_V93_ENGINE_BUILD = 'v96.1'  # v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

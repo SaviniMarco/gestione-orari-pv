@@ -275,9 +275,10 @@ function rowHtml(r,i){
  if(r.gruppo)return checkHtml(r,i);
  const cls=r.categoria==='mancanza'?(r.presa_in_carico?'preso':''):r.categoria;
  const tag=r.categoria==='mancanza'?(r.presa_in_carico?'Mancanza certa · presa in carico':'Mancanza certa'):r.categoria==='obiettivo'?'Obiettivo a rischio':'Dati da completare';
- const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
+ const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Regole e presidi › Reparti › «Se le ore non bastano».</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
   r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
- const act=r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'';
+ const rep=r.reparto&&r.settimana?`<button class="ds-btn sec" data-reparto="${esc(r.reparto)}" title="Fasce di presidio del reparto o copertura ridotta accettata (es. 80%)">Apri il reparto</button>`:'';// D-180
+ const act=(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
  return `<div class="p94-row ${cls}" data-row="${i}"><div class="t"><div class="tag">${esc(tag)}</div><div class="txt">${esc(r.testo)}</div>${det?`<details><summary>Dettagli</summary>${det}</details>`:''}</div>${act}</div>`;
 }
 /** Chiave di raggruppamento: stessa causa = un solo blocco (es. 26 turni a mano senza pausa). */
@@ -331,6 +332,7 @@ function render(force){
  p.querySelectorAll('[data-recheck]').forEach(b=>b.onclick=()=>{notice='';render(true);});
  p.querySelectorAll('[data-showlist]').forEach(b=>b.onclick=()=>{const d=p.querySelector(`[data-list="${b.dataset.showlist}"]`);if(d){d.open=true;d.scrollIntoView?.({block:'nearest'});}});
  p.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.fix.split(':').map(Number);const x=a.righe[i]?.dati?.[j];if(x?.fix)root.GOPV95Turni?.openFix(...x.fix);});
+ p.querySelectorAll('[data-reparto]').forEach(b=>b.onclick=()=>root.gopvOpenReparto?.(b.dataset.reparto));
  p.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const z=a.righe[+b.dataset.goto]?.azione;if(z&&typeof root[z.fn]==='function')root[z.fn](...(z.args||[]));});
  p.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.undo.split(':');undo(k,+i);render(true);});
  p.querySelector('[data-home]').onclick=()=>root.v68ShowHome?.();
