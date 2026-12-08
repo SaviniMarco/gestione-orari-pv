@@ -175,6 +175,7 @@ function parsePaste(text,start){const rows=[],errors=[];const lines=String(text|
  const toIso=s=>{s=String(s).trim();if(iso(s))return s;const m=/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);if(!m)return null;const y=m[3].length===2?'20'+m[3]:m[3];const d=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return iso(d)?d:null;};
  lines.forEach((l,i)=>{const cells=l.split(/\t|;/).map(x=>x.trim());let date,val;
   if(cells.length>=2&&toIso(cells[0])){date=toIso(cells[0]);val=cells[1];}
+  else if(cells.length>=2&&/\d[/.-]|[/.-]\d/.test(cells[0])){errors.push(`Riga ${i+1}: data non riconosciuta («${cells[0]}»).`);return;}// P1-6: mai una data sbagliata letta come valore
   else if(cur){date=cur;val=cells[cells.length>=2?1:0];}
   else{if(i===0&&!/\d/.test(cells[1]||cells[0]))return;errors.push(`Riga ${i+1}: data non riconosciuta («${cells[0]}»).`);return;}
   cur=add(date,1);
