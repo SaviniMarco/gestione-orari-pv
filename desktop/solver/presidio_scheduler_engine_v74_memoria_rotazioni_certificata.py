@@ -6846,3 +6846,90 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         except Exception as ex:
             out.setdefault('diagnostics', {})['monitoraggio_v96_errore'] = repr(ex)
     return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v97 (T-263, secondo collaudo punto 21): VERSIONI DISTINTE E PROTOCOLLO DATI NUMERATO
+#   programma (Desktop)  GOPVVersion.version          es. 97.0.0
+#   notebook             NOTEBOOK_VERSION             es. NB-97.0
+#   motore               _V93_ENGINE_BUILD            es. v97.0
+#   protocollo           _V63_SOLVER_VERSION          nome storico del formato (v80_COPERTURA_REPARTI, invariato)
+#   protocollo dati      _V97_PROTOCOLLO_DATI         numero intero, cresce quando cambia la struttura del file
+#                        PD-2 = file v96 (obiettivi dalla curva, pianificazione, versioni_v96); PD-3 = file che dichiara
+#                        il proprio numero (versioni_v96.protocollo_dati) e il riepilogo dello storico rotazioni.
+#   I suffissi dei campi (fasce_v95, _v100, arresto_v96, ...) sono il nome della decisione che li ha introdotti, non una
+#   versione: il motore accetta un file se il suo protocollo dati e' tra quelli accettati.
+# ═══════════════════════════════════════════════════════════════════════
+_V97_PROTOCOLLO_DATI = 3
+_V97_PROTOCOLLO_DATI_ACCETTATI = (2, 3)  # PD-2: file della 95.0.0/96 senza numero dichiarato
+
+
+def _v97_input_protocol(data):
+    ver = (data or {}).get('versioni_v96') or {}
+    try:
+        return int(ver.get('protocollo_dati')) if ver.get('protocollo_dati') is not None else 2
+    except Exception:
+        return None
+
+
+def _v97_check_input(data):
+    """Messaggio in chiaro se il file non e' compatibile con questo motore, altrimenti None."""
+    if not isinstance(data, dict):
+        return 'Il file non e\' un input del programma.'
+    if data.get('solver_engine_expected') not in (None, _V63_SOLVER_VERSION):
+        return f"Protocollo del file {data.get('solver_engine_expected')!r}, motore {_V63_SOLVER_VERSION!r}: crea un nuovo file dal programma aggiornato."
+    pd = _v97_input_protocol(data)
+    if pd not in _V97_PROTOCOLLO_DATI_ACCETTATI:
+        return (f'Protocollo dati del file PD-{pd}, questo motore accetta PD-{min(_V97_PROTOCOLLO_DATI_ACCETTATI)}..PD-{max(_V97_PROTOCOLLO_DATI_ACCETTATI)}: '
+                'usa il notebook incluso nella stessa versione del programma che ha creato il file.')
+    return None
+
+
+def _v97_memoria_summary(data):
+    """Riepilogo dello storico rotazioni contenuto nel file (punto 13): settimane consolidate PRECEDENTI alla settimana
+    calcolata, dello stesso anno di riferimento e dell'anno prima. 0 settimane = l'equita' annuale non ha dati."""
+    rot = (data or {}).get('rotazioni_v62') or (data or {}).get('rotazioni_v63') or {}
+    hist = rot.get('rotazioni_history') or {}
+    wk = (data or {}).get('week_start') or ''
+    cur = _v96_week_monday(wk) if wk else None
+    yr = _v93_reference_year(wk) if wk else None
+    anno, prec, future, tot = [], [], [], 0
+    for k in hist:
+        m = _v96_week_monday(k)
+        if m is None:
+            continue
+        tot += 1
+        if cur is not None and m >= cur:
+            future.append(m.isoformat()); continue
+        y = _v93_reference_year(m.isoformat())
+        (anno if y == yr else prec if yr is not None and y == yr - 1 else []).append(m.isoformat())
+    return {'settimane_consolidate': tot, 'anno_riferimento': yr, 'settimane_anno': len(anno), 'settimane_anno_precedente': len(prec),
+            'settimane_successive_ignorate': len(future), 'ultima': max(anno + prec) if (anno or prec) else None,
+            'avviso': ('Nessuna settimana validata o pubblicata prima di questa nell\'anno: le rotazioni annuali (domeniche, sabati, '
+                       'chiusure...) partono da zero. Valida le settimane passate nel programma per alimentare lo storico.')
+            if not anno else ''}
+
+
+_run_scheduler_v96_public = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    err = _v97_check_input(data)
+    if err:
+        d = data if isinstance(data, dict) else {}
+        return {'week_start': d.get('week_start', ''), 'solver_input_id': d.get('solver_input_id', ''), 'turni': {},
+                'solver_engine_version': _V63_SOLVER_VERSION, 'solver_engine_build': _V93_ENGINE_BUILD,
+                'solver_status': 'INPUT_ERROR', 'solver_solution_mode': 'ERRORE_TECNICO', 'protocollo_dati': _V97_PROTOCOLLO_DATI,
+                'esito_v93': {'codice': 'ERRORE_TECNICO', 'messaggio': err, 'importabile': False}, 'warnings': [f'INCOMPATIBILE: {err}']}
+    out = _run_scheduler_v96_public(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    if isinstance(out, dict):
+        ver = (data or {}).get('versioni_v96') or {}
+        out['protocollo_dati'] = _V97_PROTOCOLLO_DATI
+        out['versioni_v97'] = {'motore': _V93_ENGINE_BUILD, 'protocollo': _V63_SOLVER_VERSION, 'protocollo_dati': _V97_PROTOCOLLO_DATI,
+                               'protocollo_dati_input': _v97_input_protocol(data), 'desktop_input': ver.get('desktop') or (data or {}).get('app_version'),
+                               'notebook_atteso': ver.get('notebook_atteso'), 'motore_atteso': ver.get('motore_atteso')}
+        try:
+            out['memoria_rotazioni_v97'] = _v97_memoria_summary(data)
+        except Exception as ex:
+            out.setdefault('diagnostics', {})['memoria_rotazioni_v97_errore'] = repr(ex)
+    return out
