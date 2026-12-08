@@ -157,7 +157,7 @@ function manualConflicts(payload){
  const pausaMin=Math.max(ccnl,'min_pausa_spezzato_h' in lim?Math.round(num(lim.min_pausa_spezzato_h)*60):int(cfg.min_pausa_spezzato_min,ccnl));
  let minPart=lm('min_parte_spezzato_h','min_parte_spezzato_min',minTurno);if(!('min_parte_spezzato_h' in lim)&&cfg.min_parte_spezzato_min==null)minPart=minTurno;if(off('min_parte_spezzato'))minPart=Math.max(15,int(cfg.gran_slot,15));
  let maxPausa=lm('max_pausa_spezzato_h','max_pausa_spezzato_min',180);if(off('max_pausa_spezzato'))maxPausa=1440;
- let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);if(off('riposo_11h'))rest=0;
+ let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);// v97 (D-326): riposo di 11 h sempre obbligatorio (norma di legge)
  const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
  // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = «turno con pausa», non spezzato; turno a mano = decisione del direttore.
  const shortMax=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='off'?0:'pausa_breve_max_min' in lim?int(lim.pausa_breve_max_min,60):int(cfg.pausa_breve_max_min,60),partsHard=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='hard';

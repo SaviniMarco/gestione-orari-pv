@@ -2999,6 +2999,32 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             cs = _v93_close_slot(ds, gran)
             if (nm, d, cs) in x:
                 type_terms[nm]['chiusure'].append(x[(nm, d, cs)])
+    # v97 (P1-2, D-325): massimo di chiusure / aperture / mattine / pomeriggi per persona nella settimana (Regole › Spezzati e
+    # tipologie; valore della scheda persona se presente). 0 o vuoto = nessun limite. Turni fissati a mano compresi: il
+    # limite non scende mai sotto quanto gia' deciso dal direttore. Obbligatoria = vincolo; Preferibile = penalita'.
+    _ty_mode = _mode_v63('tipologie_settimana', 'soft')
+    _ty_w = max(1, _to_int(rule_weights_v63.get('tipologie_settimana', 10), 10))
+    v91_rules_used['tipologie_settimana'] = {'modalita': _ty_mode, 'limiti': {}}
+    if _ty_mode != 'off':
+        for e in active:
+            nm = e['nome']
+            mc = manual_counts_v93.get(nm) or {}
+            for k in ('chiusure', 'aperture', 'mattine', 'pomeriggi'):
+                lim = e.get(f'max_{k}_sett')
+                if lim in (None, ''):
+                    lim = cfg.get(f'max_{k}_sett')
+                lim = _to_int(lim, 0)
+                if lim <= 0 or not type_terms[nm][k]:
+                    continue
+                lim = max(lim, _to_int(mc.get(k), 0))
+                v91_rules_used['tipologie_settimana']['limiti'].setdefault(nm, {})[k] = lim
+                tot = sum(type_terms[nm][k])
+                if _ty_mode == 'hard':
+                    model.Add(tot <= lim)
+                else:
+                    ov = model.NewIntVar(0, 7, f'v97ty_{_safe_name_key(nm)}_{k}')
+                    model.Add(ov >= tot - lim)
+                    obj_t1.append(-_ty_w * ov)
     # Gruppi confrontabili della settimana: stesso tipo (fisso/flessibile), ore e giorni di contratto, giorni
     # pianificabili rimasti, disponibilita' weekend e chiavi. Scarto max-min oltre 1 penalizzato (1x), oltre 2 (3x).
     groups = defaultdict(list)
@@ -5692,8 +5718,8 @@ def _v63_prepare_data(data):
     modes = rules.get('vincoli') or {}
     # Regole di sicurezza non rilassabili: un'assenza approvata o una formazione
     # fuori PV non può diventare copertura per effetto di un click SOFT/OFF.
-    for safety_rule in ('indisponibilita','ferie_malattia_permessi','formazione_fuori_pv'):
-        modes[safety_rule] = 'hard'
+    for safety_rule in ('indisponibilita','ferie_malattia_permessi','formazione_fuori_pv','riposo_11h'):
+        modes[safety_rule] = 'hard'  # v97 (P1-2, D-326): norme di legge e dati certi, mai preferibili o disattivate
     limits = rules.get('limiti') or {}
     cfg['rules_v61'] = rules
     vin = cfg.setdefault('vincoli', {})
@@ -5703,7 +5729,7 @@ def _v63_prepare_data(data):
         'riposi_consecutivi':'riposi_consecutivi','max_giorni_consecutivi':'max_giorni_consecutivi',
         'no_spezzato_sotto_6h':'no_spezzato_sotto_6h','max_spezzati_sett':'max_spezzati_sett',
         'min_parte_spezzato':'min_parte_spezzato','max_pausa_spezzato':'max_pausa_spezzato',
-        'parti_turno_con_pausa':'parti_turno_con_pausa',
+        'parti_turno_con_pausa':'parti_turno_con_pausa','tipologie_settimana':'tipologie_settimana',
         'presidio_min_generale':'presidio_min_gen','presidio_max_generale':'presidio_max_gen',
         'presidio_target_curva':'presidio_target_curva','presidio_min_reparto':'presidio_min_rep',
         'presidio_target_reparto':'target_rep','fallback_reparto':'fallback_reparto',
@@ -5724,6 +5750,8 @@ def _v63_prepare_data(data):
     if 'max_pausa_spezzato_h' in limits: cfg['max_pausa_spezzato_min'] = int(round(float(limits['max_pausa_spezzato_h'])*60))
     if 'pausa_ccnl_min' in limits: cfg['pausa_ccnl_min'] = int(limits['pausa_ccnl_min'])
     if 'pausa_breve_max_min' in limits: cfg['pausa_breve_max_min'] = int(limits['pausa_breve_max_min'])
+    for _k in ('chiusure', 'aperture', 'mattine', 'pomeriggi'):
+        if f'max_{_k}_sett' in limits: cfg[f'max_{_k}_sett'] = _to_int(limits[f'max_{_k}_sett'], 0)
     if 'max_spezzati_sett' in limits: cfg['max_spezzati_lunghi_sett'] = int(limits['max_spezzati_sett'])
     if 'riposo_tra_turni_h' in limits: cfg['riposo_tra_turni_min'] = int(round(float(limits['riposo_tra_turni_h'])*60))
     if 'apertura_min_chiavi' in limits: cfg['apertura_min_chiavi'] = int(limits['apertura_min_chiavi'])

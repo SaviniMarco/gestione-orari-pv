@@ -15,6 +15,9 @@ const FIELDS={ // campo: [etichetta, tipo, min, max, aiuto]
  giorni_lav_contratto:['Giorni lavorativi a settimana','int',0,7,'0 = automatico: 7 − riposi minimi'],
  riposi_min:['Riposi minimi a settimana','int',0,6],
  ore_cassa_max_sett:['Massimo ore in cassa a settimana','num',0,60,'0 = nessun limite'],
+ // v97 (P1-2, D-325): limiti personali per tipologia (vuoto = regola generale di Regole › Spezzati e tipologie; 0 = nessun limite)
+ max_chiusure_sett:['Massimo chiusure a settimana','opt',0,7,'Vuoto = regola generale'],max_aperture_sett:['Massimo aperture a settimana','opt',0,7,'Vuoto = regola generale'],
+ max_mattine_sett:['Massimo mattine a settimana','opt',0,7,'Vuoto = regola generale'],max_pomeriggi_sett:['Massimo pomeriggi a settimana','opt',0,7,'Vuoto = regola generale'],
  fless:['Orario flessibile','bool'],wk_disponibile:['Disponibile nel weekend','bool',null,null,null,true],
  indennita_cassa:['Abilitato alla cassa','bool'],chiavi_apertura:['Chiavi apertura','bool'],chiavi_chiusura:['Chiavi chiusura','bool'],
  escluso_presidio:['Non conta nel presidio commerciale (riceve comunque un orario)','bool'],
@@ -43,6 +46,7 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
  <div class="u-kv" style="margin-bottom:10px"><span>Questa settimana</span><b>${fmt(p.planned,1)} h su ${fmt(p.due,1)} dovute <span class="${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}">(${sgn(p.delta)} h)</span></b>
  <span>FTE</span><b>${fmt(ft?U.num(db.fte)/ft:0,2)}</b><span>Assenze ${a.y}</span><b>${Object.entries(a.out).map(([t,n])=>`${n} ${esc(t)}`).join(' · ')||'nessuna'}</b></div>
  <div class="u-form">${['matricola','gruppo_presidio','fte','giorni_lav_contratto','riposi_min','ore_cassa_max_sett'].map(k=>field(D,p.name,k)).join('')}</div>
+ <details class="u-adv" data-key="${esc('tipi|'+p.name)}"><summary>Limiti personali per tipologia di turno</summary><div class="u-form">${['max_chiusure_sett','max_aperture_sett','max_mattine_sett','max_pomeriggi_sett'].map(k=>field(D,p.name,k)).join('')}</div></details>
  <h3>Disponibilità e abilitazioni</h3><div class="u-form">${['fless','wk_disponibile','indennita_cassa','chiavi_apertura','chiavi_chiusura','contratto_weekend'].map(k=>field(D,p.name,k)).join('')}</div>
  <h3>Pianificazione e presidio</h3><div class="u-form">${['pianificazione','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>
  <h3>Giorni liberi fissi</h3><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>
@@ -73,6 +77,8 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  const k=t.dataset.f;if(!k)return;const [,type,min,max]=FIELDS[k];let v;
  if(type==='bool')v=t.checked;
  else if(type==='text'||type==='group'||type==='sel')v=t.value.trim();
+ else if(type==='opt'){const raw=t.value.trim();if(raw===''){setErr(box,k,'');U.commit(D=>{delete D.turni_db[n][k];});return;}
+  v=Number(raw);if(!Number.isInteger(v)||v<min||v>max){setErr(box,k,`Scrivi un numero intero tra ${min} e ${max}, oppure lascia vuoto.`);return;}}
  else{v=U.num(t.value,'decimal');const raw=t.value.trim();if(!raw&&k==='ore_cassa_max_sett')v=0;
   if(!Number.isFinite(v)||(raw===''&&k!=='ore_cassa_max_sett')||v<min||v>max||(type==='int'&&!Number.isInteger(v))){setErr(box,k,`Inserisci un valore ${type==='int'?'intero ':''}tra ${min} e ${max}.`);return;}}
  setErr(box,k,'');

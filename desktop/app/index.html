@@ -15701,6 +15701,8 @@ function _schExportJSON(){
       gruppo_presidio: t.gruppo_presidio||'',
       indennita_cassa: !!t.indennita_cassa,
       ore_cassa_max_sett: t.ore_cassa_max_sett||0,
+      // v97 (P1-2, D-325): massimo personale di chiusure/aperture/mattine/pomeriggi a settimana (vuoto = regola generale)
+      ...Object.fromEntries(['chiusure','aperture','mattine','pomeriggi'].filter(k=>t['max_'+k+'_sett']!=null&&t['max_'+k+'_sett']!=='').map(k=>['max_'+k+'_sett',Number(t['max_'+k+'_sett'])||0])),
       off_days_fissi: t.off_days_fissi||[],
       note_scheduler: t.note_scheduler||'',
       storico_anno: stor,

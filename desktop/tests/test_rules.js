@@ -51,4 +51,13 @@ test('Presidio generale conta il reparto assegnato per fascia, non quello anagra
  const gaps=audit().errors.filter(x=>x.code==='PRESIDIO_MINIMO'&&x.day==='LUN');
  assert(gaps.some(x=>x.time==='09:00'));assert(!gaps.some(x=>x.time==='10:00'));
 });
+// v97 (P1-2): riposo di 11 h sempre obbligatorio; massimo per tipologia di turno (regola generale e scheda persona).
+test('Riposo 11 h resta obbligatorio anche se impostato «Disattivata»',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.riposo_11h='off';d.scheduler_cfg.chiusura='23:00';
+ Object.assign(d.entries.LUN[0],{e1:'17:00',u1:'23:00',generated_by_solver:true});Object.assign(d.entries.MAR[0],{e1:'09:00',u1:'13:00',generated_by_solver:true});assert(has('RIPOSO_11H'));});
+vm.runInContext(fs.readFileSync('app/rotation93.js','utf8'),ctx);
+test('Massimo chiusure per persona',()=>{const d=base();(d.scheduler_cfg.rules_v61.limiti=d.scheduler_cfg.rules_v61.limiti||{}).max_chiusure_sett=1;d.scheduler_cfg.rules_v61.vincoli.tipologie_settimana='hard';
+ for(const g of ['LUN','MAR'])Object.assign(d.entries[g][0],{e1:'15:00',u1:'19:00',generated_by_solver:true});
+ assert(audit().errors.some(x=>x.code==='TIPOLOGIA_OLTRE_MASSIMO'&&/2 chiusure nella settimana, massimo 1/.test(x.message)));
+ d.turni_db['TEST UNO'].max_chiusure_sett=2;assert(!audit().errors.some(x=>x.code==='TIPOLOGIA_OLTRE_MASSIMO'),'valore della scheda persona');
+ d.turni_db['TEST UNO'].max_chiusure_sett=1;d.scheduler_cfg.rules_v61.vincoli.tipologie_settimana='soft';assert(audit().warnings.some(x=>x.code==='TIPOLOGIA_OLTRE_MASSIMO'));});
 console.log('FINAL TOTAL '+passed+' controlli funzionali');

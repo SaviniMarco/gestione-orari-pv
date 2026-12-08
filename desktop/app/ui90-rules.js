@@ -32,7 +32,11 @@ const RULES={
   [V+'no_spezzato_sotto_6h','Niente spezzato sotto le 6 ore','Un turno breve resta continuo.',[],()=>'mai sotto 6 h'],
   [V+'min_parte_spezzato','Durata minima di ogni parte','Ore minime prima e dopo la pausa.',[[L+'min_parte_spezzato_h','minimo',1,5,.5,'h']],D=>`parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h`],
   [V+'parti_turno_con_pausa','Turno con pausa breve (non è uno spezzato)','Con una pausa fino al limite indicato il turno non è uno spezzato: la regola «niente spezzato sotto le 6 ore» non vale e la durata minima di ciascuna parte è preferibile. Scegli «Obbligatoria» per renderla vincolante.',[[L+'pausa_breve_max_min','pausa fino a',15,120,15,'min']],D=>`pausa ≤ ${n(get(D,L+'pausa_breve_max_min'))} min: parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h preferibili`],
-  [V+'max_pausa_spezzato','Pausa tra le due parti','Intervallo ammesso.',[[L+'min_pausa_spezzato_h','da',0,4,.25,'h'],[L+'max_pausa_spezzato_h','a',.5,6,.25,'h']],D=>`pausa ${n(get(D,L+'min_pausa_spezzato_h'))}–${n(get(D,L+'max_pausa_spezzato_h'))} h`]],
+  [V+'max_pausa_spezzato','Pausa tra le due parti','Intervallo ammesso.',[[L+'min_pausa_spezzato_h','da',0,4,.25,'h'],[L+'max_pausa_spezzato_h','a',.5,6,.25,'h']],D=>`pausa ${n(get(D,L+'min_pausa_spezzato_h'))}–${n(get(D,L+'max_pausa_spezzato_h'))} h`],
+  // v97 (P1-2, D-325): massimo per persona a settimana di ogni tipologia (0 = nessun limite); la scheda persona può fissare un valore proprio.
+  [V+'tipologie_settimana','Massimo per tipologia di turno','Per persona, nella settimana. 0 = nessun limite. Nella scheda della persona puoi fissare un valore diverso. Mattina = turno che non va oltre metà giornata + 1 h; pomeriggio = che non inizia prima di metà giornata − 1 h. «Obbligatoria» può rendere impossibile coprire aperture o chiusure.',
+   [[L+'max_chiusure_sett','chiusure',0,7,1,''],[L+'max_aperture_sett','aperture',0,7,1,''],[L+'max_mattine_sett','mattine',0,7,1,''],[L+'max_pomeriggi_sett','pomeriggi',0,7,1,'']],
+   D=>{const t=[['chiusure','max_chiusure_sett'],['aperture','max_aperture_sett'],['mattine','max_mattine_sett'],['pomeriggi','max_pomeriggi_sett']].filter(([,k])=>Number(get(D,L+k))>0).map(([l,k])=>`≤ ${n(get(D,L+k))} ${l}`);return t.length?t.join(', '):'nessun limite per tipologia';}]],
  cassa:[
   [V+'cassa_min','Copertura minima della cassa','Almeno una persona abilitata nelle fasce richieste.',[],()=>'cassa sempre coperta'],
   [V+'cassa_max_ore_persona','Ore di cassa per persona','Distribuisce la cassa (0 = nessun limite).',[[L+'max_ore_cassa_sett_default','massimo',0,40,1,'h']],D=>{const v=Number(get(D,L+'max_ore_cassa_sett_default'));return v>0?`cassa ≤ ${n(v)} h a settimana`:'ore di cassa senza limite';}],
@@ -128,7 +132,10 @@ function edRepartiStorico(D,c){const gs=D.gruppi_presidio||[],people=Object.valu
  <div class="u-err" data-err="grp" role="status"></div>
  <div class="u-chips" style="margin-top:8px"><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button><button class="ds-btn link" data-u="grpmore">${c.grpMore?'Meno colonne':'Altre impostazioni (target, cassa, esclusione, righe)'}</button></div>
  <p class="u-note">Rinominare un reparto aggiorna anche le persone e i turni che lo usano. Vuoto in «Dalle/Alle» = tutto l’orario di apertura.</p>`;}
-function edRules(D,rows){return rows.map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('');}
+// v97 (P1-2, D-326): norme di legge e dati certi: sempre obbligatorie, non si possono rendere preferibili o disattivare.
+const LEGGE=new Set([V+'riposo_11h']);// ferie, indisponibilità e formazione: già fisse (zucchetti95 FIXED)
+function legalRow(l,h){return `<div class="u-rule" data-legge="1"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl" style="grid-column:1/-1"><span class="u-chip bad" title="Norma di legge o dato certo">Sempre obbligatoria</span> <small class="u-muted">Norma di legge o dato certo: non si può rendere preferibile né disattivare.</small></div></div>`;}
+function edRules(D,rows){return rows.map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):LEGGE.has(p)?legalRow(l,h):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('');}
 function edCalcolo(D){return `${CALC.map(([p,l,h,opts])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${sel(D,[p,l,opts])}</div></div>`).join('')}
  ${CALC_NUM.map(([p,l,h,a,b,s,u])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${numIn(D,[p,l,a,b,s,u])}</div></div>`).join('')}
  <p class="u-note">Il calcolo avviene solo su Google Colab. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab →</button></p>`;}
@@ -198,7 +205,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
 function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
- if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p))return;setPath(p,v);return;}
+ if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p)||LEGGE.has(p))return;setPath(p,v);return;}
  if(a==='ft'){root.gopvSettings?.();return;}
  if(a==='grpmore'){ctx.grpMore=!ctx.grpMore;U.rerender();return;}
  if(a==='adopt'){U.commit(D=>{const k=GOPVOpening.adoptAsEvents(D);root.notify?.(`✓ ${k} eccezioni create negli eventi della Produttività.`);});return;}

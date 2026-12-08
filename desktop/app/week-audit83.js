@@ -394,7 +394,7 @@ function auditSchedule(){
   people.forEach(name=>{
     if(isExcluded(name))return;
     const p=perPerson[name]||{hours:0,days:0,splits:0,day:{}},db=dbFor(name),baseDays=contractDays(name);
-    for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(hard('riposo_11h')&&rest<restMin)pushUnique(errors,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
+    for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(rest<restMin)pushUnique(errors,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
     // v91 (T-50): oltre ai giorni del contratto vale il minimo riposi della pagina Regole (full time / part time).
     const ftH=num(D.ore_full_time,40)>=10?num(D.ore_full_time,40):40,ruleKey=num(db.fte,0)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
     const ruleRest=lim[ruleKey]==null?0:clamp(Math.round(num(lim[ruleKey],0)),0,6),maxDays=Math.min(baseDays,7-ruleRest);
@@ -464,6 +464,15 @@ function auditSchedule(){
     if(hard('equita_chiusure','soft'))fairnessCheck('chiusure','EQUITA_CHIUSURE','Equità chiusure');
     if(hard('equita_spezzati','soft'))fairnessCheck('spezzati','EQUITA_SPEZZATI','Equità spezzati');
   }
+  // v97 (P1-2, D-325): massimo di chiusure/aperture/mattine/pomeriggi per persona nella settimana (stessa definizione del motore).
+  const tyMode=mode('tipologie_settimana','soft'),RT=root.GOPV93Rotation;
+  if(tyMode!=='off'&&RT){const LAB={chiusure:'chiusure',aperture:'aperture',mattine:'mattine',pomeriggi:'pomeriggi'};
+    activePeople.forEach(name=>{const p=perPerson[name];if(!p)return;const cnt={chiusure:0,aperture:0,mattine:0,pomeriggi:0},man={chiusure:0,aperture:0,mattine:0,pomeriggi:0};
+      DAYS70.forEach(g=>{const d=p.day?.[g],op=opening(g);if(!d||!op)return;const row={};d.segs.forEach((x,i)=>{row['e'+(i+1)]=hh(x.a);row['u'+(i+1)]=hh(x.b);});
+        const k=RT.classify(row,op.a,op.b,{splitMin:Math.round(num(c.soglia_conteggio_spezzato_h,2)*60)});const isMan=rowFor(g,name)?.generated_by_solver!==true;
+        const add=t=>{cnt[t]++;if(isMan)man[t]++;};if(k.chiusura)add('chiusure');if(k.apertura)add('aperture');if(k.tipo==='mattina')add('mattine');if(k.tipo==='pomeriggio')add('pomeriggi');});
+      for(const t of Object.keys(cnt)){const own=dbFor(name)[`max_${t}_sett`],mx=Math.round(num(own!=null&&own!==""?own:lim[`max_${t}_sett`],0));
+        if(mx>0&&cnt[t]>mx)pushUnique(tyMode==='hard'&&man[t]<cnt[t]?errors:warnings,makeIssue('TIPOLOGIA_OLTRE_MASSIMO',`${name}|${t}`,`${name}: ${cnt[t]} ${LAB[t]} nella settimana, massimo ${mx}${man[t]>=cnt[t]?' (turni inseriti a mano: tua decisione)':''}.`,cnt[t]-mx,{persona:name,tipo:t,max:mx}));}});}
   return {ok:errors.length===0,errors,warnings,due,checked_at:new Date().toISOString(),week_start:D.week_start||'',version:V};
 }
 
