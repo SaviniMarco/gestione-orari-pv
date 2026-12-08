@@ -3167,7 +3167,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     # v91 (gerarchico): la copertura dei picchi e' gia' fissata al livello 2, quindi un premio allo spezzato
     # aggiungerebbe solo spezzati che non coprono nulla in piu'. Ogni giornata spezzata ha invece un piccolo costo.
     if v91_hier:
-        split_cost = max(0, _to_int(cfg.get('peso_spezzato_v91', 2), 2))
+        # v97 (P2-5, D-344): prima 2, meno di una persona in piu' nel reparto (40): il motore preferiva lo spezzato lungo
+        # pur di usare meno persone. Ora uno spezzato lungo costa piu' di una persona in piu': si usa solo se serve.
+        split_cost = max(0, _to_int(cfg.get('peso_spezzato_v91', 50), 50))
         if split_cost:
             for (_n, _d), split_var in split_day_by_emp_day.items():
                 if split_var is not None:
@@ -3246,15 +3248,32 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short >= 0)
                     obj_t3.append(-(weight * 2) * short)
 
+            # v97 (P2-7, D-345): compattezza calibrata. Il massimo di persone preferito non puo' essere sotto quelle
+            # necessarie per coprire le ore richieste del reparto con turni di al massimo max_ore_giorno (es. Cassa 22 h
+            # con max 8 h a testa -> almeno 3 persone, non 2): sotto quel numero il motore spezzava i turni o
+            # lasciava scoperto pur di rispettare una preferenza impossibile.
+            pref_d, toll_d = pref_people, toll_people
+            try:
+                req_ps = sum((_group_target_for_slot(gdef, d, sl, open_ranges) if presidio_target_rep_mode_v63 != 'off'
+                              else _group_min_for_slot(gdef, d, sl, open_ranges)) for sl in req_slots)
+            except Exception:
+                req_ps = len(req_slots) * max(1, _to_int(gdef.get('target', gdef.get('min', 1)), 1))
+            need_d = int(math.ceil(req_ps / float(max(1, max_turno_slots)))) if req_ps else 0
+            if need_d > pref_d:
+                pref_d = need_d
+                toll_d = max(toll_d, need_d + (toll_people - pref_people))
+                v91_rules_used.setdefault('compattezza_calibrata_v97', {}).setdefault(gname_u, {})[d] = {
+                    'persone_preferite_impostate': pref_people, 'persone_necessarie': need_d,
+                    'ore_richieste': round(req_ps * gran / 60.0, 2), 'ore_max_persona': round(max_turno_slots * gran / 60.0, 2)}
             if workers:
                 people_count = sum(workers)
                 extra_pref = model.NewIntVar(0, len(workers), f'gextra_pref_{gname_u}_{d}')
-                model.Add(extra_pref >= people_count - pref_people)
+                model.Add(extra_pref >= people_count - pref_d)
                 model.Add(extra_pref >= 0)
                 obj_t3.append(-(weight * 10) * extra_pref)
-                if toll_people > 0:
+                if toll_d > 0:
                     extra_toll = model.NewIntVar(0, len(workers), f'gextra_toll_{gname_u}_{d}')
-                    model.Add(extra_toll >= people_count - toll_people)
+                    model.Add(extra_toll >= people_count - toll_d)
                     model.Add(extra_toll >= 0)
                     obj_t3.append(-(weight * 25) * extra_toll)
 
