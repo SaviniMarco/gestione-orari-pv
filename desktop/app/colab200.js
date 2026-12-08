@@ -2,7 +2,8 @@
  * - Export: il file della settimana viene copiato in «Documenti\Gestione Orari PV\Colab» insieme al notebook
  *   (una sola cartella, nomi leggibili). La pagina mostra il percorso con «Copia percorso» e «Mostra il file»
  *   (Esplora risorse si apre con il file già selezionato, pronto da trascinare su Colab).
- * - Import: area visibile «trascina qui lo ZIP» e «Importa l'ultimo ZIP scaricato» (cartella Download di Windows),
+ * - Import: area visibile «trascina qui lo ZIP» e risultati dei calcoli della settimana trovati nella cartella Download
+ *   (riconosciuti dall'identificativo del calcolo nel nome dello ZIP, D-204),
  *   con la stessa importazione del pulsante (gopvImportSolverFile): nessun controllo saltato.
  * L'archivio Calcoli/<settimana>/<id>/input.json resta la fonte del registro calcoli: la cartella Colab è solo una copia.
  */
@@ -56,13 +57,26 @@ let cache=null;
 async function results(force){const api=desk();if(!api)return null;
  if(!force&&cache&&Date.now()-cache.t<4000)return cache.r;
  const r=await api.colabResults();cache={t:Date.now(),r};return r;}
+/** D-204: abbina gli ZIP dei Download ai calcoli della settimana tramite l'identificativo nel nome
+ * (risultato_<settimana>_<ultimi 12 caratteri dell'id>.zip, scritto dal notebook). Mai «l'ultimo ZIP scaricato».
+ * Ritorna [{run,file}] dal calcolo più recente; per ogni calcolo lo ZIP più recente. */
+function match(D,files){
+ const R=root.GOPV96Runs,week=D?.week_start;if(!R||!week)return [];
+ const out=[];
+ for(const run of R.runs(D,week)){const tail=String(run.id||'').slice(-12);
+  const f=(files||[]).filter(x=>x.week===week&&x.id_tail&&x.id_tail===tail).sort((a,b)=>b.mtime.localeCompare(a.mtime))[0];
+  if(f)out.push({run,file:f});}
+ return out;}
 async function fillLast(box,force){
  const el=box?.querySelector?.('[data-c200last]');if(!el)return;
  let r;try{r=await results(force);}catch(e){el.innerHTML='';return;}
- const f=r?.files?.[0];
- el.innerHTML=f?`<div class="c200-file"><div class="c200-l">Ultimo risultato scaricato · ${esc(when(f.mtime))}</div><code class="c200-p" title="${esc(f.path)}">${esc(f.name)}</code>
-  <div class="c200-b"><button class="ds-btn" data-u="c200last" data-p="${esc(f.path)}">Importa questo file</button><button class="ds-btn sec" data-u="c200show" data-p="${esc(f.path)}">Mostra il file</button><button class="ds-btn sec" data-u="c200refresh">Aggiorna</button></div></div>`
-  :`<p class="u-hint" style="margin:0">Nessuno ZIP «risultato_….zip» nella cartella Download${r?.downloads?' ('+esc(r.downloads)+')':''}. <button class="ds-btn sec" data-u="c200refresh">Cerca di nuovo</button></p>`;}
+ const D=state(),R=root.GOPV96Runs,m=match(D,r?.files),latest=R?.runs(D)[0];
+ const rows=m.slice(0,3).map(({run,file},i)=>{const st=R.statusOf(run,D),isLast=latest&&run.id===latest.id;
+  return `<div class="c200-file" data-c200run="${esc(run.id)}"><div class="c200-l">Risultato del calcolo …${esc(run.id.slice(-12))} · file creato il ${esc(when(run.created_at))}${isLast?' (il più recente)':''} · ${esc(st.label)}</div>
+  <code class="c200-p" title="${esc(file.path)}">${esc(file.name)} · scaricato il ${esc(when(file.mtime))}</code>
+  <div class="c200-b"><button class="ds-btn ${i?'sec':''}" data-u="c200last" data-p="${esc(file.path)}">Importa questo risultato</button><button class="ds-btn sec" data-u="c200show" data-p="${esc(file.path)}">Mostra il file</button></div></div>`;}).join('');
+ el.innerHTML=rows?`<div class="c200-box">${rows}<p class="u-hint" style="margin:0">Riconosciuti dall’identificativo del calcolo nel nome dello ZIP. <button class="ds-btn sec" data-u="c200refresh">Aggiorna</button></p></div>`
+  :`<p class="u-hint" style="margin:0">Nella cartella Download${r?.downloads?' ('+esc(r.downloads)+')':''} non c’è ancora il risultato di un calcolo di questa settimana (risultato_${esc(D.week_start||'…')}_….zip). Scegli lo ZIP con «Importa il risultato» o trascinalo qui sopra. <button class="ds-btn sec" data-u="c200refresh">Cerca di nuovo</button></p>`;}
 
 function b64ToFile(b64,name){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  return new File([u],name,{type:'application/zip'});}
@@ -90,7 +104,7 @@ function bind(box){
   z.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();root.v66ImportColabResult?.();}});}
  fillLast(box,false);}
 
-const api={stage,stageFromPath,staged,renderFiles,renderImport,action,bind,results,importPath,importFile,b64ToFile};
+const api={match,stage,stageFromPath,staged,renderFiles,renderImport,action,bind,results,importPath,importFile,b64ToFile};
 root.GOPVColabFiles=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

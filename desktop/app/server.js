@@ -201,8 +201,10 @@ function colabResults(){
  const out=[];
  for(const dir of [downloadsDir(),paths.colab]){if(!dir||!fs.existsSync(dir))continue;
   for(const name of fs.readdirSync(dir)){if(!RESULT_ZIP.test(name))continue;const f=path.join(dir,name);let st;try{st=fs.statSync(f);}catch{continue;}
-   if(st.isFile()&&st.size>0&&st.size<=64*1024*1024)out.push({name,path:f,size:st.size,mtime:st.mtime.toISOString()});}}
- return {downloads:downloadsDir()||null,files:out.sort((a,b)=>b.mtime.localeCompare(a.mtime)).slice(0,5)};
+   // Nome scritto dal notebook: risultato_<settimana>_<ultimi 12 caratteri dell'identificativo del calcolo>.zip (Edge può aggiungere « (1)»).
+   const m=name.match(/^risultato_(\d{4}-\d{2}-\d{2})_([A-Za-z0-9-]{4,12})(?: ?\(\d+\))?\.zip$/i);
+   if(st.isFile()&&st.size>0&&st.size<=64*1024*1024)out.push({name,path:f,size:st.size,mtime:st.mtime.toISOString(),week:m?m[1]:null,id_tail:m?m[2]:null});}}
+ return {downloads:downloadsDir()||null,files:out.sort((a,b)=>b.mtime.localeCompare(a.mtime)).slice(0,60)};
 }
 function colabResultRead(file){
  const f=path.resolve(String(file||''));

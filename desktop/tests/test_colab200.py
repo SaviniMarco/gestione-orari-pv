@@ -12,6 +12,7 @@ assert 'uploaded = _gopv_upload()' in src and 'files.upload()' not in src.replac
 assert "NOTEBOOK_VERSION = 'NB-96.2'" in src
 version_js = (ROOT / 'app' / 'version.js').read_text(encoding='utf-8')
 assert "notebook:'NB-96.2'" in version_js, 'version.js allineato al notebook'
+assert "f'risultato_{week}_{input_id[-12:]}.zip'" in src, 'nome dello ZIP con settimana e identificativo (contratto con il programma, D-204)'
 print('PASS cella di caricamento: usa _gopv_upload, notebook NB-96.2 allineato a version.js')
 
 content = json.dumps({'week_start': '2026-12-07', 'pad': 'è' * 700000}).encode('utf-8')

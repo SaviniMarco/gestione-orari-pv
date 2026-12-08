@@ -3,7 +3,7 @@
 // 1) All'avvio il notebook è in Documenti\Gestione Orari PV\Colab.
 // 2) «Crea il file per Colab» copia il file della settimana nella cartella Colab; la pagina mostra percorsi e «Copia percorso».
 // 3) Le API accettano solo file della cartella Colab / Download e calcoli validi.
-// 4) «Importa questo file» importa l'ultimo risultato_….zip della cartella Download (le prove pilota non compaiono).
+// 4) I risultato_….zip della cartella Download sono abbinati ai calcoli della settimana dall'identificativo nel nome (D-204).
 // 5) Area di trascinamento visibile, collegata all'importazione.
 // 6) Notebook: area di trascinamento (HTML della cella) — file sbagliato rifiutato, file giusto letto a pezzi e identico.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
@@ -76,22 +76,29 @@ async function exportColab(p){await p.evaluate(()=>{window.__gopv94Export();});a
  a.match(await err('colabStage',['2026-01-05','solver-inesistente']),/non trovato/,'calcolo inesistente');
  console.log('PASS API: percorsi fuori dalle cartelle Colab/Download e calcoli non validi rifiutati');
 
- // --- import: ultimo ZIP della cartella Download ---
- const input=JSON.parse(fs.readFileSync(staged,'utf8'));
- const res={schema:'v74_pianificazione_unificata',week_start:input.week_start,solver_input_id:input.solver_input_id,generated_at:'2026-12-08T10:00:00',scelta:'A',soluzioni:{A:solution(input)}};
- fs.writeFileSync(path.join(downloads,'PILOTA_NON_IMPORTARE_risultato_x.zip'),await zip({'x.json':'{}'}));
- const zname=`risultato_${week}_prova.zip`;fs.writeFileSync(path.join(downloads,zname),await zip({'pianificazione_unificata.json':res}));
+ // --- import: risultato riconosciuto dall'identificativo del calcolo (D-204), non «l'ultimo ZIP scaricato» ---
+ const input=JSON.parse(fs.readFileSync(staged,'utf8')),first=st.id,second=input.solver_input_id;a.notEqual(first,second);
+ const res={schema:'v74_pianificazione_unificata',week_start:input.week_start,solver_input_id:second,generated_at:'2026-12-08T10:00:00',scelta:'A',soluzioni:{A:solution(input)}};
+ const put=async(name,files,ago)=>{const f=path.join(downloads,name);fs.writeFileSync(f,await zip(files));const t=new Date(Date.now()-ago*60000);fs.utimesSync(f,t,t);return name;};
+ const zSecond=await put(`risultato_${week}_${second.slice(-12)} (1).zip`,{'pianificazione_unificata.json':res},30);// nome con « (1)» di Edge
+ const zFirst=await put(`risultato_${week}_${first.slice(-12)}.zip`,{'pianificazione_unificata.json':res},20);
+ await put(`risultato_2026-12-14_${second.slice(-12)}.zip`,{'x.json':'{}'},2);// altra settimana, scaricato per ultimo
+ await put(`risultato_${week}_altrocalcolo.zip`,{'x.json':'{}'},1);// calcolo non di questo programma, scaricato per ultimo
+ await put('PILOTA_NON_IMPORTARE_risultato_x.zip',{'x.json':'{}'},0);
  const list=await p.evaluate(()=>GOPVDesktop.colabResults());
- a.deepEqual(list.files.map(f=>f.name),[zname],'solo i risultato_….zip (niente prove pilota)');
+ a.ok(!list.files.some(f=>/PILOTA/.test(f.name)),'prove pilota escluse');
+ a.equal(list.files.find(f=>f.name===zSecond).id_tail,second.slice(-12),'identificativo letto dal nome (anche con « (1)»)');
  await p.locator('[data-u="c200refresh"]').first().click();
- await p.locator('[data-u="c200last"]').waitFor();
- a.match(await p.locator('[data-c200last]').innerText(),new RegExp(zname.replace(/[.]/g,'\\.')));
+ await p.locator('[data-u="c200last"]').first().waitFor();
+ const shown=await p.locator('[data-c200run]').evaluateAll(xs=>xs.map(x=>x.dataset.c200run));
+ a.deepEqual(shown,[second,first],'solo i calcoli di questa settimana, dal più recente; ZIP più recenti di altre settimane/calcoli ignorati');
+ a.match(await p.locator('[data-c200last]').innerText(),/il più recente/);
  const before=JSON.stringify(stored().entries);
- await p.locator('[data-u="c200last"]').click();
+ await p.locator(`[data-c200run="${second}"] [data-u="c200last"]`).click();
  await p.getByRole('button',{name:/Applica A/}).click();
  const mode=p.locator('#gopv82-import-mode');await mode.waitFor({timeout:4000}).then(()=>p.getByRole('button',{name:'Sostituisci tutto'}).click(),()=>{});
  await until(()=>JSON.stringify(stored().entries)!==before,'orario importato dallo ZIP dei Download');
- console.log('PASS «Importa questo file»: l\'ultimo ZIP scaricato da Colab si importa senza cercarlo');
+ console.log('PASS risultato riconosciuto dall\'identificativo del calcolo (non l\'ultimo ZIP scaricato) e importato senza cercarlo');
 
  // --- area di trascinamento visibile e collegata ---
  await p.evaluate(()=>v66ShowColab?.()||switchTab('colab'));await p.waitForTimeout(800);
