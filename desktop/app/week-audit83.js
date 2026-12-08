@@ -269,6 +269,7 @@ function auditSchedule(){
   const perPerson=Object.create(null);
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
   people.forEach(name=>perPerson[name]={hours:0,days:0,splits:0,day:{}});
+  const reduced=Object.create(null); // D-180: reparto -> {pct, need, have} in minuti-persona
 
   DAYS70.forEach((g,di)=>{
     const rows=(D.entries?.[g]||[]).filter(e=>e?.dipendente);
@@ -348,14 +349,17 @@ function auditSchedule(){
       }
       (D.gruppi_presidio||[]).forEach(gd=>{
         const gn=String(gd.nome||'').trim().toUpperCase(),isCash=!!gd.solo_cassa||gn==='CASSA';
-        const checkMin=(P95()?P95().modeOf(gd,mode(isCash?'cassa_min':'presidio_min_reparto','hard')):mode(isCash?'cassa_min':'presidio_min_reparto','hard'))==='hard';
+        const defMode=mode(isCash?'cassa_min':'presidio_min_reparto','hard'),pctR=P95()?.reducedPct?.(gd,defMode)||null;
+        // D-180: copertura ridotta accettata = nessun blocco per fascia, controllo sul totale della settimana (sotto)
+        const checkMin=!pctR&&(P95()?P95().modeOf(gd,defMode):defMode)==='hard';
         const checkTarget=hard('presidio_target_reparto','soft');
-        if(!checkMin&&!checkTarget)return;
+        if(!checkMin&&!checkTarget&&!pctR)return;
         const req=reqGroup(gd,g,sl,op);
         const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);
         const target=v95?Math.max(req,v95.des):Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
         if(req<=0&&(!checkTarget||target<=0))return;
         const have=groupHas(activeRows,sl,gn,g);
+        if(pctR&&req>0){const t=reduced[gn]=reduced[gn]||{pct:pctR,need:0,have:0,slots:0};t.need+=req*gran;t.have+=Math.min(have,req)*gran;if(have<req)t.slots++;}
         if(checkMin&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn}));
         if(checkTarget){
           if(have<target)pushUnique(errors,makeIssue('TARGET_REPARTO_HARD',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: target ${gn} ${have}/${target}.`,target-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:target,group:gn}));
@@ -370,6 +374,9 @@ function auditSchedule(){
     }
   });
 
+  for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/6)/10;
+    if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
+    else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}
   people.forEach(name=>{
     if(isExcluded(name))return;
     const p=perPerson[name]||{hours:0,days:0,splits:0,day:{}},db=dbFor(name),baseDays=contractDays(name);

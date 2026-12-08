@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## Copertura dei reparti e pulizia del menu (T-180, T-182) — nella versione unica di collaudo
+- **Elimina reparto funziona anche con persone assegnate** (BUG-180): prima il pulsante era disattivato e il motivo si vedeva solo passando col mouse. Ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni già scritti.
+- **Le ore bastano per i minimi?** (D-180): in Regole › Reparti, per ogni reparto ore richieste dai minimi, ore coperte al massimo con contratti, ferie e assenze della settimana, ore mancanti, percentuale e fasce scoperte; con le due strade: cambiare le fasce o accettare una copertura ridotta.
+- **Copertura ridotta accettata** (D-180): per reparto, 90/80/70/60/50% delle ore del minimo nella settimana. Colab (motore v96.1, notebook NB-96.1) garantisce la quota; «Verifica e pubblica» blocca solo se la quota non è raggiunta. Il controllo prima di Colab segnala «Copertura ridotta non raggiungibile» se nemmeno la quota è possibile.
+- **Minimo e desiderato spiegati** sotto la tabella delle fasce.
+- **Menu** (T-182): icone monocromatiche; «Importa dati» diventa «Apri archivio dati…» e avvisa che sostituisce tutti i dati (con backup); finestra Backup senza «Scheduler». Inventario delle altre schermate vecchie: `docs/MENU_E_SCHERMATE_VECCHIE.md`.
+
 ## 96 (in preparazione, nella versione unica di collaudo) — curva ingressi, obiettivi e Money Time (T-100)
 Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V96.md`.
 - **Obiettivi per fascia anche senza budget (BUG-100, D-100)**: calcolati dalle ore disponibili (contratti meno ferie/assenze del presidio commerciale) distribuite sulla curva ingressi, partendo dal minimo e senza superare le persone presenti. Prima, con FTE budget 0, Colab riceveva solo il minimo in ogni fascia.

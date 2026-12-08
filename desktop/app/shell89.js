@@ -9,18 +9,24 @@ const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state=()=>typeof D!=='undefined'?D:root.D;
 // [area, [id, etichetta, icona, funzione, argomenti, pannelli che la rendono attiva]]
+// T-182: icone tutte monocromatiche (prima metà emoji a colori e metà simboli); «Importa dati» sostituiva tutto il
+// database senza dirlo: ora si chiama «Apri archivio dati…» e chiede conferma (gopvImportArchive).
 const NAV=[
  ['',[['home','Settimana in corso','⌂','v68ShowHome',[],['dashboard']]]],
- ['A · Configurazione',[['db','Dipendenti e contratti','👥','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']]]],
- ['B · Pianificazione periodica',[['prod','Budget e produttività','📊','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','📅','v68ShowPeople',['ferie'],['ferie']]]],
- ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','⚡','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
- ['D · Controllo di gestione',[['report','Report e storico','📈','v68ShowFinal',['report'],['report','pda','note','riep']]]],
- ['E · Amministrazione',[['backup','Backup e ripristino','💾','v64OpenDesktop',[],[]],['import','Importa dati','⇪','v76ImportData',[],[]],['settings','Impostazioni del negozio','⋯','gopvOpenStore',[],[]]]]];
+ ['A · Configurazione',[['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']]]],
+ ['B · Pianificazione periodica',[['prod','Budget e produttività','€','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','◷','v68ShowPeople',['ferie'],['ferie']]]],
+ ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','↯','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
+ ['D · Controllo di gestione',[['report','Report e storico','↗','v68ShowFinal',['report'],['report','pda','note','riep']]]],
+ ['E · Amministrazione',[['backup','Backup e ripristino','⟲','v64OpenDesktop',[],[]],['import','Apri archivio dati…','⇪','gopvImportArchive',[],[]],['settings','Impostazioni del negozio','⚙','gopvOpenStore',[],[]]]]];
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
 
 // T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).
 function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
-function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:root[fn];if(typeof f==='function')return f(...(args||[]));}
+/** T-182: apre un archivio (.orario, .json, .pvdb) che SOSTITUISCE tutti i dati: prima lo spiega e chiede conferma.
+ * Il caricamento resta loadFile (index.html), che crea un backup «prima_import_json» prima di sostituire. */
+function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera con Colab › Importa il risultato.\n\nContinuare?';
+ if(root.confirm&&!root.confirm(msg))return false;(root.v76ImportData||(()=>document.getElementById('fin')?.click()))();return true;}
+function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav=document.createElement('nav');nav.id='gopv-nav';nav.setAttribute('aria-label','Menu principale');
  nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${ico}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
@@ -30,10 +36,11 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
 function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();
- for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=it.fn!=='gopvSettings'&&it.fn!=='gopvOpenStore'&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
+ for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=!['gopvSettings','gopvOpenStore','gopvImportArchive'].includes(it.fn)&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
- let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già realiif(String(n)===badgeSig)return;badgeSig=String(n);
+ let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già reali
+ if(String(n)===badgeSig&&!!nav.querySelector('[data-nav="controls"] .badge')===!!n)return;badgeSig=String(n);// T-182: il commento inghiottiva questa riga
  const b=nav.querySelector('[data-nav="controls"]');let s=b.querySelector('.badge');if(!n){s?.remove();return;}
  if(!s){s=document.createElement('span');s.className='badge';b.append(s);}s.textContent=n;s.title=n+' criticità bloccanti';}
 function toggleCompact(force){const on=force??!document.body.classList.contains('gopv-nav-compact');document.body.classList.toggle('gopv-nav-compact',on);try{localStorage.setItem('gopv-nav-compact',on?'1':'0');}catch(_){}}
@@ -83,7 +90,7 @@ if(typeof document!=='undefined'){
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)root.__gopvUserActed=true;},true);
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('gopv-nav')){e.preventDefault();openPalette();}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();}
-const api={NAV,ITEMS,sync,badges,openPalette,openSettings,openStore,toggleCompact,palFilter};
-root.GOPVShell=api;root.gopvSettings=openSettings;root.gopvOpenStore=openStore;
+const api={NAV,ITEMS,sync,badges,openPalette,openSettings,openStore,importArchive,toggleCompact,palFilter};
+root.GOPVShell=api;root.gopvSettings=openSettings;root.gopvOpenStore=openStore;root.gopvImportArchive=importArchive;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

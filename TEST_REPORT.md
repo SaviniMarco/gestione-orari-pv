@@ -1,5 +1,15 @@
 # TEST_REPORT.md
 
+## 2026-12-08 — Copertura reparti e menu (`claude/project-thread-xropop`, T-180/T-182)
+Sandbox Linux, Node 22.23.5, Chromium Playwright, Python 3 con ortools 9.15.6755, `GOPV_TEST_TIME_SCALE=2`. Suite completa
+`node tests/run_all.js`: **76 PASS, 1 FAIL, 0 SKIP**. L'unico fallimento (`test_calcoli96_ui.js`) cercava «motore v96.0»
+nella pagina Colab, ora v96.1: test aggiornato e rieseguito da solo, PASS.
+- `test_copertura180.py` (6 controlli, 10 persone sintetiche, CALZATURE minimo 5): ore richieste 165 h, coperte al massimo 148 h (89%);
+  al 100% mancanza certa e motore IMPOSSIBILE; soglia 95% «non raggiungibile»; soglia 60% file soft + quota, motore A_COMPLETA al 73%,
+  «Verifica e pubblica» senza blocchi per fascia; quota 80% → il motore sale all'80% (vincolo attivo); quota non raggiunta → REPARTO_COPERTURA_RIDOTTA.
+- `test_reparti180_ui.js` (5 controlli, programma reale): elimina reparto con 3 persone, «Le ore bastano?», «Accetta il N%» e file per Colab, menu.
+Non verificato: Windows/Edge, Colab reale, database reale.
+
 ## 2026-12-07 — Revisione v95, interfaccia unica (`claude/project-thread-k85vka`, PR #19)
 Sandbox Linux, Node 22, Chromium Playwright, Python 3 con ortools 9.15.6755. Suite completa `node tests/run_all.js`:
 **65 PASS, 1 FAIL, 0 SKIP**. L'unico fallimento (`test_workflow88.js`) cercava il pulsante «Reparti e regole», ora nel menu

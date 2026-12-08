@@ -26,7 +26,7 @@ body.gopv-shell #panels{margin-left:var(--gopv-nav-w)!important;width:auto!impor
 #gopv-nav button.item:hover{background:var(--ds-surface-2)}
 #gopv-nav button.item:focus-visible{outline:none;box-shadow:inset var(--ds-focus)}
 #gopv-nav button.item.on{background:var(--ds-acc-bg);border-left-color:var(--ds-acc);color:var(--ds-acc);font-weight:600}
-#gopv-nav .ico{width:20px;text-align:center;flex:none}
+#gopv-nav .ico{width:20px;text-align:center;flex:none;font-variant-emoji:text;font-family:"Segoe UI Symbol","Segoe UI",var(--ds-font,system-ui),sans-serif;color:var(--ds-muted,#5d6b7a)}#gopv-nav .item.on .ico{color:inherit}
 #gopv-nav .lbl{overflow:hidden;text-overflow:ellipsis}
 #gopv-nav .badge{margin-left:auto;background:var(--ds-bad);color:#fff;border-radius:9px;font-size:var(--ds-fs-xs);padding:0 6px;font-weight:700}
 #gopv-nav .tools{border-top:1px solid var(--ds-line);margin-top:10px;padding-top:6px}

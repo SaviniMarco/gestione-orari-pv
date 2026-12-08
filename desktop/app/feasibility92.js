@@ -269,6 +269,13 @@ function analyze(payload,opt={}){
    `servono ancora ${h1(due/60)} h ma al massimo se ne possono pianificare ${h1(rc.minuti/60)} h (${rc.giorni} giorni lavorabili dopo riposi`+
    (fx.length?`, turni fissati ${fx.join(' ')}`:'')+`, assenze e massimo ${h1(M.maxDay/60)} h al giorno)`,
    (fx.length?`${P_GRIGLIA}: turni fissati della persona; `:'')+`${P_PERSONE} -> «Ore settimanali di contratto» / «Giorni lavorativi a settimana»; ${P_FERIE}: assenze; ${P_REGOLE} -> Riposi`,{persona:e.nome});}
+ // D-180: reparti con copertura ridotta accettata (minimo flessibile per fascia, quota obbligatoria sulla settimana)
+ if(!opt.obiettivi){const pg=groups.filter(g=>(P95()?.reducedPct(M.gdefs[g],deptMode))||0);
+  if(pg.length)for(const r of groupCoverage(payload,{only:pg}).reparti)if(r.perc_max<r.accettata_pct)
+   add(`Copertura ridotta non raggiungibile · ${r.reparto}`,`settimana · ${r.reparto}`,
+    `accettata almeno il ${r.accettata_pct}% delle ${h1(r.ore_richieste)} h-persona del minimo (${h1(Math.ceil(r.ore_richieste*r.accettata_pct)/100)} h); con le persone e le ore di questa settimana se ne possono coprire al massimo ${h1(r.ore_coperte_max)} h (${r.perc_max}%)`,
+    `${P_REGOLE} -> Reparti -> ${r.reparto}: fasce di presidio o «Copertura accettata»; ${P_PERSONE} -> «Può coprire anche»; ${P_FERIE}: assenze`,
+    {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*10)/10,settimana:true,copertura_pct:r.accettata_pct});}
  // chiavi
  const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
   const holders=M.emps.filter(e=>e[field]);if(!holders.length&&!M.emps.some(e=>e.chiavi_apertura||e.chiavi_chiusura))return;
@@ -292,6 +299,53 @@ function analyze(payload,opt={}){
   if(why)add('Domenica obbligatoria non pianificabile',`${e.nome} · DOM`,`ha già 2 domeniche di riposo nel mese, quindi questa domenica deve lavorare; ma ${why}`,
    `${P_GRIGLIA}: turni fissati di ${e.nome}; ${P_PERSONE} -> disponibilità e turni fissi; ${P_FERIE}: se è un'assenza, registrala come tale`,{giorno:'DOM',persona:e.nome});}
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
+}
+
+/** D-180 · Copertura dei reparti: per ogni reparto con minimo (obbligatorio, preferibile o con copertura ridotta)
+ * ore-persona richieste dai minimi della settimana contro ore che le persone possono dare AL MASSIMO, con le stesse
+ * regole del controllo (assenze, contratti netti, riposi, max ore al giorno, abilitazioni, ore condivise tra reparti,
+ * presidio minimo del negozio se obbligatorio). Tutti i reparti contano al 100% del minimo: è la domanda «le ore
+ * bastano?», indipendente da obbligatoria/preferibile. «coperte_max» è un limite superiore (fascia, giorno, settimana).
+ * Restituisce {reparti:[{reparto, modalita, accettata_pct, ore_richieste, ore_coperte_max, ore_mancanti, perc_max,
+ * ore_persone, persone, fasce:[{giorno,dal,al,minimo,utilizzabili}]}], gran}. */
+function groupCoverage(payload,opt={}){
+ const M=model(payload),gran=M.gran,groups=Object.keys(M.gdefs);
+ const deptMode=M.mode('presidio_min_rep','presidio_min_reparto');
+ const modeG=g=>P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode,pctG=g=>(P95()?.reducedPct(M.gdefs[g],deptMode))||100;
+ const active=groups.filter(g=>modeG(g)!=='off'&&(!opt.only||opt.only.includes(g)));
+ const hardStore=M.mode('presidio_min_gen','presidio_min_generale')==='hard';
+ const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
+ const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
+ const general=e=>!M.gdefs[up(e.gruppo_presidio)];
+ const R={};for(const g of active)R[g]={need:0,slot:0,day:0,week:0,fasce:[]};
+ const dayNeed={};
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d),frN=forcedNames(d);
+  for(let sl=op[0];sl<op[1];sl+=gran){const fx=fixedAt(M,payload,d,sl),need={},req={};let curveMin=0;
+   for(const g of groups){const m=active.includes(g)?M.groupMin(g,d,sl):0;req[g]=m;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];if(R[g])R[g].need+=m*gran;}
+   const sm=hardStore?M.storeMin(d,sl):0,extra=Math.max(0,sm-fx.filter(x=>x.general).length-curveMin);
+   for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   if(!active.some(g=>need[g]>0))continue;
+   const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!frN.has(e.nome)&&!M.absence(e,d,sl));
+   const res=allocate(avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,need,extra,new Set(avail.filter(general).map(e=>e.nome)));
+   for(const g of active){const miss=res.mancanti[g]||0;if(!miss)continue;R[g].slot+=miss*gran;const f=R[g].fasce,last=f[f.length-1],u=req[g]-miss;
+    if(last&&last.giorno===d&&last._end===sl&&last.minimo===req[g]&&last.utilizzabili===u){last._end=sl+gran;}else f.push({giorno:d,_a:sl,_end:sl+gran,minimo:req[g],utilizzabili:u});}}}
+ for(const d of Object.keys(dayNeed)){const op=M.open[d],fxN=new Set([...fixedNames(d),...forcedNames(d)]);
+  const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,null));
+  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:groups.filter(g=>M.canCover(e,g))};});
+  const res=allocate(people,groups,M.curve,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+  for(const g of active)R[g].day+=res.mancanti[g]||0;}
+ const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
+ const avail=M.emps.filter(e=>!M.excluded(e)),cap={};
+ for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60),M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).minuti);
+ const wres=allocate(avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+ for(const g of active)R[g].week=wres.mancanti[g]||0;
+ const H=m=>Math.round(m/6)/10;
+ const reparti=active.map(g=>{const r=R[g],miss=Math.min(r.need,Math.max(r.slot,r.day,r.week)),elig=avail.filter(e=>M.canCover(e,g));
+  return{reparto:g,modalita:modeG(g),accettata_pct:pctG(g),ore_richieste:H(r.need),ore_coperte_max:H(r.need-miss),ore_mancanti:H(miss),
+   perc_max:r.need?Math.floor((r.need-miss)*100/r.need):100,limite:miss===0?'':(miss===r.week?'settimana':miss===r.day?'giorno':'fascia'),
+   persone:elig.length,ore_persone:H(elig.reduce((t,e)=>t+cap[e.nome]+Object.values(M.fixed[e.nome]||{}).reduce((u,row)=>u+rowMinutes(row),0),0)),
+   fasce:r.fasce.map(f=>({giorno:f.giorno,dal:hm(f._a),al:hm(f._end),minimo:f.minimo,utilizzabili:f.utilizzabili}))};}).filter(r=>r.ore_richieste>0);
+ return{reparti,gran};
 }
 
 /** Payload «generale»: stessa settimana senza ferie, malattie, permessi, formazione e indisponibilità (giornaliere e
@@ -323,7 +377,7 @@ function analyzeLevels(payload){
  return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={isCashGroup,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);
