@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## Copertura per reparto in Pianificazione turni (T-280) — secondo collaudo Ravenna, punti 2–6
+- **Presidio generale / Presidio per reparto** nella pagina Pianificazione turni (D-280). Vista giorno: una riga per reparto, una casella per fascia di 15 minuti con il numero di persone realmente assegnate; rosso = minimo obbligatorio non rispettato, arancione a righe = minimo preferibile non rispettato, arancione = desiderato non raggiunto, verde = coperto, grigio = non richiesto o regola disattivata (mai verde).
+- **Dettaglio reparto**: curve minimo/desiderato/pianificato, % di copertura, ore-persona mancanti (al minimo e al desiderato) ed eccedenti, fasce scoperte, persone assegnate (anche da altri reparti). Clic su una fascia: minimo, desiderato, assegnate, esito e chi può coprire (solo abilitati) con l'effetto sul reparto di provenienza; «Sposta in … hh–hh» e «riporta in …» (D-281).
+- **Matrice settimanale** reparti × giorni (% e ore-persona mancanti, ⛔ e «!»); clic apre il giorno sul reparto.
+- **Filtri** della griglia e della vista giorno: tutti, del reparto, assegnati al reparto (reparto effettivo), abilitati, spostati. Tratti in altri reparti visibili nella cella e come barra a righe nella vista giorno.
+- **Reparto del giorno (✎) ora conta** nel presidio e nel controllo (BUG-280). Tabella oraria con criterio dichiarato e totale coerente con «Obiettivo non coperto» (BUG-281).
+
 ## Copertura dei reparti e pulizia del menu (T-180, T-182) — nella versione unica di collaudo
 - **Elimina reparto funziona anche con persone assegnate** (BUG-180): prima il pulsante era disattivato e il motivo si vedeva solo passando col mouse. Ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni già scritti.
 - **Le ore bastano per i minimi?** (D-180): in Regole › Reparti, per ogni reparto ore richieste dai minimi, ore coperte al massimo con contratti, ferie e assenze della settimana, ore mancanti, percentuale e fasce scoperte; con le due strade: cambiare le fasce o accettare una copertura ridotta.
