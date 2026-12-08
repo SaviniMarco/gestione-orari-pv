@@ -13,7 +13,8 @@ const status=(s,bad=false)=>{msg=s;const el=document.getElementById('p86-msg');i
 const isReady=()=>!window.GOPVDesktop||window.__GOPV_READY__===true;
 function normalOpen(g){
  // Fase 7: orario del negozio da fonte unica (opening90.js); le eccezioni per data sono gli eventi (open()).
- const o=GOPVOpening.base(D,g);if(!o)return null;const a=A.time(o.a),b=A.time(o.b);return a<b?[a,b]:null;
+ // v330: con il calendario annuale l'orario della settimana viene dal periodo/festività (eventi del giorno in open()).
+ const o=window.GOPVCal?GOPVOpening.base({scheduler_cfg:GOPVCal.patchConfig(D,D.scheduler_cfg||{})},g):GOPVOpening.base(D,g);if(!o)return null;const a=A.time(o.a),b=A.time(o.b);return a<b?[a,b]:null;
 }
 function eventFor(g){
  const s=D.week_start;if(!A.validDate(s))return null;
@@ -247,7 +248,7 @@ function softTargets(){return window.GOPV100Curve.softTargets();}
 function riskSummary(){
  const slots=_prod85Slots(), hrs=calcOreDispoConsuntivo(), min=_prod85Min(),
   bdg=_prod85Allocation(calcOreDispo(),min), est=_prod85Allocation(hrs,min,true);
- const cfg=D.scheduler_cfg||{}, minimum=s=>{const raw=cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)];return Math.max(0,raw===''||raw==null?Number(cfg.presidio_min_default??min)||0:parseInt(raw,10)||0);};// stessa regola del file per Colab (_schHardMinForExport)
+ const cfg=window.GOPVWeekAudit?.effectiveConfig?GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{}), minimum=s=>{const raw=cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)];return Math.max(0,raw===''||raw==null?Number(cfg.presidio_min_default??min)||0:parseInt(raw,10)||0);};// stessa regola del file per Colab (_schHardMinForExport)
  const hoursMin=slots.reduce((n,s)=>n+minimum(s)*s.duration,0), scarce=slots.filter(s=>minimum(s)>s.cap);
  const keyRisk=A.days.flatMap((g,i)=>{
   const ss=slots.filter(s=>s.gi===i);if(!ss.length)return [];

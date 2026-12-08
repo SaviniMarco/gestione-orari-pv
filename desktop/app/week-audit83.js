@@ -10,6 +10,8 @@ const pt=t=>{const m=String(t||'').trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);r
 const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/;
 // v95: fasce per reparto (presidi95.js, fonte unica)
+// v330: calendario annuale (periodi, settimana, festività, giorno) prima degli eventi del giorno
+const CAL=()=>root.GOPVCal||(typeof require==='function'?(()=>{try{return require('./calendario330.js');}catch(_){return null;}})():null);
 const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
 
 function _normStatoPermesso(stato){
@@ -98,6 +100,7 @@ function rawSegments(row){
 }
 function validSegments(row){return rawSegments(row).filter(s=>s.a>=0&&s.b>s.a).sort((a,b)=>a.a-b.a);}
 function effectiveConfig(D,base=D.scheduler_cfg||{}){
+ try{const C=CAL();if(C)base=C.patchConfig(D,base);}catch(e){if(typeof console!=='undefined')console.warn('Calendario annuale',e);}
  const a=D.produttivita?.annual86,week=D.week_start;
  if(!a||!/^\d{4}-\d{2}-\d{2}$/.test(week||'')||!Number.isFinite(Date.parse(week)))return base;
  let result=base;
