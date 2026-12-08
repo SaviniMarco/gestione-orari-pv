@@ -37,11 +37,15 @@ const st=()=>{try{return D;}catch(_){return root.D;}};
 
 // ───────────────────────── Money Time ─────────────────────────
 const MT_SOURCES={auto:'automatica',manuale:'impostata dal direttore',settimana:'eccezione della settimana'};
+// v330 (D-334): Money Time per giorno dal calendario annuale (periodo, settimana, giorno). Senza calendario: invariato.
+function calCfg(D){try{const C=root.GOPVCal;if(!C||!D)return null;return C.patchConfig(D,D.scheduler_cfg||{});}catch(_){return null;}}
 function mtConfig(D){const c=D?.scheduler_cfg?.money_time_v100||{};
  const n=(v,d)=>{v=Number(v);return Number.isFinite(v)&&v>=1&&v<=100?v:d;};
- const soglia=n(c.soglia,80);
- return {mode:['auto','manuale','misto'].includes(c.mode)?c.mode:'auto',soglia,soglia_weekend:n(c.soglia_weekend,soglia),
-  criterio:c.criterio==='settimana'?'settimana':'giorno',manuale:c.manuale||{},settimane:c.settimane||{}};}
+ const soglia=n(c.soglia,80),mode=['auto','manuale','misto'].includes(c.mode)?c.mode:'auto';
+ const giorni={};const cc=calCfg(D)?.money_time_gg_v330;
+ if(cc)for(const [g,x] of Object.entries(cc)){const s=n(x.soglia,soglia);giorni[g]={mode:['auto','manuale','misto'].includes(x.mode)?x.mode:mode,soglia:s,soglia_weekend:n(x.soglia_weekend,x.soglia!=null?s:n(c.soglia_weekend,soglia))};}
+ return {mode,soglia,soglia_weekend:n(c.soglia_weekend,soglia),
+  criterio:c.criterio==='settimana'?'settimana':'giorno',manuale:c.manuale||{},settimane:c.settimane||{},giorni};}
 /** rows: [{key:'LUN|10:00', day, hour, ingress (null = non inserito)}]. Ritorna {key:{on,auto,src,why,share}}.
  *  criterio «giorno»: soglia sul picco del giorno (regola storica, predefinita); «settimana»: soglia sul picco della settimana,
  *  così un picco modesto di un giorno debole non vale quanto il picco del sabato. */
@@ -50,14 +54,15 @@ function moneyTime(rows,cfg,week){cfg=cfg||mtConfig({});
  for(const r of rows)if(r.ingress>0){peakDay[r.day]=Math.max(peakDay[r.day]||0,r.ingress);peakWeek=Math.max(peakWeek,r.ingress);}
  const exc=(cfg.settimane||{})[week]||{},out={};
  for(const r of rows){
-  const soglia=isWE(r.day)?cfg.soglia_weekend:cfg.soglia,peak=cfg.criterio==='settimana'?peakWeek:(peakDay[r.day]||0);
+  const dc=cfg.giorni?.[r.day]||cfg,mode=dc.mode||cfg.mode;
+  const soglia=isWE(r.day)?dc.soglia_weekend:dc.soglia,peak=cfg.criterio==='settimana'?peakWeek:(peakDay[r.day]||0);
   const share=peak>0&&r.ingress>0?r.ingress/peak*100:0,autoOn=peak>0&&r.ingress>0&&share>=soglia-1e-9;
   const base=r.ingress==null?'ingressi non inseriti':!(peak>0)?'nessun ingresso '+(cfg.criterio==='settimana'?'nella settimana':'nel giorno')
    :`${fmtN(r.ingress)} ingressi = ${fmtN(share)}% del picco ${cfg.criterio==='settimana'?'della settimana':'del giorno'} (${fmtN(peak)}); soglia ${fmtN(soglia)}%`;
   let on=autoOn,src='auto',why=base;
   const man=cfg.manuale?.[r.day]?.[r.hour];
-  if(cfg.mode==='manuale'){on=man===true;src='manuale';why=on?'impostata dal direttore':'non impostata dal direttore (modalità manuale)';}
-  else if(cfg.mode==='misto'&&typeof man==='boolean'&&man!==autoOn){on=man;src='manuale';why=(man?'aggiunta':'tolta')+' dal direttore · calcolo automatico: '+base;}
+  if(mode==='manuale'){on=man===true;src='manuale';why=on?'impostata dal direttore':'non impostata dal direttore (modalità manuale)';}
+  else if(mode==='misto'&&typeof man==='boolean'&&man!==autoOn){on=man;src='manuale';why=(man?'aggiunta':'tolta')+' dal direttore · calcolo automatico: '+base;}
   const ex=exc?.[r.day]?.[r.hour];
   if(typeof ex==='boolean'){on=ex;src='settimana';why=(ex?'aggiunta':'tolta')+' solo per questa settimana · calcolo automatico: '+base;}
   out[r.key]={on,auto:autoOn,src,why,share};}
@@ -119,7 +124,7 @@ function rowHours(r){try{return root.GOPVHours?root.GOPVHours.rowMinutes(r)/60:0
 
 /** Modello completo della settimana (solo nel programma: usa le funzioni della Produttività). Memorizzato per firma dei dati. */
 let cache={sig:null,val:null};
-function sig(D){return JSON.stringify([D.week_start,D.entries,D.turni_db,D.gruppi_presidio,D.produttivita?.curva_ingressi,D.produttivita?.fte_bdg,D.produttivita?.fte_cons,D.produttivita?._fteConsMode85,D.produttivita?.ferie_ore_sett,D.produttivita?.strao_bdg,D.produttivita?.annual86?.years,D.scheduler_cfg,D.ferie_annuali,D.calendario,D.ore_full_time]);}
+function sig(D){return JSON.stringify([D.calendario_v330,D.week_status_by_week?.[D.week_start],D.week_start,D.entries,D.turni_db,D.gruppi_presidio,D.produttivita?.curva_ingressi,D.produttivita?.fte_bdg,D.produttivita?.fte_cons,D.produttivita?._fteConsMode85,D.produttivita?.ferie_ore_sett,D.produttivita?.strao_bdg,D.produttivita?.annual86?.years,D.scheduler_cfg,D.ferie_annuali,D.calendario,D.ore_full_time]);}
 function compute(D){D=D||st();const s=sig(D);if(cache.sig===s)return cache.val;
  const with_=typeof root._prod85With==='function'?root._prod85With:(f=>f());
  const val=with_(()=>build(D));cache={sig:s,val};return val;}
@@ -154,13 +159,15 @@ function build(D){
  const refH=hasBudget?bdgH:hours,theory=R.allocate(slots.map(s=>({...s,cap:Math.max(s.minimum,refH/s.duration)})),refH,min);
  const bdg=hasBudget?R.allocate(slots,bdgH,min):null;
  const auto=roundByDay(slots.map(s=>({key:s.key,day:s.day,value:est.values[s.key]||0,duration:s.duration,lo:s.minimum,hi:Math.max(s.minimum,s.cap)})));
- const man=manual(D),mtc=mtConfig(D);
+ const man=manual(D),mtc=mtConfig(D),desMap=calCfg(D)?.presidio_des_gg_v330||{},desOf=g=>Number.isFinite(desMap[g])?desMap[g]:null;
  const mt=moneyTime(slots.map(s=>({key:s.key,day:s.day,hour:s.hour,ingress:s.weight})),mtc,D.week_start);
  const rows=slots.map(s=>{const o=open(s.day)||[0,0],k=time(s.hour),a=Math.max(k,o[0]),b=Math.min(k+60,o[1]),m=man[s.key];
-  const sent=m?Math.max(m.value,s.minimum):auto[s.key];
+  // v330: presidio desiderato del calendario = obiettivo commerciale minimo della fascia, mai sopra le persone presenti
+  const des=desOf(s.day),floor=des!=null?Math.min(des,Math.max(s.minimum,s.cap)):null,autoV=floor!=null?Math.max(auto[s.key],floor):auto[s.key];
+  const sent=m?Math.max(m.value,s.minimum):autoV;
   return {key:s.key,day:s.day,gi:s.gi,hour:s.hour,from:pad(Math.floor(a/60))+':'+pad(a%60),to:pad(Math.floor(b/60))+':'+pad(b%60),duration:s.duration,
    ingress:s.weight,minimum:s.minimum,cap:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
-   auto:auto[s.key],manual:m||null,stale:!!(m&&m.auto!=null&&m.auto!==auto[s.key]),sent,source:m?'manuale':'automatico',
+   auto:autoV,desired:floor,manual:m||null,stale:!!(m&&m.auto!=null&&m.auto!==autoV),sent,source:m?'manuale':'automatico',
    moneyTime:!!mt[s.key]?.on,mt:mt[s.key],planned:plannedAt(D,s.day,a,b,n=>curve(n)&&root._isDipPresidioAttivo(n))};});
  // Riepilogo ore (persone fisiche → ore; FTE solo come informazione)
  const names=Object.keys(D.turni_db||{}).filter(n=>{const p=D.turni_db[n];return p&&p.attivo!==false&&p.inattivo!==true;});
