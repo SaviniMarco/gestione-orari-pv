@@ -6866,16 +6866,60 @@ def _v93_counts(out):
 
 
 def _v94_preferred_rests(data, out):
-    """Esito delle preferenze di riposo (fase 11): per ognuna, se nell'orario la persona non lavora quel giorno."""
+    """Esito delle preferenze di riposo (fase 11): per ognuna, se nell'orario la persona non lavora quel giorno.
+    v97 (P2-8, D-347): per le preferenze non rispettate anche il MOTIVO, verificato sull'orario prodotto."""
     res = []
     for it in data.get('riposi_preferiti_v94') or []:
         nm, g = (it or {}).get('nome'), str((it or {}).get('giorno') or '').strip().upper()
         if not nm or g not in DAYS:
             continue
-        works = any(r.get('nome') == nm and _row_minutes(r) > 0 and not str(r.get('causale') or '').strip()
-                    for r in ((out.get('turni') or {}).get(g) or []))
-        res.append({'nome': nm, 'giorno': g, 'rispettata': not works})
+        rows = [r for r in ((out.get('turni') or {}).get(g) or []) if r.get('nome') == nm and _row_minutes(r) > 0
+                and not str(r.get('causale') or '').strip()]
+        x = {'nome': nm, 'giorno': g, 'rispettata': not rows}
+        if rows:
+            try:
+                x.update(_v97_pref_reason(data, out, nm, g, rows))
+            except Exception as exc:  # il motivo non deve mai impedire il risultato
+                x.update(motivo='non_determinato', spiegazione='Motivo non determinato.', errore=repr(exc))
+        res.append(x)
     return res
+
+
+def _v97_pref_reason(data, out, nm, g, rows):
+    """Perche' una preferenza di riposo non e' stata rispettata, in ordine: turno a mano, chiavi, minimo di presidio,
+    giorni disponibili per le ore di contratto, altrimenti scelta del calcolo (copertura dell'obiettivo/equita')."""
+    cfg = data.get('config') or {}
+    if any(r.get('manual_source') or str(r.get('solver_mode') or '').lower() in ('locked', 'preferred') for r in rows):
+        return {'motivo': 'turno_a_mano', 'spiegazione': f'{g}: c\'e\' un turno scritto a mano per questa persona.'}
+    segs = [s for r in rows for s in _diag_segments_from_row(r)]
+    others = [r for r in ((out.get('turni') or {}).get(g) or []) if r.get('nome') != nm and _row_minutes(r) > 0
+              and not str(r.get('causale') or '').strip()]
+    emps = {e.get('nome'): e for e in data.get('dipendenti') or []}
+    op = (cfg.get('apertura_min_gg') or {}).get(g); cl = (cfg.get('chiusura_min_gg') or {}).get(g)
+    e = emps.get(nm) or {}
+    if op is not None and e.get('chiavi_apertura') and any(a <= op for a, _ in segs) and not any(
+            emps.get(r.get('nome'), {}).get('chiavi_apertura') and _diag_row_covers(r, op) for r in others):
+        return {'motivo': 'chiavi', 'spiegazione': f'{g}: unica persona con le chiavi disponibile per l\'apertura.'}
+    if cl is not None and e.get('chiavi_chiusura') and any(b >= cl for _, b in segs) and not any(
+            emps.get(r.get('nome'), {}).get('chiavi_chiusura') and _diag_row_covers(r, cl - 1) for r in others):
+        return {'motivo': 'chiavi', 'spiegazione': f'{g}: unica persona con le chiavi disponibile per la chiusura.'}
+    mins = (data.get('presidio_min') or {}).get(g) or {}
+    for hh, req in sorted(mins.items()):
+        if hh.startswith('_'):
+            continue
+        m0 = _parse_time(hh)
+        if m0 is None or not any(a <= m0 < b for a, b in segs):
+            continue
+        have = sum(1 for r in others if _diag_row_covers(r, m0))
+        if have < _to_int(req, 0):
+            return {'motivo': 'minimo_presidio', 'spiegazione': f'{g} {hh}: senza questa persona il presidio scende a {have} su {req} richiesti.'}
+    days_open = [d for d in DAYS if not (cfg.get('chiuso_gg') or {}).get(d)]
+    unav = set(e.get('indisponibile_settimana') or []) | set(e.get('off_days_fissi') or [])
+    avail = [d for d in days_open if d not in unav]
+    need = _to_int(e.get('giorni_lav_contratto'), 0)
+    if need and len(avail) <= need:
+        return {'motivo': 'giorni_contratto', 'spiegazione': f'{g}: la persona ha {len(avail)} giorni disponibili per {need} giorni di contratto: nessun giorno libero da scegliere.'}
+    return {'motivo': 'copertura_obiettivo', 'spiegazione': f'{g}: scelta del calcolo per coprire l\'obiettivo commerciale o l\'equità; il minimo era garantito anche senza questa persona.'}
 
 
 def _v93_esito(data, out, is_a):
@@ -7210,7 +7254,7 @@ def _v97_indicatori(data, out):
         ('ore', 'Ore di contratto esatte (persone)', ind.get('pct_ore_esatte'), ''),
         ('equita_settimana', 'Equità della settimana tra confrontabili', ind.get('pct_equita_settimana'), ((f"scarto massimo {worst}" + (': ' + ', '.join(sorted({x['tipo'] for x in det})) + ' oltre 1 tra persone confrontabili' if det else '')) if pairs else 'Nessun gruppo di persone confrontabili.')),
         ('equita_anno', 'Equità annuale entro tolleranza', ind.get('pct_equita_anno'), '' if tot else 'Storico insufficiente per il confronto annuale.'),
-        ('preferenze', 'Riposi preferiti rispettati', ind.get('pct_preferenze'), '' if pr else 'Nessuna preferenza di riposo indicata.'),
+        ('preferenze', 'Riposi preferiti rispettati', ind.get('pct_preferenze'), ('; '.join(x.get('spiegazione') or '' for x in pr if not x.get('rispettata'))[:400] if pr else 'Nessuna preferenza di riposo indicata.')),
         ('continuita', 'Turni senza cambio di reparto', ind.get('pct_continuita_reparto'), ''),
     ]
     ind['indicatori'] = [{'k': k, 'etichetta': l, 'valore': v, 'disponibile': v is not None, 'nota': nt} for k, l, v, nt in L]
