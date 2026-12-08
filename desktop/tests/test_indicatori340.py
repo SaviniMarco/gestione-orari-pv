@@ -38,6 +38,8 @@ ok(all(x['valore'] is None or 0 <= x['valore'] <= 100 for x in L), 'valori in pe
 pref = next(x for x in L if x['k'] == 'preferenze')
 ok(pref['valore'] is None and pref['nota'], 'preferenze assenti: non disponibile con spiegazione (non 100%)')
 ok(not any(x['k'] in ('score', 'punteggio') for x in L), 'nessun voto complessivo tra gli indicatori')
+ok(set(ind.get('equita_settimana_tipi') or []) >= {'mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure'}, 'P2-4: equità della settimana su categoria principale (mattine, pomeriggi, continuati intermedi, spezzati) e attributi (aperture, chiusure)')
+ok(all(x['scarto'] > 1 and x['piu'] and x['meno'] for x in ind.get('equita_settimana_dettaglio') or []), 'P2-4: dettaglio di chi ne fa di più e di meno quando lo scarto supera 1')
 m = ver.evaluate(d, out)
 ok(isinstance(m.get('persone_senza_violazioni_obbligatorie_pct'), (int, float)), 'verificatore: persone senza violazioni = %s%%' % m.get('persone_senza_violazioni_obbligatorie_pct'))
 ok(m['persone_con_violazioni'] <= len(d['dipendenti']), 'verificatore: persone con violazioni contate per nome')

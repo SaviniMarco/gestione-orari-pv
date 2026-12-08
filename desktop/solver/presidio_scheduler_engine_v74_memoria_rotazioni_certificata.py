@@ -2953,7 +2953,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     for e in active:
         nm = e['nome']
         mc = manual_counts_v93.get(nm) or {}
-        for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+        for k in ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure'):  # v97 P2-4: anche continuati intermedi
             if mc.get(k):
                 type_terms[nm][k].append(int(mc[k]))
         for d in DAYS:
@@ -2976,7 +2976,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         kinds['aperture'].append(b)
                     if fl['chiusura']:
                         kinds['chiusure'].append(b)
-                for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+                for k in ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure'):
                     if kinds.get(k):
                         type_terms[nm][k].append(sum(kinds[k]))
                 continue
@@ -2996,6 +2996,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(v >= a - b_ - spv)
             type_terms[nm]['mattine'].append(mo)
             type_terms[nm]['pomeriggi'].append(po)
+            # v97 (P2-4, D-343): continuato intermedio = giorno lavorato che non e' mattina, pomeriggio ne' spezzato
+            type_terms[nm]['intermedi'].append(wd[(nm, d)] - mo - po - spv)
             if sp is not None:
                 type_terms[nm]['spezzati'].append(sp)
             if (nm, d, ds[0]) in x:
@@ -3048,7 +3050,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         for gi, (key_g, names) in enumerate(groups.items()):
             if len(names) < 2:
                 continue
-            for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
+            for k in ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure'):
                 w_k = _w_ty * (_m_sp if k == 'spezzati' else (_m_ch if k == 'chiusure' else 1))
                 if not w_k:
                     continue
@@ -7114,8 +7116,11 @@ def _v97_indicatori(data, out):
     groups = [g for g in (eq.get('gruppi_confrontabili') or []) if len(g) > 1]
     split_min = _to_int(cfg.get('soglia_conteggio_spezzato_min', 120), 120)
 
+    # v97 (P2-4, D-343): stessa classificazione del motore (categoria principale + attributi apertura/chiusura)
+    TIPI_SETT = ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure', 'sabati', 'domeniche')
+
     def cnt(n):
-        c = {'sabati': 0, 'domeniche': 0, 'aperture': 0, 'chiusure': 0, 'spezzati': 0}
+        c = {k: 0 for k in TIPI_SETT}
         for d in DAYS:
             x = rows.get((n, d))
             if not x:
@@ -7125,19 +7130,32 @@ def _v97_indicatori(data, out):
             b = _v97_hm((cfg.get('chiusura_min_gg') or {}).get(d), _v97_hm((cfg.get('chiusura_gg') or {}).get(d)))
             c['sabati'] += d == 'SAB'
             c['domeniche'] += d == 'DOM'
-            c['aperture'] += a is not None and sg[0][0] <= a + 15
-            c['chiusure'] += b is not None and sg[-1][1] >= b - 15
-            c['spezzati'] += len(sg) > 1 and max(sg[i + 1][0] - sg[i][1] for i in range(len(sg) - 1)) >= split_min
+            if a is None or b is None:
+                continue
+            tt = _v96_shift_type(sg, a, b, split_min)
+            if tt:
+                c[{'mattina': 'mattine', 'pomeriggio': 'pomeriggi', 'spezzato': 'spezzati'}.get(tt, 'intermedi')] += 1
+            fl = _v93_shift_flags(sg, a, b, split_min)
+            c['aperture'] += fl['apertura']
+            c['chiusure'] += fl['chiusura']
         return c
     pairs = ok = 0
     worst = 0
+    det = []
     for g in groups:
-        cs = [cnt(n) for n in g]
-        for k in ('sabati', 'domeniche', 'aperture', 'chiusure', 'spezzati'):
-            sc = max(c[k] for c in cs) - min(c[k] for c in cs)
+        cs = {n: cnt(n) for n in g}
+        for k in TIPI_SETT:
+            vals = [c[k] for c in cs.values()]
+            sc = max(vals) - min(vals)
             pairs += 1
             ok += sc <= 1
             worst = max(worst, sc)
+            if sc > 1:
+                det.append({'tipo': k, 'scarto': sc, 'gruppo': list(g),
+                            'piu': [n for n, c in cs.items() if c[k] == max(vals)], 'meno': [n for n, c in cs.items() if c[k] == min(vals)],
+                            'max': max(vals), 'min': min(vals)})
+    ind['equita_settimana_dettaglio'] = det
+    ind['equita_settimana_tipi'] = list(TIPI_SETT)
     ind['pct_equita_settimana'] = pct(ok, pairs)
     ind['equita_settimana_scarto_max'] = worst if pairs else None
     # equita' annuale: misure entro la tolleranza (solo dove c'e' un confronto)
@@ -7171,7 +7189,7 @@ def _v97_indicatori(data, out):
         ('money_time', 'Money Time coperto', ind.get('pct_mt'), ''),
         ('reparti', 'Minimi di reparto coperti', ind.get('pct_reparti'), '' if ind.get('pct_reparti') is not None else 'Nessun reparto con minimi da controllare (non è 100%).'),
         ('ore', 'Ore di contratto esatte (persone)', ind.get('pct_ore_esatte'), ''),
-        ('equita_settimana', 'Equità della settimana tra confrontabili', ind.get('pct_equita_settimana'), (f"scarto massimo {worst}" if pairs else 'Nessun gruppo di persone confrontabili.')),
+        ('equita_settimana', 'Equità della settimana tra confrontabili', ind.get('pct_equita_settimana'), ((f"scarto massimo {worst}" + (': ' + ', '.join(sorted({x['tipo'] for x in det})) + ' oltre 1 tra persone confrontabili' if det else '')) if pairs else 'Nessun gruppo di persone confrontabili.')),
         ('equita_anno', 'Equità annuale entro tolleranza', ind.get('pct_equita_anno'), '' if tot else 'Storico insufficiente per il confronto annuale.'),
         ('preferenze', 'Riposi preferiti rispettati', ind.get('pct_preferenze'), '' if pr else 'Nessuna preferenza di riposo indicata.'),
         ('continuita', 'Turni senza cambio di reparto', ind.get('pct_continuita_reparto'), ''),
