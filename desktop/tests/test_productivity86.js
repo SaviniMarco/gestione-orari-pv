@@ -2,7 +2,7 @@
 const a=require('node:assert/strict'),P=require('../app/productivity86'),old=require('../app/realtime85'),privacy=require('../app/privacy84'),audit=require('../app/week-audit83');
 const near=(x,y)=>a.ok(Math.abs(x-y)<1e-6,x+' != '+y);
 for(const [x,y] of [['8,6',8.6],['8.6',8.6],['9,75',9.75],['9.75',9.75],['0',0],[' ',null],['1.234,56',1234.56],['1,234.56',1234.56]])a.equal(P.numeric(x,'money'),y);
-a.ok(Number.isNaN(P.numeric('1.234','money')));a.ok(Number.isNaN(P.numeric('1e6')));a.equal(P.numeric('1.234','money','it'),1234);a.equal(P.numeric('1.234','decimal'),1.234);
+a.ok(Number.isNaN(P.numeric('1.234','money')));a.equal(P.numeric('€ 2.500','itMoney'),2500);a.equal(P.numeric('2.500,50 €','money'),2500.5);a.equal(P.numeric('€','money'),null);a.ok(Number.isNaN(P.numeric('1e6')));a.equal(P.numeric('1.234','money','it'),1234);a.equal(P.numeric('1.234','decimal'),1.234);
 a.equal(P.budgetHours({fte:0}),0);a.equal(P.budgetHours({}),null);a.equal(P.ratio(100,0),null);a.equal(P.budgetHours({fte:8.6,vacation:1.25,overtime:.5}),343.25);a.equal(P.plausible('fte',168.5,10),true);
 a.equal(P.weeks(2026,'march').find(w=>w.start==='2026-11-23').n,39);a.equal(P.year('2027-01-04','march'),2026);a.equal(P.year('2027-03-01','march'),2027);
 a.equal(P.weeks(2026).length,53);a.equal(P.weeks(2027).length,52);a.equal(P.year('2027-01-03'),2026);

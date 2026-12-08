@@ -25,7 +25,7 @@ const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStar
 function numeric(raw,kind='decimal',locale='auto'){
  if(raw==null||raw==='')return null;
  if(typeof raw==='number')return Number.isFinite(raw)?raw:NaN;
- let s=String(raw).trim().replace(/[\u00a0\u202f]/g,' ');if(!s)return null;
+ let s=String(raw).trim().replace(/[\u00a0\u202f]/g,' ').replace(/^€\s*|\s*€$/g,'');if(!s)return null;// P2-13 (D-348): «€ 2.500» incollato da Excel
  if(s.includes(' ')){if(!/^[+-]?\d{1,3}(?: \d{3})+(?:[,.]\d+)?$/.test(s))return NaN;s=s.replace(/ /g,'');}
  if(locale==='auto'&&['traffic','itMoney','heads'].includes(kind)&&/^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
  const marks=s.match(/[,.]/g)||[];
