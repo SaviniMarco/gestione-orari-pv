@@ -12,7 +12,7 @@ il nuovo modello (presidio_v95), compilato dalla stessa funzione dell'esportazio
 5) regola spenta: stesso minimo ignorato;
 6) file storici senza fasce_v95: stesso minimo di prima (compatibilita').
 """
-import copy, importlib.util, json, pathlib, shutil, subprocess, sys, tempfile
+import copy, importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'bench'))
@@ -61,7 +61,8 @@ def model(**kw):
 
 
 def run(d, t=30):
-    d = copy.deepcopy(d); d['config'].update(tempo_max_a_s=t, n_workers=2)
+    # tempo scalato come negli altri test del motore (CI: GOPV_TEST_TIME_SCALE=2, runner lenti)
+    d = copy.deepcopy(d); d['config'].update(tempo_max_a_s=int(t * float(os.environ.get('GOPV_TEST_TIME_SCALE', '1') or 1)), n_workers=2)
     return E.run_scheduler(d, allow_overtime=False, solution_label='A')
 
 
