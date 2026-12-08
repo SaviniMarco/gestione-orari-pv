@@ -160,7 +160,7 @@ function manualConflicts(payload){
  let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);if(off('riposo_11h'))rest=0;
  const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
  // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = «turno con pausa», non spezzato; turno a mano = decisione del direttore.
- const shortMax='pausa_breve_max_min' in lim?int(lim.pausa_breve_max_min,60):int(cfg.pausa_breve_max_min,60),partsHard=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='hard';
+ const shortMax=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='off'?0:'pausa_breve_max_min' in lim?int(lim.pausa_breve_max_min,60):int(cfg.pausa_breve_max_min,60),partsHard=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='hard';
  const emap=Object.fromEntries((payload.dipendenti||[]).filter(e=>e?.nome).map(e=>[e.nome,e]));
  const rows={},manual={};// nome -> giorno -> riga; manual[nome|giorno] = turno inserito a mano
  for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0){((rows[r.nome]=rows[r.nome]||{})[d]=r);manual[r.nome+'|'+d]=true;}

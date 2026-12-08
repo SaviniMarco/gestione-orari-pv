@@ -265,7 +265,7 @@ function auditSchedule(){
   const splitThreshold=Math.round(num(c.soglia_conteggio_spezzato_h,2)*60);
   // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = turno con pausa (non spezzato); turno inserito a mano = decisione
   // del direttore: le regole organizzative diventano avvisi, restano errori i limiti di legge e i conflitti con assenze.
-  const shortPause=Math.round(num(lim.pausa_breve_max_min,c.pausa_breve_max_min??60));
+  const shortPause=mode('parti_turno_con_pausa','soft')==='off'?0:Math.round(num(lim.pausa_breve_max_min,c.pausa_breve_max_min??60));
   const partsHard=hard('parti_turno_con_pausa','soft');
   const people=Object.keys(D.turni_db||{});
   if(!D.week_start)pushUnique(errors,makeIssue('SETTIMANA_MANCANTE','week','Seleziona la settimana.'));
@@ -311,7 +311,7 @@ function auditSchedule(){
         const gaps=[];for(let i=1;i<segs.length;i++)gaps.push(segs[i].a-segs[i-1].b);
         if(gaps.some(x=>x>=splitThreshold)){perPerson[name].splits++;}
         if(hard('no_spezzato_sotto_6h')&&total<=360&&!isPause)pushUnique(org,makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.${tagM}`));
-        if(hard('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard?warnings:org,makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
+        if(hard('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard&&!segs.some(s=>s.b-s.a<Math.min(minPart,120))?warnings:org,makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
         if(gaps.some(x=>x<minPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.${tagM}`,minPause-Math.min(...gaps)));
         if(hard('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
       }

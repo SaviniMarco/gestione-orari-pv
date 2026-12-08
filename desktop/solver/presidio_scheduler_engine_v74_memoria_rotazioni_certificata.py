@@ -684,6 +684,8 @@ def _contract_rest_budget(e, base_days=None, _base=_contract_rest_budget):
 # Un turno con pausa NON e' uno spezzato: la regola «nessuno spezzato fino a 6 h» non lo riguarda e la durata minima di
 # ciascuna parte e' preferibile (vincoli.parti_turno_con_pausa = 'soft', predefinito) salvo scelta «obbligatoria» ('hard').
 def _v97_pausa_breve_max(cfg):
+    if str(((cfg or {}).get('vincoli') or {}).get('parti_turno_con_pausa', 'soft')).lower() == 'off':
+        return 0
     return max(0, _to_int((cfg or {}).get('pausa_breve_max_min', 60), 60))
 
 
@@ -1898,6 +1900,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         return str(vincoli_cfg.get(name, default) or default).strip().lower()
     no_split_under_6h_mode = _mode_v63('no_spezzato_sotto_6h', 'hard')
     no_split_under_6h_hard = no_split_under_6h_mode == 'hard'
+    pausa_breve_v97 = _v97_pausa_breve_max(cfg)
+    parti_pausa_hard_v97 = _v97_parti_pausa_hard(cfg)
+    floor_part_slots_v97 = min(min_segment_slots, max(1, int(math.ceil(120 / gran))))  # turno con pausa: parti di almeno 2 h
     ore_contrattuali_mode_v63 = _mode_v63('ore_contrattuali', 'hard')
     max_ore_giorno_mode_v63 = _mode_v63('max_ore_giorno', 'hard')
     min_ore_turno_mode_v63 = _mode_v63('min_ore_turno', 'hard')
@@ -2197,6 +2202,27 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(sum(starts) <= 2)
                 is_split_day = model.NewBoolVar(f'is_split_{_safe_name_key(name)}_{d}')
                 model.Add(sum(starts) == wd[(name, d)] + is_split_day)
+                # v97 (P1-2, D-324): «turno con pausa» anche per i turni generati. Con una pausa fino a pausa_breve_max
+                # il giorno non e' uno spezzato vero (real_split = 0): la regola «niente spezzato fino a 6 h» non vale
+                # e ogni parte deve durare almeno 2 h (o il minimo delle parti se piu' basso), salvo parti_turno_con_pausa = obbligatoria.
+                if pausa_breve_v97 > 0:
+                    short_pairs = []
+                    for eidx, en in enumerate(ends):
+                        for sidx in range(eidx + 1, len(starts)):
+                            gap_min = slots[sidx] - (slots[eidx] + gran)
+                            if gap_min > pausa_breve_v97:
+                                break
+                            if gap_min >= pausa_min:
+                                pp = model.NewBoolVar(f'v97pp_{_safe_name_key(name)}_{d}_{eidx}_{sidx}')
+                                model.Add(pp <= en); model.Add(pp <= starts[sidx])
+                                short_pairs.append(pp)
+                    real_split = model.NewBoolVar(f'v97rs_{_safe_name_key(name)}_{d}')
+                    model.Add(real_split <= is_split_day)
+                    model.Add(real_split >= is_split_day - sum(short_pairs)) if short_pairs else model.Add(real_split == is_split_day)
+                    # preferenza leggera per il turno continuo: la pausa si usa quando serve davvero alla copertura
+                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('turno_con_pausa', 3), 3)) * (is_split_day - real_split))
+                else:
+                    real_split = is_split_day
 
                 # CCNL break > 6h: if total day exceeds 6h, require exactly 2 segments and at least 30' gap
                 need_break = model.NewBoolVar(f'needbreak_{name}_{d}')
@@ -2204,10 +2230,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(day_total <= six_hour_slots).OnlyEnforceIf(need_break.Not())
                 model.Add(sum(starts) == 2).OnlyEnforceIf(need_break)
                 if no_split_under_6h_hard:
-                    # Vincolo hard: sotto/sino a 6h totali il turno deve essere unico, senza pausa/spezzato.
-                    model.Add(sum(starts) <= 1).OnlyEnforceIf(need_break.Not())
+                    # Vincolo hard: sotto/sino a 6h totali il turno deve essere unico, senza spezzato (v97: la pausa
+                    # breve resta ammessa).
+                    model.Add(real_split == 0).OnlyEnforceIf(need_break.Not())
                 elif no_split_under_6h_mode == 'soft':
-                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('microturni', 5), 5)) * is_split_day)
+                    rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('microturni', 5), 5)) * real_split)
 
                 # No continuous segment may exceed 6h, independent of granularity
                 for wstart in range(0, max(0, len(slots) - six_hour_slots)):
@@ -2229,7 +2256,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     # Sono vietati tutti gli end che chiuderebbero prima del minimo.
                     for eidx in range(sidx, min(len(ends), sidx + min_segment_slots - 1)):
                         if min_parte_spezzato_mode_v63 == 'hard':
-                            model.Add(st + ends[eidx] + is_split_day <= 2)
+                            _sv = real_split if (pausa_breve_v97 > 0 and not parti_pausa_hard_v97 and eidx - sidx + 1 >= floor_part_slots_v97) else is_split_day
+                            model.Add(st + ends[eidx] + _sv <= 2)
                         elif min_parte_spezzato_mode_v63 == 'soft':
                             bad_short = model.NewBoolVar(f'shortpart_{_safe_name_key(name)}_{d}_{sidx}_{eidx}')
                             model.Add(bad_short <= st)
@@ -4188,8 +4216,11 @@ def _diag_employee_audit(data, output, slots, day_slots, open_ranges):
             if mins > 0 and mins < min_turno_diag:
                 hard_violations.append({'tipo':'TURNO_SOTTO_MINIMO','dipendente':name,'giorno':d,'minuti':mins,'minimo':min_turno_diag})
             if len(segs) >= 2:
+                # v97 (P1-2): turno con pausa breve -> parti di almeno 2 h (o il minimo se piu' basso), salvo parti obbligatorie
+                _pb = _v97_pausa_breve_max(cfg_diag)
+                _min_p = min_part_diag if (_v97_parti_pausa_hard(cfg_diag) or (segs[1][0] - segs[0][1]) > _pb) else min(min_part_diag, 120)
                 for a,b in segs:
-                    if (b-a) < min_part_diag:
+                    if (b-a) < _min_p:
                         hard_violations.append({'tipo':'SEGMENTO_SPEZZATO_SOTTO_MINIMO','dipendente':name,'giorno':d,'segmento':f'{_fmt_time(a)}-{_fmt_time(b)}','minuti':b-a,'minimo':min_part_diag})
                 gap = segs[1][0] - segs[0][1]
                 if gap < pausa_diag:
@@ -5174,7 +5205,13 @@ def _v46_validate_input_schema(data):
                 for field in ['e1','u1','e2','u2','e3','u3','e4','u4']:
                     _v46_validate_time_field(issues, 'CALENDARIO/TURNI BLOCCATI', ctx, field, row.get(field), required=False)
                 is_manual = source_name == 'turni_manual_locked' or (source_name == 'turni_esistenti' and str(row.get('solver_mode') or '').lower() == 'locked')
-                issues.extend(_v46_segment_issues({k: row.get(k, '') for k in ['e1','u1','e2','u2','e3','u3','e4','u4']}, ctx, cfg, manual=is_manual))
+                # v97 (P1-2, BUG-324): un turno solo «preferito» e' un suggerimento che Colab puo' cambiare: se non
+                # rispetta una regola non puo' rendere impossibile la settimana (prima: IMPOSSIBILE, nessun orario).
+                is_hint = source_name == 'turni_manual_preferred' or (source_name == 'turni_esistenti' and str(row.get('solver_mode') or '').lower() == 'preferred')
+                seg_issues = _v46_segment_issues({k: row.get(k, '') for k in ['e1','u1','e2','u2','e3','u3','e4','u4']}, ctx, cfg, manual=is_manual)
+                if is_hint and not is_manual:
+                    seg_issues = [dict(i, severity='WARN', suggerimento=True) if i.get('severity') == 'ERROR' and i.get('tipo') not in ('SEGMENTO_INCOMPLETO', 'USCITA_PRIMA_DI_ENTRATA') else i for i in seg_issues]
+                issues.extend(seg_issues)
 
     # Gruppi presidio: orari e minimi.
     for idx, g in enumerate(data.get('gruppi_presidio') or []):

@@ -118,6 +118,9 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     min_pause = max(int(lim.get('pausa_ccnl_min', 30)), int(round(float(lim.get('min_pausa_spezzato_h', .5)) * 60)))
     max_pause = int(round(float(lim.get('max_pausa_spezzato_h', 3)) * 60))
     rest_min = 660
+    # v97 (P1-2): «turno con pausa» (pausa fino a pausa_breve_max_min, 60' predefiniti) non e' uno spezzato.
+    pausa_breve = 0 if str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'off' else int(lim.get('pausa_breve_max_min', cfg.get('pausa_breve_max_min', 60)) or 0)
+    parti_pausa_hard = str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'hard'
     split_thr = int(cfg.get('soglia_conteggio_spezzato_min', 120) or 120)
     locked = {(d, r['nome']): r for d, rs in (inp.get('turni_manual_locked') or {}).items() for r in rs or []}
 
@@ -174,9 +177,10 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 p['split_any'] += 1
                 if max(gaps) >= split_thr:
                     p['splits'] += 1
-                if tot <= 360:
+                con_pausa = max(gaps) <= pausa_breve
+                if tot <= 360 and not con_pausa:
                     v('SPEZZATO_SOTTO_6H', f'{d} {n}')
-                if any(b - a < min_part for a, b in segs):
+                if any(b - a < (min_part if (parti_pausa_hard or not con_pausa) else min(min_part, 120)) for a, b in segs):
                     v('PARTE_SPEZZATO_CORTA', f'{d} {n}')
                 if min(gaps) < min_pause:
                     v('PAUSA_CORTA', f'{d} {n}')
