@@ -607,7 +607,7 @@ def _pattern_split_gap_min(p):
         return None
     return None
 
-def _pattern_break_ok(p, pausa_min=30, min_part_min=180, max_pause_min=180, no_split_under_6h=True):
+def _pattern_break_ok(p, pausa_min=30, min_part_min=180, max_pause_min=180, no_split_under_6h=True, pausa_breve_max=0, parti_pausa_hard=True):
     segs = []
     for a, b in [('e1','u1'), ('e2','u2')]:
         if p.get(a) and p.get(b):
@@ -626,11 +626,12 @@ def _pattern_break_ok(p, pausa_min=30, min_part_min=180, max_pause_min=180, no_s
     if len(segs) >= 2:
         # Regola hard opzionale: sotto/sino a 6h totali il turno deve essere continuo.
         # Lo spezzato sotto le 6h non serve a rispettare il CCNL e crea frammentazione inutile.
-        if no_split_under_6h and tot <= 360:
-            return False
-        if min_part_min and any((e - s) < min_part_min for s, e in segs):
-            return False
         gap = segs[1][0] - segs[0][1]
+        short_pause = pausa_breve_max > 0 and gap <= pausa_breve_max  # v97: turno con pausa, non spezzato
+        if no_split_under_6h and tot <= 360 and not short_pause:
+            return False
+        if min_part_min and (parti_pausa_hard or not short_pause) and any((e - s) < min_part_min for s, e in segs):
+            return False
         if gap < pausa_min:
             return False
         if max_pause_min and max_pause_min > 0 and gap > max_pause_min:
@@ -676,6 +677,38 @@ def _contract_rest_budget(e, base_days=None):
 def _contract_rest_budget(e, base_days=None, _base=_contract_rest_budget):
     """v91 (T-50): mai meno riposi di quelli richiesti dalla regola FT/PT della pagina Regole."""
     return max(_base(e, base_days), max(0, min(6, _to_int((e or {}).get('_v91_riposi_regola'), 0))))
+
+# v97 (D-310, P0-3): classificazione unica dei turni in due parti.
+#   continuato = una sola parte; «turno con pausa» = due parti con pausa fino a pausa_breve_max_min (predefinito 60');
+#   spezzato = pausa oltre quella soglia; spezzato lungo = pausa >= soglia_conteggio_spezzato_min (120').
+# Un turno con pausa NON e' uno spezzato: la regola «nessuno spezzato fino a 6 h» non lo riguarda e la durata minima di
+# ciascuna parte e' preferibile (vincoli.parti_turno_con_pausa = 'soft', predefinito) salvo scelta «obbligatoria» ('hard').
+def _v97_pausa_breve_max(cfg):
+    return max(0, _to_int((cfg or {}).get('pausa_breve_max_min', 60), 60))
+
+
+def _v97_parti_pausa_hard(cfg):
+    return str(((cfg or {}).get('vincoli') or {}).get('parti_turno_con_pausa', 'soft')).lower() == 'hard'
+
+
+def _v97_residuo_sotto_minimo(reason_map, target_slots, min_turno_slots):
+    """v97 (D-312, P0-2): ore residue dopo i turni inseriti a mano inferiori al turno minimo. Il turno a mano e' una
+    decisione del direttore: il residuo non collocabile diventa uno scostamento dichiarato, non un'impossibilita'."""
+    has_manual = any(v == 'TURNO_MANUALE_BLOCCATO' for v in (reason_map or {}).values())
+    return has_manual and 0 < target_slots < min_turno_slots
+
+
+def _v97_tipo_turno(segs, cfg):
+    """segs = [(inizio_min, fine_min), ...] ordinati. Ritorna continuato / pausa / spezzato / spezzato_lungo."""
+    if len(segs) < 2:
+        return 'continuato'
+    gap = segs[1][0] - segs[0][1]
+    if gap <= _v97_pausa_breve_max(cfg):
+        return 'pausa'
+    if gap >= _to_int((cfg or {}).get('soglia_conteggio_spezzato_min', 120), 120):
+        return 'spezzato_lungo'
+    return 'spezzato'
+
 
 def _effective_split_pause_min(cfg):
     """Minimo pausa spezzato: mai sotto la pausa CCNL configurata."""
@@ -2049,6 +2082,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                             min_part_min if min_parte_spezzato_mode_v63 == 'hard' else 0,
                             max_pause_min if max_pausa_spezzato_mode_v63 == 'hard' else 24 * 60,
                             no_split_under_6h_hard,
+                            _v97_pausa_breve_max(cfg),
+                            _v97_parti_pausa_hard(cfg),
                         ):
                             continue
                         cov = _pattern_slots(p, sorted(day_slots.get(d, set())))
@@ -2628,7 +2663,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         else:
             ot = model.NewConstant(0)
         overtime_vars[name] = ot
-        if guaranteed_a_mode:
+        residuo_manuale = (ore_contrattuali_mode_v63 == 'hard' and min_ore_turno_mode_v63 == 'hard'
+                           and _v97_residuo_sotto_minimo(reason_map, need_slots, min_turno_slots_default))
+        if residuo_manuale:
+            v91_rules_used.setdefault('v97_residuo_sotto_minimo', {})[name] = round(need_slots * gran / 60.0, 2)
+        if guaranteed_a_mode or residuo_manuale:
             # A con mancanze: nessuno straordinario e mai oltre il target netto.
             # Le ore non collocabili restano uno scostamento misurato, non rendono
             # l'intero modello non fattibile.
@@ -2680,7 +2719,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             capacity_day_slots = max([len(day_slots.get(d, set())) for d in replan_days] or [max_turno_slots])
         min_days_needed = (
             0
-            if guaranteed_a_mode
+            if guaranteed_a_mode or residuo_manuale
             else (math.ceil(effective_hours / (capacity_day_slots * gran / 60.0))
                   if effective_hours > 0 and ore_contrattuali_mode_v63 != 'off' else 0)
         )
@@ -4274,7 +4313,7 @@ def _diag_day_label(d):
         'VEN':'venerdì','SAB':'sabato','DOM':'domenica'
     }.get(d, d)
 
-def _diag_reject_pattern_reason(p, day_open, partial_slots, slots, min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h=True):
+def _diag_reject_pattern_reason(p, day_open, partial_slots, slots, min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h=True, cfg=None):
     mins = _pattern_minutes(p)
     if mins <= 0:
         return 'template vuoto'
@@ -4284,7 +4323,7 @@ def _diag_reject_pattern_reason(p, day_open, partial_slots, slots, min_turno_min
         return f'turno sopra massimo ({mins} min > {max_turno_min} min)'
     if not _pattern_within_open(p, day_open):
         return 'fuori orario apertura/chiusura del giorno'
-    if not _pattern_break_ok(p, pausa_min, min_part_min, max_pause_min, no_split_under_6h):
+    if not _pattern_break_ok(p, pausa_min, min_part_min, max_pause_min, no_split_under_6h, _v97_pausa_breve_max(cfg) if cfg is not None else 0, _v97_parti_pausa_hard(cfg) if cfg is not None else True):
         return 'pausa/spezzato non conforme a regole configurate'
     cov = _pattern_slots(p, sorted(slots))
     if cov & set(partial_slots or []):
@@ -4392,7 +4431,7 @@ def _diag_employee_feasibility(data, slots, day_slots, open_ranges):
                 rejected = []
                 for letter, patt in (e.get('db', {}) or {}).get(d, {}).items():
                     p = {k: patt.get(k, '') for k in ['e1','u1','e2','u2']}
-                    reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial_d, day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard)
+                    reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial_d, day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard, cfg)
                     mins = _pattern_minutes(p)
                     if reason:
                         if mins > 0:
@@ -4465,7 +4504,11 @@ def _diag_employee_feasibility(data, slots, day_slots, open_ranges):
         if target_slots > 0 and (e.get('fisso') or len(values_by_day) <= 7):
             try:
                 reach = _diag_subset_reachable(values_by_day, target_slots)
-                if not reach.get('reachable'):
+                if not reach.get('reachable') and _v97_residuo_sotto_minimo(reason_map, target_slots, min_turno_slots):
+                    out['warnings'].append({'tipo': 'ORE_RESIDUE_SOTTO_TURNO_MINIMO', 'dipendente': name, 'ore_residue': _diag_round(target_h),
+                                            'turno_minimo_h': _diag_round(min_turno_slots * gran / 60.0),
+                                            'messaggio': 'Dopo i turni inseriti a mano restano ore inferiori al turno minimo: restano non pianificate (avviso).'})
+                elif not reach.get('reachable'):
                     issue = {
                         'tipo': 'MONTE_ORE_ESATTO_NON_RAGGIUNGIBILE',
                         'dipendente': name,
@@ -4520,7 +4563,7 @@ def _diag_manual_locked_rest_conflicts(data, slots):
     max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
     week_start_date, today_date, frozen_days = _week_context(data)
     _abs, _bd, _br, _wh, preserved_rows = _existing_state(data, frozen_days)
-    out = {'violations': [], 'by_employee': {}}
+    out = {'violations': [], 'avvisi': [], 'by_employee': {}}
     rows_by_name_day = defaultdict(dict)
     for d, rows in preserved_rows.items():
         for r in rows:
@@ -4533,12 +4576,19 @@ def _diag_manual_locked_rest_conflicts(data, slots):
             if mins <= 0:
                 continue
             segs = _diag_segments_from_row(row)
+            # v97 (D-311): turno inserito a mano = decisione del direttore. Le regole organizzative diventano avvisi;
+            # resta bloccante il limite di legge: nessun blocco continuo oltre 6 h senza pausa.
+            manual = row.get('manual_source') == 'locked'
+            sink = out['avvisi'] if manual else out['violations']
             if mins < min_turno_min:
-                out['violations'].append({'tipo':'TURNO_BLOCCATO_SOTTO_MINIMO','dipendente':name,'giorno':d,'minuti':mins,'minimo':min_turno_min})
+                sink.append({'tipo':'TURNO_BLOCCATO_SOTTO_MINIMO','dipendente':name,'giorno':d,'minuti':mins,'minimo':min_turno_min})
             if mins > max_turno_min:
-                out['violations'].append({'tipo':'TURNO_BLOCCATO_SOPRA_MASSIMO','dipendente':name,'giorno':d,'minuti':mins,'massimo':max_turno_min})
-            if not _pattern_break_ok({k:row.get(k,'') for k in ['e1','u1','e2','u2']}, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard):
-                out['violations'].append({'tipo':'TURNO_BLOCCATO_PAUSA_NON_CONFORME','dipendente':name,'giorno':d,'orario':str([[ _fmt_time(a), _fmt_time(b)] for a,b in segs])})
+                sink.append({'tipo':'TURNO_BLOCCATO_SOPRA_MASSIMO','dipendente':name,'giorno':d,'minuti':mins,'massimo':max_turno_min})
+            p4 = {k:row.get(k,'') for k in ['e1','u1','e2','u2']}
+            if manual and any((b - a) > 360 for a, b in segs):
+                out['violations'].append({'tipo':'TURNO_BLOCCATO_PAUSA_NON_CONFORME','dipendente':name,'giorno':d,'orario':str([[ _fmt_time(a), _fmt_time(b)] for a,b in segs]),'legge':'blocco continuo oltre 6 h senza pausa'})
+            elif not _pattern_break_ok(p4, pausa_min, min_part_min, max_pause_min, no_split_under_6h_hard, _v97_pausa_breve_max(cfg), _v97_parti_pausa_hard(cfg)):
+                sink.append({'tipo':'TURNO_BLOCCATO_PAUSA_NON_CONFORME','dipendente':name,'giorno':d,'orario':str([[ _fmt_time(a), _fmt_time(b)] for a,b in segs])})
             if segs:
                 detail.append((DAYS.index(d), d, segs[0][0], segs[-1][1]))
         detail = sorted(detail)
@@ -4970,8 +5020,14 @@ def _v46_validate_time_field(issues, area, context, field, value, required=False
         issues.append(_v46_issue('ERROR', area, 'ORARIO_FORMATO_INVALIDO', f'Orario non valido nel campo {field}: {value}. {reason}', campo=field, valore=value, **context))
 
 
-def _v46_segment_issues(p, context, cfg):
+def _v46_segment_issues(p, context, cfg, manual=False):
+    # v97 (D-311, P0-2): manual=True per i turni inseriti a mano e bloccati dal direttore. Sono una sua decisione:
+    # le regole organizzative (spezzato fino a 6 h, pause minima/massima configurate, durata minima delle parti)
+    # diventano AVVISI; restano bloccanti solo gli errori di dati e i limiti di legge (blocco oltre 6 h, 11 h di riposo).
     issues = []
+    org = 'WARN' if manual else 'ERROR'
+    if manual:
+        context = dict(context, decisione_manuale=True)
     pausa_min = _effective_split_pause_min(cfg)
     min_part_min = _to_int(cfg.get('min_parte_spezzato_min', cfg.get('min_turno_min', 180)), 180)
     max_pause_min = _to_int(cfg.get('max_pausa_spezzato_min', 180), 180)
@@ -4998,16 +5054,18 @@ def _v46_segment_issues(p, context, cfg):
         segs = sorted(segs)
         total = sum(e - s for s, e, _, _ in segs)
         gap = segs[1][0] - segs[0][1]
-        if no_split_under_6h and total <= 360:
-            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'SPEZZATO_SOTTO_6H_VIETATO', 'Turno spezzato con totale <=6h: vietato dalla regola hard.', ore_totali=round(total/60,2), pausa_min=gap, **context))
+        short_pause = gap <= _v97_pausa_breve_max(cfg)  # v97: turno con pausa, non spezzato
+        if no_split_under_6h and total <= 360 and not short_pause:
+            issues.append(_v46_issue(org, 'SPEZZATI/PAUSE', 'SPEZZATO_SOTTO_6H_VIETATO', 'Turno spezzato con totale <=6h: vietato dalla regola hard.', ore_totali=round(total/60,2), pausa_min=gap, **context))
         if gap < pausa_min:
-            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PAUSA_INSUFFICIENTE', 'Pausa tra due fasce inferiore al minimo configurato.', pausa_min=gap, minimo=pausa_min, **context))
+            issues.append(_v46_issue(org, 'SPEZZATI/PAUSE', 'PAUSA_INSUFFICIENTE', 'Pausa tra due fasce inferiore al minimo configurato.', pausa_min=gap, minimo=pausa_min, **context))
         if max_pause_min and max_pause_min > 0 and gap > max_pause_min:
-            issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PAUSA_SUPERA_MASSIMO', 'Pausa/spezzato superiore al massimo configurato.', pausa_min=gap, massimo=max_pause_min, **context))
+            issues.append(_v46_issue(org, 'SPEZZATI/PAUSE', 'PAUSA_SUPERA_MASSIMO', 'Pausa/spezzato superiore al massimo configurato.', pausa_min=gap, massimo=max_pause_min, **context))
         if min_part_min:
+            part_sev = org if (_v97_parti_pausa_hard(cfg) or not short_pause) else 'WARN'
             for s, e, a, b in segs[:2]:
                 if e - s < min_part_min:
-                    issues.append(_v46_issue('ERROR', 'SPEZZATI/PAUSE', 'PARTE_SPEZZATO_SOTTO_MINIMO', 'Una parte dello spezzato è inferiore al minimo configurato.', segmento=f'{_fmt_time(s)}-{_fmt_time(e)}', minuti=e-s, minimo=min_part_min, **context))
+                    issues.append(_v46_issue(part_sev, 'SPEZZATI/PAUSE', 'PARTE_SPEZZATO_SOTTO_MINIMO', 'Una parte dello spezzato è inferiore al minimo configurato.', segmento=f'{_fmt_time(s)}-{_fmt_time(e)}', minuti=e-s, minimo=min_part_min, **context))
     return issues
 
 
@@ -5112,7 +5170,8 @@ def _v46_validate_input_schema(data):
                 ctx = {'dipendente': nome, 'giorno': d, 'indice': idx, 'origine': source_name}
                 for field in ['e1','u1','e2','u2','e3','u3','e4','u4']:
                     _v46_validate_time_field(issues, 'CALENDARIO/TURNI BLOCCATI', ctx, field, row.get(field), required=False)
-                issues.extend(_v46_segment_issues({k: row.get(k, '') for k in ['e1','u1','e2','u2','e3','u3','e4','u4']}, ctx, cfg))
+                is_manual = source_name == 'turni_manual_locked' or (source_name == 'turni_esistenti' and str(row.get('solver_mode') or '').lower() == 'locked')
+                issues.extend(_v46_segment_issues({k: row.get(k, '') for k in ['e1','u1','e2','u2','e3','u3','e4','u4']}, ctx, cfg, manual=is_manual))
 
     # Gruppi presidio: orari e minimi.
     for idx, g in enumerate(data.get('gruppi_presidio') or []):
@@ -5215,7 +5274,7 @@ def _v46_validate_fixed_week_templates(data, slots, day_slots, open_ranges):
                 if not any(p.values()):
                     letters[letter]['scarti'].append({'giorno': d, 'motivo': 'template vuoto/mancante'})
                     continue
-                reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial[nome].get(d, set()) if nome in partial else set(), day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h)
+                reason = _diag_reject_pattern_reason(p, open_ranges.get(d), partial[nome].get(d, set()) if nome in partial else set(), day_slots.get(d,set()), min_turno_min, max_turno_min, pausa_min, min_part_min, max_pause_min, no_split_under_6h, cfg)
                 mins = 0
                 try:
                     mins = _pattern_minutes(p)
@@ -5604,6 +5663,7 @@ def _v63_prepare_data(data):
         'riposi_consecutivi':'riposi_consecutivi','max_giorni_consecutivi':'max_giorni_consecutivi',
         'no_spezzato_sotto_6h':'no_spezzato_sotto_6h','max_spezzati_sett':'max_spezzati_sett',
         'min_parte_spezzato':'min_parte_spezzato','max_pausa_spezzato':'max_pausa_spezzato',
+        'parti_turno_con_pausa':'parti_turno_con_pausa',
         'presidio_min_generale':'presidio_min_gen','presidio_max_generale':'presidio_max_gen',
         'presidio_target_curva':'presidio_target_curva','presidio_min_reparto':'presidio_min_rep',
         'presidio_target_reparto':'target_rep','fallback_reparto':'fallback_reparto',
@@ -5623,6 +5683,7 @@ def _v63_prepare_data(data):
     if 'min_pausa_spezzato_h' in limits: cfg['min_pausa_spezzato_min'] = int(round(float(limits['min_pausa_spezzato_h'])*60))
     if 'max_pausa_spezzato_h' in limits: cfg['max_pausa_spezzato_min'] = int(round(float(limits['max_pausa_spezzato_h'])*60))
     if 'pausa_ccnl_min' in limits: cfg['pausa_ccnl_min'] = int(limits['pausa_ccnl_min'])
+    if 'pausa_breve_max_min' in limits: cfg['pausa_breve_max_min'] = int(limits['pausa_breve_max_min'])
     if 'max_spezzati_sett' in limits: cfg['max_spezzati_lunghi_sett'] = int(limits['max_spezzati_sett'])
     if 'riposo_tra_turni_h' in limits: cfg['riposo_tra_turni_min'] = int(round(float(limits['riposo_tra_turni_h'])*60))
     if 'apertura_min_chiavi' in limits: cfg['apertura_min_chiavi'] = int(limits['apertura_min_chiavi'])

@@ -263,6 +263,10 @@ function auditSchedule(){
   const restMin=Math.round(num(lim.riposo_tra_turni_h,11)*60);
   const maxSplits=Math.max(0,Math.round(num(lim.max_spezzati_sett,c.max_spezzati_lunghi_sett??3)));
   const splitThreshold=Math.round(num(c.soglia_conteggio_spezzato_h,2)*60);
+  // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = turno con pausa (non spezzato); turno inserito a mano = decisione
+  // del direttore: le regole organizzative diventano avvisi, restano errori i limiti di legge e i conflitti con assenze.
+  const shortPause=Math.round(num(lim.pausa_breve_max_min,c.pausa_breve_max_min??60));
+  const partsHard=hard('parti_turno_con_pausa','soft');
   const people=Object.keys(D.turni_db||{});
   if(!D.week_start)pushUnique(errors,makeIssue('SETTIMANA_MANCANTE','week','Seleziona la settimana.'));
   const pendingPerm=pendingPermits(D);
@@ -298,15 +302,18 @@ function auditSchedule(){
         if(s.b-s.a>360)pushUnique(errors,makeIssue('SEGMENTO_OLTRE_6H',`${name}|${g}|${si}`,`${g} ${name}: segmento continuo oltre 6 ore.`,s.b-s.a-360));
       });
       for(let i=1;i<segs.length;i++)if(segs[i].a<segs[i-1].b)pushUnique(errors,makeIssue('FASCE_SOVRAPPOSTE',`${name}|${g}|${i}`,`${g} ${name}: fasce sovrapposte.`));
-      if(hard('min_ore_turno')&&total<minShift)pushUnique(errors,makeIssue('TURNO_TROPPO_CORTO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, minimo ${minShift/60}h.`,minShift-total));
-      if(hard('max_ore_giorno')&&total>maxShift)pushUnique(errors,makeIssue('TURNO_TROPPO_LUNGO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, massimo ${maxShift/60}h.`,total-maxShift));
+      // Turno scritto a mano (non generato da Colab): le regole organizzative sono avvisi con la spiegazione.
+      const manual=row.generated_by_solver!==true,org=manual?warnings:errors,tagM=manual?' (turno inserito a mano: tua decisione, non blocca)':'';
+      const gapMax=segs.length>1?Math.max(...segs.slice(1).map((s,i)=>s.a-segs[i].b)):0,isPause=segs.length>1&&gapMax<=shortPause;
+      if(hard('min_ore_turno')&&total<minShift)pushUnique(org,makeIssue('TURNO_TROPPO_CORTO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, minimo ${minShift/60}h.${tagM}`,minShift-total));
+      if(hard('max_ore_giorno')&&total>maxShift)pushUnique(org,makeIssue('TURNO_TROPPO_LUNGO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, massimo ${maxShift/60}h.${tagM}`,total-maxShift));
       if(segs.length>1){
         const gaps=[];for(let i=1;i<segs.length;i++)gaps.push(segs[i].a-segs[i-1].b);
         if(gaps.some(x=>x>=splitThreshold)){perPerson[name].splits++;}
-        if(hard('no_spezzato_sotto_6h')&&total<=360)pushUnique(errors,makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.`));
-        if(hard('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(errors,makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte dello spezzato è sotto ${minPart/60}h.`));
-        if(gaps.some(x=>x<minPause))pushUnique(errors,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.`,minPause-Math.min(...gaps)));
-        if(hard('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(errors,makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.`,Math.max(...gaps)-maxPause));
+        if(hard('no_spezzato_sotto_6h')&&total<=360&&!isPause)pushUnique(org,makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.${tagM}`));
+        if(hard('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard?warnings:org,makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
+        if(gaps.some(x=>x<minPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.${tagM}`,minPause-Math.min(...gaps)));
+        if(hard('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
       }
       if((db.off_days_fissi||[]).includes(g))pushUnique(errors,makeIssue('GIORNO_OFF_FISSO',`${name}|${g}`,`${g} ${name}: turno su giorno off fisso.`));
       if((g==='SAB'||g==='DOM')&&db.wk_disponibile===false)pushUnique(errors,makeIssue('WEEKEND_NON_DISPONIBILE',`${name}|${g}`,`${g} ${name}: non disponibile nel weekend.`));

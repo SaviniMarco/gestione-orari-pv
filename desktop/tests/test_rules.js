@@ -23,7 +23,11 @@ test('Permesso parziale non giornata intera',()=>{const d=base();d.entries.LUN[0
 test('Indisponibilità oraria sovrapposta',()=>{const d=base();d.ferie_annuali={'2026':{'TEST UNO':{'2026-09-28':{tipo:'indisp_oraria',stato:'approvata',fascia_dal:'10:00',fascia_al:'11:00'}}}};assert(has('INDISPONIBILITA_ORARIA'));});
 test('Ferie violate',()=>{const d=base();d.ferie_annuali={'2026':{'TEST UNO':{'2026-09-28':{tipo:'ferie',stato:'approvata'}}}};assert(has('ASSENZA_VIOLATA'));});
 test('Segmento oltre 6h',()=>{base().entries.LUN[0].u1='16:00';assert(has('SEGMENTO_OLTRE_6H'));});
-test('Spezzato corto vietato',()=>{Object.assign(base().entries.LUN[0],{u1:'11:00',e2:'12:00',u2:'14:00'});assert(has('SPEZZATO_SOTTO_6H'));});
+test('Spezzato corto vietato (turno di Colab)',()=>{Object.assign(base().entries.LUN[0],{u1:'11:00',e2:'13:00',u2:'15:00',generated_by_solver:true});assert(has('SPEZZATO_SOTTO_6H'));});
+// v97 (D-310/D-311): pausa fino a 1 h = turno con pausa, non spezzato; turno scritto a mano = decisione: avviso, non errore.
+test('Pausa di 1 ora non è uno spezzato',()=>{Object.assign(base().entries.LUN[0],{u1:'11:00',e2:'12:00',u2:'14:00',generated_by_solver:true});const r=audit();assert(!r.errors.some(x=>x.code==='SPEZZATO_SOTTO_6H')&&!r.warnings.some(x=>x.code==='SPEZZATO_SOTTO_6H'));assert(!r.errors.some(x=>x.code==='PARTE_SPEZZATO_CORTA')&&r.warnings.some(x=>x.code==='PARTE_SPEZZATO_CORTA'));});
+test('Turno a mano fuori regola = avviso',()=>{Object.assign(base().entries.LUN[0],{u1:'11:00',e2:'13:00',u2:'15:00'});const r=audit();assert(!r.errors.some(x=>x.code==='SPEZZATO_SOTTO_6H')&&r.warnings.some(x=>x.code==='SPEZZATO_SOTTO_6H'&&/tua decisione/.test(x.message||x.text||JSON.stringify(x))));});
+test('Turno a mano oltre 6 h di fila resta errore (legge)',()=>{base().entries.LUN[0].u1='16:00';assert(has('SEGMENTO_OLTRE_6H'));});
 console.log('TOTAL '+passed+' controlli funzionali + '+blocks.length+' script sintatticamente validi');
 test('Formazione non copre presidio',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.presidio_min_generale='hard';d.scheduler_cfg.presidio_min=1;d.entries.LUN[0].causale='FORMAZIONE';assert(audit().errors.some(x=>x.code==='PRESIDIO_MINIMO'&&x.day==='LUN'&&x.time==='09:00'));});
 test('Presidio insufficiente rilevato',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.presidio_min_generale='hard';assert(has('PRESIDIO_MINIMO'));});

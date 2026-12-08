@@ -159,12 +159,17 @@ function manualConflicts(payload){
  let maxPausa=lm('max_pausa_spezzato_h','max_pausa_spezzato_min',180);if(off('max_pausa_spezzato'))maxPausa=1440;
  let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);if(off('riposo_11h'))rest=0;
  const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
+ // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = «turno con pausa», non spezzato; turno a mano = decisione del direttore.
+ const shortMax='pausa_breve_max_min' in lim?int(lim.pausa_breve_max_min,60):int(cfg.pausa_breve_max_min,60),partsHard=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='hard';
  const emap=Object.fromEntries((payload.dipendenti||[]).filter(e=>e?.nome).map(e=>[e.nome,e]));
- const rows={};// nome -> giorno -> riga
- for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0)((rows[r.nome]=rows[r.nome]||{})[d]=r);
+ const rows={},manual={};// nome -> giorno -> riga; manual[nome|giorno] = turno inserito a mano
+ for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0){((rows[r.nome]=rows[r.nome]||{})[d]=r);manual[r.nome+'|'+d]=true;}
  if(cfg.fissi_rigidi!==false)for(const d of DAYS)for(const r of ((payload.turni_esistenti||{})[d]||[]))if(r?.nome&&emap[r.nome]?.fisso&&!String(r.causale||'').trim()&&rowMinutes(r)>0&&!rows[r.nome]?.[d])((rows[r.nome]=rows[r.nome]||{})[d]=r);
  const out=[],h=m=>h1(m/60)+' h',fascia=r=>segments(r).map(([a,b])=>hm(a)+'-'+hm(b)).join(' / ');
- const add=(n,d,r,regola,tipo)=>out.push({persona:n,giorno:d,fascia:r?fascia(r):'',regola,tipo});
+ // legge=true: limite di legge (blocco oltre 6 h senza pausa, 11 h di riposo): blocca sempre. Le altre regole su un turno
+ // inserito a mano sono solo avvisi (avviso=true): il motore lo accetta e distribuisce le ore restanti.
+ const LEGGE=new Set(['BLOCCO_OLTRE_6H','PAUSA_MANCANTE','RIPOSO_TRA_TURNI']);
+ const add=(n,d,r,regola,tipo)=>out.push({persona:n,giorno:d,fascia:r?fascia(r):'',regola,tipo,legge:LEGGE.has(tipo),avviso:!LEGGE.has(tipo)&&!!manual[n+'|'+d]});
  for(const [n,per] of Object.entries(rows)){
   for(const [d,r] of Object.entries(per)){const s=segments(r),tot=rowMinutes(r);
    if(tot<minTurno)add(n,d,r,`turno di ${h(tot)}: più corto della durata minima (${h(minTurno)})`,'TURNO_SOTTO_MINIMO');
@@ -172,21 +177,21 @@ function manualConflicts(payload){
    const long=s.find(([a,b])=>b-a>360);
    if(long)add(n,d,r,`fascia continua ${hm(long[0])}-${hm(long[1])} oltre 6 h: serve una pausa`,'BLOCCO_OLTRE_6H');
    else if(s.length<2&&tot>360)add(n,d,r,'oltre 6 h senza pausa','PAUSA_MANCANTE');
-   if(s.length>=2){const gap=s[1][0]-s[0][1];
-    if(no6&&tot<=360)add(n,d,r,`spezzato con totale ${h(tot)}: la regola «nessuno spezzato fino a 6 h» lo vieta (turno continuo, oppure totale oltre 6 h)`,'SPEZZATO_SOTTO_6H');
+   if(s.length>=2){const gap=s[1][0]-s[0][1],shortPause=gap<=shortMax;
+    if(no6&&tot<=360&&!shortPause)add(n,d,r,`spezzato con totale ${h(tot)}: la regola «nessuno spezzato fino a 6 h» lo vieta (turno continuo, oppure totale oltre 6 h)`,'SPEZZATO_SOTTO_6H');
     if(gap<pausaMin)add(n,d,r,`pausa di ${gap} minuti: minimo ${pausaMin}`,'PAUSA_CORTA');
     if(maxPausa>0&&gap>maxPausa)add(n,d,r,`pausa di ${h(gap)}: massimo ${h(maxPausa)}`,'PAUSA_LUNGA');
-    if(minPart)for(const [a,b] of s.slice(0,2))if(b-a<minPart)add(n,d,r,`parte ${hm(a)}-${hm(b)} di ${h(b-a)}: ogni parte dello spezzato deve durare almeno ${h(minPart)}`,'PARTE_CORTA');}}
+    if(minPart&&(partsHard||!shortPause))for(const [a,b] of s.slice(0,2))if(b-a<minPart)add(n,d,r,`parte ${hm(a)}-${hm(b)} di ${h(b-a)}: ogni parte dello spezzato deve durare almeno ${h(minPart)}`,'PARTE_CORTA');}}
   if(rest>0){const ds=DAYS.filter(d=>per[d]);for(let i=0;i+1<ds.length;i++){const a=ds[i],b=ds[i+1];if(DAYS.indexOf(b)!==DAYS.indexOf(a)+1)continue;
    const end=segments(per[a]).slice(-1)[0][1],start=segments(per[b])[0][0],gap=1440-end+start;
-   if(gap<rest)out.push({persona:n,giorno:a+'-'+b,fascia:`${a} ${fascia(per[a])} · ${b} ${fascia(per[b])}`,regola:`${h(gap)} di riposo tra i due turni: minimo ${h(rest)}`,tipo:'RIPOSO_TRA_TURNI'});}}
+   if(gap<rest)out.push({persona:n,giorno:a+'-'+b,fascia:`${a} ${fascia(per[a])} · ${b} ${fascia(per[b])}`,regola:`${h(gap)} di riposo tra i due turni: minimo ${h(rest)}`,tipo:'RIPOSO_TRA_TURNI',legge:true,avviso:false});}}
  }
  return out;
 }
 
 function analyze(payload,opt={}){
  const M=model(payload),probs=[],gran=M.gran;
- if(opt.manuali!==false)for(const c of manualConflicts(payload))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
+ if(opt.manuali!==false)for(const c of manualConflicts(payload).filter(c=>!c.avviso))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
   perche:c.regola+'. Con questo turno bloccato Colab non può calcolare la settimana',dove_correggere:`${P_GRIGLIA}: correggi o sblocca il turno di ${c.persona} (${c.giorno}); oppure ${P_REGOLE} -> la regola indicata`,
   gravita:'impossibile',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,manuale:true});
  const add=(tipo,dove,perche,corr,extra={})=>probs.push({tipo,dove,perche,dove_correggere:corr,gravita:'impossibile',...extra});
@@ -374,7 +379,8 @@ function analyzeLevels(payload){
   tipo:p.tipo.replace(/^Minimo /,'Obiettivo ').replace(/ impossibile$/,' non raggiungibile').replace(/ impossibili$/,' non raggiungibili').replace(/insufficienti/,'insufficienti per gli obiettivi'),
   perche:p.perche+' (regola impostata come preferibile: non blocca il calcolo)'}));
  const manuali=wk.problemi.filter(p=>p.manuale);
- return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
+ const avvisi_manuali=manualConflicts(payload).filter(c=>c.avviso);
+ return{avvisi_manuali,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
 const api={isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};

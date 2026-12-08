@@ -31,6 +31,7 @@ const RULES={
   [V+'max_spezzati_sett','Spezzati per settimana','Massimo per persona.',[[L+'max_spezzati_sett','massimo',0,7,1,'']],D=>`≤ ${n(get(D,L+'max_spezzati_sett'))} a settimana`],
   [V+'no_spezzato_sotto_6h','Niente spezzato sotto le 6 ore','Un turno breve resta continuo.',[],()=>'mai sotto 6 h'],
   [V+'min_parte_spezzato','Durata minima di ogni parte','Ore minime prima e dopo la pausa.',[[L+'min_parte_spezzato_h','minimo',1,5,.5,'h']],D=>`parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h`],
+  [V+'parti_turno_con_pausa','Turno con pausa breve (non è uno spezzato)','Con una pausa fino al limite indicato il turno non è uno spezzato: la regola «niente spezzato sotto le 6 ore» non vale e la durata minima di ciascuna parte è preferibile. Scegli «Obbligatoria» per renderla vincolante.',[[L+'pausa_breve_max_min','pausa fino a',15,120,15,'min']],D=>`pausa ≤ ${n(get(D,L+'pausa_breve_max_min'))} min: parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h preferibili`],
   [V+'max_pausa_spezzato','Pausa tra le due parti','Intervallo ammesso.',[[L+'min_pausa_spezzato_h','da',0,4,.25,'h'],[L+'max_pausa_spezzato_h','a',.5,6,.25,'h']],D=>`pausa ${n(get(D,L+'min_pausa_spezzato_h'))}–${n(get(D,L+'max_pausa_spezzato_h'))} h`]],
  cassa:[
   [V+'cassa_min','Copertura minima della cassa','Almeno una persona abilitata nelle fasce richieste.',[],()=>'cassa sempre coperta'],

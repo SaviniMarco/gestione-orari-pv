@@ -65,7 +65,7 @@ function writeCell(D,name,g,parsed){
   if(row)row.dipendente=name;
   else{const slot=list.filter(r=>r._grp===grp).length;row={_grp:grp,_slot:slot,dipendente:name,turno:'',dept:grp,note:'',pda:'',causale:'',solver_mode:'auto',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:''};list.push(row);}}
  for(const i of [1,2,3,4]){row['e'+i]='';row['u'+i]='';}
- if(parsed.kind==='shift'){parsed.segs.forEach(([e,u],i)=>{row['e'+(i+1)]=e;row['u'+(i+1)]=u;});if(ABS.test(String(row.causale||'')))row.causale='';row.turno=parsed.code||'';}
+ if(parsed.kind==='shift'){parsed.segs.forEach(([e,u],i)=>{row['e'+(i+1)]=e;row['u'+(i+1)]=u;});row.generated_by_solver=false;row.manuale_v97=true;if(ABS.test(String(row.causale||'')))row.causale='';row.turno=parsed.code||'';}
  else if(parsed.kind==='abs'){row.causale=parsed.causale;row.turno='';}
  else if(parsed.kind==='rest'){row.causale='';row.turno='';row.solver_mode='locked';row.riposo_esplicito=true;}
  else{row.causale='';row.turno='';row.solver_mode='auto';}
