@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## Colab senza cercare i file (T-200, richiesta di Marco 08/12)
+- **Cartella unica «Documenti › Gestione Orari PV › Colab»** con il notebook e il file della settimana (`scheduler_input_<settimana>.json`). Dopo «Crea il file per Colab» la cartella si apre con il file già selezionato, pronto da trascinare su Colab.
+- **Percorsi in pagina** (Genera con Colab): «Copia percorso» (si incolla nel campo «Nome file» della finestra di scelta) e «Mostra il file», per notebook e file.
+- **Notebook NB-96.2 (include anche il motore v96.1)**: riquadro «Trascina qui il file» al posto del solo pulsante di Colab (se non funziona resta il pulsante standard). Motore invariato.
+- **Import**: area visibile «Trascina qui lo ZIP»; i risultati nella cartella Download sono riconosciuti dall'identificativo del calcolo (nome dello ZIP) e abbinati ai calcoli della settimana, con «Importa questo risultato» (D-204). Resta la scelta manuale.
+
 ## Copertura dei reparti e pulizia del menu (T-180, T-182) — nella versione unica di collaudo
 - **Elimina reparto funziona anche con persone assegnate** (BUG-180): prima il pulsante era disattivato e il motivo si vedeva solo passando col mouse. Ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni già scritti.
 - **Le ore bastano per i minimi?** (D-180): in Regole › Reparti, per ogni reparto ore richieste dai minimi, ore coperte al massimo con contratti, ferie e assenze della settimana, ore mancanti, percentuale e fasce scoperte; con le due strade: cambiare le fasce o accettare una copertura ridotta.

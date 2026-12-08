@@ -1,5 +1,10 @@
 # TEST_REPORT.md
 
+## T-200 · Colab senza cercare i file (2026-12-08, Linux, Node 22, Chromium Playwright, Python 3 + ortools 9.15.6755)
+- Nuovi: `test_colab200_ui.js` (programma reale + SQLite + Chromium: notebook nella cartella Colab all'avvio, copia del file a ogni export, percorsi e «Copia percorso», API limitate alle cartelle Colab/Download, ZIP abbinati per identificativo del calcolo ignorando quelli più recenti di altre settimane/calcoli, import, area di trascinamento, riquadro del notebook con file > 1 MB letto a pezzi) e `test_colab200.py` (cella di caricamento con Colab simulato, ripiego su `files.upload`, nome dello ZIP).
+- Suite completa prima del merge con la versione unica: JS 61/61 PASS, Python 16/16 PASS. CI PR #24: `test_equita96.py` 4c fallito una volta (motore non toccato, tempo limite), verde alla riesecuzione.
+- **Non eseguito**: Windows/Edge (Esplora risorse con file selezionato, cartella Download reale), Colab reale.
+
 ## 2026-12-08 — Copertura reparti e menu (`claude/project-thread-xropop`, T-180/T-182)
 Sandbox Linux, Node 22.23.5, Chromium Playwright, Python 3 con ortools 9.15.6755, `GOPV_TEST_TIME_SCALE=2`. Suite completa
 `node tests/run_all.js`: **76 PASS, 1 FAIL, 0 SKIP**. L'unico fallimento (`test_calcoli96_ui.js`) cercava «motore v96.0»

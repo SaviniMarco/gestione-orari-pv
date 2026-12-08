@@ -1,15 +1,21 @@
-CALCOLO ORARI PV — V84
+CALCOLO ORARI PV — NB-96.1
 
-1. Nella pagina Genera orario, crea il file input della settimana.
-2. Apri la cartella Kit indicata dal programma e carica in Google Colab
-   il notebook 1_APRI_QUESTO_SU_COLAB.ipynb.
+1. Nella pagina Genera con Colab, crea il file della settimana.
+   Il programma lo mette in Documenti > Gestione Orari PV > Colab
+   (scheduler_input_AAAA-MM-GG.json) e apre la cartella con il file
+   selezionato. Nella stessa cartella c'è il notebook.
+2. In Google Colab: File > Carica notebook > 1_APRI_QUESTO_SU_COLAB.ipynb
+   (puoi trascinarlo dalla cartella, oppure incollare il percorso copiato
+   dal programma nel campo «Nome file» e premere Invio).
 3. In Opzioni del calcolo, GENERA_B è disattivato: attivalo solo se vuoi
    una soluzione comparativa con straordinario già autorizzato.
-4. Esegui tutte le celle e carica un solo input.json della settimana.
+4. Esegui tutte le celle e trascina il file scheduler_input_....json
+   nel riquadro blu (oppure «Scegli il file»).
    Verranno mostrati identificativo, numero persone, minimo e budget.
    Ogni 30 secondi il notebook indica che il calcolo è ancora in corso.
-5. Scarica il singolo risultato_...zip e importalo direttamente nel
-   programma. Puoi anche estrarre pianificazione_unificata.json.
+5. Colab scarica risultato_...zip nella cartella Download. Nel programma
+   (passo 3) premi «Importa questo file»: lo ZIP viene trovato da solo.
+   Puoi anche trascinarlo nel riquadro. Non serve estrarlo.
 6. Se compaiono due soluzioni, scegli A oppure B. Controlla l'orario
    prima di validarlo. PARTIAL indica vincoli non soddisfatti.
 
