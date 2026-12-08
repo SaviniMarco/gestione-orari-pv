@@ -180,14 +180,18 @@ function undoImport(store){
 }
 const plausible=(field,n,headcount)=>field==='fte'&&(n>60||headcount>0&&n>headcount*1.5+2)||field==='hours'&&n>Math.max(168,headcount*60)||field==='sales'&&n<0;
 // Fractional flow: one person cannot occupy two slots simultaneously and cannot spend more than their weekly residual.
-function staffed(slots,budgets,target){
- const people=Object.keys(budgets), n=2+people.length+slots.length, end=n-1, adj=Array.from({length:n},()=>[]);
+// P2-2 (D-342): maxDay (ore) facoltativo = ore massime per persona al giorno (nodo persona-giorno nel flusso).
+function staffed(slots,budgets,target,maxDay){
+ const people=Object.keys(budgets),dayOf=s=>s.day||String(s.key||'').split('|')[0];
+ const pd=new Map();if(maxDay>0)for(const s of slots)for(const p of new Set(s.people))if(p in budgets){const k=p+'|'+dayOf(s);if(!pd.has(k))pd.set(k,pd.size);}
+ const n=2+people.length+slots.length+pd.size, end=n-1, adj=Array.from({length:n},()=>[]);
  const edge=(a,b,c)=>{const e={to:b,cap:c,rev:adj[b].length};adj[a].push(e);adj[b].push({to:a,cap:0,rev:adj[a].length-1});return e;};
- const byPerson=new Map(people.map((p,i)=>[p,i+1]));
+ const byPerson=new Map(people.map((p,i)=>[p,i+1])),pdNode=k=>1+people.length+slots.length+pd.get(k);
  for(const p of people)edge(0,byPerson.get(p),Math.max(0,budgets[p]));
+ for(const [k] of pd)edge(byPerson.get(k.slice(0,k.lastIndexOf('|'))),pdNode(k),maxDay);
  const sink=[];
  slots.forEach((s,i)=>{const slot=1+people.length+i;
-  for(const p of new Set(s.people))if(byPerson.has(p))edge(byPerson.get(p),slot,s.duration);
+  for(const p of new Set(s.people))if(byPerson.has(p))edge(maxDay>0?pdNode(p+'|'+dayOf(s)):byPerson.get(p),slot,s.duration);
   sink.push(edge(slot,end,Math.max(0,Math.min(s.cap,target.values[s.key]??0))*s.duration));
  });
  function flow(limit){

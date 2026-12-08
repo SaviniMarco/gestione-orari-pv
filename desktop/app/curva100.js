@@ -154,7 +154,9 @@ function build(D){
  const lockedOk=fixedFilter(D);
  const slots=root._prod85Slots().map(s=>{const [d0,h0]=s.key.split('|');const people=s.people.filter(n=>curve(n)&&lockedOk(n,d0,h0,s.duration));const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
  const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
- const base=R.allocate(slots,hours,min),est=A.staffed(slots,budgets,{...base,requested:hours});
+ // P2-2 (D-342): lo stimato rispetta anche le ore massime al giorno di ciascuno (prima poteva chiedere più del massimo ottenibile)
+ const maxDayH=Math.max(1,Number(D.scheduler_cfg?.max_turno_h)||8);
+ const base=R.allocate(slots,hours,min),est=A.staffed(slots,budgets,{...base,requested:hours},maxDayH);
  const bdgH=Math.max(0,Number(root.calcOreDispo())||0),hasBudget=bdgH>0;
  const refH=hasBudget?bdgH:hours,theory=R.allocate(slots.map(s=>({...s,cap:Math.max(s.minimum,refH/s.duration)})),refH,min);
  const bdg=hasBudget?R.allocate(slots,bdgH,min):null;
@@ -166,7 +168,7 @@ function build(D){
   const des=desOf(s.day),floor=des!=null?Math.min(des,Math.max(s.minimum,s.cap)):null,autoV=floor!=null?Math.max(auto[s.key],floor):auto[s.key];
   const sent=m?Math.max(m.value,s.minimum):autoV;
   return {key:s.key,day:s.day,gi:s.gi,hour:s.hour,from:pad(Math.floor(a/60))+':'+pad(a%60),to:pad(Math.floor(b/60))+':'+pad(b%60),duration:s.duration,
-   ingress:s.weight,minimum:s.minimum,cap:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
+   ingress:s.weight,minimum:s.minimum,cap:s.cap,max:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
    auto:autoV,desired:floor,manual:m||null,stale:!!(m&&m.auto!=null&&m.auto!==autoV),sent,source:m?'manuale':'automatico',
    moneyTime:!!mt[s.key]?.on,mt:mt[s.key],planned:plannedAt(D,s.day,a,b,n=>curve(n)&&root._isDipPresidioAttivo(n))};});
  // Riepilogo ore (persone fisiche → ore; FTE solo come informazione)
@@ -177,6 +179,10 @@ function build(D){
  const sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
  const dayOf=(g,f)=>sum(rows.filter(r=>r.day===g),r=>f(r)*r.duration);
  const minHours=sum(rows,r=>r.minimum*r.duration),distributed=est.distributed||0;
+ // P2-2 (D-342): massimo ottenibile. Per fascia = persone fisicamente presenti (cap). Per giorno = min(somma delle fasce,
+ // somma per persona di min(ore massime al giorno, ore della settimana)). Non tiene conto di riposi e preferenze.
+ const ottenibili=g=>{const xs=slots.filter(s=>s.day===g);if(!xs.length)return 0;
+  const ppl=new Set(xs.flatMap(s=>s.people));return Math.min(sum(xs,s=>s.cap*s.duration),sum([...ppl],n=>Math.min(maxDayH,budgets[n]||0)));};
  const summary={
   contrattuali:sum(names,contract),esclusi_presidio:sum(excluded,contract),persone_escluse:excluded.length,
   reparti_non_commerciali:sum(nonCurve,n=>budgetsAll[n]||0),persone_non_commerciali:nonCurve.length,
@@ -184,7 +190,7 @@ function build(D){
   disponibili:hours,persone:Object.keys(budgets).length,manuali:sum(manualRows,rowHours),
   residue:Math.max(0,hours-sum(manualRows,rowHours)),minimi:minHours,distribuite:distributed,non_distribuibili:Math.max(0,hours-distributed),
   budget:hasBudget?bdgH:null,fonte_teorico:hasBudget?'budget':'disponibilità',
-  per_giorno:Object.fromEntries(DAYS.map(g=>[g,{ingressi:sum(rows.filter(r=>r.day===g&&r.ingress>0),r=>r.ingress),stimate:dayOf(g,r=>r.estimate),obiettivo:dayOf(g,r=>r.sent),minimo:dayOf(g,r=>r.minimum),pianificate:dayOf(g,r=>r.planned),aperto:!!open(g)}])),
+  per_giorno:Object.fromEntries(DAYS.map(g=>[g,{ingressi:sum(rows.filter(r=>r.day===g&&r.ingress>0),r=>r.ingress),stimate:dayOf(g,r=>r.estimate),obiettivo:dayOf(g,r=>r.sent),minimo:dayOf(g,r=>r.minimum),pianificate:dayOf(g,r=>r.planned),ottenibili:ottenibili(g),aperto:!!open(g)}])),
   fasce_mt:rows.filter(r=>r.moneyTime).length,fasce:rows.length,fasce_manuali:rows.filter(r=>r.manual).length};
  return {rows,summary,issues:issues(rows,summary),mt:mtc,hasBudget};}
 
@@ -203,6 +209,8 @@ function issues(rows,s){const out=[],withIn=rows.filter(r=>r.ingress>0);
  const stale=rows.filter(r=>r.stale);
  if(stale.length)out.push({code:'MANUALI_SUPERATI',level:'warn',text:`${stale.length} obiettivi manuali sono stati impostati con dati diversi da quelli attuali (es. ${stale[0].day} ${stale[0].hour}: automatico allora ${stale[0].manual.auto}, oggi ${stale[0].auto}).`,fix:'auto'});
  if(s.non_distribuibili>0.5)out.push({code:'NON_DISTRIBUIBILI',level:'warn',text:`${fmtN(s.non_distribuibili,1)} h non distribuibili sulle fasce aperte per il limite delle persone disponibili (fasce in cui non c'è nessuno libero).`});
+ const over=DAYS.filter(g=>{const x=s.per_giorno?.[g];return x&&x.aperto&&x.obiettivo>x.ottenibili+0.5;});
+ if(over.length){const g=over[0],x=s.per_giorno[g];out.push({code:'OBIETTIVO_OLTRE_OTTENIBILE',level:'warn',text:`${over.length} giorni chiedono più ore di quante se ne possano ottenere con le persone presenti e le ore massime al giorno (es. ${g}: obiettivo ${fmtN(x.obiettivo,1)} h, massimo ottenibile ${fmtN(x.ottenibili,1)} h). La differenza resterà scoperta: non è un errore del calcolo.`});}
  const imp=rows.filter(r=>r.minimum>r.cap);
  if(imp.length)out.push({code:'MINIMO_IMPOSSIBILE',level:'bad',text:`${imp.length} fasce con minimo superiore alle persone disponibili (es. ${imp[0].day} ${imp[0].hour}: ${imp[0].minimum} richiesti, ${imp[0].cap} disponibili).`});
  return out;}
@@ -213,7 +221,7 @@ function snapshot(D,payload){try{const m=compute(D),id=String(payload?.solver_in
   const store=D.curve_snapshots_v100=D.curve_snapshots_v100&&typeof D.curve_snapshots_v100==='object'?D.curve_snapshots_v100:{};
   if(store[id])return store[id];// il riferimento iniziale non si sovrascrive mai
   store[id]={id,week:payload.week_start||D.week_start||'',at:new Date().toISOString(),mt_mode:m.mt.mode,
-   rows:m.rows.map(r=>({k:r.key,f:r.from,t:r.to,d:r.duration,i:r.ingress,min:r.minimum,th:+r.theory.toFixed(3),b:r.budget==null?null:+r.budget.toFixed(3),e:+r.estimate.toFixed(3),s:r.sent,src:r.source==='manuale'?r.manual.kind:'auto',mt:r.moneyTime?1:0,p0:+r.planned.toFixed(3)})),
+   rows:m.rows.map(r=>({k:r.key,f:r.from,t:r.to,d:r.duration,i:r.ingress,min:r.minimum,th:+r.theory.toFixed(3),b:r.budget==null?null:+r.budget.toFixed(3),e:+r.estimate.toFixed(3),s:r.sent,c:r.cap,src:r.source==='manuale'?r.manual.kind:'auto',mt:r.moneyTime?1:0,p0:+r.planned.toFixed(3)})),
    summary:m.summary,generated:null};
   const ids=Object.keys(store).sort((a,b)=>String(store[a].at).localeCompare(String(store[b].at)));while(ids.length>SNAP_MAX)delete store[ids.shift()];
   return store[id];}catch(e){console.error('GOPV100 snapshot',e);return null;}}
@@ -238,12 +246,15 @@ function indicators(rows){const sum=(xs,f)=>xs.reduce((a,x)=>a+f(x),0);
  const mts=rows.filter(r=>r.mt);
  return {ore:totH,copertura_obiettivo:cov(rows),copertura_mt:mts.length?cov(mts):null,obiettivo_significativo:significant,
   sotto_minimo:rows.filter(r=>r.value+1e-6<r.minimum).length,sotto_obiettivo:rows.filter(r=>r.value+1e-6<r.target).length,
-  mancanti:sum(rows,r=>Math.max(0,r.target-r.value)*r.duration),eccedenti:sum(rows,r=>Math.max(0,r.value-r.target)*r.duration),
+  mancanti:sum(rows,r=>Math.max(0,r.target-r.value)*r.duration),
+  // P2-2: la parte di mancanza oltre le persone presenti non è soddisfabile; il resto è migliorabile (null = fotografia vecchia)
+  non_soddisfabili:rows.every(r=>r.cap!=null)?sum(rows,r=>Math.min(Math.max(0,r.target-r.value),Math.max(0,r.target-r.cap))*r.duration):null,
+  migliorabili:rows.every(r=>r.cap!=null)?sum(rows,r=>Math.max(0,Math.min(r.target,r.cap)-r.value)*r.duration):null,eccedenti:sum(rows,r=>Math.max(0,r.value-r.target)*r.duration),
   scarto_stimato:sum(rows,r=>Math.abs(r.value-r.estimate)*r.duration),byDay};}
 /** Confronto prima/dopo: obiettivo originale, stimato originale, generato, attuale. */
 function compare(D,snap){snap=snap||latestSnapshot(D);if(!snap)return null;
  const curve=curvePeople(D),ok=n=>curve(n)&&(typeof root._isDipPresidioAttivo!=='function'||root._isDipPresidioAttivo(n));
- const rows=snap.rows.map(r=>{const [day]=r.k.split('|');return {key:r.k,day,from:r.f,to:r.t,duration:r.d,ingress:r.i,minimum:r.min,target:r.s,estimate:r.e,mt:!!r.mt,
+ const rows=snap.rows.map(r=>{const [day]=r.k.split('|');return {key:r.k,day,from:r.f,to:r.t,duration:r.d,ingress:r.i,minimum:r.min,target:r.s,estimate:r.e,cap:r.c??null,mt:!!r.mt,
   generated:snap.generated?snap.generated[r.k]??0:null,current:plannedAt(D,day,time(r.f),time(r.t),ok)};});
  const pick=k=>rows.map(r=>({...r,value:r[k]??0}));
  return {snap,rows,generated:snap.generated?indicators(pick('generated')):null,current:indicators(pick('current'))};}

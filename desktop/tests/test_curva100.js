@@ -64,6 +64,10 @@ let ind=C.indicators(ir);
 a.equal(ind.mancanti,4,'4 ore-persona mancanti nel picco');a.equal(ind.eccedenti,4,'4 eccedenti nella fascia debole: non compensano');
 a.equal(Math.round(ind.copertura_obiettivo*10)/10,Math.round((6+4+5)/19*1000)/10);a.equal(ind.copertura_mt,60);a.equal(ind.sotto_obiettivo,1);
 a.ok(Math.abs(ind.byDay.SAB.quota_ingressi-1200/1500*100)<1e-9);
+// P2-2 (D-342): mancanza divisa in migliorabile (persone presenti) e non ottenibile (oltre le persone presenti)
+let ic=C.indicators(ir.map((x,i)=>({...x,cap:i===0?8:10})));
+a.equal(ic.migliorabili,2,'SAB 16: 8 presenti, 6 pianificati -> 2 migliorabili');a.equal(ic.non_soddisfabili,2,'obiettivo 10 con 8 presenti -> 2 non ottenibili');
+a.equal(C.indicators(ir).non_soddisfabili,null,'fotografia senza persone presenti: non calcolabile');
 ind=C.indicators(ir.map(x=>({...x,target:x.minimum})));
 a.equal(ind.copertura_obiettivo,null,'obiettivo = minimo: copertura commerciale non disponibile (non 100%)');a.equal(ind.obiettivo_significativo,false);
 console.log('PASS indicatori: scoperture ed eccedenze separate, copertura Money Time, «non disponibile» quando l’obiettivo coincide con il minimo');
