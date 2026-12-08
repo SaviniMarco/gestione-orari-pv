@@ -58,7 +58,7 @@ Origine: R1 = report collaudo 07/12 mattina; R2 = revisione v95 07/12 (45 punti)
 
 | ID | Requisito | Origine | Stato |
 |---|---|---|---|
-| P0-1 | **Salvataggio e integrità DB.** Causa nota: il processo locale (node) si chiude con la finestra aperta (spegnimento dopo 5 min senza segnali/standby, finestra nera chiusa). Interventi: server che non si spegne con la finestra aperta; «salvato/validato/pubblicato» mostrato solo dopo conferma di scrittura, altrimenti si torna allo stato precedente; copia di recupero delle modifiche non salvate e ricollegamento automatico; barra rossa con cosa fare; nessuna richiesta persa con richieste simultanee/timeout; backup, cambio settimana, storico. Test: salva, chiudi, riapri, server spento | R4.1, M | ☐ |
+| P0-1 | **Salvataggio e integrità DB.** Causa nota: il processo locale (node) si chiude con la finestra aperta (spegnimento dopo 5 min senza segnali/standby, finestra nera chiusa). Interventi: server che non si spegne con la finestra aperta; «salvato/validato/pubblicato» mostrato solo dopo conferma di scrittura, altrimenti si torna allo stato precedente; copia di recupero delle modifiche non salvate e ricollegamento automatico; barra rossa con cosa fare; nessuna richiesta persa con richieste simultanee/timeout; backup, cambio settimana, storico. Test: salva, chiudi, riapri, server spento | R4.1, M | ☑ |
 | P0-2 | **Turni manuali = decisione del direttore.** Mai errori bloccanti per preferenze; Colab distribuisce solo le ore residue (riposi, mattine/pomeriggi, spezzati, aperture/chiusure, presidi). Distinguere: inderogabile / obbligatoria configurata / preferenza / decisione manuale. Caso RISPOLI (32,8 h > 32 → «impossibile») nel programma e nel motore. Non modificare turni manuali bloccati | R4.10, R3.15, M | ☐ |
 | P0-3 | **Pausa di 1 h ≠ spezzato.** Classificazione unica continuato / pausa breve / pausa 1 h / spezzato con soglia esplicita e configurabile; durata minima delle singole fasce (3 h) preferibile con casella quando la pausa è ≤ 1 h; non confondere durata giornaliera e del segmento. Stessa classificazione in programma, motore, controlli, storico, report | R4.11, R3.10–11, M | ☐ |
 | P0-4 | **«Mancanza certa» solo se dimostrabile** rispetto ai vincoli effettivi; mai per preferenze o turni manuali. Falsi blocchi di generazione eliminati | R4.13, M | ☐ |
@@ -118,6 +118,7 @@ T-62 domeniche · T-68 migrazione reparti · T-101 curva su copia DB Ravenna · 
 |---|---|---|
 | 08/12 (CI PR #18, 7400e4e) | Suite completa | 75/75 PASS |
 | 08/12 (PR #23) | Suite completa | verde, installer run 48037501300 |
+| 08/12 sera, P0-1 | `test_salvataggio300_ui.js` + regressione mirata (`test_browser_approval83`, `test_lock82`, `test_restore`, `test_settimane95_ui`, `test_bridge78`, `test_database`, `test_fase7`) | 8/8 PASS |
 | 08/12 sera, dopo l'integrazione | Test mirati: `test_colab200.py`, `test_colab200_ui.js`, `test_reparti280.js`, `test_reparti280_ui.js`, `test_versioni260.js`, `test_memoria260_ui.js`, `test_calendario330.js`, `test_calcoli96.js`, `test_curva100.js` | 9/9 PASS |
 
 La suite completa si esegue solo prima della consegna del ciclo.
@@ -125,6 +126,7 @@ La suite completa si esegue solo prima della consegna del ciclo.
 ## 6. Modifiche fatte in questo ciclo (sviluppo unico)
 
 - 08/12 sera: integrati nella versione unica PR #24, PR #25, T-260…T-263, motore calendario T-330. Creato questo piano.
+- 08/12 sera, P0-1 (salvataggio): server avviato in background senza finestra «node» (chiuderla spegneva tutto); niente più chiusura dopo 5 min senza segnali (standby/Edge): ora 8 h e l'attesa riparte dopo uno standby; richiesta troppo grande = messaggio 413 invece di connessione chiusa; «Failed to fetch» tradotto in «il programma in background non risponde»; barra rossa fissa con cosa fare e «Riprova ora»; copia di recupero (IndexedDB) delle modifiche non salvate, proposta alla riapertura con backup prima del ripristino; ricollegamento = salvataggio automatico di quanto rimasto indietro; validazione/pubblicazione: finestra bloccata finché il database conferma, altrimenti stato precedente e messaggio, e la validazione annullata non viene mai salvata dopo. Test `test_salvataggio300_ui.js` (6 controlli).
 
 ## 7. Registro nuove richieste di Marco
 

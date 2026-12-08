@@ -25,6 +25,8 @@ const DEFAULT_PORT = 43178;
 const STARTED_AT = nowIso();
 let db;
 let lastHeartbeat = Date.now();
+// Limiti del server locale (P0-1): corpo massimo di una richiesta e chiusura per inattività (finestra chiusa).
+const MAX_BODY=256*1024*1024, IDLE_MS=Number(process.env.GOPV_IDLE_MS)||8*60*60*1000;
 let paths;
 let ownsLock=false,activeDialogs=0;
 
@@ -231,7 +233,7 @@ function saveText(name,text,category){
 function api(req,res,url){
  const send=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
  if(req.headers['x-gopv-token']!==TOKEN)return send(403,{error:'Token non valido'});
- lastHeartbeat=Date.now();req.setEncoding('utf8');let raw='';req.on('data',c=>{raw+=c;if(raw.length>30*1024*1024)req.destroy();});req.on('end',async()=>{try{const body=raw?JSON.parse(raw):{};const p=url.pathname;
+ lastHeartbeat=Date.now();req.setEncoding('utf8');let raw='';let tooBig=false;req.on('data',c=>{if(tooBig)return;raw+=c;if(raw.length>MAX_BODY){tooBig=true;raw='';}});req.on('end',async()=>{if(tooBig){log('Richiesta troppo grande',url.pathname);return send(413,{error:'Dati troppo grandi per un solo salvataggio (oltre '+Math.round(MAX_BODY/1048576)+' MB). Niente è stato scritto: fai un backup e contatta l’assistenza.'});}try{const body=raw?JSON.parse(raw):{};const p=url.pathname;
   if(p==='/api/uninstall'){if(process.platform!=='win32')throw new Error('Disinstallazione disponibile su Windows');const native=path.resolve(APP_DIR,'..','unins000.exe');if(!fs.existsSync(native))throw new Error('Disinstallazione non trovata: usa Impostazioni di Windows › App › Gestione Orari PV.');spawn(native,[],{cwd:os.tmpdir(),detached:true,stdio:'ignore'}).unref();return send(200,{ok:true});}if(p==='/api/heartbeat')return send(200,{ok:true});if(p==='/api/state/load')return send(200,loadState());if(p==='/api/state/save'){if(body.expectedRevision!==null&&typeof body.expectedRevision!=='string')return send(400,{error:'Ricarica il programma prima di salvare: revisione mancante.'});const result=saveState(body.payload,body.reason,body.expectedRevision);return send(result.conflict?409:result.approvalRejected?422:200,result);}if(p==='/api/status')return send(200,status());if(p==='/api/settings/get'){if(!SETTINGS_READ.has(body.key))return send(400,{error:'Impostazione non disponibile'});return send(200,{value:setting(body.key,body.fallback)});}if(p==='/api/settings/set'){const check=SETTINGS_WRITE[body.key];if(!check)return send(400,{error:'Impostazione non modificabile'});const v=check(body.value);if(v===undefined)return send(400,{error:'Valore non valido'});setSetting(body.key,v);return send(200,{ok:true});}if(p==='/api/shutdown'){send(200,{ok:true});setTimeout(()=>server.close(()=>{cleanup();process.exit(0);}),50);return;}if(p==='/api/path/open')return send(200,{ok:openPath(body.key)});if(p==='/api/backup/create')return send(200,backup(body.reason,body.includeDrive!==false));if(p==='/api/backup/configure-drive'){const f=await psDialog('folder');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(f){const test=path.join(f,'.gopv_test');fs.writeFileSync(test,'ok');fs.unlinkSync(test);setSetting('drive_backup_path',f);setSetting('drive_backup_enabled',true);}return send(200,{path:f});}if(p==='/api/backup/disable-drive'){setSetting('drive_backup_enabled',false);return send(200,{ok:true});}if(p==='/api/backup/restore'){const f=await psDialog('backup');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(!f||res.destroyed)return res.destroyed?undefined:send(200,{path:null});restore(f);return send(200,{path:f});}if(p==='/api/solver/output'){const f=await psDialog('solver');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});return send(200,f?{path:f,text:fs.readFileSync(f,'utf8')}:null);}if(p==='/api/export/save')return send(200,{path:saveText(body.fileName,body.text,body.category)});if(p==='/api/solver/input/read')return send(200,readSolverInput(body.week,body.id));if(p==='/api/colab/stage')return send(200,colabStage(body.week,body.id));if(p==='/api/colab/reveal')return send(200,{ok:colabReveal(body.path)});if(p==='/api/colab/results')return send(200,colabResults());if(p==='/api/colab/result/read')return send(200,colabResultRead(body.path));return send(404,{error:'API non trovata'});
  }catch(e){log('API error',e.stack||e.message);send(500,{error:e.message});}});
 }
@@ -353,7 +355,24 @@ async function start(){
 fs.writeFileSync(paths.portFile,JSON.stringify({port,token:TOKEN,pid:process.pid,version:VERSION,startedAt:STARTED_AT}));fs.writeFileSync(lockFile,JSON.stringify({pid:process.pid,startedAt:STARTED_AT,phase:'ready'}));daily();if(process.argv.includes('--open'))openApp(port);log('Server avviato',String(port));});server.listen(DEFAULT_PORT,HOST);
 }
 const server=http.createServer(serve);server.on('error',e=>{if(e.code==='EADDRINUSE'&&!server.listening){server.listen(0,HOST);return;}log('Server error',e.stack||e.message);cleanup();process.exit(1);});
-start().catch(e=>{console.error(e.message);process.exit(1);});
+// P0-1: su Windows l'icona avvia node in una finestra nera «node»: chiuderla spegneva il programma in background
+// mentre la finestra del programma restava aperta («Failed to fetch»). Ora l'avvio dall'icona lancia il server
+// in background senza finestra e la console si chiude da sola appena il server è pronto.
+function launchInBackground(){
+ const child=spawn(process.execPath,[...process.execArgv,__filename,...process.argv.slice(2),'--background'],{detached:true,stdio:'ignore',windowsHide:true,cwd:process.cwd(),env:process.env});
+ child.unref();let done=false;const finish=(code,msg)=>{if(done)return;done=true;if(msg)console.error(msg);setTimeout(()=>process.exit(code),msg?30000:0);};
+ child.on('exit',code=>finish(code?1:0,code?'Gestione Orari PV non si è avviato (codice '+code+'). Dettagli in %LOCALAPPDATA%\\GestioneOrariPV\\logs\\server.log':null));
+ child.on('error',e=>finish(1,'Avvio in background non riuscito: '+e.message));
+ setTimeout(()=>finish(0),20000).unref?.();
+ const portFile=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'.local','share'),'GestioneOrariPV','server.json');
+ const t=setInterval(()=>{try{const info=JSON.parse(fs.readFileSync(portFile,'utf8'));if(info.pid===child.pid){clearInterval(t);finish(0);}}catch{}},250);
+}
+if(process.platform==='win32'&&process.argv.includes('--open')&&!process.argv.includes('--background')&&process.env.GOPV_NO_BACKGROUND!=='1')launchInBackground();
+else start().catch(e=>{console.error(e.message);log('Avvio non riuscito',e.message);process.exit(1);});
 function cleanup(){if(ownsLock){try{const f=path.join(paths.root,'server.lock');if(jsonParse(fs.readFileSync(f,'utf8'))?.pid===process.pid)fs.unlinkSync(f);}catch{}}try{const info=JSON.parse(fs.readFileSync(paths.portFile,'utf8'));if(Number(info.pid)===process.pid)fs.unlinkSync(paths.portFile);}catch{}try{db?.exec('PRAGMA wal_checkpoint(TRUNCATE)');db?.close();}catch{}}
-setInterval(()=>{daily();if(!activeDialogs&&Date.now()-lastHeartbeat>5*60*1000){log('Chiusura per inattività');server.close(()=>{cleanup();process.exit(0);});}},60000);
-process.on('SIGINT',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('SIGTERM',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('exit',cleanup);process.on('uncaughtException',e=>{log('Uncaught',e.stack||e.message);cleanup();process.exit(1);});
+// P0-1 (Failed to fetch): prima il server si chiudeva dopo 5 minuti senza segnali dalla finestra, cosa che succede
+// con il PC in standby o con la scheda sospesa da Edge, e da lì nessun salvataggio arrivava più al database.
+// Ora: un salto dell'orologio (standby/ibernazione) azzera l'attesa e la chiusura per inattività scatta solo dopo IDLE_MS.
+let lastTick=Date.now();
+setInterval(()=>{const now=Date.now();if(now-lastTick>3*60*1000){log('Ripresa dopo sospensione',String(Math.round((now-lastTick)/1000))+' s');lastHeartbeat=now;}lastTick=now;daily();if(!activeDialogs&&now-lastHeartbeat>IDLE_MS){log('Chiusura per inattività');server.close(()=>{cleanup();process.exit(0);});}},60000);
+process.on('SIGINT',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('SIGTERM',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('exit',cleanup);process.on('uncaughtException',e=>{log('Uncaught',e.stack||e.message);cleanup();process.exit(1);});process.on('unhandledRejection',e=>log('Promessa non gestita',e?.stack||String(e)));
