@@ -1,0 +1,133 @@
+# PIANO UNICO DI SVILUPPO — Gestione Orari PV
+
+Documento di riferimento permanente (deciso da Marco l'8/12/2026). Sostituisce come elenco di lavoro i piani sparsi nei thread.
+I dettagli tecnici restano in `TASKS.md`, `DECISIONS.md`, `BUGS.md`, `TEST_REPORT.md` e nei documenti di `docs/` citati.
+Ultimo aggiornamento: 08/12/2026 sera.
+
+## 0. Regole di lavoro (vincolanti)
+
+- Un solo sviluppo, sequenziale, per priorità. Nessun thread parallelo, nessun agente in parallelo.
+- Nuove segnalazioni di Marco: si registrano qui (§7), si verifica se già presenti, si assegna priorità. Si sviluppano solo quando Marco lo chiede.
+- Test mirati durante lo sviluppo; suite completa solo prima della consegna.
+- Un solo installer, un solo notebook, un solo report a fine ciclo. Nessuna versione intermedia.
+- Nessun merge su `main` senza autorizzazione esplicita di Marco.
+- Vincoli permanenti di prodotto: generazione solo su Google Colab (niente OR-Tools sul PC), un negozio per installazione, nessun dato reale nei test pubblicati, preservare DB e storico, non perdere correzioni già fatte.
+
+## 1. Stato dell'integrazione
+
+| Elemento | Stato |
+|---|---|
+| Versione unica di collaudo | Branch `claude/project-thread-z54xd1` → PR verso `claude/project-thread-fkjob5` (PR #18 → `main`) |
+| PR #18 (base) | Contiene #13–#17, #19–#23. App 95.0.0, motore v96.1. Aperta, non unita su main |
+| PR #24 Colab cartella unica / trascinamento (T-200) | **Integrata** l'8/12 sera. 2 test PASS |
+| PR #25 Copertura per reparto in Pianificazione (T-280) | **Integrata** l'8/12 sera. 2 test PASS |
+| Branch rotazioni/versioni (T-260…T-263, `1mb3p3`) | **Integrato**. Protocollo dati PD-3. 2 test JS PASS |
+| Branch calendario annuale (T-330, `fjqqyz`) | **Integrato solo il motore a strati** (`calendario330.js`). Manca l'interfaccia. Test PASS |
+| Indicatori / presidio ottenibile (T-220, `wmeaa0`) | **Perso**: il branch non era stato pubblicato prima del blocco. Da rifare (punto P2-6) |
+| Fix «Failed to fetch» (ID 300–309) | **Perso** (lavoro non pubblicato). Causa nota. Da rifare (P0-1) |
+| Turni manuali / pausa 1 h (ID 310–329) | **Perso** (solo analisi). Da rifare (P0-2) |
+| Motore qualità (ID 240–259) | Mai pubblicato. Da fare (P2) |
+| PR #1–#17 | Superate dalla #18: da chiudere senza merge dopo l'unione della #18. #2 (audit) e #9 (Codex) restano fuori |
+| Notebook | NB-96.2 (motore v96.1, protocollo dati 3) |
+
+## 2. Fatto e dentro la versione unica (da collaudare da Marco)
+
+| Area | Cosa | Rif. |
+|---|---|---|
+| Domeniche | Motore v94: domenica obbligatoria/IMPOSSIBILE spiegato; domeniche e sabati liberi decisi dal motore senza proposte; «—» invece di «riposo»; max 2 domeniche/mese | T-61, T-64, T-70, D-73 |
+| Zucchetti | Controlli fissi spiegati, formato data unico, export solo da settimana validata/pubblicata | T-65, D-66 |
+| Turni A/B/C | Errori e2/u2 = ordine fasce (non formato); errori raggruppati con «Correggi»; «Normalizza» solo su richiesta | T-66, BUG-017 |
+| Presidi per reparto | Schermata elenco + pannello, fasce minimo/desiderato per tipo giorno, copia, migrazione; motore v95 | T-67, D-68 |
+| Settimane | Selettore, fasi A–G, criticità per tipo, settimana vuota senza falsi bloccanti | T-69 |
+| Interfaccia | Viste classiche rimosse, tempo pieno in Regole › Negozio, menu «Altro», Release da tag | T-160…T-163 |
+| Colab import | Registro calcoli, ZIP diretto, import tutto-o-niente, monitoraggio e arresto intelligente | T-120 |
+| Curva / Money Time | Obiettivi per fascia dalla curva anche senza budget, Money Time unico, grafici e confronto prima/dopo, motore v96.0 | T-100 |
+| Equità | Pianificato ≠ presidio, equità proporzionale, preferenze riposo, cambio anno, report equità | T-140, T-141 |
+| Reparti | Elimina reparto con spostamento persone, «Le ore bastano?», copertura ridotta % per reparto (motore v96.1), menu ripulito | T-180, T-182 |
+| Colab file | Cartella unica, «Copia percorso», trascinamento, risultato riconosciuto dall'id del calcolo | T-200, D-200…D-204 |
+| Copertura per reparto | Presidio generale/per reparto, matrice giorno 15 min, dettaglio reparto, sposta per fascia, matrice settimanale, filtri griglia, reparto effettivo | T-280, D-280/281 |
+| Rotazioni | Catena multi-settimana testata, turni manuali nel motore (36/36), protocollo dati numerato e controllo compatibilità | T-260…T-263 |
+| Calendario | Motore a strati generale→periodo→settimana→festività→giorno, budget giornaliero, settimane validate fissate (solo logica) | T-330 |
+
+## 3. Piano residuo in ordine di priorità
+
+Stato: ☐ da fare · ◐ in corso · ☑ fatto (in attesa di collaudo).
+Origine: R1 = report collaudo 07/12 mattina; R2 = revisione v95 07/12 (45 punti); R3 = secondo collaudo 08/12 (25 punti); R4 = integrazione 08/12 (17 punti); M = messaggi brevi 08/12.
+
+### P0 — Bloccanti
+
+| ID | Requisito | Origine | Stato |
+|---|---|---|---|
+| P0-1 | **Salvataggio e integrità DB.** Causa nota: il processo locale (node) si chiude con la finestra aperta (spegnimento dopo 5 min senza segnali/standby, finestra nera chiusa). Interventi: server che non si spegne con la finestra aperta; «salvato/validato/pubblicato» mostrato solo dopo conferma di scrittura, altrimenti si torna allo stato precedente; copia di recupero delle modifiche non salvate e ricollegamento automatico; barra rossa con cosa fare; nessuna richiesta persa con richieste simultanee/timeout; backup, cambio settimana, storico. Test: salva, chiudi, riapri, server spento | R4.1, M | ☐ |
+| P0-2 | **Turni manuali = decisione del direttore.** Mai errori bloccanti per preferenze; Colab distribuisce solo le ore residue (riposi, mattine/pomeriggi, spezzati, aperture/chiusure, presidi). Distinguere: inderogabile / obbligatoria configurata / preferenza / decisione manuale. Caso RISPOLI (32,8 h > 32 → «impossibile») nel programma e nel motore. Non modificare turni manuali bloccati | R4.10, R3.15, M | ☐ |
+| P0-3 | **Pausa di 1 h ≠ spezzato.** Classificazione unica continuato / pausa breve / pausa 1 h / spezzato con soglia esplicita e configurabile; durata minima delle singole fasce (3 h) preferibile con casella quando la pausa è ≤ 1 h; non confondere durata giornaliera e del segmento. Stessa classificazione in programma, motore, controlli, storico, report | R4.11, R3.10–11, M | ☐ |
+| P0-4 | **«Mancanza certa» solo se dimostrabile** rispetto ai vincoli effettivi; mai per preferenze o turni manuali. Falsi blocchi di generazione eliminati | R4.13, M | ☐ |
+
+### P1 — Funzionalità fondamentali
+
+| ID | Requisito | Origine | Stato |
+|---|---|---|---|
+| P1-1 | **Messaggi d'errore chiari**: cosa, perché, dati interessati, se blocca davvero, dove, come, conseguenze; pulsante diretto; ricontrollo automatico dopo la correzione | R4.13, R1.4, M | ◐ (base in T-66/T-69) |
+| P1-2 | **Regole turni configurabili**: durata min/max giornaliera e per fascia, pause min/max, definizioni mattina/pomeriggio/spezzato/continuato, min/max tipologie settimanali, aperture, chiusure, riposi, giorni consecutivi; generali / contrattuali / individuali; Obbligatoria/Preferibile/Disattivata solo dove ha senso; inderogabili non disattivabili; solo regole che il motore legge | R4.12, M | ☐ |
+| P1-3 | **Copertura reparti**: presidio ideale/minimo, fasce obbligatorie/preferenziali, soglia accettabile configurabile (nessun valore predefinito imposto), % su ore-persona senza compensare tra fasce, fasce inderogabili al 100% anche con soglia più bassa, fabbisogno originale sempre visibile | R4.6, M | ◐ (soglia % per reparto in T-180; mancano fasce inderogabili e no compensazione) |
+| P1-4 | **Controllo preventivo reparti prima di Colab**: per reparto ore richieste/disponibili, deficit, copertura massima, soglia, fasce critiche, esito; persona non contata in due reparti; mancanza certa ≠ rischio; alternative confrontabili (fasce, minimi, abilitazioni, soglia, straordinari, eccezione di settimana); nessuna riduzione automatica | R4.7, R2.15–16 (T-164) | ◐ («Le ore bastano?» in T-180) |
+| P1-5 | **Elimina / archivia reparto**: verificare elimina (anagrafica, competenze, regole, turni futuri, storico, report); storico non perso; funzione «Archivia reparto» | R4.9, M | ◐ (elimina fatto in T-180; manca archivia) |
+| P1-6 | **Calendario annuale unico** (architettura comune generale→periodo→settimana→giorno, provenienza del valore visibile, settimane validate/pubblicate congelate) per: **aperture** (viste settimana/mese/anno, straordinarie, festività mobili, stagioni, copia, replica anno successivo), **budget giornaliero** (mese/anno, incolla da Excel, import/export, totali, quadratura, ufficiale vs stimato, calendario commerciale vs solare), **ingressi**, **Money Time** (profili mensili/stagionali, giorno, eccezioni, eventi, promo, auto/manuale/misto, ereditato vs personalizzato), **presidio generale** e **per reparto** per periodo | R4.2–5, R4.16, M | ◐ (motore a strati T-330; manca interfaccia e collegamenti) |
+| P1-7 | **Pulizia vecchie funzionalità**: audit completo menu generale, «Altro», pulsanti/impostazioni duplicati, finestre avanzate, funzioni senza implementazione; spostare il necessario nella nuova interfaccia. Decisioni punti A–H di `docs/MENU_E_SCHERMATE_VECCHIE.md` | R4.15, M, R2.35 | ◐ (T-160, T-182) |
+
+### P2 — Qualità degli orari e indicatori
+
+| ID | Requisito | Origine | Stato |
+|---|---|---|---|
+| P2-1 | Distribuzione commerciale: spostare ore verso il weekend dove i vincoli lo permettono; scomposizione dello scostamento per causa | R3.7 | ☐ |
+| P2-2 | Presidio realisticamente ottenibile (6 livelli: ideale, budget, stimato, massimo ottenibile, inviato al motore, pianificato); non soddisfabile vs migliorabile | R3.8 | ☐ (lavoro T-220 perso) |
+| P2-3 | Confronto grafico ingressi/presidi (media, giorno, settimana, confronto giorni; due scale; snapshot del calcolo; media solo giorni aperti) | R3.9 | ◐ (T-100) |
+| P2-4 | Equità settimanale tipologie (mattine, pomeriggi, spezzati, continuati, aperture, chiusure) tra comparabili; categoria principale + attributi | R3.10 | ☐ |
+| P2-5 | Spezzati lunghi solo se servono e distribuiti equamente; verificare incentivi nel motore | R3.11 | ☐ |
+| P2-6 | Indicatori distinti al posto del punteggio unico (vincoli, commerciale, Money Time, reparti, equità sett./annuale, continuità, preferenze); indisponibile ≠ 0/100; reparti non controllati ≠ 100%; verificatore indipendente pct_ccnl | R3.17–18 | ☐ (lavoro T-220 perso) |
+| P2-7 | Compattezza reparti calibrata su apertura, presidio, durata turni (es. Cassa 22 h con max 2 persone impossibile) | R3.16 | ☐ |
+| P2-8 | Preferenze di riposo: distinguere vincolo / preferenza / suggerito; peso maggiore se non peggiora la copertura; motivazione dei non rispettati | R3.14, T-63 | ◐ (T-140) |
+| P2-9 | Scelta della soluzione finale: conservare i migliori intermedi, gerarchia/tolleranze tra fasi, eventuali alternative commerciale vs equilibrio senza nuovi calcoli lunghi | R3.19 | ☐ |
+| P2-10 | Monitoraggio: copertura reparti, equità, preferenze, spezzati, miglioramento per fase; provvisorio vs verificato; niente dashboard duplicata | R3.20 | ◐ (T-120) |
+| P2-11 | Rotazioni annuali e weekend: memoria annuale compensa le settimane pesanti; nuovi assunti proporzionati; storico anni precedenti separato | R3.12–13 | ◐ (T-260/T-262: simulazione da completare) |
+| P2-12 | Test comparativi su organici sintetici (traffico weekend/mattina/pomeriggio/uniforme, multicompetenza, esclusi, fissi, manuali, ferie, nuovi assunti, cambio anno); catena input→…→storico | R3.22 | ☐ (T-264) |
+| P2-13 | Produttività e budget: Excel annuale, FTE/ferie/ricavi budget e consuntivo, zero ≠ vuoto, virgola/punto, formato italiano | R2.31 (T-165) | ☐ verifica |
+| P2-14 | Aggiornamento automatico di tutte le schermate dopo ogni modifica (indicatori, grafici, presidi, criticità) senza perdere il focus | R2.32, R3.6 (T-165) | ◐ |
+
+### P3 — Rifiniture
+
+| ID | Requisito | Origine | Stato |
+|---|---|---|---|
+| P3-1 | Verifica finale punti R2.25–29 (Prepara la settimana, turni A/B/C, stati, settimane, Zucchetti) | R2 (T-165) | ☐ |
+| P3-2 | Test instabile `test_regole91` (soglia motore) | interno | ☐ |
+| P3-3 | Rimozione codice legacy nascosto (renderer v62–v75) con test su stampe ed export | T-41, T-41b | ☐ |
+| P3-4 | Firma digitale dell'installer (serve certificato o Azure di Marco) | T-10 | in attesa di Marco |
+| P3-5 | Usabilità generale e coerenza grafica (R1.8, R2.35) | R1, R2 | ◐ |
+
+### Chiusura del ciclo
+
+Un installer Windows, un notebook Colab, un report delle modifiche, un elenco criticità residue, un riepilogo dei test (suite completa + prove operative). Poi collaudo di Marco e, solo con il suo ok, merge della PR #18 su `main`.
+
+## 4. Collaudi a carico di Marco (dopo la consegna del ciclo)
+
+T-62 domeniche · T-68 migrazione reparti · T-101 curva su copia DB Ravenna · T-142 taratura equità · T-181 soglia reparto · T-281 matrice reparti dopo import · prova Colab reale del notebook con trascinamento · decisioni A–H del menu vecchio.
+
+## 5. Test eseguiti
+
+| Data | Cosa | Esito |
+|---|---|---|
+| 08/12 (CI PR #18, 7400e4e) | Suite completa | 75/75 PASS |
+| 08/12 (PR #23) | Suite completa | verde, installer run 48037501300 |
+| 08/12 sera, dopo l'integrazione | Test mirati: `test_colab200.py`, `test_colab200_ui.js`, `test_reparti280.js`, `test_reparti280_ui.js`, `test_versioni260.js`, `test_memoria260_ui.js`, `test_calendario330.js`, `test_calcoli96.js`, `test_curva100.js` | 9/9 PASS |
+
+La suite completa si esegue solo prima della consegna del ciclo.
+
+## 6. Modifiche fatte in questo ciclo (sviluppo unico)
+
+- 08/12 sera: integrati nella versione unica PR #24, PR #25, T-260…T-263, motore calendario T-330. Creato questo piano.
+
+## 7. Registro nuove richieste di Marco
+
+| Data | Richiesta | Già presente? | Priorità | Stato |
+|---|---|---|---|---|
+| — | — | — | — | — |
