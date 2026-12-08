@@ -1,0 +1,71 @@
+name: Desktop Windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop-windows.yml']
+  # T-163 (punto 40): un tag «v95.0.0» crea una Release in bozza con l'installer da scaricare e inoltrare.
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runtime verificato e compilazione installer
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          New-Item runtime_cache -ItemType Directory -Force
+          $node = node -p "require('./app/version').runtime.node"
+          Invoke-WebRequest "https://nodejs.org/dist/v$node/win-x64/node.exe" -OutFile runtime_cache/node.exe
+          $expected = node -p "require('./app/version').runtime.sha256"
+          if ((Get-FileHash runtime_cache/node.exe).Hash -ne $expected) { throw 'Hash del runtime errato' }
+          $version = node -p "require('./app/version').version"
+          if (!$version) { throw 'Versione non leggibile da app/version.js' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" setup/desktop.iss
+          if ($LASTEXITCODE) {throw 'Compilazione fallita'}
+      - name: Installa, avvia, aggiorna e disinstalla
+        working-directory: desktop
+        shell: pwsh
+        run: ./setup/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows
+          path: desktop/setup/dist/Gestione-Orari-PV-Setup.exe
+          if-no-files-found: error
+      - name: Installer con nome e impronta della versione
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          $version = node -p "require('./app/version').version"
+          Copy-Item setup/dist/Gestione-Orari-PV-Setup.exe "setup/dist/Gestione-Orari-PV-Setup-$version.exe"
+          (Get-FileHash "setup/dist/Gestione-Orari-PV-Setup-$version.exe" -Algorithm SHA256).Hash + "  Gestione-Orari-PV-Setup-$version.exe" | Out-File -Encoding ascii "setup/dist/Gestione-Orari-PV-Setup-$version.sha256.txt"
+          if ("${{ github.ref_type }}" -eq 'tag' -and "${{ github.ref_name }}" -ne "v$version") { throw "Il tag ${{ github.ref_name }} non corrisponde alla versione $version di app/version.js" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows-versione
+          path: |
+            desktop/setup/dist/Gestione-Orari-PV-Setup-*.exe
+            desktop/setup/dist/Gestione-Orari-PV-Setup-*.sha256.txt
+          if-no-files-found: error
+  release:
+    # Solo per i tag: Release in BOZZA (non pubblica nulla da sola). Marco la controlla e la pubblica a mano.
+    if: github.ref_type == 'tag'
+    needs: setup
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gestione-Orari-PV-Windows-versione
+          path: dist
+      - name: Crea la Release in bozza con installer e impronta SHA256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --draft \
+            --title "Gestione Orari PV ${{ github.ref_name }}" \
+            --notes "Installer Windows completo (runtime incluso, nessun Python o OR-Tools da installare). Istruzioni: docs/DISTRIBUZIONE.md. Database e backup restano sul PC anche dopo la disinstallazione."

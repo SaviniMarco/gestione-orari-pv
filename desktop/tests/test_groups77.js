@@ -1,0 +1,6 @@
+const assert=require('assert'),{apply}=require('../app/groups77');
+const state={gruppi_presidio:[{nome:'VENDITA',righe:4,min:3},{nome:'CASSA',righe:2}],turni_db:{Mario:{gruppo_presidio:'VENDITA',reparti_abilitati:['CASSA']}},entries:{LUN:[{_grp:'VENDITA',dipendente:'Mario',start:'09:00'}]},week_archive:{'2026-10-05':{entries:{LUN:[{_grp:'VENDITA',dipendente:'Mario',start:'09:00'}]}}},scheduler_cfg:{dept_rules:{VENDITA:{min:2}}}};
+const draft=state.gruppi_presidio.map(g=>({...g,original:g.nome}));draft[0].nome='CALZATURE';
+const n=apply(state,draft);assert.equal(n.turni_db.Mario.gruppo_presidio,'CALZATURE');assert.equal(n.entries.LUN[0]._grp,'CALZATURE');assert.equal(n.week_archive['2026-10-05'].entries.LUN[0]._grp,'CALZATURE');assert.equal(n.scheduler_cfg.dept_rules.CALZATURE.min,2);assert.equal(n.gruppi_presidio[0].min,3);assert.equal(state.entries.LUN[0]._grp,'VENDITA');assert.equal(n.entries.LUN[0].start,'09:00');console.log('PASS rinomina preserva persone orari storico regole e stato originale');
+assert.throws(()=>apply(state,[draft[1]]),/usato/);console.log('PASS eliminazione reparto utilizzato bloccata');
+assert.throws(()=>apply(state,[draft[1],draft[1]]),/diverso/);assert.throws(()=>apply(state,[]),/almeno/);console.log('PASS nomi duplicati e lista vuota respinti');

@@ -1,0 +1,1264 @@
+[
+ {
+  "file": "annuale_comp6_attuale_16.json",
+  "settimane": 16,
+  "complete": 16,
+  "tempo_medio_s": 61.2,
+  "gruppi": {
+   "30h/5gg (4 persone)": {
+    "domenica": {
+     "min": 8,
+     "max": 14,
+     "scarto": 6,
+     "entro_tolleranza": "2/4"
+    },
+    "sabato": {
+     "min": 9,
+     "max": 15,
+     "scarto": 6,
+     "entro_tolleranza": "1/4"
+    },
+    "wk_libero": {
+     "min": 0,
+     "max": 1,
+     "scarto": 1,
+     "entro_tolleranza": "4/4"
+    },
+    "chiusura": {
+     "min": 34,
+     "max": 41,
+     "scarto": 7,
+     "entro_tolleranza": "2/4"
+    },
+    "apertura": {
+     "min": 24,
+     "max": 29,
+     "scarto": 5,
+     "entro_tolleranza": "2/4"
+    },
+    "spezzato": {
+     "min": 12,
+     "max": 19,
+     "scarto": 7,
+     "entro_tolleranza": "2/4"
+    },
+    "mattina": {
+     "min": 3,
+     "max": 8,
+     "scarto": 5,
+     "entro_tolleranza": "2/4"
+    },
+    "pomeriggio": {
+     "min": 11,
+     "max": 21,
+     "scarto": 10,
+     "entro_tolleranza": "1/4"
+    }
+   },
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 9,
+     "max": 10,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 12,
+     "max": 13,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 2,
+     "max": 2,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 46,
+     "max": 46,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "apertura": {
+     "min": 59,
+     "max": 60,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "spezzato": {
+     "min": 39,
+     "max": 40,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "MARIO SINTETICO": 4,
+   "LUCA SINTETICO": 5,
+   "ANNA SINTETICO": 7,
+   "MARCO SINTETICO": 4,
+   "FT1 SINTETICO": 4,
+   "FT2 SINTETICO": 4
+  },
+  "totali": {
+   "MARIO SINTETICO": {
+    "domenica": 10,
+    "sabato": 9,
+    "wk_libero": 1,
+    "chiusura": 37,
+    "apertura": 24,
+    "spezzato": 12,
+    "mattina": 8,
+    "pomeriggio": 11
+   },
+   "LUCA SINTETICO": {
+    "domenica": 10,
+    "sabato": 14,
+    "wk_libero": 1,
+    "chiusura": 36,
+    "apertura": 26,
+    "spezzato": 19,
+    "mattina": 3,
+    "pomeriggio": 14
+   },
+   "ANNA SINTETICO": {
+    "domenica": 14,
+    "sabato": 15,
+    "wk_libero": 0,
+    "chiusura": 41,
+    "apertura": 27,
+    "spezzato": 14,
+    "mattina": 5,
+    "pomeriggio": 21
+   },
+   "MARCO SINTETICO": {
+    "domenica": 8,
+    "sabato": 15,
+    "wk_libero": 0,
+    "chiusura": 34,
+    "apertura": 29,
+    "spezzato": 15,
+    "mattina": 5,
+    "pomeriggio": 17
+   },
+   "FT1 SINTETICO": {
+    "domenica": 10,
+    "sabato": 13,
+    "wk_libero": 2,
+    "chiusura": 46,
+    "apertura": 60,
+    "spezzato": 40,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "FT2 SINTETICO": {
+    "domenica": 9,
+    "sabato": 12,
+    "wk_libero": 2,
+    "chiusura": 46,
+    "apertura": 59,
+    "spezzato": 39,
+    "mattina": 0,
+    "pomeriggio": 0
+   }
+  },
+  "quota_entro_tolleranza": 0.667
+ },
+ {
+  "file": "annuale_comp6_senza_storico_16.json",
+  "settimane": 16,
+  "complete": 16,
+  "tempo_medio_s": 61.2,
+  "gruppi": {
+   "30h/5gg (4 persone)": {
+    "domenica": {
+     "min": 7,
+     "max": 14,
+     "scarto": 7,
+     "entro_tolleranza": "0/4"
+    },
+    "sabato": {
+     "min": 13,
+     "max": 16,
+     "scarto": 3,
+     "entro_tolleranza": "2/4"
+    },
+    "wk_libero": {
+     "min": 0,
+     "max": 1,
+     "scarto": 1,
+     "entro_tolleranza": "4/4"
+    },
+    "chiusura": {
+     "min": 28,
+     "max": 40,
+     "scarto": 12,
+     "entro_tolleranza": "1/4"
+    },
+    "apertura": {
+     "min": 26,
+     "max": 28,
+     "scarto": 2,
+     "entro_tolleranza": "4/4"
+    },
+    "spezzato": {
+     "min": 11,
+     "max": 17,
+     "scarto": 6,
+     "entro_tolleranza": "2/4"
+    },
+    "mattina": {
+     "min": 3,
+     "max": 10,
+     "scarto": 7,
+     "entro_tolleranza": "2/4"
+    },
+    "pomeriggio": {
+     "min": 10,
+     "max": 16,
+     "scarto": 6,
+     "entro_tolleranza": "1/4"
+    }
+   },
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 7,
+     "max": 14,
+     "scarto": 7,
+     "entro_tolleranza": "0/2"
+    },
+    "sabato": {
+     "min": 13,
+     "max": 13,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 0,
+     "max": 1,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 47,
+     "max": 54,
+     "scarto": 7,
+     "entro_tolleranza": "0/2"
+    },
+    "apertura": {
+     "min": 57,
+     "max": 59,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "spezzato": {
+     "min": 36,
+     "max": 42,
+     "scarto": 6,
+     "entro_tolleranza": "0/2"
+    },
+    "mattina": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "MARIO SINTETICO": 5,
+   "LUCA SINTETICO": 2,
+   "ANNA SINTETICO": 6,
+   "MARCO SINTETICO": 3,
+   "FT1 SINTETICO": 8,
+   "FT2 SINTETICO": 2
+  },
+  "totali": {
+   "MARIO SINTETICO": {
+    "domenica": 8,
+    "sabato": 13,
+    "wk_libero": 1,
+    "chiusura": 29,
+    "apertura": 27,
+    "spezzato": 13,
+    "mattina": 7,
+    "pomeriggio": 10
+   },
+   "LUCA SINTETICO": {
+    "domenica": 8,
+    "sabato": 15,
+    "wk_libero": 0,
+    "chiusura": 28,
+    "apertura": 26,
+    "spezzato": 11,
+    "mattina": 10,
+    "pomeriggio": 15
+   },
+   "ANNA SINTETICO": {
+    "domenica": 14,
+    "sabato": 15,
+    "wk_libero": 0,
+    "chiusura": 40,
+    "apertura": 28,
+    "spezzato": 17,
+    "mattina": 6,
+    "pomeriggio": 16
+   },
+   "MARCO SINTETICO": {
+    "domenica": 7,
+    "sabato": 16,
+    "wk_libero": 0,
+    "chiusura": 33,
+    "apertura": 28,
+    "spezzato": 12,
+    "mattina": 3,
+    "pomeriggio": 16
+   },
+   "FT1 SINTETICO": {
+    "domenica": 14,
+    "sabato": 13,
+    "wk_libero": 1,
+    "chiusura": 54,
+    "apertura": 57,
+    "spezzato": 36,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "FT2 SINTETICO": {
+    "domenica": 7,
+    "sabato": 13,
+    "wk_libero": 0,
+    "chiusura": 47,
+    "apertura": 59,
+    "spezzato": 42,
+    "mattina": 0,
+    "pomeriggio": 0
+   }
+  },
+  "quota_entro_tolleranza": 0.542
+ },
+ {
+  "file": "annuale_comp6_attuale_52.json",
+  "settimane": 52,
+  "complete": 34,
+  "tempo_medio_s": 20.9,
+  "gruppi": {
+   "30h/5gg (4 persone)": {
+    "domenica": {
+     "min": 23,
+     "max": 37,
+     "scarto": 14,
+     "entro_tolleranza": "1/4"
+    },
+    "sabato": {
+     "min": 38,
+     "max": 46,
+     "scarto": 8,
+     "entro_tolleranza": "3/4"
+    },
+    "wk_libero": {
+     "min": 2,
+     "max": 7,
+     "scarto": 5,
+     "entro_tolleranza": "4/4"
+    },
+    "chiusura": {
+     "min": 89,
+     "max": 97,
+     "scarto": 8,
+     "entro_tolleranza": "4/4"
+    },
+    "apertura": {
+     "min": 77,
+     "max": 87,
+     "scarto": 10,
+     "entro_tolleranza": "4/4"
+    },
+    "spezzato": {
+     "min": 38,
+     "max": 47,
+     "scarto": 9,
+     "entro_tolleranza": "4/4"
+    },
+    "mattina": {
+     "min": 22,
+     "max": 30,
+     "scarto": 8,
+     "entro_tolleranza": "4/4"
+    },
+    "pomeriggio": {
+     "min": 49,
+     "max": 58,
+     "scarto": 9,
+     "entro_tolleranza": "3/4"
+    }
+   },
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 27,
+     "max": 40,
+     "scarto": 13,
+     "entro_tolleranza": "0/2"
+    },
+    "sabato": {
+     "min": 34,
+     "max": 36,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 5,
+     "max": 11,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 120,
+     "max": 130,
+     "scarto": 10,
+     "entro_tolleranza": "2/2"
+    },
+    "apertura": {
+     "min": 114,
+     "max": 119,
+     "scarto": 5,
+     "entro_tolleranza": "2/2"
+    },
+    "spezzato": {
+     "min": 62,
+     "max": 64,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 7,
+     "max": 14,
+     "scarto": 7,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 24,
+     "max": 28,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "MARIO SINTETICO": 3,
+   "LUCA SINTETICO": 3,
+   "ANNA SINTETICO": 12,
+   "MARCO SINTETICO": 5,
+   "FT1 SINTETICO": 4,
+   "FT2 SINTETICO": 14
+  },
+  "totali": {
+   "MARIO SINTETICO": {
+    "domenica": 23,
+    "sabato": 38,
+    "wk_libero": 7,
+    "chiusura": 89,
+    "apertura": 77,
+    "spezzato": 43,
+    "mattina": 28,
+    "pomeriggio": 52
+   },
+   "LUCA SINTETICO": {
+    "domenica": 24,
+    "sabato": 42,
+    "wk_libero": 4,
+    "chiusura": 96,
+    "apertura": 83,
+    "spezzato": 43,
+    "mattina": 22,
+    "pomeriggio": 51
+   },
+   "ANNA SINTETICO": {
+    "domenica": 37,
+    "sabato": 46,
+    "wk_libero": 2,
+    "chiusura": 97,
+    "apertura": 87,
+    "spezzato": 47,
+    "mattina": 30,
+    "pomeriggio": 58
+   },
+   "MARCO SINTETICO": {
+    "domenica": 25,
+    "sabato": 46,
+    "wk_libero": 3,
+    "chiusura": 90,
+    "apertura": 81,
+    "spezzato": 38,
+    "mattina": 22,
+    "pomeriggio": 49
+   },
+   "FT1 SINTETICO": {
+    "domenica": 27,
+    "sabato": 34,
+    "wk_libero": 11,
+    "chiusura": 120,
+    "apertura": 114,
+    "spezzato": 64,
+    "mattina": 14,
+    "pomeriggio": 24
+   },
+   "FT2 SINTETICO": {
+    "domenica": 40,
+    "sabato": 36,
+    "wk_libero": 5,
+    "chiusura": 130,
+    "apertura": 119,
+    "spezzato": 62,
+    "mattina": 7,
+    "pomeriggio": 28
+   }
+  },
+  "quota_entro_tolleranza": 0.854
+ },
+ {
+  "file": "annuale_comp6_senza_storico_52.json",
+  "settimane": 52,
+  "complete": 27,
+  "tempo_medio_s": 20.8,
+  "gruppi": {
+   "30h/5gg (4 persone)": {
+    "domenica": {
+     "min": 20,
+     "max": 35,
+     "scarto": 15,
+     "entro_tolleranza": "2/4"
+    },
+    "sabato": {
+     "min": 39,
+     "max": 45,
+     "scarto": 6,
+     "entro_tolleranza": "3/4"
+    },
+    "wk_libero": {
+     "min": 4,
+     "max": 9,
+     "scarto": 5,
+     "entro_tolleranza": "4/4"
+    },
+    "chiusura": {
+     "min": 76,
+     "max": 87,
+     "scarto": 11,
+     "entro_tolleranza": "3/4"
+    },
+    "apertura": {
+     "min": 61,
+     "max": 82,
+     "scarto": 21,
+     "entro_tolleranza": "1/4"
+    },
+    "spezzato": {
+     "min": 37,
+     "max": 54,
+     "scarto": 17,
+     "entro_tolleranza": "2/4"
+    },
+    "mattina": {
+     "min": 26,
+     "max": 35,
+     "scarto": 9,
+     "entro_tolleranza": "3/4"
+    },
+    "pomeriggio": {
+     "min": 39,
+     "max": 63,
+     "scarto": 24,
+     "entro_tolleranza": "2/4"
+    }
+   },
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 26,
+     "max": 27,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 30,
+     "max": 36,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 10,
+     "max": 12,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 106,
+     "max": 110,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    },
+    "apertura": {
+     "min": 90,
+     "max": 94,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    },
+    "spezzato": {
+     "min": 52,
+     "max": 53,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 12,
+     "max": 17,
+     "scarto": 5,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 31,
+     "max": 37,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "MARIO SINTETICO": 5,
+   "LUCA SINTETICO": 4,
+   "ANNA SINTETICO": 6,
+   "MARCO SINTETICO": 5,
+   "FT1 SINTETICO": 9,
+   "FT2 SINTETICO": 4
+  },
+  "totali": {
+   "MARIO SINTETICO": {
+    "domenica": 29,
+    "sabato": 39,
+    "wk_libero": 9,
+    "chiusura": 81,
+    "apertura": 61,
+    "spezzato": 41,
+    "mattina": 26,
+    "pomeriggio": 57
+   },
+   "LUCA SINTETICO": {
+    "domenica": 20,
+    "sabato": 41,
+    "wk_libero": 6,
+    "chiusura": 85,
+    "apertura": 77,
+    "spezzato": 50,
+    "mattina": 28,
+    "pomeriggio": 56
+   },
+   "ANNA SINTETICO": {
+    "domenica": 35,
+    "sabato": 45,
+    "wk_libero": 4,
+    "chiusura": 87,
+    "apertura": 82,
+    "spezzato": 37,
+    "mattina": 35,
+    "pomeriggio": 63
+   },
+   "MARCO SINTETICO": {
+    "domenica": 28,
+    "sabato": 42,
+    "wk_libero": 5,
+    "chiusura": 76,
+    "apertura": 81,
+    "spezzato": 54,
+    "mattina": 30,
+    "pomeriggio": 39
+   },
+   "FT1 SINTETICO": {
+    "domenica": 27,
+    "sabato": 36,
+    "wk_libero": 10,
+    "chiusura": 106,
+    "apertura": 90,
+    "spezzato": 52,
+    "mattina": 17,
+    "pomeriggio": 37
+   },
+   "FT2 SINTETICO": {
+    "domenica": 26,
+    "sabato": 30,
+    "wk_libero": 12,
+    "chiusura": 110,
+    "apertura": 94,
+    "spezzato": 53,
+    "mattina": 12,
+    "pomeriggio": 31
+   }
+  },
+  "quota_entro_tolleranza": 0.75
+ },
+ {
+  "file": "annuale_org10_attuale_52.json",
+  "settimane": 52,
+  "complete": 41,
+  "tempo_medio_s": 15.7,
+  "gruppi": {
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 29,
+     "max": 35,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 38,
+     "max": 40,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 11,
+     "max": 11,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 88,
+     "max": 116,
+     "scarto": 28,
+     "entro_tolleranza": "0/2"
+    },
+    "apertura": {
+     "min": 73,
+     "max": 99,
+     "scarto": 26,
+     "entro_tolleranza": "0/2"
+    },
+    "spezzato": {
+     "min": 62,
+     "max": 65,
+     "scarto": 3,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    }
+   },
+   "30h/5gg (2 persone)": {
+    "domenica": {
+     "min": 24,
+     "max": 27,
+     "scarto": 3,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 35,
+     "max": 39,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 11,
+     "max": 14,
+     "scarto": 3,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 48,
+     "max": 56,
+     "scarto": 8,
+     "entro_tolleranza": "2/2"
+    },
+    "apertura": {
+     "min": 33,
+     "max": 62,
+     "scarto": 29,
+     "entro_tolleranza": "0/2"
+    },
+    "spezzato": {
+     "min": 26,
+     "max": 47,
+     "scarto": 21,
+     "entro_tolleranza": "0/2"
+    },
+    "mattina": {
+     "min": 30,
+     "max": 36,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 33,
+     "max": 52,
+     "scarto": 19,
+     "entro_tolleranza": "0/2"
+    }
+   },
+   "24h/4gg (2 persone)": {
+    "domenica": {
+     "min": 22,
+     "max": 26,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 22,
+     "max": 31,
+     "scarto": 9,
+     "entro_tolleranza": "0/2"
+    },
+    "wk_libero": {
+     "min": 15,
+     "max": 16,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 15,
+     "max": 59,
+     "scarto": 44,
+     "entro_tolleranza": "0/2"
+    },
+    "apertura": {
+     "min": 22,
+     "max": 35,
+     "scarto": 13,
+     "entro_tolleranza": "0/2"
+    },
+    "spezzato": {
+     "min": 20,
+     "max": 30,
+     "scarto": 10,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 8,
+     "max": 32,
+     "scarto": 24,
+     "entro_tolleranza": "0/2"
+    },
+    "pomeriggio": {
+     "min": 25,
+     "max": 27,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "DIPENDENTE 01 SINTETICO": 5,
+   "DIPENDENTE 02 SINTETICO": 5,
+   "DIPENDENTE 03 SINTETICO": 5,
+   "DIPENDENTE 04 SINTETICO": 4,
+   "DIPENDENTE 05 SINTETICO": 4,
+   "DIPENDENTE 06 SINTETICO": 3,
+   "DIPENDENTE 07 SINTETICO": 7,
+   "DIPENDENTE 08 SINTETICO": 3,
+   "DIPENDENTE 09 SINTETICO": 7,
+   "DIPENDENTE 10 SINTETICO": 0
+  },
+  "totali": {
+   "DIPENDENTE 01 SINTETICO": {
+    "domenica": 35,
+    "sabato": 40,
+    "wk_libero": 11,
+    "chiusura": 116,
+    "apertura": 99,
+    "spezzato": 62,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 02 SINTETICO": {
+    "domenica": 27,
+    "sabato": 35,
+    "wk_libero": 14,
+    "chiusura": 48,
+    "apertura": 62,
+    "spezzato": 47,
+    "mattina": 36,
+    "pomeriggio": 33
+   },
+   "DIPENDENTE 03 SINTETICO": {
+    "domenica": 26,
+    "sabato": 22,
+    "wk_libero": 15,
+    "chiusura": 59,
+    "apertura": 22,
+    "spezzato": 30,
+    "mattina": 8,
+    "pomeriggio": 27
+   },
+   "DIPENDENTE 04 SINTETICO": {
+    "domenica": 20,
+    "sabato": 39,
+    "wk_libero": 11,
+    "chiusura": 78,
+    "apertura": 100,
+    "spezzato": 0,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 05 SINTETICO": {
+    "domenica": 27,
+    "sabato": 24,
+    "wk_libero": 17,
+    "chiusura": 44,
+    "apertura": 30,
+    "spezzato": 30,
+    "mattina": 25,
+    "pomeriggio": 41
+   },
+   "DIPENDENTE 06 SINTETICO": {
+    "domenica": 24,
+    "sabato": 39,
+    "wk_libero": 11,
+    "chiusura": 56,
+    "apertura": 33,
+    "spezzato": 26,
+    "mattina": 30,
+    "pomeriggio": 52
+   },
+   "DIPENDENTE 07 SINTETICO": {
+    "domenica": 37,
+    "sabato": 39,
+    "wk_libero": 11,
+    "chiusura": 34,
+    "apertura": 26,
+    "spezzato": 17,
+    "mattina": 5,
+    "pomeriggio": 44
+   },
+   "DIPENDENTE 08 SINTETICO": {
+    "domenica": 22,
+    "sabato": 31,
+    "wk_libero": 16,
+    "chiusura": 15,
+    "apertura": 35,
+    "spezzato": 20,
+    "mattina": 32,
+    "pomeriggio": 25
+   },
+   "DIPENDENTE 09 SINTETICO": {
+    "domenica": 29,
+    "sabato": 38,
+    "wk_libero": 11,
+    "chiusura": 88,
+    "apertura": 73,
+    "spezzato": 65,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 10 SINTETICO": {
+    "domenica": 0,
+    "sabato": 0,
+    "wk_libero": 52,
+    "chiusura": 52,
+    "apertura": 67,
+    "spezzato": 50,
+    "mattina": 23,
+    "pomeriggio": 23
+   }
+  },
+  "quota_entro_tolleranza": 0.625
+ },
+ {
+  "file": "annuale_org10_senza_storico_52.json",
+  "settimane": 52,
+  "complete": 35,
+  "tempo_medio_s": 15.0,
+  "gruppi": {
+   "40h/5gg (2 persone)": {
+    "domenica": {
+     "min": 23,
+     "max": 29,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 35,
+     "max": 35,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 17,
+     "max": 17,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 75,
+     "max": 103,
+     "scarto": 28,
+     "entro_tolleranza": "0/2"
+    },
+    "apertura": {
+     "min": 71,
+     "max": 82,
+     "scarto": 11,
+     "entro_tolleranza": "0/2"
+    },
+    "spezzato": {
+     "min": 58,
+     "max": 59,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 0,
+     "max": 0,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    }
+   },
+   "30h/5gg (2 persone)": {
+    "domenica": {
+     "min": 20,
+     "max": 21,
+     "scarto": 1,
+     "entro_tolleranza": "2/2"
+    },
+    "sabato": {
+     "min": 31,
+     "max": 33,
+     "scarto": 2,
+     "entro_tolleranza": "2/2"
+    },
+    "wk_libero": {
+     "min": 17,
+     "max": 20,
+     "scarto": 3,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 38,
+     "max": 43,
+     "scarto": 5,
+     "entro_tolleranza": "2/2"
+    },
+    "apertura": {
+     "min": 32,
+     "max": 48,
+     "scarto": 16,
+     "entro_tolleranza": "0/2"
+    },
+    "spezzato": {
+     "min": 24,
+     "max": 38,
+     "scarto": 14,
+     "entro_tolleranza": "0/2"
+    },
+    "mattina": {
+     "min": 26,
+     "max": 29,
+     "scarto": 3,
+     "entro_tolleranza": "2/2"
+    },
+    "pomeriggio": {
+     "min": 22,
+     "max": 43,
+     "scarto": 21,
+     "entro_tolleranza": "0/2"
+    }
+   },
+   "24h/4gg (2 persone)": {
+    "domenica": {
+     "min": 20,
+     "max": 27,
+     "scarto": 7,
+     "entro_tolleranza": "0/2"
+    },
+    "sabato": {
+     "min": 13,
+     "max": 28,
+     "scarto": 15,
+     "entro_tolleranza": "0/2"
+    },
+    "wk_libero": {
+     "min": 21,
+     "max": 21,
+     "scarto": 0,
+     "entro_tolleranza": "2/2"
+    },
+    "chiusura": {
+     "min": 20,
+     "max": 45,
+     "scarto": 25,
+     "entro_tolleranza": "0/2"
+    },
+    "apertura": {
+     "min": 23,
+     "max": 31,
+     "scarto": 8,
+     "entro_tolleranza": "2/2"
+    },
+    "spezzato": {
+     "min": 17,
+     "max": 23,
+     "scarto": 6,
+     "entro_tolleranza": "2/2"
+    },
+    "mattina": {
+     "min": 6,
+     "max": 24,
+     "scarto": 18,
+     "entro_tolleranza": "0/2"
+    },
+    "pomeriggio": {
+     "min": 22,
+     "max": 26,
+     "scarto": 4,
+     "entro_tolleranza": "2/2"
+    }
+   }
+  },
+  "max_domeniche_consecutive": {
+   "DIPENDENTE 01 SINTETICO": 5,
+   "DIPENDENTE 02 SINTETICO": 5,
+   "DIPENDENTE 03 SINTETICO": 7,
+   "DIPENDENTE 04 SINTETICO": 4,
+   "DIPENDENTE 05 SINTETICO": 6,
+   "DIPENDENTE 06 SINTETICO": 2,
+   "DIPENDENTE 07 SINTETICO": 8,
+   "DIPENDENTE 08 SINTETICO": 2,
+   "DIPENDENTE 09 SINTETICO": 5,
+   "DIPENDENTE 10 SINTETICO": 0
+  },
+  "totali": {
+   "DIPENDENTE 01 SINTETICO": {
+    "domenica": 29,
+    "sabato": 35,
+    "wk_libero": 17,
+    "chiusura": 103,
+    "apertura": 82,
+    "spezzato": 59,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 02 SINTETICO": {
+    "domenica": 21,
+    "sabato": 31,
+    "wk_libero": 20,
+    "chiusura": 38,
+    "apertura": 48,
+    "spezzato": 38,
+    "mattina": 29,
+    "pomeriggio": 22
+   },
+   "DIPENDENTE 03 SINTETICO": {
+    "domenica": 27,
+    "sabato": 13,
+    "wk_libero": 21,
+    "chiusura": 45,
+    "apertura": 23,
+    "spezzato": 23,
+    "mattina": 6,
+    "pomeriggio": 26
+   },
+   "DIPENDENTE 04 SINTETICO": {
+    "domenica": 18,
+    "sabato": 34,
+    "wk_libero": 17,
+    "chiusura": 75,
+    "apertura": 77,
+    "spezzato": 0,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 05 SINTETICO": {
+    "domenica": 24,
+    "sabato": 18,
+    "wk_libero": 23,
+    "chiusura": 39,
+    "apertura": 19,
+    "spezzato": 21,
+    "mattina": 19,
+    "pomeriggio": 40
+   },
+   "DIPENDENTE 06 SINTETICO": {
+    "domenica": 20,
+    "sabato": 33,
+    "wk_libero": 17,
+    "chiusura": 43,
+    "apertura": 32,
+    "spezzato": 24,
+    "mattina": 26,
+    "pomeriggio": 43
+   },
+   "DIPENDENTE 07 SINTETICO": {
+    "domenica": 35,
+    "sabato": 33,
+    "wk_libero": 17,
+    "chiusura": 31,
+    "apertura": 21,
+    "spezzato": 13,
+    "mattina": 4,
+    "pomeriggio": 35
+   },
+   "DIPENDENTE 08 SINTETICO": {
+    "domenica": 20,
+    "sabato": 28,
+    "wk_libero": 21,
+    "chiusura": 20,
+    "apertura": 31,
+    "spezzato": 17,
+    "mattina": 24,
+    "pomeriggio": 22
+   },
+   "DIPENDENTE 09 SINTETICO": {
+    "domenica": 23,
+    "sabato": 35,
+    "wk_libero": 17,
+    "chiusura": 75,
+    "apertura": 71,
+    "spezzato": 58,
+    "mattina": 0,
+    "pomeriggio": 0
+   },
+   "DIPENDENTE 10 SINTETICO": {
+    "domenica": 0,
+    "sabato": 0,
+    "wk_libero": 52,
+    "chiusura": 37,
+    "apertura": 61,
+    "spezzato": 37,
+    "mattina": 24,
+    "pomeriggio": 16
+   }
+  },
+  "quota_entro_tolleranza": 0.625
+ }
+]

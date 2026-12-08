@@ -1,0 +1,175 @@
+{
+ "stato": "PARTIAL",
+ "modalita": "A_CON_MANCANZE",
+ "copertura_minima_pct": 94.08,
+ "fasce_sotto_minimo": 18,
+ "copertura_reparti_pct": 84.13,
+ "fasce_reparto_sotto_minimo": 193,
+ "reparti": {
+  "CALZATURE": 82.57,
+  "ABBIGLIAMENTO": 79.93,
+  "ATTREZZI": 92.76,
+  "CASSA": 81.25
+ },
+ "copertura_fabbisogno_pct": 86.54,
+ "copertura_money_time_pct": 86.84,
+ "persone_fascia_oltre_fabbisogno": 10,
+ "scarto_fabbisogno_persone_fascia": 235,
+ "dipendenti_ore_esatte_pct": 92.86,
+ "scarto_ore_totale_h": 0.75,
+ "ore_mancanti_h": 0.75,
+ "straordinari_h": 0.0,
+ "straordinario_dichiarato_h": 0.0,
+ "equita_weekend_dev_std": 0.1124,
+ "equita_chiusure_dev_std": 0.1687,
+ "equita_spezzati_dev_std": 0.0637,
+ "correlazione_weekend_storico_vs_settimana": 0.462,
+ "spezzati_conteggiati": 10,
+ "giorni_in_due_parti": 33,
+ "cambi_reparto_nel_turno": 38,
+ "chiavi_mancanti": 6,
+ "minimo_ore_fascia_scoperte_h": 4.5,
+ "minimo_ore_persona_mancanti_h": 6.25,
+ "reparti_ore_fascia_scoperte_h": {
+  "CALZATURE": 13.25,
+  "ABBIGLIAMENTO": 15.25,
+  "ATTREZZI": 5.5,
+  "CASSA": 14.25
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "CALZATURE": 13.25,
+  "ATTREZZI": 5.5,
+  "CASSA": 14.25,
+  "ABBIGLIAMENTO": 15.25
+ },
+ "fabbisogno_ore_persona_mancanti_h": 56.25,
+ "money_time_ore_persona_mancanti_h": 27.25,
+ "fabbisogno_ore_persona_coperte_h": 361.75,
+ "dipendenti_ore_entro_tetto_pct": 92.86,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 30.0,
+   "assegnate_h": 30.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 08 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 09 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 39.25,
+   "scarto_h": -0.75
+  },
+  "DIPENDENTE 10 SINTETICO": {
+   "contratto_netto_h": 22.0,
+   "assegnate_h": 22.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 11 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 12 SINTETICO": {
+   "contratto_netto_h": 37.0,
+   "assegnate_h": 37.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 13 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 15 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 10,
+ "aperture_quota_dev_std": 0.2855,
+ "chiusure_quota_dev_std": 0.2728,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 90.83,
+ "tempo_totale_s": 167.79,
+ "tempo_prima_soluzione_s": 70.93,
+ "chiamate_cp_sat": [
+  {
+   "status": "UNKNOWN",
+   "wall_s": 63.02
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 15.8
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 17.99
+  },
+  {
+   "status": "FEASIBLE",
+   "wall_s": 11.22
+  },
+  {
+   "status": "UNKNOWN",
+   "wall_s": 55.13
+  }
+ ],
+ "versione_motore": "v91_GERARCHICO",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "condizioni": {
+  "sha_scenario": "dc635025f40f2353",
+  "sha_motore": "e568e547d3723366",
+  "limite_s": 180.0,
+  "n_workers": 2,
+  "seed": 13,
+  "core_assegnati": [
+   0,
+   1
+  ],
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "python": "3.13.18",
+  "ortools": "9.15.6755",
+  "b_parte_da_a": false
+ },
+ "scenario": "org15",
+ "motore": "motore_v91_final.py",
+ "limite_s": 180.0,
+ "soluzione": "A"
+}

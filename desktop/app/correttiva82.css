@@ -1,0 +1,27 @@
+#gopv82-toasts{display:grid;gap:8px}
+#gopv82-toasts>div{background:#24384b;color:#fff;border-radius:8px;padding:10px 12px;box-shadow:0 2px 8px #0005;display:flex;gap:10px;align-items:start;white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;font-size:13px;pointer-events:auto}
+#gopv82-toasts button{margin-left:auto;border:0;background:transparent;color:#fff;font-size:19px;cursor:pointer}
+.gopv82-dialog{width:min(620px,94vw);margin:auto;max-height:85vh;overflow-y:auto;padding:20px;border:1px solid #b7cddd;border-radius:12px;font:inherit;color:#1b3550}
+.gopv82-dialog::backdrop{background:#1a293477}
+.gopv82-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.gopv82-publish{background:#623785!important;border-color:#623785!important;color:white!important}
+.gopv82-missing{font-size:12px!important;font-weight:600!important}
+.v76-numbers+p{margin-top:14px}
+#v63-week-state{font-size:11px}
+#panels .panel .sth,#panels .panel .slot-cell,#panels .panel .tth{font-size:11px!important}
+#gopv82-tabs-hint{display:none}
+@media(max-width:720px){
+ #gopv82-tabs-hint{display:block;padding:2px 10px;font-size:11px;color:#31526c}
+ html,body{max-width:100%;margin:0}
+ #tabs{display:flex!important;overflow-x:auto!important;flex-wrap:nowrap!important;overscroll-behavior-inline:contain;max-width:100%;min-width:0!important}
+ #tabs .tab{flex:0 0 auto!important;min-width:0!important;width:auto!important}
+ header{position:static!important;padding:6px!important;gap:5px!important}
+ #v75-tools{position:static!important;padding:4px 8px!important;gap:4px!important}
+ #v75-tools button{padding:4px 6px}
+ .v68-planning-tools,.v68-planning-tools .days,.v68-subnav{min-width:0;max-width:100%;overflow-x:auto}
+ .v68-page-title,.v76-hero,.v66-colab-hero{flex-wrap:wrap}
+ .v66-colab-flow{grid-template-columns:minmax(0,1fr)!important}
+ #panels>.panel{min-width:0;max-width:100%;overflow-x:auto}
+}
+
+.v68-kpi .l,.v69-day-kpi .l,.v61-help,.v76-subtitle,.v65-kpi .l,.v66-chip{font-size:11px!important}

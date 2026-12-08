@@ -1,0 +1,11 @@
+const a=require('node:assert/strict'),P=require('../app/productivity86'),audit=require('../app/week-audit83');
+const rows=[{n:1,budget:{sales:10000},actual:{sales:11000}},{n:2,budget:{sales:10000}}];
+let c=P.totals(rows).comparison;a.deepEqual(c,{budget:10000,actual:11000,count:1,delta:1000,pct:10,through:1,missing:[]});
+rows.push({n:3,budget:{sales:500},actual:{sales:0,hours:10}});c=P.totals(rows).comparison;a.deepEqual(c.missing,[2]);a.equal(c.delta,500);a.equal(c.count,2);a.equal(P.totals(rows).actual.matched,1);
+a.equal(P.totals([]).comparison.delta,null);a.equal(P.totals([{budget:{sales:0},actual:{sales:20}}]).comparison.pct,null);
+const store=P.book({}),d='2026-01-05',doc={Modello:[['GOPV86-PROD-1'],['a',2026],['pv','X']],Eventi:[P.extraHeaders.Eventi,[d,'Apertura straordinaria',0,'18:00','24:00']]};
+const changes=x=>P.changeSet(x,store,2026,'X',()=>[540,1260]);
+for(const [sheet,i] of [['Ingressi',2],['Ingressi',10],['Eventi',4]]){const h=P.extraHeaders[sheet].slice();[h[i],h[i+1]]=[h[i+1],h[i]];a.throws(()=>changes({...doc,[sheet]:[h]}),new RegExp(sheet+' colonna'));}a.deepEqual(store.years,{});
+P.apply(store,2026,changes(doc),'Excel');a.equal(audit.effectiveConfig({week_start:d,produttivita:{annual86:store}}).chiusura_gg.LUN,'24:00');
+for(const t of ['00:00','24:01','25:00'])a.throws(()=>changes({...doc,Eventi:[P.extraHeaders.Eventi,[d,'Apertura straordinaria',0,'18:00',t]]}));
+console.log('PASS delta a pari settimane, zero, lacune, contatori distinti, intestazioni visibili/nascoste, mezzanotte e audit');

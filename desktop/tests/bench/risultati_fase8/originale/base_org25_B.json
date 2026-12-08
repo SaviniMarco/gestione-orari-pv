@@ -1,0 +1,242 @@
+{
+ "stato": "PARTIAL",
+ "modalita": "B_STRAORDINARIO_EQUO",
+ "copertura_minima_pct": 99.62,
+ "fasce_sotto_minimo": 1,
+ "copertura_reparti_pct": 95.62,
+ "fasce_reparto_sotto_minimo": 61,
+ "reparti": {
+  "CALZATURE": 97.31,
+  "ABBIGLIAMENTO": 87.31,
+  "ATTREZZI": 97.31,
+  "TECNICO": 100.0,
+  "CASSA": 94.62,
+  "MAGAZZINO": 100.0
+ },
+ "copertura_fabbisogno_pct": 78.26,
+ "copertura_money_time_pct": 69.78,
+ "persone_fascia_oltre_fabbisogno": 159,
+ "scarto_fabbisogno_persone_fascia": 712,
+ "dipendenti_ore_esatte_pct": 60.87,
+ "scarto_ore_totale_h": 15.0,
+ "ore_mancanti_h": 0.0,
+ "straordinari_h": 15.0,
+ "straordinario_dichiarato_h": 15.0,
+ "equita_weekend_dev_std": 0.1008,
+ "equita_chiusure_dev_std": 0.1565,
+ "equita_spezzati_dev_std": 0.0627,
+ "correlazione_weekend_storico_vs_settimana": -0.046,
+ "spezzati_conteggiati": 17,
+ "giorni_in_due_parti": 47,
+ "cambi_reparto_nel_turno": 116,
+ "chiavi_mancanti": 0,
+ "minimo_ore_fascia_scoperte_h": 0.25,
+ "minimo_ore_persona_mancanti_h": 0.25,
+ "reparti_ore_fascia_scoperte_h": {
+  "CALZATURE": 1.75,
+  "ABBIGLIAMENTO": 8.25,
+  "ATTREZZI": 1.75,
+  "CASSA": 3.5
+ },
+ "reparti_ore_persona_mancanti_h": {
+  "ABBIGLIAMENTO": 8.25,
+  "CALZATURE": 1.75,
+  "CASSA": 3.5,
+  "ATTREZZI": 1.75
+ },
+ "fabbisogno_ore_persona_mancanti_h": 138.25,
+ "money_time_ore_persona_mancanti_h": 97.0,
+ "fabbisogno_ore_persona_coperte_h": 497.75,
+ "dipendenti_ore_entro_tetto_pct": 100.0,
+ "ore_oltre_tetto_h": 0.0,
+ "ore_per_dipendente": {
+  "DIPENDENTE 01 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 02 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 03 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 26.0,
+   "scarto_h": 2.0
+  },
+  "DIPENDENTE 04 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 32.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 05 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 22.0,
+   "scarto_h": 2.0
+  },
+  "DIPENDENTE 06 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.25,
+   "scarto_h": 0.25
+  },
+  "DIPENDENTE 07 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 17.75,
+   "scarto_h": 1.75
+  },
+  "DIPENDENTE 08 SINTETICO": {
+   "contratto_netto_h": 6.0,
+   "assegnate_h": 6.75,
+   "scarto_h": 0.75
+  },
+  "DIPENDENTE 09 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 32.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 10 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.25,
+   "scarto_h": 0.25
+  },
+  "DIPENDENTE 11 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 12 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 25.5,
+   "scarto_h": 1.5
+  },
+  "DIPENDENTE 13 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 20.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 14 SINTETICO": {
+   "contratto_netto_h": 21.0,
+   "assegnate_h": 22.75,
+   "scarto_h": 1.75
+  },
+  "DIPENDENTE 15 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 17.25,
+   "scarto_h": 1.25
+  },
+  "DIPENDENTE 16 SINTETICO": {
+   "contratto_netto_h": 18.0,
+   "assegnate_h": 18.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 17 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 18 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 24.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 19 SINTETICO": {
+   "contratto_netto_h": 24.0,
+   "assegnate_h": 25.5,
+   "scarto_h": 1.5
+  },
+  "DIPENDENTE 20 SINTETICO": {
+   "contratto_netto_h": 32.0,
+   "assegnate_h": 32.25,
+   "scarto_h": 0.25
+  },
+  "DIPENDENTE 21 SINTETICO": {
+   "contratto_netto_h": 20.0,
+   "assegnate_h": 21.75,
+   "scarto_h": 1.75
+  },
+  "DIPENDENTE 23 SINTETICO": {
+   "contratto_netto_h": 16.0,
+   "assegnate_h": 16.0,
+   "scarto_h": 0.0
+  },
+  "DIPENDENTE 25 SINTETICO": {
+   "contratto_netto_h": 40.0,
+   "assegnate_h": 40.0,
+   "scarto_h": 0.0
+  }
+ },
+ "riposi_non_consecutivi_persone": 7,
+ "aperture_quota_dev_std": 0.3172,
+ "chiusure_quota_dev_std": 0.2937,
+ "violazioni": 0,
+ "violazioni_dettaglio": [],
+ "turni_cambiati_vs_piano_precedente": null,
+ "indice_qualita": 87.93,
+ "tempo_totale_s": 242.57,
+ "tempo_prima_soluzione_s": 231.95,
+ "chiamate_cp_sat": [
+  {
+   "status": "FEASIBLE",
+   "wall_s": 240.07
+  }
+ ],
+ "versione_motore": "v80_COPERTURA_REPARTI",
+ "scenario": "org25",
+ "motore": "motore_base.py",
+ "limite_s": 240.0,
+ "soluzione": "B",
+ "orario_completo": false,
+ "tempo_prima_soluzione_completa_s": null,
+ "sha_scenario": "d1ad874228a433af",
+ "controllo_programma": {
+  "errori": {
+   "REPARTO_MINIMO": 47,
+   "CASSA_MINIMA": 14,
+   "PRESIDIO_MINIMO": 1
+  },
+  "avvisi": {},
+  "dettaglio": [
+   "MAR 11:15: ABBIGLIAMENTO 0/1.",
+   "MAR 11:30: ABBIGLIAMENTO 0/1.",
+   "MAR 11:45: ABBIGLIAMENTO 0/1.",
+   "MAR 12:00: ABBIGLIAMENTO 0/1.",
+   "MAR 12:15: ABBIGLIAMENTO 0/1.",
+   "MAR 12:30: ABBIGLIAMENTO 0/1.",
+   "MAR 12:45: ABBIGLIAMENTO 0/1.",
+   "MAR 13:00: ABBIGLIAMENTO 0/1.",
+   "MAR 13:30: ABBIGLIAMENTO 0/1.",
+   "MAR 14:00: ABBIGLIAMENTO 0/1.",
+   "MAR 14:15: ABBIGLIAMENTO 0/1.",
+   "MAR 14:30: ABBIGLIAMENTO 0/1.",
+   "MAR 14:45: ABBIGLIAMENTO 0/1.",
+   "MAR 15:00: CALZATURE 0/1.",
+   "MAR 15:00: ABBIGLIAMENTO 0/1.",
+   "MAR 15:15: CALZATURE 0/1.",
+   "MAR 15:15: ABBIGLIAMENTO 0/1.",
+   "MAR 15:30: CALZATURE 0/1.",
+   "MAR 15:30: ABBIGLIAMENTO 0/1.",
+   "MAR 15:45: CALZATURE 0/1.",
+   "MAR 15:45: ABBIGLIAMENTO 0/1.",
+   "MAR 16:00: CALZATURE 0/1.",
+   "MAR 16:00: ABBIGLIAMENTO 0/1.",
+   "MAR 16:15: CALZATURE 0/1.",
+   "MAR 16:15: ABBIGLIAMENTO 0/1.",
+   "MAR 16:30: ABBIGLIAMENTO 0/1.",
+   "MAR 16:45: ABBIGLIAMENTO 0/1.",
+   "MAR 17:00: ABBIGLIAMENTO 0/1.",
+   "MAR 17:15: ABBIGLIAMENTO 0/1.",
+   "MAR 17:30: ABBIGLIAMENTO 0/1.",
+   "MAR 17:45: ABBIGLIAMENTO 0/1.",
+   "MAR 18:00: ABBIGLIAMENTO 0/1.",
+   "MAR 18:15: ABBIGLIAMENTO 0/1.",
+   "MAR 18:30: ABBIGLIAMENTO 0/1.",
+   "MAR 18:45: ABBIGLIAMENTO 0/1.",
+   "MAR 19:00: ABBIGLIAMENTO 0/1.",
+   "MAR 19:15: ABBIGLIAMENTO 0/1.",
+   "MAR 19:30: ABBIGLIAMENTO 0/1.",
+   "MAR 19:45: ABBIGLIAMENTO 0/1.",
+   "MER 12:00: CASSA 0/1."
+  ]
+ }
+}

@@ -1,0 +1,520 @@
+[
+ {
+  "file": "sim96_5_nuovo_53.json",
+  "persone": 5,
+  "etichetta": "nuovo",
+  "settimane": 53,
+  "complete": 36,
+  "tempo_medio_s": 8.5,
+  "copertura_media": 99.18,
+  "scarto_curva_medio": 165.7,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 5,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.4,
+    "scostamento_max": 6.65,
+    "nuovo_assunto": -4.93
+   },
+   "sabati": {
+    "entro_tolleranza": 0.4,
+    "scostamento_max": 7.11,
+    "nuovo_assunto": -2.74
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 3,
+  "weekend_liberi_min_max": [
+   3,
+   6
+  ],
+  "tipologie_settimana_entro_1": 0.333,
+  "gruppi_settimana": 9,
+  "scarto_medio": {
+   "mattine": 1.67,
+   "pomeriggi": 1.11,
+   "spezzati": 1
+  }
+ },
+ {
+  "file": "sim96_5_vecchio_53.json",
+  "persone": 5,
+  "etichetta": "vecchio",
+  "settimane": 53,
+  "complete": 36,
+  "tempo_medio_s": 8.5,
+  "copertura_media": 99.29,
+  "scarto_curva_medio": 156.7,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.2,
+    "scostamento_max": 7.21,
+    "nuovo_assunto": -0.23
+   },
+   "sabati": {
+    "entro_tolleranza": 0.0,
+    "scostamento_max": 11.33,
+    "nuovo_assunto": -3.59
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 4,
+  "weekend_liberi_min_max": [
+   0,
+   10
+  ],
+  "tipologie_settimana_entro_1": 0.222,
+  "gruppi_settimana": 9,
+  "scarto_medio": {
+   "mattine": 1,
+   "pomeriggi": 1.67,
+   "spezzati": 1.44
+  }
+ },
+ {
+  "file": "sim96_7_nuovo_53.json",
+  "persone": 7,
+  "etichetta": "nuovo",
+  "settimane": 53,
+  "complete": 16,
+  "tempo_medio_s": 10.0,
+  "copertura_media": 87.28,
+  "scarto_curva_medio": 231.8,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.429,
+    "scostamento_max": 18.85,
+    "nuovo_assunto": 1.45
+   },
+   "sabati": {
+    "entro_tolleranza": 0.429,
+    "scostamento_max": 17.28,
+    "nuovo_assunto": 1.41
+   }
+  },
+  "max_domeniche_di_fila": 7,
+  "persone_4_domeniche_di_fila": 6,
+  "weekend_liberi_min_max": [
+   3,
+   12
+  ],
+  "tipologie_settimana_entro_1": 0.385,
+  "gruppi_settimana": 13,
+  "scarto_medio": {
+   "mattine": 0.69,
+   "pomeriggi": 0.92,
+   "spezzati": 1.23
+  }
+ },
+ {
+  "file": "sim96_7_vecchio_53.json",
+  "persone": 7,
+  "etichetta": "vecchio",
+  "settimane": 53,
+  "complete": 16,
+  "tempo_medio_s": 10.1,
+  "copertura_media": 88.01,
+  "scarto_curva_medio": 228.3,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.143,
+    "scostamento_max": 19.31,
+    "nuovo_assunto": -3.03
+   },
+   "sabati": {
+    "entro_tolleranza": 0.429,
+    "scostamento_max": 16.45,
+    "nuovo_assunto": -1.4
+   }
+  },
+  "max_domeniche_di_fila": 12,
+  "persone_4_domeniche_di_fila": 5,
+  "weekend_liberi_min_max": [
+   3,
+   12
+  ],
+  "tipologie_settimana_entro_1": 0.5,
+  "gruppi_settimana": 12,
+  "scarto_medio": {
+   "mattine": 0.75,
+   "pomeriggi": 0.83,
+   "spezzati": 1.33
+  }
+ },
+ {
+  "file": "sim96_10_nuovo_53.json",
+  "persone": 10,
+  "etichetta": "nuovo",
+  "settimane": 53,
+  "complete": 52,
+  "tempo_medio_s": 11.2,
+  "copertura_media": 99.96,
+  "scarto_curva_medio": 366.0,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.375,
+    "scostamento_max": 9.78,
+    "nuovo_assunto": null
+   },
+   "sabati": {
+    "entro_tolleranza": 0.25,
+    "scostamento_max": 10.04,
+    "nuovo_assunto": null
+   }
+  },
+  "max_domeniche_di_fila": 7,
+  "persone_4_domeniche_di_fila": 7,
+  "weekend_liberi_min_max": [
+   0,
+   13
+  ],
+  "tipologie_settimana_entro_1": 0.652,
+  "gruppi_settimana": 69,
+  "scarto_medio": {
+   "mattine": 0.64,
+   "pomeriggi": 0.48,
+   "spezzati": 0.83
+  }
+ },
+ {
+  "file": "sim96_10_vecchio_53.json",
+  "persone": 10,
+  "etichetta": "vecchio",
+  "settimane": 53,
+  "complete": 52,
+  "tempo_medio_s": 11.2,
+  "copertura_media": 99.91,
+  "scarto_curva_medio": 337.0,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.25,
+    "scostamento_max": 13.7,
+    "nuovo_assunto": null
+   },
+   "sabati": {
+    "entro_tolleranza": 0.375,
+    "scostamento_max": 9.33,
+    "nuovo_assunto": null
+   }
+  },
+  "max_domeniche_di_fila": 14,
+  "persone_4_domeniche_di_fila": 7,
+  "weekend_liberi_min_max": [
+   0,
+   13
+  ],
+  "tipologie_settimana_entro_1": 0.573,
+  "gruppi_settimana": 75,
+  "scarto_medio": {
+   "mattine": 0.59,
+   "pomeriggi": 0.48,
+   "spezzati": 0.91
+  }
+ },
+ {
+  "file": "sim96_15_nuovo_53.json",
+  "persone": 15,
+  "etichetta": "nuovo",
+  "settimane": 53,
+  "complete": 0,
+  "tempo_medio_s": 18.0,
+  "copertura_media": 61.28,
+  "scarto_curva_medio": 805.8,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.538,
+    "scostamento_max": 8.66,
+    "nuovo_assunto": 0.29
+   },
+   "sabati": {
+    "entro_tolleranza": 0.385,
+    "scostamento_max": 5.52,
+    "nuovo_assunto": -2.59
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 9,
+  "weekend_liberi_min_max": [
+   5,
+   11
+  ],
+  "tipologie_settimana_entro_1": 0.557,
+  "gruppi_settimana": 61,
+  "scarto_medio": {
+   "mattine": 0.87,
+   "pomeriggi": 0.98,
+   "spezzati": 0.72
+  }
+ },
+ {
+  "file": "sim96_15_vecchio_53.json",
+  "persone": 15,
+  "etichetta": "vecchio",
+  "settimane": 53,
+  "complete": 1,
+  "tempo_medio_s": 17.8,
+  "copertura_media": 61.09,
+  "scarto_curva_medio": 810.1,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.154,
+    "scostamento_max": 13.98,
+    "nuovo_assunto": -3.15
+   },
+   "sabati": {
+    "entro_tolleranza": 0.231,
+    "scostamento_max": 11.19,
+    "nuovo_assunto": -4.02
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 9,
+  "weekend_liberi_min_max": [
+   1,
+   14
+  ],
+  "tipologie_settimana_entro_1": 0.536,
+  "gruppi_settimana": 56,
+  "scarto_medio": {
+   "mattine": 0.93,
+   "pomeriggi": 0.88,
+   "spezzati": 0.89
+  }
+ },
+ {
+  "file": "sim96_25_nuovo_26.json",
+  "persone": 25,
+  "etichetta": "nuovo",
+  "settimane": 26,
+  "complete": 19,
+  "tempo_medio_s": 25.0,
+  "copertura_media": 86.77,
+  "scarto_curva_medio": 902.4,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.087,
+    "scostamento_max": 10.28,
+    "nuovo_assunto": -1.19
+   },
+   "sabati": {
+    "entro_tolleranza": 0.174,
+    "scostamento_max": 10.61,
+    "nuovo_assunto": -6.18
+   }
+  },
+  "max_domeniche_di_fila": 12,
+  "persone_4_domeniche_di_fila": 18,
+  "weekend_liberi_min_max": [
+   0,
+   8
+  ],
+  "tipologie_settimana_entro_1": 0.519,
+  "gruppi_settimana": 104,
+  "scarto_medio": {
+   "mattine": 0.92,
+   "pomeriggi": 0.82,
+   "spezzati": 1.12
+  }
+ },
+ {
+  "file": "sim96_25_vecchio_26.json",
+  "persone": 25,
+  "etichetta": "vecchio",
+  "settimane": 26,
+  "complete": 24,
+  "tempo_medio_s": 23.6,
+  "copertura_media": 97.91,
+  "scarto_curva_medio": 764.9,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.304,
+    "scostamento_max": 12.6,
+    "nuovo_assunto": -4.28
+   },
+   "sabati": {
+    "entro_tolleranza": 0.217,
+    "scostamento_max": 12.33,
+    "nuovo_assunto": -2.01
+   }
+  },
+  "max_domeniche_di_fila": 14,
+  "persone_4_domeniche_di_fila": 16,
+  "weekend_liberi_min_max": [
+   0,
+   7
+  ],
+  "tipologie_settimana_entro_1": 0.581,
+  "gruppi_settimana": 124,
+  "scarto_medio": {
+   "mattine": 0.85,
+   "pomeriggi": 0.82,
+   "spezzati": 1.11
+  }
+ },
+ {
+  "file": "sim96_33_nuovo_16.json",
+  "persone": 33,
+  "etichetta": "nuovo",
+  "settimane": 16,
+  "complete": 0,
+  "tempo_medio_s": 28.7,
+  "copertura_media": 55.24,
+  "scarto_curva_medio": 1857.8,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.516,
+    "scostamento_max": 3.81,
+    "nuovo_assunto": 2.7
+   },
+   "sabati": {
+    "entro_tolleranza": 0.452,
+    "scostamento_max": 4.29,
+    "nuovo_assunto": -0.35
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 8,
+  "weekend_liberi_min_max": [
+   0,
+   5
+  ],
+  "tipologie_settimana_entro_1": 0.721,
+  "gruppi_settimana": 61,
+  "scarto_medio": {
+   "mattine": 0.62,
+   "pomeriggi": 0.61,
+   "spezzati": 0.66
+  }
+ },
+ {
+  "file": "sim96_33_vecchio_16.json",
+  "persone": 33,
+  "etichetta": "vecchio",
+  "settimane": 16,
+  "complete": 0,
+  "tempo_medio_s": 28.8,
+  "copertura_media": 40.65,
+  "scarto_curva_medio": 2101.8,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.548,
+    "scostamento_max": 4.15,
+    "nuovo_assunto": -0.93
+   },
+   "sabati": {
+    "entro_tolleranza": 0.387,
+    "scostamento_max": 5.74,
+    "nuovo_assunto": -0.13
+   }
+  },
+  "max_domeniche_di_fila": 9,
+  "persone_4_domeniche_di_fila": 7,
+  "weekend_liberi_min_max": [
+   0,
+   4
+  ],
+  "tipologie_settimana_entro_1": 0.711,
+  "gruppi_settimana": 45,
+  "scarto_medio": {
+   "mattine": 0.53,
+   "pomeriggi": 0.67,
+   "spezzati": 0.6
+  }
+ },
+ {
+  "file": "sim96_40_nuovo_12.json",
+  "persone": 40,
+  "etichetta": "nuovo",
+  "settimane": 12,
+  "complete": 0,
+  "tempo_medio_s": 49.0,
+  "copertura_media": 13.82,
+  "scarto_curva_medio": 2733.2,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.595,
+    "scostamento_max": 5.12,
+    "nuovo_assunto": 0.28
+   },
+   "sabati": {
+    "entro_tolleranza": 0.676,
+    "scostamento_max": 2.72,
+    "nuovo_assunto": 1.07
+   }
+  },
+  "max_domeniche_di_fila": 12,
+  "persone_4_domeniche_di_fila": 6,
+  "weekend_liberi_min_max": [
+   0,
+   4
+  ],
+  "tipologie_settimana_entro_1": 0.731,
+  "gruppi_settimana": 26,
+  "scarto_medio": {
+   "mattine": 0.69,
+   "pomeriggi": 0.77,
+   "spezzati": 0.65
+  }
+ },
+ {
+  "file": "sim96_40_vecchio_12.json",
+  "persone": 40,
+  "etichetta": "vecchio",
+  "settimane": 12,
+  "complete": 0,
+  "tempo_medio_s": 48.7,
+  "copertura_media": 34.11,
+  "scarto_curva_medio": 2236.2,
+  "straordinario_h": 0.0,
+  "livello_equita_risolto": 0,
+  "weekend": {
+   "domeniche": {
+    "entro_tolleranza": 0.459,
+    "scostamento_max": 4.04,
+    "nuovo_assunto": 1.52
+   },
+   "sabati": {
+    "entro_tolleranza": 0.649,
+    "scostamento_max": 3.12,
+    "nuovo_assunto": 2.16
+   }
+  },
+  "max_domeniche_di_fila": 8,
+  "persone_4_domeniche_di_fila": 6,
+  "weekend_liberi_min_max": [
+   0,
+   3
+  ],
+  "tipologie_settimana_entro_1": 0.667,
+  "gruppi_settimana": 45,
+  "scarto_medio": {
+   "mattine": 0.71,
+   "pomeriggi": 0.56,
+   "spezzati": 0.8
+  }
+ }
+]

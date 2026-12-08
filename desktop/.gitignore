@@ -1,0 +1,7 @@
+runtime_cache/
+setup/dist/
+__pycache__/
+node_modules/
+*.db
+*.db-*
+*.log

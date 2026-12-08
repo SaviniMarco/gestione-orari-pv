@@ -1,0 +1,57 @@
+/* Verifica e pubblica (UI 90): un'unica pagina con stato della settimana, esito del controllo (stessa fonte
+ * della Home: GOPVHome.current → GOPVWeekAudit), azioni Valida / Pubblica / Riporta in bozza (sempre attivi: i blocchi
+ * e i relativi messaggi restano in v63SetWeekStatus, fonte unica) e uscite
+ * (Zucchetti, stampa, backup). Le transizioni di stato usano v63SetWeekStatus (stessi blocchi, consolidamento e backup).
+ */
+(function(root){
+'use strict';
+const U=root.GOPVUI;if(!U)return;
+const {esc,fmt}=U;
+let ctx=null;
+const ORDER=['Orari','Presidio','Reparti','Ore','Assenze','Apertura','Chiusura','Anagrafica','Settimana','Regole'];
+// Esito «pronto per l'esportazione» (D-66): settimana vuota, errori, non validata, pronta. Fonte: GOPV95Zuc.readiness.
+function zuc(D){try{return root.GOPV95Zuc?.readiness(D)||null;}catch(_){return null;}}
+function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.current(D):{issues:[],blocking:0,planned:0,rows:0};
+ const iss=m.issues||[],block=iss.filter(x=>x.sev==='blocca'),warn=iss.filter(x=>x.sev!=='blocca'),z=zuc(D);
+ const areas={};for(const x of iss){const a=areas[x.area]=areas[x.area]||{b:0,w:0};x.sev==='blocca'?a.b++:a.w++;}
+ const steps=[['bozza','Bozza','turni in preparazione'],['validata','Validata','controllata e consolidata nello storico'],['pubblicata','Pubblicata','orario comunicato']];
+ const cur=st==='modificata'?0:Math.max(0,steps.findIndex(s=>s[0]===st));
+ const canVal=!block.length&&m.rows>0&&st!=='validata'&&st!=='pubblicata',canPub=st==='validata';
+ const show=c.all?block:block.slice(0,10);
+ // Fase 12: fasi A–G e criticità per tipo (weeks95.js). Senza il modulo resta la vista precedente.
+ const W=root.GOPVWeeks;let ph=null;try{ph=W?W.phase(D,m,{prep:true}):null;}catch(_){ph=null;}
+ return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`,actions:`<button class="ds-btn sec" ${U.go('v76Check')}>Controllo completo (dettaglio)</button>`})}
+ ${ph?W.bannerHtml(ph)+W.stepsHtml(ph.code):''}<div class="u-steps" style="${ph?'display:none;':''}grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
+ ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
+ <div class="u-cols">${ph?phaseCard(ph,c):`<div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} bloccanti</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>
+  ${!m.rows?`<p class="u-empty">Nessun turno pianificato. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab →</button> oppure <button class="ds-btn link" ${U.go('gopvShowWeek')}>inserisci i turni →</button></p>`:''}
+  <div class="u-chips" style="margin-bottom:8px">${Object.entries(areas).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])).map(([a,n])=>`<span class="u-chip ${n.b?'bad':'warn'}">${esc(a)}: ${n.b?n.b+' bloccanti':''}${n.b&&n.w?' · ':''}${n.w?n.w+' avvisi':''}</span>`).join('')}</div>
+  ${show.map(x=>`<div class="u-issue"><span class="sev blocca">Blocca</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${U.go(x.go.fn,x.go.args)}>${esc(x.go.label)} <span aria-hidden="true">→</span></button></div>`).join('')||(m.rows?'<p class="ok">✓ Nessuna criticità bloccante: la settimana può essere validata.</p>':'')}
+  ${block.length>show.length?`<button class="ds-btn link" data-u="all">Mostra tutte le ${block.length} criticità bloccanti</button>`:''}
+  ${warn.length?`<details style="margin-top:8px"><summary>${warn.length} avvisi (non bloccano)</summary>${warn.slice(0,40).map(x=>`<div class="u-issue"><span class="sev avviso">Avviso</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span></div>`).join('')}</details>`:''}</div>`}
+ <div><div class="u-card"><h2>Stato della settimana</h2>
+  <div class="u-kv"><span>Ore pianificate</span><b>${fmt(m.planned,1)} h</b><span>Persone in turno</span><b>${m.worked??'—'} / ${m.headcount??'—'}</b><span>Presidio minimo</span>${ph&&ph.early?'<b class="u-muted">si verifica a orario generato</b>':`<b class="${m.presHours?'bad':'ok'}">${m.presHours?fmt(m.presHours,1)+' h scoperte':'coperto'}</b>`}</div>
+  <div class="u-chips" style="margin-top:12px">
+   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata" title="${ph&&ph.early?'Si può validare quando l’orario è generato e senza criticità bloccanti':block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
+   <button class="ds-btn ${canPub?'':'sec'}" data-u="status" data-k="pubblicata" title="${canPub?'Segna l’orario come comunicato':'Richiede una settimana validata e senza criticità bloccanti'}">Pubblica</button>
+   ${st!=='bozza'?`<button class="ds-btn sec" data-u="status" data-k="bozza">Riporta in bozza</button>`:''}
+   <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
+  <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
+ <div class="u-card"><h2>Esporta per Zucchetti</h2><p class="${z?.cls||'u-muted'}" data-z95="${esc(z?.key||'na')}" style="margin:0 0 8px">${esc(z?.text||'Il controllo del tracciato avviene al momento dell’esportazione.')}</p>
+  <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'title="Disponibile dopo la validazione della settimana"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
+ <div class="u-card"><h2>Stampa e backup</h2><div class="u-chips"><button class="ds-btn sec" ${U.go('apriMenuStampa')}>Stampa / PDF</button><button class="ds-btn sec" data-u="backup">Backup ora</button><button class="ds-btn link" ${U.go('v64OpenDesktop')}>Gestione dati e ripristino</button></div></div></div></div></div>`;}
+/** Fase 12: esito coerente con la fase. A–C: cosa manca + criticità già reali + controlli in attesa. D–G: criticità per tipo. */
+function phaseCard(ph,c){const W=root.GOPVWeeks,nb=ph.blockingShown,nw=ph.shown.length-nb;
+ const head=`<h2>${ph.early?'Prima della generazione':'Esito del controllo'} ${ph.early?`<span class="u-chip ${ph.todo.some(x=>!x.ok)?'warn':'ok'}">${ph.todo.filter(x=>!x.ok).length} da fare</span>`:''}<span class="u-chip ${nb?'bad':'ok'}">${nb} bloccanti</span><span class="u-chip ${nw?'warn':''}">${nw} avvisi</span></h2>`;
+ const gs=W.groupsHtml(ph.groups,{go:U.go,limit:c.all?500:6,open:!ph.early});
+ const body=ph.early?`${W.todoHtml(ph,{go:U.go})}${ph.groups.length?`<h3>Da sistemare già adesso</h3>${gs}`:''}${W.waitingHtml(ph)}`
+  :(gs||'<p class="ok">✓ Nessuna criticità: la settimana può essere validata.</p>')+(ph.groups.some(g=>g.items.length>6)&&!c.all?`<button class="ds-btn link" data-u="all">Mostra tutti i casi</button>`:'');
+ return `<div class="u-card" data-w95-publish="${ph.code}">${head}${body}</div>`;}
+function action(a,b){
+ if(a==='all'){ctx.all=true;U.rerender();return;}
+ if(a==='status'){const k=b.dataset.k;if(k==='bozza'&&root.confirm&&!root.confirm('Riportare la settimana in bozza? Dovrai validarla di nuovo prima di pubblicarla.'))return;// I blocchi (audit server, consolidamento, backup) restano in v63SetWeekStatus: fonte unica, con messaggio all'utente.
+  Promise.resolve(root.v63SetWeekStatus?.(k)).catch(()=>{}).finally(()=>{U.rerender();root.GOPVShell?.badges?.();});return;}
+ if(a==='backup'){if(root.v64Backup)root.v64Backup(true);else root.salvaMaster?.();}}
+U.screen({id:'publish',title:'Verifica e pubblica',panels:['controls'],render,action,
+ sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,D.last_solver_import_v70,D.coperture_forzate_v92,D.minimi_fascia_v92,D.prese_atto_v94,D.riposi_v94,c.all])});
+})(typeof window!=='undefined'?window:globalThis);

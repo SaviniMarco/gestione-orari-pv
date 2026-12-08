@@ -1,0 +1,175 @@
+# CHANGELOG.md
+
+## Copertura dei reparti e pulizia del menu (T-180, T-182) — nella versione unica di collaudo
+- **Elimina reparto funziona anche con persone assegnate** (BUG-180): prima il pulsante era disattivato e il motivo si vedeva solo passando col mouse. Ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni già scritti.
+- **Le ore bastano per i minimi?** (D-180): in Regole › Reparti, per ogni reparto ore richieste dai minimi, ore coperte al massimo con contratti, ferie e assenze della settimana, ore mancanti, percentuale e fasce scoperte; con le due strade: cambiare le fasce o accettare una copertura ridotta.
+- **Copertura ridotta accettata** (D-180): per reparto, 90/80/70/60/50% delle ore del minimo nella settimana. Colab (motore v96.1, notebook NB-96.1) garantisce la quota; «Verifica e pubblica» blocca solo se la quota non è raggiunta. Il controllo prima di Colab segnala «Copertura ridotta non raggiungibile» se nemmeno la quota è possibile.
+- **Minimo e desiderato spiegati** sotto la tabella delle fasce.
+- **Menu** (T-182): icone monocromatiche; «Importa dati» diventa «Apri archivio dati…» e avvisa che sostituisce tutti i dati (con backup); finestra Backup senza «Scheduler». Inventario delle altre schermate vecchie: `docs/MENU_E_SCHERMATE_VECCHIE.md`.
+
+## 96 (in preparazione, nella versione unica di collaudo) — curva ingressi, obiettivi e Money Time (T-100)
+Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V96.md`.
+- **Obiettivi per fascia anche senza budget (BUG-100, D-100)**: calcolati dalle ore disponibili (contratti meno ferie/assenze del presidio commerciale) distribuite sulla curva ingressi, partendo dal minimo e senza superare le persone presenti. Prima, con FTE budget 0, Colab riceveva solo il minimo in ogni fascia.
+- **Automatici e manuali (D-101)**: colonna Obiettivo nella vista giorno (vuoto = automatico), origine di ogni valore, avviso se l'automatico è cambiato, «Ripristina il calcolo automatico» per giorno o settimana.
+- **Grafici (punto 4)**: settimana intera, media per ora, giorno, confronto; serie accendibili; quote ingressi/ore per giorno e weekend.
+- **Prima/dopo (D-104)**: fotografia salvata a ogni file per Colab, presidio generato aggiunto all'importazione, confronto con indicatori.
+- **Money Time unico (D-102)**: stessa regola ovunque; automatico/misto/manuale, soglie feriali e weekend, picco del giorno o della settimana, eccezioni della sola settimana.
+- **Controllo prima del file per Colab (D-103)**: riepilogo ore nella pagina Colab; finestra solo se gli obiettivi coincidono con i minimi o ci sono manuali da rivedere.
+- **Indicatori (BUG-101/102, D-105)**: «Non disponibile» al posto di 0%/100% senza dato; `pct_ccnl` corretto; copertura Money Time e minimi di reparto.
+- **Motore v96.0 (D-106)**: pesi invariati; nuova opzione `peso_giorno_v100` provata con benchmark, peggiora, lasciata spenta.
+
+## Revisione dopo il collaudo reale 95 (Ravenna) — equità e persone da pianificare (punti 14, 17–24, 38; T-140)
+- **Esclusi dal presidio ora hanno un orario** (BUG-140): prima «escluso dal presidio» toglieva la persona dal calcolo (a Ravenna 8 persone, 210 h). Ora riceve le sue ore e non conta nel presidio commerciale. Nella scheda dipendente, sezione «Pianificazione e presidio»: «Chi pianifica i turni» (Automatica (Colab) / A mano dal direttore / Temporaneamente non disponibile) e «Non conta nel presidio commerciale». **Attenzione**: chi scrive da sé i propri turni (es. direttore escluso dal presidio) va impostato «A mano», altrimenti Colab lo completa fino alle ore di contratto.
+- **Prepara la settimana › Persone da pianificare**: persone totali, da Colab, a mano, non pianificate con il motivo, fuori presidio, ore di contratto, ore già scritte a mano, ore residue e ore che non entrano nei giorni rimasti.
+- **Equità delle rotazioni** (BUG-141…144): confronto proporzionale alle occasioni reali (nuovi assunti, ferie, assenze, contratti weekend e non disponibili nel weekend senza debiti), costo centrato sulla media (non spinge più le persone fuori dal weekend), riequilibrio graduale a fasce, domeniche di fila, cambio anno con finestra di 8 settimane e riporto del 25%. Nuovo livello «equità» nel calcolo: a parità di copertura decide chi fa sabato, domenica, mattine, pomeriggi, spezzati, aperture, chiusure, con i turni scritti a mano contati. Equità «HARD» = peso triplo, non più vincolo.
+- **Preferenze di riposo** rispettate ogni volta che non tolgono copertura (prima quasi mai).
+- **Storico**: alla validazione registra anche mattine, pomeriggi, intermedi, festività, disponibilità del weekend, weekend libero, contratto della settimana.
+- **Report e storico › Equità e rotazioni**: tabella comparativa per settimana, mese, trimestre, anno, periodo personalizzato o storico pluriennale, con valore atteso, scostamento, periodo di presenza ed evidenza dei soli squilibri significativi (o giustificati da vincoli).
+- Motore e notebook Colab aggiornati insieme (stesso codice).
+
+## 95.0.0 — versione unica di collaudo (non rilasciata)
+
+### Collaudo reale 95.0.0 (Ravenna), punti 7–13 e 39 — import dei risultati e calcolo su Colab
+- **Risultato di un calcolo precedente importabile** (BUG-121): ogni file per Colab è registrato con la sua mappa dei nomi e l'impronta dei dati. Il risultato del primo calcolo si importa anche dopo averne creato un secondo; se i dati sono cambiati il programma dice cosa (assenze/persone: bloccato; turni a mano, regole, ingressi: chiede conferma).
+- **Calcoli fatti con la 95.0.0** (come quello di Ravenna): premi «Crea il file per Colab» e reimporta lo ZIP; se i dati sono identici il risultato viene recuperato senza rifare il calcolo.
+- **ZIP diretto**: si sceglie (o si trascina) lo ZIP scaricato da Colab, anche se il file è in una cartella; ZIP con più risultati o prova pilota respinti con il motivo. Avviso se si crea due volte lo stesso file.
+- **Import tutto o niente**: se il salvataggio fallisce, la griglia torna com'era.
+- **Storico dei calcoli**: stati «Input creato · risultato non ancora acquisito», «Risultato disponibile · Completo / Completo con avvisi / Parziale / Non utilizzabile», «Importato (soluzione A/B)», «Sostituito», «Dati cambiati dopo il calcolo», «Non più compatibile»; mai «in esecuzione». «Dettagli» con file, versioni, mappa, esito, miglioramento dalla prima soluzione.
+- **Colab**: versioni di programma, notebook (NB-96.0), motore (v95.0) e protocollo stampate e controllate prima del calcolo; cruscotto aggiornato con prima soluzione completa, miglioramenti, copertura fabbisogno e Money Time, grafico; durata Rapida / Bilanciata (predefinita) / Approfondita / Personalizzata; ■ ferma il calcolo tenendo la migliore soluzione; cella per riscaricare lo ZIP.
+- Pannello avvisi: il controllo turno + ferie nello stesso giorno andava in errore (BUG-120).
+Riunisce in un solo programma le modifiche dalle fasi 8–12 e dal collaudo 91.0.0 (PR #13 domeniche e «Prepara la settimana», #14 Zucchetti, #15 turni A/B/C, #16 presidi per reparto con motore v95.0, #17 settimane e stati A–G). Il numero di versione cambia da 91.0.0 a 95.0.0 per distinguere l'installazione di collaudo: all'aggiornamento al primo avvio il programma crea da solo una copia protetta del database (`PROTETTO_da_91.0.0_a_95.0.0_….db` nella cartella dei backup).
+- **Domeniche libere (D-73)**: «Prepara la settimana» non chiede più a chi dare la domenica (prima 40 proposte, una per persona, senza storico). Mostra solo se il presidio permette domeniche libere; le assegna Colab con l'equità, il massimo di 2 al mese, giorno libero fisso e chiavi. Per decidere tu un riposo: «R» in griglia.
+- **Scheda dipendente**: «Turni della settimana» mostra «—» per i giorni non ancora pianificati; «riposo» solo dove c'è «R». «Giorni lavorativi a settimana» 0 = automatico.
+- **Reparto da assegnare**: una persona con reparto «DA ASSEGNARE», vuoto o non esistente compare tra i «Dati da completare» (non blocca il file per Colab).
+- Integrazione: in «Prepara la settimana» il controllo che evita di ridisegnare la pagina tiene conto sia della settimana (PR #17) sia degli errori raggruppati (PR #15); nella PR #17 la riga era rimasta dentro un commento e la pagina si ridisegnava sempre.
+
+### Revisione dopo il collaudo reale v95 — interfaccia unica (T-160, T-161)
+- **Viste classiche rimosse** (D-160): nessun pulsante «Vista classica» né «Barra della versione precedente». Inventario in `docs/VISTE_CLASSICHE.md`.
+- **Funzioni portate nella nuova interfaccia**: nota e reparto del giorno, «Stampa giorno» e «+ Vincolo» nella vista giorno; «Strumenti» del calendario (controlla, allinea, copia, esporta rotazioni) e ore di assenza mese/anno; causali in Regole e presidi; opzioni avanzate dei reparti (prestiti, continuità, priorità).
+- **Impostazioni del negozio** (D-161): dati del negozio e ore di un tempo pieno in Regole e presidi › Negozio, con spiegazione e conferma.
+
+### Collaudo 91.0.0, punti 3 e 4 — file per Colab bloccato dai turni A/B/C, errori leggibili
+- **Causa reale al posto di «formato non valido»**: il controllo indicava «formato non valido (e2=16:00, u2=20:00)» anche quando l'orario era scritto bene e il problema era l'ordine delle fasce (seconda fascia uguale o dentro la prima, turno scritto solo nella seconda fascia, fasce in ordine inverso o sovrapposte). Ora ogni riga dice cosa non va, con entrambe le fasce (BUG-017).
+- **«Normalizza automaticamente»** in «Prepara la settimana»: sistema da solo i casi con significato certo (spazi e caratteri invisibili, «9.00», «0900», orari Excel, turno solo in seconda fascia, fascia ripetuta, fasce invertite) senza cambiare le ore di lavoro; ogni modifica è registrata con il valore precedente. Un turno scritto due volte non conta più doppie ore per Colab.
+- **Errori raggruppati**: «Sono stati rilevati N valori orari da sistemare…», con problema, perché, dati interessati, dove intervenire, cosa modificare, come verificare; «Correggi» apre la scheda del dipendente sul campo da modificare; il controllo si ripete da solo dopo ogni salvataggio. Niente più «Dove correggere: Vedi il messaggio».
+- La scheda dipendente non salva più fasce sovrapposte o invertite, e spiega perché.
+
+### Fase 12 — Presidi per reparto a fasce (programma + motore v95.0)
+- **Regole e presidi › Reparti riprogettato**: elenco dei reparti a sinistra, pannello del reparto scelto a destra, settimana grafica con minimo e desiderato per giorno (festivi segnati ★). Sostituisce la tabella a 10 colonne (Persone, Minimo, Persone minime, Dalle, Alle, Target, Solo cassa, Escluso, Righe).
+- **Per ogni reparto**: regola attiva/spenta per ora (le fasce restano salvate), obbligatoria / preferibile / come la regola generale, conta o no nel presidio commerciale, pianificato o no da Colab, reparto cassa, persone assegnate e abilitate (abilitazione cambiabile con un clic).
+- **Fasce di presidio** con Dalle, Alle (al quarto d'ora; vuoto = apertura/chiusura), minimo e desiderato; più fasce nello stesso giorno; feriali Lun–Ven con fasce proprie per singolo giorno, sabato, domenica, festivi («come la domenica», «come il giorno», «nessuna fascia» o fasce proprie). Controlli con spiegazione: orari non validi, fasce sovrapposte, desiderato sotto il minimo.
+- **Copia** delle fasce su altri giorni e da un altro reparto.
+- **Migrazione automatica senza perdite**: minimo, Dalle/Alle, griglia ora per ora e target storici diventano fasce; i campi storici restano salvati; una modifica fatta dalla vista classica viene ripresa (vale l'ultima). Il «Target» uguale a «Righe», scritto in automatico dalla vista classica, non è più mandato a Colab come obiettivo (D-68).
+- **Motore v95.0**: legge le fasce per data (`fasce_v95`), il desiderato per fascia e la modalità del singolo reparto; i file senza fasce funzionano come prima. Controllo fattibilità, «Verifica e pubblica» e verificatore indipendente usano le stesse fasce.
+- **Festività corrette**: Pasqua e Pasquetta cadevano un giorno prima (ora UTC); fonte unica `festivi95.js`.
+### Fase 12 — settimane e stati A–G (collaudo 91.0.0, punti 5 e 7)
+- **Scelta della settimana** («Settimane ▾» nella barra, «Cambia settimana» in Home e in Prepara la settimana): settimana corrente, prossima, prima da pianificare (proposta automatica: la prima futura non validata né pubblicata), giorno dal calendario, numero di settimana + anno, elenco di 17 settimane (e quelle con dati entro un anno) con la fase di ognuna.
+- **Passaggio dicembre → gennaio**: numerazione ISO (28 dic 2026 – 3 gen 2027 = settimana 53 del 2026), etichette con due anni, date sempre locali (nessuno slittamento con ora legale/solare); settimana inesistente (53 del 2027) = messaggio chiaro.
+- **Ogni settimana tiene i suoi dati**: verificato che budget, ingressi, turni, decisioni di «Prepara la settimana», ferie e storico rotazioni non passano da una settimana all'altra e tornano al rientro.
+- **Fasi della settimana A–G** (non iniziata, in compilazione, dati da completare, da controllare, con criticità, validata, pubblicata) nella barra, in Home e in «Verifica e pubblica».
+- **Settimana vuota senza decine di errori**: nelle fasi A–C i controlli che dipendono dai turni (coperture, chiavi, ore) sono «in attesa» e raggruppati; si vede l'elenco di cosa manca con il pulsante «Apri». I dati veramente mancanti (es. matricola) restano visibili. Validazione e pubblicazione restano bloccate come prima.
+- **Criticità raggruppate per tipo** (errori tecnici, dati mancanti, errori nei turni, coperture insufficienti, preferenze ed equità, avvisi), ognuna con problema, perché, dati interessati, dove intervenire, cosa modificare, come verificare e «Correggi».
+- Prepara la settimana resta aperta e aggiornata quando si cambia settimana (prima si passava a «Genera con Colab» e il titolo poteva restare sulla settimana precedente).
+
+### Fase 11 — «Prepara la settimana» (programma + motore)
+- **Esportazione Zucchetti (D-66)**: matricola, codice causale e orari validi sono mostrati come «Sempre obbligatoria» con il motivo, senza selettori che il programma ignorava; il formato data scelto in «Regole» ora è quello usato nel CSV (prima non veniva applicato), resta dopo la chiusura e rende il profilo «da verificare»; in «Verifica e pubblica» una settimana vuota mostra «Niente da esportare» e non più «Controllo formale senza errori»; il CSV per Zucchetti si scarica solo da una settimana validata o pubblicata (il CSV di controllo resta sempre disponibile).
+- **Nuova schermata «Prepara la settimana»** (da Home, da «Verifica dati e regole» e da «Crea il file per Colab» quando c'è una mancanza certa): prima le decisioni, dettagli espandibili, aggiornamento immediato senza Colab. Esito: «Mancanza certa», «Obiettivo a rischio», «Dati da completare», «Nessuna impossibilità evidente».
+- **Una riga per problema**, es. «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona»; ore della settimana separate dalle persone per fascia («Servono 50 h-persona · Utilizzabili al massimo 48 h · Mancano almeno 2 h»), con la nota se lo straordinario B la copre. Cause ripetute raggruppate.
+- **«Risolvi»**: assegna una persona abilitata (anche di un reparto secondario) o il direttore/vice/un collega escluso solo per quella fascia; prima della conferma mostra prima e dopo e le conseguenze (reparto di provenienza scoperto, chiavi, ore aggiunte, regole). Oppure apre richiesta/turno, cambia il minimo solo per quella fascia e settimana, o **prende atto** (il minimo resta, la segnalazione resta, Colab produce una proposta parziale). Tutto salvato nella settimana, annullabile, in sola lettura se la settimana è validata o pubblicata.
+- **Riposi e domeniche libere secondo equità**: proposte con motivo leggibile; «Lascia come preferenza» (indicazione al motore) o «Conferma e blocca» («R» vincolante) con avviso se nasce una mancanza certa (es. domenica senza chiavi).
+- **Orario finale coerente con la decisione**: «Verifica e pubblica» accetta la copertura decisa (prima rifiutava il direttore in cassa) e la contesta di nuovo se la decisione viene annullata.
+- Motore v94.0: con tempi brevi l'orario completo ha fino al 60% del tempo (prima 35%): org10 a 10-15 s da 6/10 a 10/10 completi; il controllo preliminare conta chi ha un turno scritto a mano (prima poteva dichiarare impossibile un orario possibile).
+- «Crea il file per Colab» subito dopo l'apertura del programma non fallisce più («identificativo del calcolo mancante»).
+- **Cassa solo per chi è abilitato**: anche direttore e vice possono coprire la cassa solo se abilitati (D-63).
+- **Al massimo 2 domeniche di riposo nel mese**: niente proposta né blocco della terza; il calcolo fa lavorare la domenica chi ha già 2 riposi nel mese; «Verifica e pubblica» segnala persona e date (D-64).
+- **Domenica obbligatoria senza sorprese su Colab**: chi ha un giorno libero fisso la domenica o non è disponibile nel weekend non viene obbligato (e quelle domeniche non contano come riposi); se la domenica obbligatoria non si può pianificare, «Prepara la settimana» lo dice con persona e causa. Le domeniche libere non vengono più negate per un problema della domenica che il riposo non peggiora (D-65).
+
+### Fase 10 — turni manuali affidabili, esito del calcolo, importazione sicura (programma + motore)
+- **Esito chiaro dopo Colab**: «Orario completo», «Orario parziale con mancanze dichiarate», «Nessun orario trovato nel tempo disponibile» (non significa che manchino persone), «Orario impossibile con i dati attuali» (con i turni a mano da correggere), «Errore tecnico». Il notebook lo stampa con persone con turno, ore, scoperture e tempo del primo orario completo.
+- **Un risultato senza orario non tocca l'orario presente**: niente sostituzione, niente backup d'importazione, finestra con motivo e cosa fare. Prima una griglia vuota poteva cancellare la settimana.
+- **Meno griglie vuote**: se il primo passaggio (35% del tempo) non trova l'orario completo, il secondo passaggio non si ferma senza orario ma continua per un tempo di garanzia; la «soluzione d'emergenza» vuota non viene più restituita. Prova sintetica a 10-15 s: griglie vuote da 5 su 10 a 0 su 10.
+- **«R» = riposo deciso** nella griglia (bloccato per Colab); cella vuota = giorno che il calcolo può usare.
+- **Turni inseriti a mano**: controllati prima di Colab (persona, giorno, fascia, regola) e contati una volta sola in aperture, chiusure, spezzati e weekend.
+- **Obiettivi commerciali** non raggiungibili mostrati a parte: non bloccano il file; i minimi obbligatori sì.
+- **Storico rotazioni**: solo settimane precedenti dello stesso anno della settimana; stessa definizione di apertura, chiusura e spezzato nel programma e nel motore. Gli orari calcolati possono cambiare leggermente rispetto alla versione precedente.
+
+### Fase 9 — controllo di fattibilità e coperture del direttore (programma + motore)
+- **Controllo prima di Colab** (al «Controllo» e all'esportazione): fasce in cui un minimo di negozio o di reparto non può essere rispettato (con minimo, persone utilizzabili, nomi degli assenti e motivo, persone già necessarie in altri reparti alla stessa ora), giorni e settimane in cui le ore disponibili non bastano, cassa oltre il limite, chiavi, ore di contratto non pianificabili. Le ore di una persona usate dal reparto principale non vengono contate di nuovo nell'altro reparto abilitato. Ogni problema dice dove correggere.
+- **Prima generale, poi questa settimana**: la finestra mostra i problemi che ci sarebbero anche con tutti presenti e, separatamente, quelli dovuti a ferie, malattie, permessi e indisponibilità della settimana.
+- **«Risolvi» su una scopertura**: «Assegna copertura per questa fascia» (anche direttore, vice, persone fuori presidio), «Modifica una richiesta o un turno», «Modifica il minimo per questa fascia» (solo questa settimana). Il controllo si ricalcola subito; la scelta è vincolante per Colab (turno bloccato con la copertura) e riconosciuta dal motore, dal verificatore e da «Verifica e pubblica».
+- Motore: i controlli preliminari contano le coperture assegnate e i turni bloccati nei minimi di reparto (prima l'orario completo veniva escluso per errore).
+
+### Fase 8 — motore Colab v91 (solo motore, notebook, export e test; interfaccia invariata)
+- **Obiettivi in ordine di priorità** invece di un'unica somma pesata: prima obblighi (minimi negozio/reparto/cassa, ore, riposi, chiavi), poi fabbisogno commerciale con **Money Time a peso doppio**, poi qualità (continuità di reparto, spezzati, equità, preferenze). La modalità precedente resta selezionabile (`solver_strategy.obiettivo = "pesato"`).
+- **Diagnostica**: prima del calcolo il motore verifica se le ore disponibili bastano (per persona, reparto, cassa, presidio) e, se l'orario completo è impossibile, lo dice con il motivo (es. «CASSA: servono 68 ore … al massimo 62»). Il notebook stampa i motivi; sono salvati in `diagnostics.tentativo_completo_v91`.
+- **Tempi**: la prima soluzione completa è attesa entro il 35% del tempo; se non arriva il motore prepara l'orario con mancanze e riparte da quello per cercare l'orario completo. Se l'orario completo è dimostrato impossibile, la soluzione con mancanze riceve tutto il tempo residuo.
+- **Soluzione B**: parte dalla A; se l'orario completo con straordinario non arriva, produce «B con mancanze» (lo straordinario resta sempre entro il tetto autorizzato) invece di nessun orario.
+- **Continuità**: l'obiettivo di reparto oltre il minimo diventa una preferenza (livello 3), niente più frammenti di reparto da 15 minuti; nessun premio agli spezzati che non aggiungono copertura.
+- **Export**: il file per Colab include le fasce Money Time (`config.money_time`, stessa regola della Produttività).
+- **Regole**: il limite generale «Massimo ore cassa settimanali» della pagina Regole ora è applicato da motore e controllo (0 = nessun limite, come scritto nella pagina).
+- Correzioni: fasce di reparto oltre la seconda perse nell'output (BUG-014); nessuna spiegazione e nessuna B quando l'orario completo non era possibile (BUG-015); limite ore cassa generale ignorato (BUG-016).
+- **Regole effettive (T-50)**: riposi minimi full time / part time della pagina Regole applicati da motore e controllo; turni preferiti e «stabilità turni» tornano a pesare come prima (livello fabbisogno); peso «reparto abituale» della pagina applicato; passo dello straordinario B e «riposi consecutivi preferiti» letti. Le opzioni di strategia non implementate sono elencate nell'output e nel notebook, mai ignorate in silenzio. Il file per Colab include le ore full time del negozio.
+- **Versione pilota `v91.1_PILOTA`** (T-51): nel notebook l'opzione «CONFRONTO_PILOTA» confronta l'orario scritto a mano con l'orario v91 calcolato da zero sulla stessa settimana (minimi per fascia e reparto, Money Time, ore extra, spezzati, cambi reparto, correzioni necessarie). Il risultato non è importabile. Istruzioni in `docs/PILOTA_FORLI.md`.
+- **Tempo del primo orario completo**: il notebook stampa «Primo orario completo dopo X s (tempo impostato Y s)» oppure «Orario completo NON trovato entro il tempo impostato»; lo stesso dato è nel confronto pilota. Serve a capire se il tempo di calcolo impostato è adeguato.
+- **Perché e dove correggere**: dopo ogni calcolo il notebook elenca i problemi dell'orario (minimi di negozio e reparto scoperti raggruppati per fascia, chiavi, regole violate, ore sotto/oltre contratto) con la causa misurata sui dati e la pagina/campo del programma da correggere; stesso elenco in `problemi_e_correzioni.md` nello ZIP. Orario completo = «Nessun problema».
+- Benchmark riproducibili su dati sintetici (`desktop/tests/bench/`), verificatore indipendente e controllo del programma sugli stessi orari; risultati in `TEST_REPORT.md`.
+
+### Fase 7 — completamento della riprogettazione
+- **Budget e produttività** completa nella nuova pagina, quattro schede:
+  - *Settimana*: ricavi, ore e produttività budget / pianificata / consuntiva; tabella per giorno con presenti, ore, ricavi, €/h, assenze non retribuite, ferie e permessi, festività; budget (libro annuale), **stima della settimana** (FTE da contratti o manuale, ore effettive stimate), consuntivo ufficiale; avviso chiavi e fasce senza ingressi.
+  - *Ingressi e obiettivi*: per ogni giorno grafico e confronto per fascia (ingressi modificabili, minimo, obiettivo, budget, stima, pianificati, massimo, scarto, Money Time), incolla da Excel, eventi della data, «Vedi nella pianificazione»; per la settimana matrice ingressi o pianificati/obiettivo.
+  - *Obiettivi giornalieri*: fonte vendite, previsione, correzioni promo/traffico/turismo/evento, ore raccomandate, «Applica» per giorno o settimana.
+  - *Archivio annuale ed Excel* invariato.
+- **Orari di apertura in un solo punto** (Regole e presidi + eccezioni per data). I database precedenti vengono migrati all'apertura senza perdere dati; se la Produttività usava orari diversi, il programma propone di trasformarli in eccezioni per quelle date.
+- **Un solo presidio minimo** (Regole e presidi), usato anche dalla Produttività.
+- **Obiettivo per fascia identico** in Produttività, vista giorno della pianificazione e file per Colab.
+- **Barra superiore unica**: settimana con frecce, stato (apre Verifica e pubblica), salvataggio, annulla/ripeti, menu «Altro» per settimana, stampe ed esportazioni, svuota e guida. Eliminati i doppioni («Controllo completo», Regole, Backup, Importa, Impostazioni, Richieste, Zucchetti, ricarica output) e la seconda barra.
+- **Regole e presidi**: elenco degli argomenti con riassunto e un solo editor aperto (da 116 a 36 comandi visibili).
+- Correzioni: «Applica» degli obiettivi giornalieri ignorava promo/traffico/turismo/evento (BUG-010); obiettivo mostrato diverso da quello inviato a Colab (BUG-011); consuntivo parziale confrontato con il budget dell'intera settimana (BUG-012); due minimi di presidio (BUG-013).
+- Le viste classiche restano disponibili («Vista classica» in ogni pagina, «Barra della versione precedente» nel menu Altro) fino al collaudo.
+
+## 90.0.0 — in sviluppo (non rilasciata)
+### Fase 6 — revisione completa dell'interfaccia
+- **Pianificazione turni**: una griglia per tutta la settimana (persone × giorni, raggruppate per reparto) con ore, contratto e Δ per persona e totali per giorno. Si scrive direttamente nella cella: «9-13 15-20», «ferie», «mal», «R» per riposo, la lettera del turno standard. Invio salva e scende, Tab va a destra, frecce per muoversi, Canc svuota, Esc annulla. Un valore non valido viene spiegato e non salvato.
+- **Vista giorno**: turni su linea del tempo e, in alto, la copertura per fascia (presenti, minimo, fabbisogno della produttività), con tabella delle fasce e criticità del giorno. Stessi numeri del controllo.
+- **Budget e produttività** a schede: Settimana (KPI, giorni, budget e consuntivo), Ingressi e fabbisogno, Archivio annuale ed Excel.
+- **Dipendenti e contratti**: elenco con ricerca e scheda modificabile accanto; import Excel e scheda completa restano disponibili.
+- **Ferie e calendario**: matrice del mese per tutte le persone, inserimento rapido, approvazione delle richieste in attesa.
+- **Regole e presidi** in 4 schede: apertura e presidio, reparti, regole dei turni (modalità e limiti sulla stessa riga), calcolo e controlli.
+- **Genera con Colab** in 3 passi con stato e blocchi da risolvere; **Verifica e pubblica** con stato, esito del controllo per area e uscite Zucchetti/stampa/backup.
+- **Report e storico**: intestazione e schede comuni (storico per persona, note, riepilogo stampabile). «Riepilogo settimana» non è più una voce di menu.
+- Ogni sezione ha la stessa intestazione e il pulsante «Vista classica» per tornare alla schermata precedente.
+- Correzioni: orari di apertura e presidio minimo salvati in entrambi i punti letti dal programma (BUG-007, BUG-008); annulla/ripeti non cambia più vista (BUG-009).
+
+
+## 89.0.0 — in sviluppo (non rilasciata)
+### Fase 5 — nuova interfaccia (concept A)
+- Menu laterale per aree: A Configurazione, B Pianificazione periodica, C Settimana, D Controllo di gestione, E Amministrazione. Comprimibile; ricerca Ctrl+K di schermate, giorni, persone e azioni.
+- Nuova Home: persone, ore pianificate e da contratto, assenze, straordinari e ore mancanti, produttività, presidio scoperto, ricavi budget, criticità raggruppate con «Risolvi» che apre la schermata giusta, avanzamento e prossima azione. Si aggiorna da sola quando cambiano i dati.
+- Impostazioni: ore settimanali di un tempo pieno (default 40) modificabili, con ricalcolo FTE.
+- Correzioni: dopo l'avvio o un cambio settimana il programma non riporta più alla Home da solo; i ricavi "4.200" negli indicatori della pianificazione valevano 4,2 € (ora 4.200 €); indicatori senza frasi al posto dei valori; conteggio criticità unico.
+- Design system (`DESIGN_SYSTEM.md`).
+
+### Fase 4 — concept interfaccia
+- Tre prototipi navigabili con dati sintetici (`desktop/concepts/`, non inclusi nel setup) e valutazione: scelto il concept A «Aree».
+
+### Fase 2 — calcoli e dati
+- Ore di turno da un'unica regola (`hours.js`), identica al controllo del server: 4 fasce, fine 24:00 ammessa,
+  turni a cavallo di mezzanotte segnalati come non validi (prima, a seconda della schermata, 0 h, 4 h o 6 h).
+- "1.420" nei ricavi vale 1420 € ovunque (un solo riconoscimento dei numeri).
+- Ore full-time configurabili per negozio (default 40) usate da tutti i calcoli FTE.
+- Copia protetta del database a ogni aggiornamento di versione (prima solo una volta).
+- Setup Windows unico (Inno): chiude il programma aperto, rimuove il vecchio canale ZIP e i collegamenti doppi,
+  conserva sempre i dati; cancellazione dati solo con due conferme. Avvio automatico a fine installazione.
+- Versione unica in `app/version.js` (finestra, server, setup, CI).
+- "Scarica CSV controllo" usa il controllo Zucchetti attuale (prima una versione vecchia a 3 fasce); anteprima con 4 fasce.
+- Valore "fuori scala" nella produttività: una sola conferma all'uscita dal campo; se rifiutato non viene salvato.
+- Server: impostazioni modificabili solo da elenco chiuso; backup giornaliero con data locale; porta stabile; chiusura ordinata per il setup.
+
+### Fase 1 — consolidamento
+- Linea v0.15 Electron archiviata in `legacy/v0.15/`; import degli archivi `.pvdb` nella linea Desktop.
+- Avvisi e pannello Alert in un'area laterale che non copre mai i comandi.
+- Test automatici su ogni pull request.
+
+## 88.1.0 — 2026-12-05
+Linea Desktop locale (PR #1). Vedi `AUDIT_CLAUDE.md` per l'audit.

@@ -1,0 +1,10 @@
+SOLVER COLAB v74
+
+Usa esclusivamente 1_APRI_QUESTO_SU_COLAB.ipynb incluso in questa cartella.
+Il notebook contiene il motore v74 e conserva il solver_input_id dell'input.
+
+Soluzione A: nessuno straordinario; può essere OPTIMAL, FEASIBLE o PARTIAL.
+Soluzione B: solo comparativa, generata se autorizzata.
+
+Una Soluzione A PARTIAL è importabile per correzione, ma non pubblicabile finché
+restano mancanze o violazioni hard.

@@ -1,0 +1,383 @@
+/* Fase 9 — Controllo fattibilità prima di Colab.
+ * Lavora sullo STESSO file che il programma manda a Colab (payload di esportazione) e segnala solo le impossibilità
+ * certe: richieste che nessun orario può rispettare con le persone, le ore e le assenze della settimana.
+ * Le ore e le persone abilitate a più reparti sono CONDIVISE (non contate due volte): per ogni fascia, ogni giorno e
+ * per la settimana si calcola un flusso massimo persone -> reparti. Se Rossi (40 h, Calzature + Tessile) deve dare
+ * 20 h alle Calzature, al Tessile restano al massimo 20 h; se alle 17 serve in Calzature, non copre il Tessile.
+ * Le assegnazioni di copertura decise dal direttore (coperture_forzate_v92) contano come presenze fisse.
+ * Nessuna dipendenza: usato dal programma (window.GOPV92Feasibility) e dai test con Node.
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const ABS=new Set(['MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
+const WORK=new Set(['FORMAZIONE']);
+const PLANNED=new Set(['FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
+const PAID=new Set(['FERIE','MALATTIA','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FESTIVITA']);
+const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e calendario',P_GRIGLIA='Pianificazione turni';
+const up=v=>String(v??'').trim().toUpperCase();
+// v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
+const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
+const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
+const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
+function tm(s){if(s==null||s==='')return null;const m=String(s).match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const h1=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+function segments(row){const out=[];for(const [a,b] of [['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']]){const s=tm(row?.[a]),e=tm(row?.[b]);if(s!=null&&e!=null&&e>s)out.push([s,e]);}return out.sort((x,y)=>x[0]-y[0]);}
+const rowMinutes=row=>segments(row).reduce((t,[a,b])=>t+b-a,0);
+const names=(xs,n=6)=>{xs=[...xs];return xs.slice(0,n).join(', ')+(xs.length>n?` e altri ${xs.length-n}`:'');};
+
+// ---------- flusso massimo (Dinic) su interi ----------
+function Flow(n){const g=Array.from({length:n},()=>[]);return{g,add(u,v,c){const a={v,c,r:null},b={v:u,c:0,r:a};a.r=b;g[u].push(a);g[v].push(b);return a;},
+ max(s,t){let f=0;for(;;){const lvl=new Array(n).fill(-1);lvl[s]=0;const q=[s];for(let i=0;i<q.length;i++)for(const e of g[q[i]])if(e.c>0&&lvl[e.v]<0){lvl[e.v]=lvl[q[i]]+1;q.push(e.v);}
+  if(lvl[t]<0)return f;const it=new Array(n).fill(0);const dfs=(u,p)=>{if(u===t)return p;for(;it[u]<g[u].length;it[u]++){const e=g[u][it[u]];if(e.c>0&&lvl[e.v]===lvl[u]+1){const d=dfs(e.v,Math.min(p,e.c));if(d>0){e.c-=d;e.r.c+=d;return d;}}}return 0;};
+  for(let p;(p=dfs(s,Infinity))>0;)f+=p;}}};}
+
+/** Assegna persone (con capacità) a reparti con domanda minima; i reparti «curva» contano anche nel minimo di negozio.
+ * people: [{id, cap, groups:[g], cash?:cap}] · need: {g: n} · storeExtra: n (oltre i minimi dei reparti curva)
+ * Restituisce {ok, mancanti:{g:n, NEGOZIO:n}, uso:{id:{g:n}}}. */
+function allocate(people,groups,curve,need,storeExtra,generalIds){
+ const G=groups.length,P=people.length,S=0,T=1,gi=i=>2+i,GEN=2+G,pi=i=>3+G+i;
+ const fl=Flow(3+G+P),gEdge={},pEdges=[];
+ groups.forEach((g,i)=>{gEdge[g]=fl.add(gi(i),T,Math.max(0,need[g]||0));if(curve.has(g))fl.add(gi(i),GEN,1e12);});
+ const genEdge=fl.add(GEN,T,Math.max(0,storeExtra||0));
+ people.forEach((p,k)=>{fl.add(S,pi(k),p.cap);const es={};for(const g of p.groups){const i=groups.indexOf(g);if(i<0)continue;
+  const cap=g==='CASSA'&&p.cash!=null?Math.min(p.cash,p.cap):p.cap;es[g]=fl.add(pi(k),gi(i),cap);}
+  if(generalIds?.has(p.id))es._GEN=fl.add(pi(k),GEN,p.cap);pEdges.push(es);});
+ const req=groups.reduce((t,g)=>t+Math.max(0,need[g]||0),0)+Math.max(0,storeExtra||0);
+ const got=fl.max(S,T);const mancanti={};
+ for(const g of groups){const left=gEdge[g].c;if(left>0)mancanti[g]=left;}
+ if(genEdge.c>0)mancanti.NEGOZIO=genEdge.c;
+ const uso={};people.forEach((p,k)=>{const u={};for(const [g,e] of Object.entries(pEdges[k])){const used=e.r.c;if(used>0)u[g]=used;}uso[p.id]=u;});
+ return{ok:got>=req,mancanti,uso};
+}
+
+// ---------- lettura del payload (stesse regole del motore v91) ----------
+function model(payload){
+ const cfg=payload.config||{},rules=cfg.rules_v61||{},vinc=rules.vincoli||{},lim=rules.limiti||{};
+ const gran=int(cfg.gran_slot,15)||15;
+ const emps=(payload.dipendenti||[]).filter(e=>e&&e.nome);
+ const gdefs={};for(const g of payload.gruppi_presidio||[])if(g&&g.nome&&!g.escludi)gdefs[up(g.nome)]=g;
+ const curve=new Set(Object.keys(gdefs).filter(n=>gdefs[n].segue_curva_ingressi!==false));
+ const open={};for(const d of DAYS){if((cfg.chiuso_gg||{})[d]){open[d]=null;continue;}
+  const o=(cfg.apertura_min_gg||{})[d]??cfg.apertura_min,c=(cfg.chiusura_min_gg||{})[d]??cfg.chiusura_min;
+  open[d]=(o==null||c==null||o<0||c<=o)?null:[int(o),int(c)];}
+ const ev=cfg.vincoli||{};const mode=(k,alt,def='hard')=>String(ev[k]??vinc[alt||k]??def).trim().toLowerCase();// stessi nomi del motore (config.vincoli)
+ const minAll=cfg.presidio_min_fasce||payload.presidio_min||{},defMin=int(cfg.presidio_min_default,3);
+ const storeMin=(d,sl)=>{const raw=minAll[d]||{},tgt=(payload.presidio||{})[d]||{};const dd=int(raw._min_default??tgt._min_default??defMin,defMin);return Math.max(0,int(raw[hm(Math.floor(sl/60)*60)]??dd,dd));};
+ const groupMin=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v95=P95()?.reqAt(gd,d,sl,open[d]);if(v95)return v95.min;if(gd.vincolo_min_attivo===false)return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
+  const grid=gd.presidio_ore||{},active=('presidio_ore_attivo' in gd)?!!gd.presidio_ore_attivo:(grid&&typeof grid==='object'&&Object.keys(grid).length>0);
+  if(active)return Math.max(0,int(((grid[d]||{})[hm(Math.floor(sl/60)*60)])||0));return Math.max(0,int(gd.min??gd.target??0));};
+ // turni esistenti / bloccati: causali e turni fissati
+ const blocked={},worked={},fixed={};// fixed[nome][d] = [{a,b,group}]
+ const mark=(n,d,r)=>{(blocked[n]=blocked[n]||{})[d]=r;};
+ const emap=Object.fromEntries(emps.map(e=>[e.nome,e]));
+ for(const d of DAYS)for(const row of ((payload.turni_esistenti||{})[d]||[])){const n=row?.nome;if(!n)continue;const c=up(row.causale);const m=rowMinutes(row);
+  if(ABS.has(c)){mark(n,d,c);continue;}if(WORK.has(c)){mark(n,d,c);continue;}
+  const e=emap[n];if(cfg.fissi_rigidi!==false&&e?.fisso&&m>0){mark(n,d,'TURNO_FISSO_RIGIDO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}}
+ for(const d of DAYS)for(const row of ((payload.turni_manual_locked||{})[d]||[])){const n=row?.nome;if(!n)continue;const c=up(row.causale),m=rowMinutes(row);
+  if(ABS.has(c)){mark(n,d,c);continue;}if(WORK.has(c)){mark(n,d,c);worked[n]=(worked[n]||0)+m;continue;}
+  if(m>0){mark(n,d,'TURNO_MANUALE_BLOCCATO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}else if(row.tipo==='causale')mark(n,d,'CAUSALE_MANUALE_BLOCCATA');
+  else if(row.riposo_esplicito)mark(n,d,'RIPOSO DECISO');}
+ const excluded=e=>!!(e.escluso_presidio||e.escluso_pianificazione||up(e.gruppo_presidio)==='REGIA');
+ const skills=e=>{const s=new Set([e.gruppo_presidio,...(e.reparti_abilitati||[])].map(up).filter(Boolean));if(e.indennita_cassa)s.add('CASSA');return s;};
+ const canCover=(e,g)=>{const gd=gdefs[g];if(!gd)return false;const sk=skills(e);if(gd.solo_cassa||g==='CASSA')return !!e.indennita_cassa||sk.has(g);
+  if(gd.consenti_fallback_reparti===false)return up(e.gruppo_presidio)===g;return sk.has(g);};
+ const reasonMap=e=>{const out={};for(const it of e.dettaglio_indisponibilita||[]){const d=up(it.giorno);if(DAYS.includes(d))out[d]=up(it.motivo||'INDISPONIBILE');}
+  for(const d of e.indisponibile_settimana||[])if(DAYS.includes(up(d))&&!out[up(d)])out[up(d)]='INDISPONIBILE';
+  for(const [d,h] of Object.entries(e.ore_lavorate_fuori_pv||{}))if(DAYS.includes(up(d))&&num(h)>0)out[up(d)]='FORMAZIONE';
+  for(const [d,c] of Object.entries(blocked[e.nome]||{}))out[d]=up(c||'INDISPONIBILE');return out;};
+ const baseDays=e=>{const x=int(e.giorni_lav_contratto,0);if(x>0)return Math.max(1,Math.min(7,x));const r=int(e.riposi_min,2);return Math.max(1,Math.min(7,7-Math.max(0,Math.min(6,r))));};
+ const closurePolicy=d=>{const v=String(((cfg.chiusura_policy_gg||cfg.closure_policy_gg||{})[d])||'').trim();return v&&v!=='default'?v:String(cfg.chiusura_policy||cfg.closure_policy||'riposo_flag_scala_ore').trim();};
+ const closureRest=(e,d)=>{let v=String((e.chiusura_policy_giorni||e.closure_policy_days||{})[d]||'').trim().toLowerCase();
+  if(!v||v==='default'){const mx=(cfg.chiusura_dip_policy_gg||cfg.closure_employee_policy_by_day||{})[d]||{};v=String(mx[e.nome]||'').trim().toLowerCase();}
+  if(['riposo','rest','giorno_riposo'].includes(v))return true;if(['scala','scala_ore','scale','scale_hours'].includes(v))return false;
+  const p=closurePolicy(d);if(p==='riposo_tutti')return true;if(p==='scala_tutti')return false;return !!(e.chiusura_come_riposo||e.closure_as_rest);};
+ const patternMin=p=>segments(p).reduce((t,[a,b])=>t+b-a,0);
+ /** Ore nette ancora da pianificare (come _diag_employee_theoretical del motore, senza giorni congelati). */
+ const netHours=e=>{const ch=num(e.fte),bd=baseDays(e),daily=ch/Math.max(1,bd),rm=reasonMap(e);const closed=new Set(DAYS.filter(d=>(cfg.chiuso_gg||{})[d]));
+  const fb=DAYS.filter(d=>rm[d]&&!closed.has(d));const planned=Math.min(bd,fb.filter(d=>PLANNED.has(rm[d])).length);const sick=Math.min(Math.max(0,bd-planned),fb.filter(d=>rm[d]==='MALATTIA').length);
+  let clos=0;for(const d of DAYS){if(!closed.has(d)||rm[d])continue;if(closureRest(e,d))continue;if(e.fisso){const vals=Object.values(((e.db||{})[d])||{}).map(patternMin).filter(m=>m>0);const m=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):Math.round(daily*60);clos+=m/60;}else clos+=daily;}
+  const outside=Object.entries(e.ore_lavorate_fuori_pv||{}).reduce((t,[d,h])=>t+(DAYS.includes(up(d))&&num(h)>0?num(h):0),0);
+  const partial=Object.entries(e.ore_assenza_parziale||{}).reduce((t,[d,h])=>t+(DAYS.includes(d)&&!closed.has(d)?Math.max(0,num(h)):0),0);
+  let absH=(planned+sick)*daily;const raw=e.ore_assenza_per_giorno;if(raw&&typeof raw==='object'){let rem=Math.max(0,ch);absH=0;for(const d of DAYS){if(closed.has(d))continue;if(!PAID.has(up(rm[d])))continue;const h=Math.min(Math.max(0,num(raw[d])),rem);absH+=h;rem-=h;}}
+  return Math.max(0,ch-(worked[e.nome]||0)/60-outside-partial-absH-clos);};
+ /** Fase 11: dipendente fisso senza turno già fissato nel giorno = può lavorare solo con uno dei suoi modelli (A/B/C)
+  *  validi quel giorno (come il motore: durata > 0, dentro l'orario di apertura). B e C vuoti non sono richiesti. */
+ const tplOf=(e,d)=>{if(!e.fisso||!open[d])return null;const out=[];for(const [k,p] of Object.entries(((e.db||{})[d])||{})){const sg=segments(p);if(!sg.length)continue;
+  if(sg[0][0]<open[d][0]||sg[sg.length-1][1]>open[d][1])continue;out.push({k,sg,min:sg.reduce((t,[a,b])=>t+b-a,0)});}return out;};
+ const hasTpl=e=>!!e.fisso&&DAYS.some(d=>Object.values(((e.db||{})[d])||{}).some(p=>segments(p).length));
+ /** Motivo per cui la persona non può lavorare al giorno/fascia (null = può). */
+ const absence=(e,d,sl)=>{if(e.in_ferie_settimana)return reasonMap(e)[d]||'FERIE';const rm=reasonMap(e);
+  if(rm[d]&&rm[d]!=='TURNO_MANUALE_BLOCCATO'&&rm[d]!=='TURNO_FISSO_RIGIDO')return rm[d].toLowerCase();
+  if(hasTpl(e)&&!rm[d]){const t=tplOf(e,d);if(!t||!t.length)return 'nessun turno fisso valido';if(sl!=null&&!t.some(x=>x.sg.some(([a,b])=>a<=sl&&sl<b)))return 'fuori dal turno fisso';}
+  if((e.off_days_fissi||[]).includes(d))return 'giorno libero fisso';if((d==='SAB'||d==='DOM')&&e.wk_disponibile===false)return 'non disponibile nel weekend';
+  if(sl!=null)for(const it of ((e.fasce_orarie_indisp||{})[d]||[])){const a=tm(it.dal),b=tm(it.al);if(a!=null&&b!=null&&a<=sl&&sl<b)return `indisponibile ${it.dal}-${it.al}`;}return null;};
+ const maxDay=Math.round(num(lim.max_ore_giorno,8)*60)||480;
+ /** Giorni lavorabili e ore massime raggiungibili (come il motore: riposi contratto/regola FT-PT, assenze, chiusure,
+  *  giorni con turno fissato gia' contati, massimo ore al giorno, indisponibilita' orarie). */
+ const ftH=num(cfg.ore_full_time,40)||40;
+ const restBudget=e=>{const base=7-baseDays(e);if(mode('riposi_minimi','riposi_minimi')==='off')return 0;const k=num(e.fte)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
+  const rule=(k in lim)?Math.max(0,Math.min(6,int(lim[k],0))):0;return Math.max(base,rule);};
+ const reach=(e,fixedDay,forcedDay)=>{const rm=reasonMap(e),closed=DAYS.filter(d=>(cfg.chiuso_gg||{})[d]);
+  const planned=DAYS.filter(d=>PLANNED.has(rm[d])&&!closed.includes(d)).length,sick=DAYS.filter(d=>rm[d]==='MALATTIA'&&!closed.includes(d)).length;
+  const closRest=closed.filter(d=>!rm[d]&&closureRest(e,d)).length,outside=DAYS.filter(d=>rm[d]==='FORMAZIONE').length;
+  const rest=restBudget(e),preserved=DAYS.filter(d=>fixedDay(d)).length;
+  const k=Math.max(0,Math.min(7-planned-sick-closRest-outside-Math.max(0,rest-closRest),7-rest-preserved-outside));
+  const caps=[];for(const d of DAYS){if(!open[d]||fixedDay(d)||forcedDay(d)||absence(e,d,null))continue;let m=0;for(let sl=open[d][0];sl<open[d][1];sl+=gran)if(!absence(e,d,sl))m+=gran;if(m>0)caps.push(Math.min(m,maxDay));}
+  caps.sort((a,b)=>b-a);const kk=mode('riposi_minimi','riposi_minimi')==='hard'?k:caps.length;let minuti=caps.slice(0,kk).reduce((a,b)=>a+b,0);
+  if(hasTpl(e)){// un solo modello per tutta la settimana (regola del motore): il migliore tra quelli validi
+   let best=0;for(const L of ['A','B','C']){const m=[];for(const d of DAYS){if(!open[d]||fixedDay(d)||forcedDay(d)||absence(e,d,null))continue;const t=(tplOf(e,d)||[]).find(x=>x.k===L);if(t)m.push(Math.min(t.min,maxDay));}
+    m.sort((a,b)=>b-a);best=Math.max(best,m.slice(0,kk).reduce((a,b)=>a+b,0));}minuti=Math.min(minuti,best);}
+  return{giorni:kk,minuti};};
+ const cashCap=e=>{const own=num(e.ore_cassa_max_sett,0);if(own>0)return Math.round(own*60);const gen=num(lim.max_ore_cassa_sett_default,0);return gen>0?Math.round(gen*60):null;};
+ return{cfg,gran,emps,gdefs,curve,open,mode,storeMin,groupMin,fixed,excluded,canCover,netHours,absence,maxDay,cashCap,rules,lim,reach,tplOf,hasTpl};
+}
+
+/** Righe fissate (turni bloccati, fissi rigidi, coperture forzate) che contano nel presidio alla fascia. */
+function fixedAt(M,payload,d,sl){
+ const out=[];// {nome, group|null, general:bool}
+ for(const e of M.emps){const row=M.fixed[e.nome]?.[d];if(!row||!segments(row).some(([a,b])=>a<=sl&&sl<b))continue;if(M.excluded(e)&&!(row.reparti_assegnati||[]).some(r=>r&&r.forzata&&tm(r.da)<=sl&&sl<tm(r.a)))continue;
+  let g=up(row.gruppo||e.gruppo_presidio),forz=false;for(const r of row.reparti_assegnati||[]){const a=tm(r.da),b=tm(r.a);if(a!=null&&b!=null&&a<=sl&&sl<b&&r.gruppo){g=up(r.gruppo);forz=!!r.forzata;break;}}
+  out.push({nome:e.nome,group:M.gdefs[g]&&(forz||M.canCover(e,g))?g:null,general:M.curve.has(g)||!M.gdefs[g],forzata:forz});}
+ for(const f of payload.coperture_forzate_v92||[]){if(up(f.giorno)!==d)continue;const a=tm(f.dal),b=tm(f.al);if(!(a<=sl&&sl<b))continue;const g=up(f.reparto);
+  if(out.some(x=>x.nome===f.nome))continue;out.push({nome:f.nome,group:M.gdefs[g]?g:null,general:M.curve.has(g)||!M.gdefs[g],forzata:true});}
+ return out;
+}
+
+/** Fase 10 (D-54): turni inseriti a mano (lucchetto) o fissi rigidi che violano una regola che il motore applica ai
+ * turni bloccati (stessi controlli di _diag_manual_locked_rest_conflicts e _v46_segment_issues): con uno solo di
+ * questi Colab non calcola nulla. Restituisce [{persona, giorno, fascia, regola, tipo}]. */
+function manualConflicts(payload){
+ const cfg=payload.config||{},rules=cfg.rules_v61||{},lim=rules.limiti||{},modes=rules.vincoli||{},vin=cfg.vincoli||{};
+ const lm=(k,minKey,def)=>k in lim?Math.round(num(lim[k])*60):int(cfg[minKey],def);
+ const off=k=>String(modes[k]??'').toLowerCase()==='off';
+ const minTurno=lm('min_ore_turno','min_turno_min',180),maxTurno=Math.max(60,Math.min(1440,lm('max_ore_giorno','max_turno_min',480)));
+ const ccnl=Math.max(0,'pausa_ccnl_min' in lim?int(lim.pausa_ccnl_min,30):int(cfg.pausa_ccnl_min,30));
+ const pausaMin=Math.max(ccnl,'min_pausa_spezzato_h' in lim?Math.round(num(lim.min_pausa_spezzato_h)*60):int(cfg.min_pausa_spezzato_min,ccnl));
+ let minPart=lm('min_parte_spezzato_h','min_parte_spezzato_min',minTurno);if(!('min_parte_spezzato_h' in lim)&&cfg.min_parte_spezzato_min==null)minPart=minTurno;if(off('min_parte_spezzato'))minPart=Math.max(15,int(cfg.gran_slot,15));
+ let maxPausa=lm('max_pausa_spezzato_h','max_pausa_spezzato_min',180);if(off('max_pausa_spezzato'))maxPausa=1440;
+ let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);if(off('riposo_11h'))rest=0;
+ const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
+ const emap=Object.fromEntries((payload.dipendenti||[]).filter(e=>e?.nome).map(e=>[e.nome,e]));
+ const rows={};// nome -> giorno -> riga
+ for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0)((rows[r.nome]=rows[r.nome]||{})[d]=r);
+ if(cfg.fissi_rigidi!==false)for(const d of DAYS)for(const r of ((payload.turni_esistenti||{})[d]||[]))if(r?.nome&&emap[r.nome]?.fisso&&!String(r.causale||'').trim()&&rowMinutes(r)>0&&!rows[r.nome]?.[d])((rows[r.nome]=rows[r.nome]||{})[d]=r);
+ const out=[],h=m=>h1(m/60)+' h',fascia=r=>segments(r).map(([a,b])=>hm(a)+'-'+hm(b)).join(' / ');
+ const add=(n,d,r,regola,tipo)=>out.push({persona:n,giorno:d,fascia:r?fascia(r):'',regola,tipo});
+ for(const [n,per] of Object.entries(rows)){
+  for(const [d,r] of Object.entries(per)){const s=segments(r),tot=rowMinutes(r);
+   if(tot<minTurno)add(n,d,r,`turno di ${h(tot)}: più corto della durata minima (${h(minTurno)})`,'TURNO_SOTTO_MINIMO');
+   if(tot>maxTurno)add(n,d,r,`turno di ${h(tot)}: più lungo del massimo al giorno (${h(maxTurno)})`,'TURNO_SOPRA_MASSIMO');
+   const long=s.find(([a,b])=>b-a>360);
+   if(long)add(n,d,r,`fascia continua ${hm(long[0])}-${hm(long[1])} oltre 6 h: serve una pausa`,'BLOCCO_OLTRE_6H');
+   else if(s.length<2&&tot>360)add(n,d,r,'oltre 6 h senza pausa','PAUSA_MANCANTE');
+   if(s.length>=2){const gap=s[1][0]-s[0][1];
+    if(no6&&tot<=360)add(n,d,r,`spezzato con totale ${h(tot)}: la regola «nessuno spezzato fino a 6 h» lo vieta (turno continuo, oppure totale oltre 6 h)`,'SPEZZATO_SOTTO_6H');
+    if(gap<pausaMin)add(n,d,r,`pausa di ${gap} minuti: minimo ${pausaMin}`,'PAUSA_CORTA');
+    if(maxPausa>0&&gap>maxPausa)add(n,d,r,`pausa di ${h(gap)}: massimo ${h(maxPausa)}`,'PAUSA_LUNGA');
+    if(minPart)for(const [a,b] of s.slice(0,2))if(b-a<minPart)add(n,d,r,`parte ${hm(a)}-${hm(b)} di ${h(b-a)}: ogni parte dello spezzato deve durare almeno ${h(minPart)}`,'PARTE_CORTA');}}
+  if(rest>0){const ds=DAYS.filter(d=>per[d]);for(let i=0;i+1<ds.length;i++){const a=ds[i],b=ds[i+1];if(DAYS.indexOf(b)!==DAYS.indexOf(a)+1)continue;
+   const end=segments(per[a]).slice(-1)[0][1],start=segments(per[b])[0][0],gap=1440-end+start;
+   if(gap<rest)out.push({persona:n,giorno:a+'-'+b,fascia:`${a} ${fascia(per[a])} · ${b} ${fascia(per[b])}`,regola:`${h(gap)} di riposo tra i due turni: minimo ${h(rest)}`,tipo:'RIPOSO_TRA_TURNI'});}}
+ }
+ return out;
+}
+
+function analyze(payload,opt={}){
+ const M=model(payload),probs=[],gran=M.gran;
+ if(opt.manuali!==false)for(const c of manualConflicts(payload))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
+  perche:c.regola+'. Con questo turno bloccato Colab non può calcolare la settimana',dove_correggere:`${P_GRIGLIA}: correggi o sblocca il turno di ${c.persona} (${c.giorno}); oppure ${P_REGOLE} -> la regola indicata`,
+  gravita:'impossibile',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,manuale:true});
+ const add=(tipo,dove,perche,corr,extra={})=>probs.push({tipo,dove,perche,dove_correggere:corr,gravita:'impossibile',...extra});
+ const groups=Object.keys(M.gdefs);
+ // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
+ // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
+ const on=m=>opt.obiettivi?m!=='off':m==='hard';
+ const hardStore=on(M.mode('presidio_min_gen','presidio_min_generale')),deptMode=M.mode('presidio_min_rep','presidio_min_reparto');
+ const deptOn=g=>on(P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode);// v95: obbligatoria/preferibile per singolo reparto
+ const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
+ const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
+ const pool=(d,sl)=>M.emps.filter(e=>!M.excluded(e)&&!fixedNames(d).has(e.nome)&&!forcedNames(d).has(e.nome)&&!M.absence(e,d,sl));
+ const general=e=>!M.gdefs[up(e.gruppo_presidio)];
+ const slotRows=[];// per raggruppare le fasce con lo stesso problema
+ const dayNeed={};// d -> {g: minuti, NEGOZIO: minuti}
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d);
+  for(let sl=op[0];sl<op[1];sl+=gran){
+   const fx=fixedAt(M,payload,d,sl);const need={};let curveMin=0;
+   for(const g of groups){const m=deptOn(g)?M.groupMin(g,d,sl):0;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];}
+   const sm=hardStore?M.storeMin(d,sl):0,fxGen=fx.filter(x=>x.general).length;const extra=Math.max(0,sm-fxGen-curveMin);
+   for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   const avail=pool(d,sl);const people=avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))}));
+   const res=allocate(people,groups,M.curve,need,extra,new Set(avail.filter(general).map(e=>e.nome)));
+   if(res.ok)continue;
+   for(const [g,miss] of Object.entries(res.mancanti)){
+    if(g==='NEGOZIO'){const away=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
+     slotRows.push({d,sl,g,key:`NEGOZIO|${away.join(';')}`,tipo:'Minimo negozio impossibile',mm:`${sm-miss}/${sm}`,
+      perche:`minimo negozio ${sm}; persone utilizzabili ${sm-miss}`+(away.length?`; non disponibili: ${names(away)}`:''),
+      corr:`${P_REGOLE} -> Presidio minimo (questa fascia), oppure «Assegna copertura per questa fascia»; ${P_FERIE}: assenze`});continue;}
+    const req=M.groupMin(g,d,sl),elig=M.emps.filter(e=>!M.excluded(e)&&M.canCover(e,g));
+    const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
+    const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').join('/')||'negozio'})`);
+    const fixedOther=elig.filter(e=>fxN.has(e.nome)).map(e=>`${e.nome} (turno fissato)`);
+    let perche=`minimo ${req}; persone utilizzabili ${req-miss}; abilitate al reparto: ${elig.length}`;
+    if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; necessarie in altri reparti alla stessa ora: ${names(busy)}`;if(fixedOther.length)perche+=`; ${names(fixedOther)}`;
+    const corr=g==='CASSA'?`«Assegna copertura per questa fascia»; ${P_PERSONE} -> «Abilitato alla cassa»; ${P_REGOLE} -> Presidio minimo (cassa)`
+     :`«Assegna copertura per questa fascia»; ${P_PERSONE} -> «Può coprire anche»; ${P_REGOLE} -> Reparti -> minimo ${g}`;
+    slotRows.push({d,sl,g,key:`${g}|${perche}`,tipo:`Minimo ${g} impossibile`,mm:`${req-miss}/${req}`,perche,corr});}}}
+ // raggruppa fasce consecutive con la stessa causa
+ slotRows.sort((a,b)=>a.key.localeCompare(b.key)||DAYS.indexOf(a.d)-DAYS.indexOf(b.d)||a.sl-b.sl);
+ for(let i=0;i<slotRows.length;){const r=slotRows[i];let j=i,end=r.sl+gran;while(j+1<slotRows.length&&slotRows[j+1].key===r.key&&slotRows[j+1].d===r.d&&slotRows[j+1].sl===end){j++;end+=gran;}
+  add(r.tipo,`${r.d} ${hm(r.sl)}-${hm(end)} · ${r.g==='NEGOZIO'?'negozio':r.g}`,`${r.perche} (manca ${r.mm.split('/').map(Number).reduce((a,b)=>b-a)} persona/e per ${h1((end-r.sl)/60)} h)`,r.corr,
+   {giorno:r.d,dal:hm(r.sl),al:hm(end),reparto:r.g==='NEGOZIO'?'':r.g,minimo:+r.mm.split('/')[1],utilizzabili:+r.mm.split('/')[0]});i=j+1;}
+ const slotFail=new Set(probs.map(p=>p.giorno+'|'+p.reparto));
+ // ore del giorno: ogni persona al massimo «Max ore al giorno» (fissati gia' tolti)
+ for(const d of DAYS){if(!dayNeed[d])continue;const op=M.open[d],fxN=new Set([...fixedNames(d),...forcedNames(d)]);
+  const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,null));
+  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:groups.filter(g=>M.canCover(e,g))};});
+  const res=allocate(people,groups,M.curve,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+  if(res.ok)continue;
+  for(const [g,miss] of Object.entries(res.mancanti)){if(slotFail.has(d+'|'+(g==='NEGOZIO'?'':g)))continue;
+   const need=g==='NEGOZIO'?dayNeed[d].NEGOZIO:dayNeed[d][g];
+   add(`Ore del giorno insufficienti · ${g==='NEGOZIO'?'negozio':g}`,`${d} · ${g==='NEGOZIO'?'negozio':g}`,
+    `i minimi richiedono ${h1(need/60)} h di presenza ${g==='NEGOZIO'?'in negozio':'in '+g}; le persone disponibili quel giorno ne possono dare ${h1((need-miss)/60)} h `+
+    `(massimo ${h1(M.maxDay/60)} h ciascuna, gia' tolte le ore che servono negli altri reparti)`,
+    `${P_REGOLE} -> Presidio minimo / Reparti (${d}); ${P_FERIE}: assenze di ${d}; «Assegna copertura per questa fascia»`,{giorno:d,reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/6)/10,ore_utilizzabili:Math.round((need-miss)/6)/10,ore_mancanti:Math.round(miss/6)/10});}}
+ // ore della settimana: ore nette di contratto condivise tra i reparti abilitati
+ const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
+ const avail=M.emps.filter(e=>!M.excluded(e));
+ const reachOf=e=>M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome));
+ const ot=Math.max(0,Math.round(num(opt.straordinarioMin,0)));// Fase 11: soluzione B, straordinario autorizzato a persona
+ const cap={};for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60)+ot,reachOf(e).minuti);
+ const people=avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:groups.filter(g=>M.canCover(e,g))}));
+ const wres=allocate(people,groups,M.curve,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+ if(!wres.ok)for(const [g,miss] of Object.entries(wres.mancanti)){
+  const need=g==='NEGOZIO'?wNeed.NEGOZIO:wNeed[g];
+  const elig=g==='NEGOZIO'?[]:avail.filter(e=>M.canCover(e,g));
+  const detail=elig.map(e=>{const u=wres.uso[e.nome]||{},other=Object.entries(u).filter(([k])=>k!==g&&k!=='_GEN');
+   const own=up(e.gruppo_presidio)===g?'':` (reparto principale ${up(e.gruppo_presidio)||'-'})`;
+   return `${e.nome} ${h1(cap[e.nome]/60)} h${own}`+(other.length?`, di cui ${other.map(([k,v])=>`${h1(v/60)} h in ${k==='_GEN'?'negozio':k}`).join(', ')}`:'')+(g==='CASSA'&&e.ore_cassa_max_sett?`, tetto cassa ${e.ore_cassa_max_sett} h`:'');});
+  add(`Ore della settimana insufficienti · ${g==='NEGOZIO'?'negozio':g}`,`settimana · ${g==='NEGOZIO'?'negozio':g}`,
+   `i minimi richiedono ${h1(need/60)} h ${g==='NEGOZIO'?'di presenza in negozio':'in '+g}; con le ore di contratto nette (gia' tolte assenze e turni fissati) e le ore che servono negli altri reparti `+
+   `ne restano ${h1((need-miss)/60)} h: mancano almeno ${h1(miss/60)} h`+(detail.length?`. Persone abilitate: ${detail.slice(0,8).join('; ')}`:''),
+   g==='CASSA'?`${P_PERSONE} -> «Abilitato alla cassa» / «Massimo ore in cassa a settimana»; ${P_REGOLE} -> Presidio minimo (cassa)`
+    :`${P_PERSONE} -> «Ore settimanali di contratto» / «Può coprire anche»; ${P_REGOLE} -> Presidio minimo / Reparti; ${P_FERIE}: assenze`,
+   {reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/6)/10,ore_utilizzabili:Math.round((need-miss)/6)/10,ore_mancanti:Math.round(miss/6)/10,settimana:true});}
+ // ore di contratto non pianificabili
+ for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
+  if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
+   `servono ancora ${h1(due/60)} h ma al massimo se ne possono pianificare ${h1(rc.minuti/60)} h (${rc.giorni} giorni lavorabili dopo riposi`+
+   (fx.length?`, turni fissati ${fx.join(' ')}`:'')+`, assenze e massimo ${h1(M.maxDay/60)} h al giorno)`,
+   (fx.length?`${P_GRIGLIA}: turni fissati della persona; `:'')+`${P_PERSONE} -> «Ore settimanali di contratto» / «Giorni lavorativi a settimana»; ${P_FERIE}: assenze; ${P_REGOLE} -> Riposi`,{persona:e.nome});}
+ // D-180: reparti con copertura ridotta accettata (minimo flessibile per fascia, quota obbligatoria sulla settimana)
+ if(!opt.obiettivi){const pg=groups.filter(g=>(P95()?.reducedPct(M.gdefs[g],deptMode))||0);
+  if(pg.length)for(const r of groupCoverage(payload,{only:pg}).reparti)if(r.perc_max<r.accettata_pct)
+   add(`Copertura ridotta non raggiungibile · ${r.reparto}`,`settimana · ${r.reparto}`,
+    `accettata almeno il ${r.accettata_pct}% delle ${h1(r.ore_richieste)} h-persona del minimo (${h1(Math.ceil(r.ore_richieste*r.accettata_pct)/100)} h); con le persone e le ore di questa settimana se ne possono coprire al massimo ${h1(r.ore_coperte_max)} h (${r.perc_max}%)`,
+    `${P_REGOLE} -> Reparti -> ${r.reparto}: fasce di presidio o «Copertura accettata»; ${P_PERSONE} -> «Può coprire anche»; ${P_FERIE}: assenze`,
+    {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*10)/10,settimana:true,copertura_pct:r.accettata_pct});}
+ // chiavi
+ const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
+  const holders=M.emps.filter(e=>e[field]);if(!holders.length&&!M.emps.some(e=>e.chiavi_apertura||e.chiavi_chiusura))return;
+  for(const d of DAYS){const op=M.open[d];if(!op)continue;const sl=atOpen?op[0]:op[1]-gran;
+   const ok=holders.filter(e=>{const fx=M.fixed[e.nome]?.[d];if(fx)return segments(fx).some(([a,b])=>a<=sl&&sl<b);return !M.absence(e,d,sl);});
+   if(ok.length<need){const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);
+    const lab=atOpen?'Chiavi apertura':'Chiavi chiusura';
+    add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'}`,`servono ${need} persone con le chiavi, disponibili ${ok.length}`+(away.length?`; non disponibili: ${names(away)}`:holders.length?'':'; nessuno ha le chiavi'),
+     `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}}};
+ key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
+ // D-64/D-65: chi ha già 2 domeniche di riposo nel mese deve lavorare la domenica (vincolo del motore). Se non può,
+ // il motore non trova nessun orario: lo si dice qui, con persona e causa.
+ const lim=M.lim||{},minTurno='min_ore_turno' in lim?Math.round(num(lim.min_ore_turno)*60):int(M.cfg.min_turno_min,180);
+ for(const e of M.emps){if(!e.domenica_lavoro_per_limite||!M.open.DOM||M.fixed[e.nome]?.DOM||forcedNames('DOM').has(e.nome))continue;
+  const rm=up(((e.dettaglio_indisponibilita||[]).find(x=>up(x.giorno)==='DOM')||{}).motivo||'');
+  if(rm||(e.indisponibile_settimana||[]).includes('DOM')||(e.off_days_fissi||[]).includes('DOM')||e.wk_disponibile===false)continue;// il motore non la impone
+  let why=M.absence(e,'DOM',null);
+  if(!why){let m=0;for(let sl=M.open.DOM[0];sl<M.open.DOM[1];sl+=gran)if(!M.absence(e,'DOM',sl))m+=gran;if(m<Math.min(minTurno,M.open.DOM[1]-M.open.DOM[0]))why=`disponibile solo ${h1(m/60)} h la domenica, turno minimo ${h1(minTurno/60)} h`;}
+  if(!why&&M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).giorni<1)why='nessun giorno lavorabile rimasto dopo riposi e turni già fissati';
+  if(!why&&on(M.mode('ore_contrattuali'))&&Math.round(M.netHours(e)*60)<minTurno)why=`restano ${h1(M.netHours(e))} h di contratto, meno del turno minimo di ${h1(minTurno/60)} h`;
+  if(why)add('Domenica obbligatoria non pianificabile',`${e.nome} · DOM`,`ha già 2 domeniche di riposo nel mese, quindi questa domenica deve lavorare; ma ${why}`,
+   `${P_GRIGLIA}: turni fissati di ${e.nome}; ${P_PERSONE} -> disponibilità e turni fissi; ${P_FERIE}: se è un'assenza, registrala come tale`,{giorno:'DOM',persona:e.nome});}
+ return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
+}
+
+/** D-180 · Copertura dei reparti: per ogni reparto con minimo (obbligatorio, preferibile o con copertura ridotta)
+ * ore-persona richieste dai minimi della settimana contro ore che le persone possono dare AL MASSIMO, con le stesse
+ * regole del controllo (assenze, contratti netti, riposi, max ore al giorno, abilitazioni, ore condivise tra reparti,
+ * presidio minimo del negozio se obbligatorio). Tutti i reparti contano al 100% del minimo: è la domanda «le ore
+ * bastano?», indipendente da obbligatoria/preferibile. «coperte_max» è un limite superiore (fascia, giorno, settimana).
+ * Restituisce {reparti:[{reparto, modalita, accettata_pct, ore_richieste, ore_coperte_max, ore_mancanti, perc_max,
+ * ore_persone, persone, fasce:[{giorno,dal,al,minimo,utilizzabili}]}], gran}. */
+function groupCoverage(payload,opt={}){
+ const M=model(payload),gran=M.gran,groups=Object.keys(M.gdefs);
+ const deptMode=M.mode('presidio_min_rep','presidio_min_reparto');
+ const modeG=g=>P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode,pctG=g=>(P95()?.reducedPct(M.gdefs[g],deptMode))||100;
+ const active=groups.filter(g=>modeG(g)!=='off'&&(!opt.only||opt.only.includes(g)));
+ const hardStore=M.mode('presidio_min_gen','presidio_min_generale')==='hard';
+ const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
+ const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
+ const general=e=>!M.gdefs[up(e.gruppo_presidio)];
+ const R={};for(const g of active)R[g]={need:0,slot:0,day:0,week:0,fasce:[]};
+ const dayNeed={};
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d),frN=forcedNames(d);
+  for(let sl=op[0];sl<op[1];sl+=gran){const fx=fixedAt(M,payload,d,sl),need={},req={};let curveMin=0;
+   for(const g of groups){const m=active.includes(g)?M.groupMin(g,d,sl):0;req[g]=m;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];if(R[g])R[g].need+=m*gran;}
+   const sm=hardStore?M.storeMin(d,sl):0,extra=Math.max(0,sm-fx.filter(x=>x.general).length-curveMin);
+   for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   if(!active.some(g=>need[g]>0))continue;
+   const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!frN.has(e.nome)&&!M.absence(e,d,sl));
+   const res=allocate(avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,need,extra,new Set(avail.filter(general).map(e=>e.nome)));
+   for(const g of active){const miss=res.mancanti[g]||0;if(!miss)continue;R[g].slot+=miss*gran;const f=R[g].fasce,last=f[f.length-1],u=req[g]-miss;
+    if(last&&last.giorno===d&&last._end===sl&&last.minimo===req[g]&&last.utilizzabili===u){last._end=sl+gran;}else f.push({giorno:d,_a:sl,_end:sl+gran,minimo:req[g],utilizzabili:u});}}}
+ for(const d of Object.keys(dayNeed)){const op=M.open[d],fxN=new Set([...fixedNames(d),...forcedNames(d)]);
+  const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,null));
+  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:groups.filter(g=>M.canCover(e,g))};});
+  const res=allocate(people,groups,M.curve,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+  for(const g of active)R[g].day+=res.mancanti[g]||0;}
+ const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
+ const avail=M.emps.filter(e=>!M.excluded(e)),cap={};
+ for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60),M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).minuti);
+ const wres=allocate(avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+ for(const g of active)R[g].week=wres.mancanti[g]||0;
+ const H=m=>Math.round(m/6)/10;
+ const reparti=active.map(g=>{const r=R[g],miss=Math.min(r.need,Math.max(r.slot,r.day,r.week)),elig=avail.filter(e=>M.canCover(e,g));
+  return{reparto:g,modalita:modeG(g),accettata_pct:pctG(g),ore_richieste:H(r.need),ore_coperte_max:H(r.need-miss),ore_mancanti:H(miss),
+   perc_max:r.need?Math.floor((r.need-miss)*100/r.need):100,limite:miss===0?'':(miss===r.week?'settimana':miss===r.day?'giorno':'fascia'),
+   persone:elig.length,ore_persone:H(elig.reduce((t,e)=>t+cap[e.nome]+Object.values(M.fixed[e.nome]||{}).reduce((u,row)=>u+rowMinutes(row),0),0)),
+   fasce:r.fasce.map(f=>({giorno:f.giorno,dal:hm(f._a),al:hm(f._end),minimo:f.minimo,utilizzabili:f.utilizzabili}))};}).filter(r=>r.ore_richieste>0);
+ return{reparti,gran};
+}
+
+/** Payload «generale»: stessa settimana senza ferie, malattie, permessi, formazione e indisponibilità (giornaliere e
+ * orarie). Restano contratti, abilitazioni, giorni liberi fissi, disponibilità nel weekend, chiusure, turni con lucchetto
+ * e coperture decise dal direttore: è il confronto tra regole e organico, valido per tutte le settimane. */
+function generalPayload(payload){
+ const p=JSON.parse(JSON.stringify(payload||{}));
+ for(const e of p.dipendenti||[]){e.in_ferie_settimana=false;e.indisponibile_settimana=[];e.dettaglio_indisponibilita=[];e.fasce_orarie_indisp={};
+  e.ore_lavorate_fuori_pv={};delete e.ore_assenza_parziale;delete e.ore_assenza_per_giorno;}
+ const noAbs=rows=>(rows||[]).filter(r=>!r||!String(r.causale||'').trim());
+ for(const k of ['turni_esistenti','turni_manual_locked'])if(p[k])for(const d of Object.keys(p[k]))p[k][d]=noAbs(p[k][d]);
+ p.indisponibilita_settimana={};p.fasce_orarie_indisp={};p.ore_lavorate_fuori_pv={};
+ return p;
+}
+/** Due livelli: «generale» (regole contro organico, tutti presenti) e «settimana» (con le assenze); nella settimana
+ * restano solo i problemi in più rispetto al generale. */
+function analyzeLevels(payload){
+ const gen=analyze(generalPayload(payload),{manuali:false}),wk=analyze(payload);
+ const key=p=>p.tipo+'|'+p.dove;const seen=new Set(gen.problemi.map(key));
+ gen.problemi.forEach(p=>{p.livello='generale';p.perche='anche con tutte le persone presenti: '+p.perche;});
+ const extra=wk.problemi.filter(p=>!seen.has(key(p)));extra.forEach(p=>{p.livello='settimana';});
+ // Obiettivi: minimi «preferibili» (soft) non raggiungibili questa settimana. Non bloccano: Colab li tratta come obiettivi
+ // e l'orario uscirà con quelle mancanze dichiarate. Mai mescolati con i minimi obbligatori.
+ const allHard=new Set(wk.problemi.map(key));
+ const obiettivi=analyze(payload,{manuali:false,obiettivi:true}).problemi.filter(p=>!allHard.has(key(p))).map(p=>({...p,livello:'obiettivo',gravita:'obiettivo',
+  tipo:p.tipo.replace(/^Minimo /,'Obiettivo ').replace(/ impossibile$/,' non raggiungibile').replace(/ impossibili$/,' non raggiungibili').replace(/insufficienti/,'insufficienti per gli obiettivi'),
+  perche:p.perche+' (regola impostata come preferibile: non blocca il calcolo)'}));
+ const manuali=wk.problemi.filter(p=>p.manuale);
+ return{ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
+}
+function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
+const api={isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+if(typeof module==='object'&&module.exports)module.exports=api;
+root.GOPV92Feasibility=api;
+})(typeof window!=='undefined'?window:globalThis);

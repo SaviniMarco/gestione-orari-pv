@@ -1,0 +1,273 @@
+/* Fase 12 — Settimane e stati (punti 5 e 7 del collaudo 91.0.0; D-70, D-71, D-72, T-69).
+ * 1. Date della settimana: lunedì, numero ISO, etichetta, passaggio dicembre → gennaio (sempre date locali, mai UTC).
+ * 2. Stato operativo della settimana in 7 fasi (A–G), calcolato dagli stessi dati della Home (GOPVHome.current):
+ *    A non iniziata · B in compilazione · C dati da completare · D orario da controllare · E orario con criticità ·
+ *    F validata · G pubblicata. Lo stato salvato (bozza / validata / pubblicata) non cambia: le fasi lo spiegano.
+ * 3. Criticità raggruppate per tipo, con perché, dove, cosa fare, come verificare e il pulsante «Correggi».
+ *    Nelle fasi A–C i controlli che dipendono dai turni (coperture, chiavi, ore) sono «in attesa»: restano calcolati,
+ *    ma non vengono presentati come errori da correggere uno per uno. Il blocco di Valida/Pubblica resta in
+ *    v63SetWeekStatus (fonte unica, non modificata).
+ * 4. Selettore delle settimane: calendario, numero di settimana, scorciatoie, elenco con stato, proposta automatica.
+ *    Il cambio passa sempre da onWkChange (archivio e ripristino per settimana): nessuna nuova via di scrittura.
+ */
+(function(root){
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state=()=>typeof D!=='undefined'?D:root.D;
+const RX=/^\d{4}-\d{2}-\d{2}$/;
+
+// ---------- 1. date (locali) ----------
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{if(s instanceof Date)return new Date(s.getFullYear(),s.getMonth(),s.getDate(),12);if(!RX.test(String(s||'')))return null;const [y,m,d]=String(s).split('-').map(Number);const x=new Date(y,m-1,d,12);return x.getMonth()===m-1?x:null;};
+/** Lunedì della settimana che contiene la data (stringa AAAA-MM-GG o Date). */
+function monday(s){const d=parse(s);if(!d)return '';const dow=d.getDay()||7;d.setDate(d.getDate()-(dow-1));return key(d);}
+function addWeeks(w,n){const d=parse(w);if(!d)return '';d.setDate(d.getDate()+7*n);return key(d);}
+function today(){const t=root.__GOPV_TODAY__;return t&&RX.test(t)?t:key(new Date());}
+const currentWeek=t=>monday(t||today());
+const nextWeek=t=>addWeeks(currentWeek(t),1);
+/** Numero di settimana ISO 8601 (la settimana 1 contiene il 4 gennaio). */
+function isoWeek(w){const d=parse(w);if(!d)return null;const t=new Date(d);t.setDate(t.getDate()+3-((t.getDay()+6)%7));const y=t.getFullYear();const j4=new Date(y,0,4,12);
+ return {year:y,week:1+Math.round(((t-j4)/864e5-3+((j4.getDay()+6)%7))/7)};}
+const weeksInYear=y=>isoWeek(key(new Date(y,11,28,12))).week;
+/** Lunedì della settimana ISO n dell'anno y; '' se n non esiste in quell'anno. */
+function fromIso(y,n){y=Number(y);n=Number(n);if(!Number.isInteger(y)||!Number.isInteger(n)||y<2000||y>2100||n<1||n>weeksInYear(y))return '';
+ const j4=new Date(y,0,4,12);return addWeeks(monday(j4),n-1);}
+const MS=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+/** «14–20 dic 2026», «30 nov – 6 dic 2026», «28 dic 2026 – 3 gen 2027». */
+function label(w){const a=parse(w);if(!a)return 'settimana da scegliere';const b=new Date(a);b.setDate(b.getDate()+6);
+ if(a.getFullYear()!==b.getFullYear())return `${a.getDate()} ${MS[a.getMonth()]} ${a.getFullYear()} – ${b.getDate()} ${MS[b.getMonth()]} ${b.getFullYear()}`;
+ if(a.getMonth()!==b.getMonth())return `${a.getDate()} ${MS[a.getMonth()]} – ${b.getDate()} ${MS[b.getMonth()]} ${b.getFullYear()}`;
+ return `${a.getDate()}–${b.getDate()} ${MS[a.getMonth()]} ${a.getFullYear()}`;}
+function numLabel(w){const i=isoWeek(w);return i?`Sett. ${i.week}/${i.year}`:'';}
+
+// ---------- 2. fasi A–G ----------
+const PHASES={
+ A:{label:'Settimana non ancora iniziata',short:'Non iniziata',tone:'idle',text:'Non ci sono ancora turni né dati inseriti per questa settimana. I controlli dell’orario partiranno quando l’orario sarà generato.'},
+ B:{label:'Settimana in compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario con Colab (o completa i turni a mano).'},
+ C:{label:'Dati da completare prima della generazione',short:'Dati da completare',tone:'data',text:'Mancano dati necessari per generare l’orario. Completa le voci indicate: finché mancano, Colab non può calcolare un orario corretto.'},
+ D:{label:'Orario generato da controllare',short:'Da controllare',tone:'check',text:'L’orario è completo e non ha criticità bloccanti. Controllalo e validalo.'},
+ E:{label:'Orario con criticità effettive',short:'Con criticità',tone:'bad',text:'L’orario è presente ma non rispetta alcuni requisiti obbligatori. Correggi le criticità bloccanti: finché ci sono, validazione e pubblicazione restano bloccate.'},
+ F:{label:'Orario validato',short:'Validato',tone:'ok',text:'L’orario è validato e consolidato nello storico. Puoi pubblicarlo ed esportarlo.'},
+ G:{label:'Orario pubblicato',short:'Pubblicato',tone:'pub',text:'L’orario è pubblicato (comunicato). Una modifica lo riporta da validare.'}};
+const DEC_KEYS=['coperture_forzate_v92','minimi_fascia_v92','prese_atto_v94'];
+function decisions(D,w){return DEC_KEYS.reduce((a,k)=>a+((D?.[k]||{})[w]||[]).length,0)+Object.keys((D?.riposi_v94||{})[w]||{}).length;}
+const statusOf=(D,w)=>String((D?.week_status_by_week||{})[w]||(w===D?.week_start?D?.week_status:'')||'bozza').toLowerCase();
+const hoursOf=r=>{try{return root.GOPVHours?root.GOPVHours.rowHours(r):0;}catch(_){return 0;}};
+function openDays(D){const c=D?.scheduler_cfg||{},ch=c.chiuso_gg||{};return ['LUN','MAR','MER','GIO','VEN','SAB','DOM'].filter(g=>!ch[g]);}
+/** Orario «generato»: importato da Colab per questa settimana, oppure almeno un turno in ogni giorno di apertura. */
+function generated(D,entries,w){const imp=D?.last_solver_import_v70;if(imp&&imp.week_start===w&&Object.values(entries||{}).some(l=>(l||[]).some(r=>hoursOf(r)>0)))return true;
+ const days=openDays(D);return days.length>0&&days.every(g=>(entries?.[g]||[]).some(r=>hoursOf(r)>0));}
+
+// ---------- 3. criticità per tipo ----------
+const TIPI=[['tecnico','Errori tecnici del programma'],['dati','Dati mancanti o decisioni in attesa'],['regole','Errori bloccanti nei turni'],
+ ['personale','Coperture insufficienti (personale o turni da spostare)'],['preferenze','Preferenze ed equità non rispettate'],['avvisi','Avvisi non bloccanti']];
+const TIPO_LABEL=Object.fromEntries(TIPI);
+// famiglia: [tipo, codici, problema(n), perché, dove, cosa fare, come verificare, dipende dai turni]
+const FAM={
+ copertura:['personale',['PRESIDIO_MINIMO','REPARTO_MINIMO','CASSA_MINIMA','TARGET_REPARTO_HARD','TARGET_CURVA_HARD'],n=>`${n} ${n===1?'fascia':'fasce'} con meno persone del minimo richiesto`,
+  'In queste fasce sono in turno meno persone di quelle richieste dalle regole del presidio (negozio, reparto o cassa).',
+  'Pianificazione turni, nel giorno indicato (vista giorno con la copertura per fascia).',
+  'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Prepara la settimana»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',
+  'La fascia sparisce da questo elenco e nella vista giorno la copertura diventa verde.',true],
+ copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
+  'Per questi reparti hai accettato una copertura ridotta (es. 80% delle ore del minimo nella settimana), ma l’orario ne copre meno.',
+  'Pianificazione turni; Regole e presidi › Reparti (copertura accettata e fasce di presidio).',
+  'Sposta o allunga turni verso il reparto finché la percentuale torna sopra la soglia, oppure abbassa la soglia o le fasce del reparto.',
+  'Il reparto sparisce da questo elenco.',true],
+ chiavi:['personale',['CHIAVI_APERTURA','CHIAVI_CHIUSURA'],n=>`${n} ${n===1?'apertura o chiusura':'aperture o chiusure'} senza una persona con le chiavi`,
+  'All’apertura o alla chiusura non è in turno nessuna persona abilitata alle chiavi.',
+  'Pianificazione turni del giorno indicato; abilitazioni in Dipendenti e contratti (scheda della persona).',
+  'Metti in turno all’apertura/chiusura una persona con le chiavi, oppure abilita alle chiavi un’altra persona nella sua scheda.',
+  'La riga sparisce e nella vista giorno l’apertura/chiusura risulta coperta.',true],
+ ore:['regole',['ORE_CONTRATTUALI','ORE_CASSA_MAX'],n=>`${n} ${n===1?'persona':'persone'} con ore della settimana diverse dal dovuto`,
+  'Le ore pianificate sono diverse dalle ore di contratto (al netto di ferie e assenze) oltre la tolleranza, o superano il massimo di ore in cassa.',
+  'Pianificazione turni (settimana) e, se il contratto è sbagliato, Dipendenti e contratti.',
+  'Aggiungi o togli ore ai turni della persona; se le ore dovute sono sbagliate correggi il contratto o le assenze.',
+  'Nella griglia della settimana la colonna delle ore torna in pari con il dovuto.',true],
+ orari:['regole',['ORARIO_INVALIDO','FASCIA_INCOMPLETA','FASCE_SOVRAPPOSTE','RIGA_DUPLICATA','FUORI_APERTURA','TURNO_GIORNO_CHIUSO','SEGMENTO_OLTRE_6H','TURNO_TROPPO_CORTO','TURNO_TROPPO_LUNGO'],n=>`${n} ${n===1?'turno scritto':'turni scritti'} in modo non valido o fuori dalle regole`,
+  'Un orario è incompleto, sovrapposto, fuori dall’apertura del negozio o non rispetta la durata minima/massima del turno.',
+  'Pianificazione turni, nel giorno e per la persona indicati.',
+  'Correggi l’orario della cella (inizio e fine di ogni fascia) oppure svuotala.',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ spezzati:['regole',['SPEZZATO_SOTTO_6H','PARTE_SPEZZATO_CORTA','PAUSA_SPEZZATO_CORTA','PAUSA_SPEZZATO_LUNGA','TROPPI_SPEZZATI'],n=>`${n} ${n===1?'turno spezzato':'turni spezzati'} fuori dalle regole`,
+  'Il turno spezzato non rispetta le regole: pausa troppo corta o lunga, parte troppo breve o troppi spezzati nella settimana.',
+  'Pianificazione turni; le regole sono in Regole e presidi.',
+  'Unisci le due parti in un turno continuo o correggi la pausa.',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ riposi:['regole',['RIPOSO_11H','RIPOSI_MINIMI','GIORNI_CONSECUTIVI','DOMENICHE_RIPOSO_MESE'],n=>`${n} ${n===1?'caso':'casi'} di riposi non rispettati`,
+  'Tra due turni ci sono meno di 11 ore, oppure la persona lavora troppi giorni (riposi minimi, giorni consecutivi, domeniche di riposo nel mese).',
+  'Pianificazione turni della persona indicata.',
+  'Sposta l’orario o metti un giorno di riposo («R»).',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ reparti:['regole',['COMPETENZA_REPARTO','FALLBACK_REPARTO_HARD','FASCIA_REPARTO_FUORI_TURNO','COPERTURA_NON_CONFERMATA','PRESIDIO_MASSIMO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di reparto non ammesse`,
+  'Una persona è assegnata a un reparto per cui non è abilitata, fuori dal proprio turno, o la presenza supera il massimo previsto.',
+  'Pianificazione turni (vista giorno); abilitazioni in Dipendenti e contratti.',
+  'Assegna la fascia a una persona abilitata, oppure abilita la persona al reparto nella sua scheda.',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ assenze:['regole',['ASSENZA_VIOLATA','INDISPONIBILITA_ORARIA'],n=>`${n} ${n===1?'turno sovrapposto':'turni sovrapposti'} a ferie o indisponibilità`,
+  'La persona ha un turno in un giorno o in un orario in cui è assente o indisponibile.',
+  'Pianificazione turni del giorno indicato; le assenze sono in Ferie e calendario.',
+  'Togli il turno, oppure correggi l’assenza se è sbagliata.',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ personali:['preferenze',['GIORNO_OFF_FISSO','WEEKEND_NON_DISPONIBILE'],n=>`${n} ${n===1?'turno contrario':'turni contrari'} ai vincoli personali`,
+  'La persona ha un turno in un giorno di riposo fisso o nel fine settimana in cui ha dichiarato di non essere disponibile.',
+  'Pianificazione turni; i vincoli sono nella scheda della persona.',
+  'Sposta il turno su un altro giorno o aggiorna il vincolo nella scheda.',
+  'La riga sparisce da questo elenco dopo la modifica.',false],
+ equita:['preferenze',['EQUITA_SABATI','EQUITA_DOMENICHE','EQUITA_CHIUSURE','EQUITA_SPEZZATI'],n=>`${n} ${n===1?'squilibrio':'squilibri'} di equità tra le persone`,
+  'Sommando lo storico e questa settimana, alcune persone fanno molti più sabati, domeniche, chiusure o spezzati di altre.',
+  'Pianificazione turni; lo storico è in Report e storico.',
+  'Scambia sabati, domeniche o chiusure tra le persone indicate.',
+  'La riga sparisce da questo elenco dopo la modifica.',true],
+ attesa:['dati',['RICHIESTE_IN_ATTESA','CALENDARIO_IN_ATTESA','CAMBI_TURNO_IN_ATTESA'],n=>`${n} ${n===1?'richiesta':'richieste'} ancora da decidere`,
+  'Ci sono richieste (permessi, eventi di calendario, cambi turno) né approvate né rifiutate: il programma non sa se la persona è disponibile.',
+  'Ferie e calendario.',
+  'Approva o rifiuta ogni richiesta in attesa.',
+  'La riga sparisce da questo elenco dopo la decisione.',false],
+ anagrafica:['dati',['MATRICOLA_MANCANTE'],n=>`${n} ${n===1?'dipendente':'dipendenti'} senza matricola Zucchetti`,
+  'Senza matricola l’esportazione per Zucchetti non può attribuire le ore alla persona.',
+  'Dipendenti e contratti, scheda della persona, campo «Matricola».',
+  'Inserisci la matricola Zucchetti di ogni persona indicata.',
+  'La riga sparisce da questo elenco quando tutte le matricole sono presenti.',false],
+ settimana:['dati',['SETTIMANA_MANCANTE'],()=>'Settimana non scelta',
+  'Il programma non sa quale settimana stai preparando.','Barra in alto, «Settimane».','Scegli la settimana.','La settimana compare nella barra in alto.',false],
+ tecnico:['tecnico',['CONTROLLO'],()=>'Il controllo dell’orario non è riuscito',
+  'Un errore interno ha impedito il controllo: l’esito non è affidabile.','Nessuna correzione dei dati: è un problema del programma.',
+  'Salva, chiudi e riapri il programma. Se si ripete, conserva un backup e segnala il messaggio indicato.','Dopo la riapertura questa riga non compare più.',false],
+ altro:['regole',[],n=>`${n} ${n===1?'altra criticità':'altre criticità'}`,'Regola del controllo dell’orario non rispettata.','Vedi la riga.','Apri la riga e correggi il dato indicato.','La riga sparisce da questo elenco dopo la modifica.',false]};
+const FAM_OF={};for(const [k,f] of Object.entries(FAM))for(const c of f[1])FAM_OF[c]=k;
+const famOf=code=>FAM_OF[code]||'altro';
+const TARGET_EXTRA={copertura:{label:'Apri Prepara la settimana',fn:'gopvPrepare94',args:[]}};
+
+/** Raggruppa le criticità (già con sev e go da GOPVHome) per tipo e famiglia. pending=true: solo quelle «in attesa». */
+function groups(issues){const by=new Map();
+ for(const x of issues||[]){const fam=famOf(x.code),f=FAM[fam];const tipo=x.sev==='avviso'?'avvisi':f[0];const k=tipo+'|'+fam;
+  if(!by.has(k))by.set(k,{tipo,tipoLabel:TIPO_LABEL[tipo],fam,items:[],blocking:0,turni:f[7]});const g=by.get(k);g.items.push(x);if(x.sev==='blocca')g.blocking++;}
+ const order=TIPI.map(t=>t[0]);
+ return [...by.values()].map(g=>{const f=FAM[g.fam];return {...g,titolo:f[2](g.items.length),perche:f[3],dove:f[4],cosa:f[5],verifica:f[6],go:g.items[0].go||null,extra:TARGET_EXTRA[g.fam]||null};})
+  .sort((a,b)=>order.indexOf(a.tipo)-order.indexOf(b.tipo)||b.items.length-a.items.length);}
+
+/** Fase della settimana selezionata (modello completo della Home). */
+let pcache={m:null,sig:null,r:null};
+function phase(D,m,opt={}){D=D||state();const withPrep=!!opt.prep;m=m||(root.GOPVHome?root.GOPVHome.current(D):{issues:[],rows:0,blocking:0});const w=D?.week_start||'';
+ // Cache: il modello della Home è già memorizzato per stato dei dati; qui si aggiungono decisioni e importazione Colab.
+ const sig=JSON.stringify([withPrep,w,statusOf(D,w),...DEC_KEYS.map(k=>(D?.[k]||{})[w]||[]),(D?.riposi_v94||{})[w]||{},D?.last_solver_import_v70?.week_start||'']);
+ if(pcache.m===m&&pcache.sig===sig&&pcache.r)return pcache.r;
+ const r=phaseCalc(D,m,w,withPrep);pcache={m,sig,r};return r;}
+function phaseCalc(D,m,w,withPrep){
+ const st=statusOf(D,w),issues=m.issues||[];
+ const sched=issues.filter(x=>FAM[famOf(x.code)][7]);// controlli che dipendono dai turni
+ const todo=[{k:'negozio',a:'Configura il negozio',t:'Negozio configurato (nome, codice, direttore)',ok:!!m.shop,fn:'v68ShowPeople',args:['db']},
+  {k:'persone',a:'Inserisci i dipendenti',t:'Dipendenti inseriti',ok:(m.headcount||0)>0,fn:'v68ShowPeople',args:['db']},
+  {k:'ricavi',a:'Inserisci i ricavi budget',t:'Ricavi budget della settimana',ok:(m.sales||0)>0,fn:'v68ShowDemand',args:['prod']}];
+ const pendingReq=issues.filter(x=>famOf(x.code)==='attesa').length;
+ todo.push({k:'richieste',a:'Decidi le richieste in attesa',t:'Richieste di ferie, permessi e cambi turno decise',ok:!pendingReq,fn:'v68ShowPeople',args:['ferie']});
+ // L'analisi di «Prepara la settimana» crea in memoria il file per Colab e inizializza alcune chiavi della settimana:
+ // solo quando una schermata visibile la chiede (Home, Verifica e pubblica), mai dai controlli periodici (barra, menu).
+ let prep=null;if(withPrep){try{prep=root.GOPV94Prepare?.compute?.().analisi||null;}catch(_){prep=null;}}
+ if(prep)todo.push({k:'prepara',a:'Apri Prepara la settimana',t:'Prepara la settimana: nessuna mancanza da decidere',ok:!prep.mancanze_aperte&&!prep.manuali,fn:'gopvPrepare94',args:[],note:prep.stato});
+ todo.push({k:'orario',a:'Genera l’orario con Colab',t:'Orario generato con Colab (o completato a mano)',ok:false,fn:'v68ShowFinal',args:['colab']});
+ const started=(m.rows||0)>0||(m.sales||0)>0||decisions(D,w)>0;
+ const missing=todo.filter(x=>['negozio','persone','ricavi'].includes(x.k)&&!x.ok);
+ let code;
+ if(!w)code='A';
+ else if(st==='pubblicata')code='G';
+ else if(st==='validata')code='F';
+ else if(!(m.rows>0))code=!started?'A':missing.length?'C':'B';
+ else if(!generated(D,D.entries,w))code='B';
+ else code=m.blocking?'E':'D';
+ const orario=todo.find(x=>x.k==='orario');orario.ok=code>='D';
+ const early=code<'D';// A, B, C: i controlli dei turni sono «in attesa», non errori da correggere
+ const shown=early?issues.filter(x=>!FAM[famOf(x.code)][7]):issues;
+ const waiting=early?sched:[];
+ const blockingShown=shown.filter(x=>x.sev==='blocca').length;
+ const P=PHASES[code];
+ let next;
+ if(!w)next={t:'Scegli la settimana',fn:'gopvWeeksOpen',args:[]};
+ else if(code==='A'||code==='C'){const f=missing[0]||todo.find(x=>!x.ok);next={t:f.a,fn:f.fn,args:f.args};}
+ else if(code==='B'){const f=todo.find(x=>!x.ok&&x.k!=='orario');next=f?{t:f.a,fn:f.fn,args:f.args}:{t:(m.rows>0?'Completa i turni o genera con Colab':'Genera l’orario con Colab'),fn:'v68ShowFinal',args:['colab']};}
+ else if(code==='E'){const f=shown.find(x=>x.sev==='blocca');next={t:`Risolvi ${m.blocking} ${m.blocking===1?'criticità bloccante':'criticità bloccanti'}`,fn:f?.go?.fn||'v68ShowFinal',args:f?.go?.args||['controls']};}
+ else if(code==='D')next={t:'Controlla e valida la settimana',fn:'v68ShowFinal',args:['controls']};
+ else if(code==='F')next={t:'Pubblica ed esporta',fn:'v68ShowFinal',args:['controls']};
+ else next={t:'Apri l’orario pubblicato',fn:'gopvShowWeek',args:[]};
+ return {code,key:code,...P,week:w,status:st,modified:st==='modificata',todo,missing,started,early,shown,waiting,blockingShown,next,groups:groups(shown),waitingGroups:groups(waiting),prep};}
+
+/** Fase «leggera» per l'elenco: le settimane non selezionate non vengono ricalcolate (dati archiviati). */
+function lightPhase(D,w){D=D||state();if(w===D?.week_start){try{return phase(D).code;}catch(_){}}
+ const st=statusOf(D,w);if(st==='pubblicata')return 'G';if(st==='validata')return 'F';
+ const a=(D?.week_archive||{})[w];const entries=a?.entries||{};const rows=Object.values(entries).some(l=>(l||[]).some(r=>hoursOf(r)>0));
+ if(rows)return generated(D,entries,w)?'D':'B';
+ const sales=(a?.productivity85?.giorni||[]).some(g=>Number(String(g?.ricavi_bdg??0).replace(/\./g,'').replace(',','.'))>0);
+ return sales||decisions(D,w)>0?'B':'A';}
+const LIGHT_NOTE={D:'orario presente: i controlli si aggiornano quando la apri'};
+
+/** Prima settimana futura (dalla prossima) non ancora validata né pubblicata. */
+function proposed(D,t){D=D||state();let w=nextWeek(t);for(let i=0;i<104;i++,w=addWeeks(w,1)){const st=statusOf(D,w);if(st!=='validata'&&st!=='pubblicata')return w;}return nextWeek(t);}
+/** Elenco: 4 settimane prima della corrente, 12 dopo, più quelle con dati entro un anno. */
+function list(D,t){D=D||state();const cur=currentWeek(t),nxt=nextWeek(t),prop=proposed(D,t),sel=D?.week_start||'';
+ const set=new Set();for(let i=-4;i<=12;i++)set.add(addWeeks(cur,i));
+ const lo=addWeeks(cur,-52),hi=addWeeks(cur,52);
+ for(const w of [...Object.keys(D?.week_archive||{}),...Object.keys(D?.week_status_by_week||{}),sel])if(RX.test(w)&&monday(w)===w&&w>=lo&&w<=hi)set.add(w);
+ return [...set].sort().map(w=>{const c=lightPhase(D,w);return {w,label:label(w),num:numLabel(w),phase:c,phaseLabel:PHASES[c].short,tone:PHASES[c].tone,
+  note:w!==sel?LIGHT_NOTE[c]||'':'',current:w===cur,next:w===nxt,proposed:w===prop,selected:w===sel,past:w<cur};});}
+
+// ---------- 4. cambio settimana ----------
+/** Unica via per cambiare settimana dalla nuova interfaccia: stessa funzione del campo data (onWkChange). */
+function go(w){w=monday(w);if(!w)return false;const S=state();if(S&&S.week_start===w){refresh();return true;}
+ const inp=document.getElementById('wkstart');if(!inp)return false;inp.value=w;
+ // «Prepara la settimana» non è una scheda classica: dopo il cambio (che ridisegna le schede) va riaperta.
+ const prep=!!document.getElementById('p-prepara94')?.classList.contains('on');
+ if(typeof root.onWkChange==='function')root.onWkChange();else inp.dispatchEvent(new Event('change',{bubbles:true}));
+ if(prep)root.GOPV94Prepare?.show?.();refresh();return true;}
+function refresh(){try{root.GOPVTop?.sync?.();}catch(_){}try{root.GOPVUI?.rerender?.();}catch(_){}try{root.GOPVHome?.render?.(true);}catch(_){}try{root.GOPVShell?.badges?.();}catch(_){}try{root.GOPV94Prepare?.render?.(false);}catch(_){}}
+
+function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}" data-phase="${code}" title="${esc(PHASES[code].label)}">${esc(code)} · ${esc(txt||PHASES[code].short)}</span>`;}
+function pickerHtml(D,t){const items=list(D,t),cur=currentWeek(t),nxt=nextWeek(t),prop=proposed(D,t),sel=D?.week_start||'',iw=isoWeek(sel||cur);
+ const sc=(w,l,k)=>`<button type="button" class="ds-btn ${w===sel?'sec':''}" data-w95-go="${w}" data-w95-k="${k}"><b>${esc(l)}</b><small>${esc(label(w))}</small></button>`;
+ return `<div class="w95-box" role="dialog" aria-label="Scegli la settimana"><div class="w95-hd"><h2>Scegli la settimana</h2><button type="button" class="ds-btn sec" data-w95-close aria-label="Chiudi">Chiudi</button></div>
+ <div class="w95-sc">${sc(cur,'Settimana corrente','corrente')}${sc(nxt,'Prossima settimana','prossima')}${sc(prop,'Prima da pianificare','proposta')}</div>
+ <div class="w95-direct"><label>Dal calendario <input type="date" data-w95-date value="${esc(sel)}" aria-label="Scegli un giorno: si apre la sua settimana"></label>
+ <label>Settimana n. <input type="number" min="1" max="53" data-w95-n value="${iw?.week||''}" style="width:4.2em"></label><label>anno <input type="number" min="2000" max="2100" data-w95-y value="${iw?.year||''}" style="width:5.5em"></label>
+ <button type="button" class="ds-btn sec" data-w95-num>Vai</button><span class="w95-err" data-w95-err role="alert"></span></div>
+ <div class="w95-list" role="listbox">${items.map(x=>`<button type="button" role="option" aria-selected="${x.selected}" class="w95-item${x.selected?' on':''}${x.past?' past':''}" data-w95-go="${x.w}">
+  <span class="n">${esc(x.num)}</span><span class="d">${esc(x.label)}</span>${pillHtml(x.phase)}<span class="tags">${x.current?'<i>corrente</i>':''}${x.next?'<i>prossima</i>':''}${x.proposed?'<i class="prop">da pianificare</i>':''}${x.selected?'<i class="sel">aperta</i>':''}</span>${x.note?`<small>${esc(x.note)}</small>`:''}</button>`).join('')}</div>
+ <p class="w95-note">Ogni settimana ha i suoi dati: turni, budget, ingressi, ferie, decisioni e rotazioni non passano da una settimana all’altra. Cambiando settimana quella aperta viene salvata nell’archivio.</p></div>`;}
+function open(){const S=state();if(!S||typeof document==='undefined')return null;ensureCss();close();
+ const w=document.createElement('div');w.id='gopv-weeks95';w.innerHTML=pickerHtml(S);document.body.append(w);
+ const err=w.querySelector('[data-w95-err]');
+ w.addEventListener('click',e=>{if(e.target===w)return close();const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-w95-close'))return close();
+  if(b.dataset.w95Go){close();go(b.dataset.w95Go);return;}
+  if(b.hasAttribute('data-w95-num')){const y=w.querySelector('[data-w95-y]').value,n=w.querySelector('[data-w95-n]').value,x=fromIso(y,n);
+   if(!x){err.textContent=`La settimana ${n||'?'} non esiste nell’anno ${y||'?'} (l’anno ${y||'?'} ha ${Number(y)>=2000&&Number(y)<=2100?weeksInYear(Number(y)):'52 o 53'} settimane).`;return;}close();go(x);}});
+ w.querySelector('[data-w95-date]').addEventListener('change',e=>{const x=monday(e.target.value);if(x){close();go(x);}});
+ w.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ (w.querySelector('.w95-item.on')||w.querySelector('.w95-item'))?.scrollIntoView?.({block:'center'});w.querySelector('.w95-sc button')?.focus();return w;}
+function close(){document.getElementById('gopv-weeks95')?.remove();}
+
+/** Blocco criticità raggruppate (usato da Verifica e pubblica e dalla Home). */
+function groupsHtml(gs,{go,limit=8,open:openFirst=false}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
+ return gs.map((g,gi)=>`<details class="w95-grp t-${g.tipo}" data-w95-grp="${esc(g.fam)}" data-tipo="${esc(g.tipo)}" ${openFirst&&gi===0?'open':''}><summary><span class="w95-tipo">${esc(g.tipoLabel)}</span><b>${esc(g.titolo)}</b>${g.blocking?`<span class="sev blocca">${g.blocking} ${g.blocking===1?'bloccante':'bloccanti'}</span>`:'<span class="sev avviso">non blocca</span>'}</summary>
+ <dl class="w95-help"><dt>Problema</dt><dd>${esc(g.titolo)}.</dd><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Dati interessati</dt><dd>${esc(g.items.slice(0,3).map(x=>x.message).join(' · '))}${g.items.length>3?` e altri ${g.items.length-3}`:''}</dd><dt>Dove intervenire</dt><dd>${esc(g.dove)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Come verificare</dt><dd>${esc(g.verifica)} Il controllo si aggiorna da solo dopo ogni modifica.</dd></dl>
+ <div class="w95-acts">${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}${g.extra?`<button type="button" class="ds-btn sec" ${call(g.extra.fn,g.extra.args)}>${esc(g.extra.label)}</button>`:''}</div>
+ <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}
+ ${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo: si risolvono allo stesso modo.</p>`:''}</div></details>`).join('');}
+function todoHtml(ph,{go}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
+ return `<ol class="w95-todo">${ph.todo.map(x=>`<li class="${x.ok?'ok':''}" data-todo="${x.k}"><span class="ck" aria-hidden="true">${x.ok?'✓':'○'}</span><span class="t">${esc(x.t)}${x.note&&!x.ok?` <small>(${esc(x.note)})</small>`:''}</span>${x.ok?'':`<button type="button" class="ds-btn sec" ${call(x.fn,x.args)}>Apri</button>`}</li>`).join('')}</ol>`;}
+function waitingHtml(ph){if(!ph.waiting.length)return '';const n=ph.waiting.length;
+ return `<details class="w95-wait" data-w95-wait><summary>${n} ${n===1?'controllo dell’orario in attesa':'controlli dell’orario in attesa'} (coperture, chiavi, ore) — non sono errori da correggere ora</summary>
+ <p>Con la settimana ${ph.code==='A'?'vuota':'non ancora generata'} questi controlli segnalano solo che mancano i turni. Diventano criticità vere quando l’orario è generato o completo. Riepilogo: ${ph.waitingGroups.map(g=>esc(g.titolo)).join(' · ')}.</p></details>`;}
+function bannerHtml(ph){return `<div class="w95-phase t-${ph.tone}" data-phase="${ph.code}"><span class="w95-letter" aria-hidden="true">${ph.code}</span><div><b>${esc(ph.label)}</b>${ph.modified?' <small>(modificata dopo la validazione: va validata di nuovo)</small>':''}<p>${esc(ph.text)}</p></div></div>`;}
+/** Sequenza delle fasi A–G con quella attuale evidenziata. */
+function stepsHtml(code){return `<ol class="w95-steps" aria-label="Fasi della settimana">${Object.entries(PHASES).map(([k,p])=>`<li class="${k===code?'cur':k<code?'done':''}" title="${esc(p.label)}"><b>${k}</b> ${esc(p.short)}</li>`).join('')}</ol>`;}
+
+let css=false;function ensureCss(){if(css||typeof document==='undefined')return;css=true;if(document.querySelector('link[href="weeks95.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='weeks95.css';document.head.append(l);}
+
+const api={monday,addWeeks,today,currentWeek,nextWeek,isoWeek,weeksInYear,fromIso,label,numLabel,PHASES,TIPI,FAM,famOf,groups,phase,lightPhase,proposed,list,go,open,close,refresh,
+ pillHtml,groupsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
+root.GOPVWeeks=api;
+root.gopvWeeksOpen=open;
+root.gopvWeeksGo=go;
+root.gopvPrepare94=()=>root.GOPV94Prepare?.show?.();
+if(typeof module==='object'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

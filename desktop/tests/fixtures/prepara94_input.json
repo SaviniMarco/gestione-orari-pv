@@ -1,0 +1,2401 @@
+{
+"week_start": "2026-12-07",
+"domenica_precedente": {},
+"config": {
+"money_time": {},
+"ore_full_time": 40,
+"apertura": "09:00",
+"chiusura": "20:00",
+"apertura_min": 540,
+"chiusura_min": 1200,
+"apertura_gg": {
+"LUN": "09:00",
+"MAR": "09:00",
+"MER": "09:00",
+"GIO": "09:00",
+"VEN": "09:00",
+"SAB": "14:00",
+"DOM": "09:00"
+},
+"chiusura_gg": {
+"LUN": "20:00",
+"MAR": "20:00",
+"MER": "20:00",
+"GIO": "20:00",
+"VEN": "20:00",
+"SAB": "20:00",
+"DOM": "20:00"
+},
+"chiuso_gg": {
+"LUN": false,
+"MAR": false,
+"MER": false,
+"GIO": false,
+"VEN": false,
+"SAB": false,
+"DOM": true
+},
+"chiusura_policy": "riposo_tutti",
+"chiusura_policy_gg": {
+"LUN": "default",
+"MAR": "default",
+"MER": "default",
+"GIO": "default",
+"VEN": "default",
+"SAB": "default",
+"DOM": "default"
+},
+"chiusura_dip_policy_gg": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"apertura_min_gg": {
+"LUN": 540,
+"MAR": 540,
+"MER": 540,
+"GIO": 540,
+"VEN": 540,
+"SAB": 840,
+"DOM": -1
+},
+"chiusura_min_gg": {
+"LUN": 1200,
+"MAR": 1200,
+"MER": 1200,
+"GIO": 1200,
+"VEN": 1200,
+"SAB": 1200,
+"DOM": -1
+},
+"min_turno_min": 180,
+"max_turno_min": 480,
+"min_parte_spezzato_min": 180,
+"pausa_ccnl_min": 30,
+"min_pausa_spezzato_min": 30,
+"max_pausa_spezzato_min": 180,
+"soglia_conteggio_spezzato_min": 120,
+"max_spezzati_lunghi_sett": 3,
+"tempo_max_a_s": 1500,
+"tempo_max_b_s": 720,
+"n_workers": 2,
+"gran_slot": 15,
+"straordinario_b_attivo": true,
+"straordinario_b_chiedi": true,
+"straordinario_b_max_h": 2,
+"straordinario_b_step_h": 0.5,
+"straordinario_b_mode": "comparativa",
+"manual_export_lock_existing": true,
+"export_mode": "completa_blocca",
+"fixed_template_rotation": true,
+"vincoli": {
+"ore_contrattuali": "hard",
+"riposo_11h": "hard",
+"presidio_min_gen": "hard",
+"presidio_min_rep": "hard",
+"target_rep": "soft",
+"cassa": "hard",
+"chiavi": "hard",
+"riposi_consecutivi": "off",
+"no_spezzato_sotto_6h": "hard"
+},
+"no_spezzato_sotto_6h": "hard",
+"priorita": {
+"copertura_picchi": 5,
+"reparto_nativo": 4,
+"straordinari_equi": 6,
+"rotazione_weekend": 3,
+"spezzati_picchi": 2,
+"giorni_critici": 5
+},
+"deroghe_B": {
+"ore_contrattuali": true,
+"riposo_11h": true,
+"target_rep": true,
+"presidio_min_rep": true,
+"cassa": true,
+"chiavi": true
+},
+"rules_v61": {
+"meta": {
+"version": "v61",
+"nome": "Regole configurabili PV",
+"last_update": "2026-12-06T18:47:00.598Z"
+},
+"vincoli": {
+"ore_contrattuali": "hard",
+"max_ore_giorno": "hard",
+"min_ore_turno": "hard",
+"riposo_11h": "hard",
+"riposi_minimi": "hard",
+"riposi_consecutivi": "off",
+"max_giorni_consecutivi": "soft",
+"no_spezzato_sotto_6h": "hard",
+"max_spezzati_sett": "soft",
+"max_pausa_spezzato": "hard",
+"min_parte_spezzato": "hard",
+"presidio_min_generale": "hard",
+"presidio_max_generale": "soft",
+"presidio_target_curva": "soft",
+"presidio_min_reparto": "hard",
+"presidio_target_reparto": "soft",
+"fallback_reparto": "soft",
+"cassa_min": "hard",
+"cassa_max_ore_persona": "soft",
+"chiavi_apertura": "hard",
+"chiavi_chiusura": "hard",
+"indisponibilita": "hard",
+"ferie_malattia_permessi": "hard",
+"formazione_fuori_pv": "hard",
+"turni_manual_locked": "hard",
+"turni_manual_preferred": "soft",
+"equita_chiusure": "soft",
+"equita_weekend": "soft",
+"equita_spezzati": "soft",
+"stabilita_post_pubblicazione": "soft",
+"zucchetti_matricola": "hard",
+"zucchetti_causale": "hard",
+"zucchetti_orari": "hard"
+},
+"limiti": {
+"max_ore_giorno": 8,
+"min_ore_turno": 3,
+"min_parte_spezzato_h": 3,
+"pausa_ccnl_min": 30,
+"min_pausa_spezzato_h": 0.5,
+"max_pausa_spezzato_h": 3,
+"max_spezzati_sett": 3,
+"min_riposi_ft": 2,
+"min_riposi_pt": 1,
+"max_giorni_consecutivi": 5,
+"riposi_consecutivi_preferiti": true,
+"presidio_min_default": 1,
+"presidio_target_default": 4,
+"apertura_min_chiavi": 1,
+"chiusura_min_chiavi": 1,
+"max_ore_cassa_sett_default": 0,
+"straordinario_b_max_h": 2,
+"straordinario_b_step_h": 0.5
+},
+"pesi": {
+"copertura_picchi": 5,
+"presidio_min": 10,
+"presidio_reparto": 8,
+"reparto_nativo": 4,
+"cassa": 9,
+"chiavi": 9,
+"equita_chiusure": 3,
+"equita_weekend": 3,
+"equita_spezzati": 2,
+"stabilita_turni": 4,
+"straordinari": 6,
+"microturni": 5,
+"fallback_reparto": 5
+},
+"zucchetti": {
+"matricola_obbligatoria": true,
+"causale_obbligatoria_per_assenze": true,
+"blocca_export_con_errori": true,
+"separatore": ";",
+"intestazione": true,
+"data_format": "DD/MM/YYYY"
+},
+"stati": {
+"usa_stato_settimana": true,
+"default_stato": "bozza",
+"blocca_pubblicati": true,
+"riparazione_minima": true
+}
+},
+"solver_strategy": {
+"mode": "heavy_colab",
+"run_external": true,
+"prefer_colab": true,
+"local_solver_enabled": false,
+"gran_slot_final": 15,
+"gran_slot_diagnostico": 30,
+"tempo_max_a_min": 25,
+"tempo_max_b_min": 12,
+"n_workers": 2,
+"stop_after_first_feasible": false,
+"use_two_pass": true,
+"pass1_feasible_timeout_min": 12,
+"pass2_quality_timeout_min": 35,
+"enable_presolve": true,
+"random_seed": 7,
+"relative_gap_limit": 0.03,
+"export_light_payload": false,
+"freeze_locked_and_published": true,
+"prefer_repair_mode": true,
+"note": "",
+"exported_at": "2026-12-06T18:47:00.598Z"
+},
+"solver_complexity_hint": {
+"dipendenti": 6,
+"gruppi": 2,
+"giorni_aperti": 6,
+"slot_totali": 244,
+"gran_slot_min": 15,
+"turni_compilati": 5,
+"turni_bloccati_o_causali": 3,
+"assenze": 3,
+"decision_hint": 1464,
+"score": 101,
+"livello": "MEDIA"
+},
+"all_rules_configurable": true,
+"presidio_min_default": 1,
+"presidio_target_default": 4,
+"presidio_min_fasce": {
+"LUN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"MAR": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"MER": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"GIO": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"VEN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"SAB": {
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"DOM": {}
+},
+"presidio_max_fasce": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"demand_factor_v68": 1,
+"demand_factor_v67": 1,
+"demand_factors_daily_v69": {
+"LUN": 1,
+"MAR": 1,
+"MER": 1,
+"GIO": 1,
+"VEN": 1,
+"SAB": 1,
+"DOM": 1
+},
+"demand_drivers_daily_v69": {
+"LUN": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"MAR": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"MER": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"GIO": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"VEN": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"SAB": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"DOM": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+}
+},
+"wfm_calibration_v69": {},
+"tempo_probe_a_v72_s": 1380,
+"tempo_a_garantita_v72_s": 120,
+"freeze_mode": "nessuno",
+"reference_date": "2026-12-06",
+"reference_timezone": "Europe/Rome",
+"attesa_stimata_a_min": [
+5,
+12
+],
+"budget_a_s": {
+"massimo": 1500,
+"ricerca": 1380,
+"riserva": 120
+}
+},
+"presidio": {
+"LUN": {
+"_min_default": 1
+},
+"MAR": {
+"_min_default": 1
+},
+"MER": {
+"_min_default": 1
+},
+"GIO": {
+"_min_default": 1
+},
+"VEN": {
+"_min_default": 1
+},
+"SAB": {
+"_min_default": 1
+},
+"DOM": {
+"_min_default": 1
+}
+},
+"presidio_min": {
+"LUN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"MAR": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"MER": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"GIO": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"VEN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"SAB": {
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1,
+"_min_default": 1
+},
+"DOM": {
+"_min_default": 1
+}
+},
+"presidio_max": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"dipendenti": [
+{
+"nome": "P00001",
+"employee_id": "I00001",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "CASSA",
+"indennita_cassa": true,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"CASSA"
+],
+"chiavi_apertura": true,
+"chiavi_chiusura": true,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00002",
+"employee_id": "I00001",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "CASSA",
+"indennita_cassa": true,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"CASSA"
+],
+"chiavi_apertura": true,
+"chiavi_chiusura": true,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00003",
+"employee_id": "I00001",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "CASSA",
+"indennita_cassa": true,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [
+"SAB"
+],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [
+{
+"giorno": "SAB",
+"motivo": "FERIE"
+}
+],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"CASSA"
+],
+"chiavi_apertura": false,
+"chiavi_chiusura": false,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00004",
+"employee_id": "I00002",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "VENDITA",
+"indennita_cassa": false,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"VENDITA",
+"CASSA"
+],
+"chiavi_apertura": true,
+"chiavi_chiusura": true,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00005",
+"employee_id": "I00002",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "VENDITA",
+"indennita_cassa": false,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [
+"SAB"
+],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [
+{
+"giorno": "SAB",
+"motivo": "FERIE"
+}
+],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"VENDITA"
+],
+"chiavi_apertura": true,
+"chiavi_chiusura": true,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00006",
+"employee_id": "I00002",
+"matricola": "",
+"fte": 30,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "VENDITA",
+"indennita_cassa": false,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [
+"SAB"
+],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [
+{
+"giorno": "SAB",
+"motivo": "FERIE"
+}
+],
+"escluso_presidio": false,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"VENDITA"
+],
+"chiavi_apertura": false,
+"chiavi_chiusura": false,
+"ore_assenza_per_giorno": {}
+},
+{
+"nome": "P00007",
+"pianificazione": "manuale",
+"employee_id": "I00003",
+"matricola": "",
+"fte": 40,
+"giorni_lav_contratto": 5,
+"fisso": false,
+"wk_disponibile": true,
+"riposi_min": 1,
+"riposi_consecutivi": false,
+"chiusura_come_riposo": false,
+"chiusura_policy_giorni": {},
+"gruppo_presidio": "VENDITA",
+"indennita_cassa": false,
+"ore_cassa_max_sett": 0,
+"off_days_fissi": [],
+"note_scheduler": "",
+"storico_anno": {
+"domeniche": 0,
+"sabati": 0,
+"festivi": 0,
+"aperture": 0,
+"chiusure": 0,
+"spezzati": 0,
+"template_counts": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"template_counts_giorno": {
+"LUN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MAR": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"MER": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"GIO": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"VEN": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"SAB": {
+"A": 0,
+"B": 0,
+"C": 0
+},
+"DOM": {
+"A": 0,
+"B": 0,
+"C": 0
+}
+},
+"ultimo_template_giorno": {},
+"ultime_template": [],
+"ultime_settimane": [],
+"settimane_analizzate": 0
+},
+"db": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"indisponibile_settimana": [],
+"in_ferie_settimana": false,
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"dettaglio_indisponibilita": [],
+"escluso_presidio": true,
+"escluso_pianificazione": false,
+"reparti_abilitati": [
+"VENDITA"
+],
+"chiavi_apertura": false,
+"chiavi_chiusura": false,
+"ore_assenza_per_giorno": {}
+}
+],
+"indisponibilita_settimana": {
+"P00003": [
+"SAB"
+],
+"P00005": [
+"SAB"
+],
+"P00006": [
+"SAB"
+]
+},
+"fasce_orarie_indisp": {},
+"ore_lavorate_fuori_pv": {},
+"medie_team": {
+"domeniche": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+},
+"sabati": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+},
+"festivi": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+},
+"aperture": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+},
+"chiusure": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+},
+"spezzati": {
+"media": 0,
+"max": 0,
+"min": 0,
+"valori": {
+"P00001": 0,
+"P00002": 0,
+"P00003": 0,
+"P00004": 0,
+"P00005": 0,
+"P00006": 0,
+"P00007": 0
+}
+}
+},
+"turni_esistenti": {
+"SAB": [
+{
+"nome": "P00004",
+"e1": "14:00",
+"u1": "17:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "turno",
+"turno": "",
+"causale": "",
+"ore": 3,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00003",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "CASSA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00005",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00006",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00007",
+"e1": "14:00",
+"u1": "20:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "turno",
+"turno": "",
+"causale": "",
+"ore": 6,
+"gruppo": "VENDITA",
+"reparti_assegnati": [
+{
+"da": "17:00",
+"a": "19:00",
+"gruppo": "CASSA",
+"forzata": true
+}
+],
+"nota_reparto": "",
+"solver_mode": "locked",
+"generated_by_solver": false,
+"data": "2026-12-12",
+"copertura_forzata_v92": true
+}
+]
+},
+"turni_manual_locked": {
+"SAB": [
+{
+"nome": "P00004",
+"e1": "14:00",
+"u1": "17:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "turno",
+"turno": "",
+"causale": "",
+"ore": 3,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00003",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "CASSA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00005",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00006",
+"e1": "",
+"u1": "",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "causale",
+"turno": "",
+"causale": "FERIE",
+"ore": 0,
+"gruppo": "VENDITA",
+"reparti_assegnati": [],
+"nota_reparto": "",
+"solver_mode": "auto",
+"generated_by_solver": false,
+"data": "2026-12-12"
+},
+{
+"nome": "P00007",
+"e1": "14:00",
+"u1": "20:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": "",
+"tipo": "turno",
+"turno": "",
+"causale": "",
+"ore": 6,
+"gruppo": "VENDITA",
+"reparti_assegnati": [
+{
+"da": "17:00",
+"a": "19:00",
+"gruppo": "CASSA",
+"forzata": true
+}
+],
+"nota_reparto": "",
+"solver_mode": "locked",
+"generated_by_solver": false,
+"data": "2026-12-12",
+"copertura_forzata_v92": true
+}
+]
+},
+"turni_manual_preferred": {},
+"export_mode": "completa_blocca",
+"export_note": "",
+"gruppi_presidio": [
+{
+"nome": "CASSA",
+"target": 1,
+"min": 0,
+"solo_cassa": false,
+"ore_dal": "",
+"ore_al": "",
+"escludi": false,
+"vincolo_chiavi": false,
+"vincolo_min_attivo": true,
+"presidio_ore_attivo": true,
+"priorita": 5,
+"presidio_ore": {
+"SAB": {
+"17:00": 3,
+"18:00": 3
+}
+},
+"compact_reparto_attivo": true,
+"min_blocco_reparto_min": 300,
+"max_persone_preferite_giorno": 2,
+"max_persone_tollerate_giorno": 3,
+"preferisci_gruppo_nativo": true,
+"consenti_fallback_reparti": true,
+"segue_curva_ingressi": true,
+"priorita_reparto_prima_curva": true,
+"peso_compattezza_reparto": 4,
+"peso_fallback_reparto": 6
+},
+{
+"nome": "VENDITA",
+"target": 1,
+"min": 1,
+"solo_cassa": false,
+"ore_dal": "",
+"ore_al": "",
+"escludi": false,
+"vincolo_chiavi": false,
+"vincolo_min_attivo": true,
+"presidio_ore_attivo": true,
+"priorita": 5,
+"presidio_ore": {
+"LUN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"MAR": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"MER": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"GIO": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"VEN": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 1,
+"18:00": 1,
+"19:00": 1
+},
+"SAB": {
+"09:00": 1,
+"10:00": 1,
+"11:00": 1,
+"12:00": 1,
+"13:00": 1,
+"14:00": 1,
+"15:00": 1,
+"16:00": 1,
+"17:00": 0,
+"18:00": 0,
+"19:00": 0
+}
+},
+"compact_reparto_attivo": true,
+"min_blocco_reparto_min": 300,
+"max_persone_preferite_giorno": 2,
+"max_persone_tollerate_giorno": 3,
+"preferisci_gruppo_nativo": true,
+"consenti_fallback_reparti": true,
+"segue_curva_ingressi": true,
+"priorita_reparto_prima_curva": true,
+"peso_compattezza_reparto": 4,
+"peso_fallback_reparto": 6
+}
+],
+"produttivita_v62": {},
+"calendar_v62": {
+"week_start": "2026-12-07",
+"ferie_annuali": {},
+"richieste_ferie": [],
+"behavior_schema": "blocca_solver/scala_fte/conta_lavoro/zucchetti"
+},
+"rotazioni_v62": {
+"storico_turni": {},
+"storico_turni_draft": {
+"2026-12-07": {
+"LUN": [],
+"MAR": [],
+"MER": [],
+"GIO": [],
+"VEN": [],
+"SAB": [
+{
+"dipendente": "P00007",
+"turno": "",
+"causale": "",
+"note": "",
+"pda": "",
+"e1": "14:00",
+"u1": "20:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": ""
+},
+{
+"dipendente": "P00004",
+"turno": "",
+"causale": "",
+"note": "",
+"pda": "",
+"e1": "14:00",
+"u1": "17:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": ""
+}
+],
+"DOM": []
+}
+},
+"rotazioni_history": {},
+"week_current": {}
+},
+"rules_v62_export_note": "",
+"schema_version": 7,
+"app_version": "v72_SOLUZIONE_A_GARANTITA",
+"week_status": "bozza",
+"rotazioni_v63": {
+"storico_turni": {},
+"storico_turni_draft": {
+"2026-12-07": {
+"LUN": [],
+"MAR": [],
+"MER": [],
+"GIO": [],
+"VEN": [],
+"SAB": [
+{
+"dipendente": "P00007",
+"turno": "",
+"causale": "",
+"note": "",
+"pda": "",
+"e1": "14:00",
+"u1": "20:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": ""
+},
+{
+"dipendente": "P00004",
+"turno": "",
+"causale": "",
+"note": "",
+"pda": "",
+"e1": "14:00",
+"u1": "17:00",
+"e2": "",
+"u2": "",
+"e3": "",
+"u3": "",
+"e4": "",
+"u4": ""
+}
+],
+"DOM": []
+}
+},
+"rotazioni_history": {},
+"rotazioni_draft": {
+"2026-11-30": {
+"week_start": "2026-11-30",
+"created_at": "2026-12-06T18:46:54.059Z",
+"status": "bozza",
+"dipendenti": {}
+},
+"2026-12-07": {
+"week_start": "2026-12-07",
+"created_at": "2026-12-06T18:47:00.600Z",
+"status": "bozza",
+"dipendenti": {
+"P00007": {
+"employee_id": "I00003",
+"ore": 6,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 1,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+},
+"P00004": {
+"employee_id": "I00002",
+"ore": 3,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 0,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+}
+}
+},
+"2026-12-14": {
+"week_start": "2026-12-14",
+"created_at": "2026-12-06T18:47:00.402Z",
+"status": "bozza",
+"dipendenti": {
+"P00007": {
+"employee_id": "I00003",
+"ore": 6,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 1,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+},
+"P00004": {
+"employee_id": "I00002",
+"ore": 3,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 0,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+}
+}
+}
+},
+"week_current": {
+"week_start": "2026-12-07",
+"created_at": "2026-12-06T18:47:00.600Z",
+"status": "bozza",
+"dipendenti": {
+"P00007": {
+"employee_id": "I00003",
+"ore": 6,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 1,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+},
+"P00004": {
+"employee_id": "I00002",
+"ore": 3,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 0,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+}
+}
+}
+},
+"calendar_v63": {
+"week_start": "2026-12-07",
+"ferie_annuali": {},
+"richieste_ferie": [],
+"calendar_audit": [],
+"schema": "event_id/employee_id/planning_behavior"
+},
+"produttivita_v63": {
+"schema": "v63_prod_snapshot",
+"week_start": "2026-12-07",
+"created_at": "2026-12-06T18:47:00.600Z",
+"status": "bozza",
+"fte_bdg": 0,
+"fte_cons": 0,
+"ferie_ore_sett": 0,
+"strao_bdg": 0,
+"presidio_min": 1,
+"prod_bdg": 0,
+"ore_dispo": 0,
+"ore_cons": 180,
+"giorni": [
+{
+"giorno": "Lunedì",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Martedì",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Mercoledì",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Giovedì",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Venerdì",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Sabato",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+},
+{
+"giorno": "Domenica",
+"ricavi_bdg": 0,
+"ore_bdg": 0,
+"prod_bdg": 0,
+"presidio": 0,
+"ricavi_cons": 0
+}
+],
+"curva_ingressi": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"orari_apertura_gg": {},
+"scheduler_presidio_bdg": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"rotazioni_week": {
+"week_start": "2026-12-07",
+"created_at": "2026-12-06T18:47:00.600Z",
+"status": "bozza",
+"dipendenti": {
+"P00007": {
+"employee_id": "I00003",
+"ore": 6,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 1,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+},
+"P00004": {
+"employee_id": "I00002",
+"ore": 3,
+"giorni": 1,
+"aperture": 1,
+"chiusure": 0,
+"sabati": 1,
+"domeniche": 0,
+"weekend": 1,
+"spezzati": 0,
+"cassa_ore": 0,
+"cassa_giorni": 0,
+"turni": {
+"A": 0,
+"B": 0,
+"C": 0,
+"altro": 1
+}
+}
+}
+}
+},
+"minimi_fascia_v92": [],
+"coperture_forzate_v92": [
+{
+"nome": "P00007",
+"giorno": "SAB",
+"dal": "17:00",
+"al": "19:00",
+"reparto": "CASSA",
+"ore_aggiunte": false
+}
+],
+"prese_atto_v94": [],
+"riposi_preferiti_v94": [],
+"solver_engine_expected": "v80_COPERTURA_REPARTI",
+"wfm_v69": {
+"schema": "v69_wfm_daily",
+"exported_at": "2026-12-06T18:47:00.601Z",
+"config": {
+"target_productivity": 0,
+"avg_hour_cost": 0,
+"gross_margin_pct": 0
+},
+"daily": {
+"LUN": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"MAR": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"MER": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"GIO": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"VEN": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"SAB": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"DOM": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+}
+},
+"calculation": {
+"LUN": {
+"g": "LUN",
+"i": 0,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 11,
+"baseNeed": 11,
+"recommended": 11,
+"planned": 0,
+"prod": 0,
+"delta": -11,
+"labour": 0,
+"contribution": null
+},
+"MAR": {
+"g": "MAR",
+"i": 1,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 11,
+"baseNeed": 11,
+"recommended": 11,
+"planned": 0,
+"prod": 0,
+"delta": -11,
+"labour": 0,
+"contribution": null
+},
+"MER": {
+"g": "MER",
+"i": 2,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 11,
+"baseNeed": 11,
+"recommended": 11,
+"planned": 0,
+"prod": 0,
+"delta": -11,
+"labour": 0,
+"contribution": null
+},
+"GIO": {
+"g": "GIO",
+"i": 3,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 11,
+"baseNeed": 11,
+"recommended": 11,
+"planned": 0,
+"prod": 0,
+"delta": -11,
+"labour": 0,
+"contribution": null
+},
+"VEN": {
+"g": "VEN",
+"i": 4,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 11,
+"baseNeed": 11,
+"recommended": 11,
+"planned": 0,
+"prod": 0,
+"delta": -11,
+"labour": 0,
+"contribution": null
+},
+"SAB": {
+"g": "SAB",
+"i": 5,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 6,
+"baseNeed": 6,
+"recommended": 6,
+"planned": 9,
+"prod": 0,
+"delta": 3,
+"labour": 0,
+"contribution": null
+},
+"DOM": {
+"g": "DOM",
+"i": 6,
+"cfg": {
+"source": "budget",
+"sales_forecast": 0,
+"promo_pct": 0,
+"traffic_pct": 0,
+"tourism_pct": 0,
+"event_pct": 0,
+"note": ""
+},
+"source": "Non disponibile",
+"budget": 0,
+"historical": 0,
+"historicalTraffic": 0,
+"targetProd": 0,
+"factor": 1,
+"scenario": 0,
+"hard": 0,
+"baseNeed": 0,
+"recommended": 0,
+"planned": 0,
+"prod": 0,
+"delta": 0,
+"labour": 0,
+"contribution": null
+}
+},
+"calibration": {}
+},
+"shift_changes_v69": [],
+"ore_assenza_parziale": {},
+"ore_assenza_per_giorno": {
+"P00001": {},
+"P00002": {},
+"P00003": {},
+"P00004": {},
+"P00005": {},
+"P00006": {},
+"P00007": {}
+},
+"solver_input_id": "solver-2026-12-07-mxc70we1-1jl3vsw1ofuw24",
+"input_generated_local_date": "2026-12-06",
+"cassa_bdg": {
+"LUN": {},
+"MAR": {},
+"MER": {},
+"GIO": {},
+"VEN": {},
+"SAB": {},
+"DOM": {}
+},
+"apertura_min_chiavi": 1,
+"chiusura_min_chiavi": 1,
+"privacy_v84": "pseudonimi-locali"
+}
