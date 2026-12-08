@@ -84,7 +84,7 @@ nb = json.loads((ROOT / 'solver' / '1_APRI_QUESTO_SU_COLAB.ipynb').read_text(enc
 assert ''.join(nb['cells'][2]['source']) == p.read_text(encoding='utf-8'), 'motore del notebook diverso dal file del motore'
 cells = [c for c in nb['cells'] if c['cell_type'] == 'code'][1:]
 payload = copy.deepcopy(base); payload.update(solver_input_id='solver-monitor96', solver_engine_expected='v80_COPERTURA_REPARTI',
-                                              versioni_v96={'desktop': '96.0.0', 'motore_atteso': 'v00.0', 'notebook_atteso': 'NB-96.0'})
+                                              versioni_v96={'desktop': '96.0.0', 'motore_atteso': 'v00.0', 'notebook_atteso': 'NB-96.1'})
 called = []
 fake = types.ModuleType('google.colab')
 fake.files = types.SimpleNamespace(upload=lambda: {'input.json': pathlib.Path('input.json').read_bytes()}, download=lambda n: called.append(n))

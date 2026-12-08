@@ -8,6 +8,9 @@
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
 
+## Colab senza cercare i file (T-200, branch `claude/project-thread-acxycu`, PR verso il branch della PR #18)
+Cartella unica Colab (notebook + file della settimana), percorsi copiabili, «Mostra il file», ultimo ZIP dei Download importabile con un clic, area di trascinamento nel programma e nel notebook NB-96.1 (D-200…D-203). Da riprendere: prova di Marco su Windows/Edge e Colab reale (il riquadro del notebook è provato solo in Chromium e con Colab simulato).
+
 ## Collaudo reale 95.0.0 — import risultati e Colab (T-120, impilata sulla PR #18)
 Registro dei calcoli (`app/calcoli96.js`), recupero dei calcoli 95.0.0, ZIP diretto, import atomico, storico con stati, monitoraggio e arresto nel motore (`_V96`), notebook NB-96.0. Da riprendere: prova su Colab reale e sullo ZIP di Ravenna (copia del database), poi unione nella PR #18.
 

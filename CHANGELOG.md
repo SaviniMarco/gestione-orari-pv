@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## Colab senza cercare i file (T-200, richiesta di Marco 08/12)
+- **Cartella unica «Documenti › Gestione Orari PV › Colab»** con il notebook e il file della settimana (`scheduler_input_<settimana>.json`). Dopo «Crea il file per Colab» la cartella si apre con il file già selezionato, pronto da trascinare su Colab.
+- **Percorsi in pagina** (Genera con Colab): «Copia percorso» (si incolla nel campo «Nome file» della finestra di scelta) e «Mostra il file», per notebook e file.
+- **Notebook NB-96.1**: riquadro «Trascina qui il file» al posto del solo pulsante di Colab (se non funziona resta il pulsante standard). Motore invariato.
+- **Import**: area visibile «Trascina qui lo ZIP» e «Ultimo risultato scaricato» dalla cartella Download con «Importa questo file».
+
 ## 96 (in preparazione, nella versione unica di collaudo) — curva ingressi, obiettivi e Money Time (T-100)
 Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V96.md`.
 - **Obiettivi per fascia anche senza budget (BUG-100, D-100)**: calcolati dalle ore disponibili (contratti meno ferie/assenze del presidio commerciale) distribuite sulla curva ingressi, partendo dal minimo e senza superare le persone presenti. Prima, con FTE budget 0, Colab riceveva solo il minimo in ogni fascia.

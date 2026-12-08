@@ -35,16 +35,20 @@ function render(c,D){const b=blockers(D),{exported,imported}=progress(D),R=root.
   <section class="u-step ${s2}"><h2>Calcola su Google Colab</h2><p>Attesa indicativa <b>${esc(est.estimate.join('–'))} minuti</b> (massimo ${esc(Math.round((est.max||0)/60))} min per la soluzione A).</p>
    <ol style="margin:0;padding-left:18px;color:var(--ds-muted)"><li>Apri Colab e carica il notebook del programma (File → Carica notebook).</li><li>Premi «Esegui tutto» e scegli il file creato al passo 1.</li><li>Segui il cruscotto: mostra la prima soluzione completa e i miglioramenti. Per fermare prima, premi ■ (Interrompi): l’orario già trovato non si perde.</li><li>Attendi il download del file risultato (.zip).</li></ol>
    ${R?R.renderVersions(D):''}
-   <div class="row"><button class="ds-btn ${s2==='cur'?'':'sec'}" ${U.go('v66OpenGoogleColab')}>Apri Google Colab</button><button class="ds-btn sec" ${U.go('v66OpenSolverFolder')}>Cartella del notebook</button><button class="ds-btn sec" ${U.go('v832OpenSolverArchive')}>File creati</button></div></section>
-  <section class="u-step ${s3}"><h2>Importa e rivedi</h2><p>Scegli direttamente lo ZIP scaricato da Colab (non serve estrarlo), oppure trascinalo qui. Se Colab propone due soluzioni (A senza straordinari, B con straordinari) potrai scegliere quale applicare.</p>
+   ${root.GOPVColabFiles?root.GOPVColabFiles.renderFiles(D):''}
+   <div class="row"><button class="ds-btn ${s2==='cur'?'':'sec'}" ${U.go('v66OpenGoogleColab')}>Apri Google Colab</button><button class="ds-btn sec" ${U.go(root.GOPVDesktop?'gopvOpenColabFolder':'v66OpenSolverFolder')}>Cartella Colab</button><button class="ds-btn sec" ${U.go('v832OpenSolverArchive')}>File creati</button></div></section>
+  <section class="u-step ${s3}"><h2>Importa e rivedi</h2><p>Se Colab propone due soluzioni (A senza straordinari, B con straordinari) potrai scegliere quale applicare.</p>
+   ${root.GOPVColabFiles?root.GOPVColabFiles.renderImport():''}
    <div class="row"><button class="ds-btn ${s3==='cur'?'':'sec'}" ${U.go('v66ImportColabResult')}>Importa il risultato</button>${imported?`<button class="ds-btn sec" ${U.go('gopvShowWeek')}>Apri la griglia</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`:''}</div></section>
  </div>
  ${root.GOPV100Curve?root.GOPV100Curve.colabCard(D):''}
  ${R?R.renderHistory(D,U.go):''}
  <p class="u-hint">Il calcolo avviene solo su Google Colab: sul PC non viene installato alcun motore di calcolo. I nomi dei dipendenti nel file sono pseudonimizzati.</p></div>`;}
 
+root.gopvOpenColabFolder=()=>root.GOPVDesktop?.openPath('colab');
 const api={blockers,progress};root.GOPVColab=api;
 if(U)U.screen({id:'colab',title:'Genera con Colab',panels:['colab'],render,
+ action:(a,b,e,ctx,box)=>{root.GOPVColabFiles?.action(a,b,e,box);},bind:box=>{root.GOPVColabFiles?.bind(box);},
  sig:D=>JSON.stringify([D.week_start,D.turni_db,D.ui_v66,D.scheduler_cfg?.arresto_v96,root.GOPV96Runs?.fingerprint(D).hash,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
