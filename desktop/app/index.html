@@ -18888,7 +18888,8 @@ function worsened(after,before){
   return (after||[]).filter(x=>!map.has(x.key)||num(x.impact,1)>map.get(x.key)+1e-9);
 }
 function auditMessage(a,title='Controllo hard'){
-  if(a.ok)return `✅ ${title}: 0 violazioni hard.`;
+  if(a.ok)return `✅ ${title}: nessuna criticità bloccante.`;
+  if(window.GOPVWeeks?.blockMessage){try{return window.GOPVWeeks.blockMessage(window.v78SummarizeIssues?window.v78SummarizeIssues(a.errors):a.errors,title);}catch(_){}}
   const rows=window.v78SummarizeIssues?window.v78SummarizeIssues(a.errors):a.errors;return `⛔ ${title}: ${rows.length} problemi raggruppati.\n\n`+rows.slice(0,35).map(x=>'• '+x.message).join('\n')+(rows.length>35?`\n... altri ${rows.length-35}`:'');
 }
 function scheduleFingerprint(){

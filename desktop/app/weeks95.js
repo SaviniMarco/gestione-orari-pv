@@ -69,7 +69,7 @@ const FAM={
   'Pianificazione turni, nel giorno indicato (vista giorno con la copertura per fascia).',
   'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Prepara la settimana»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',
   'La fascia sparisce da questo elenco e nella vista giorno la copertura diventa verde.',true],
- copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
+ copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA','REPARTO_SOTTO_MINIMO_ACCETTATO'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
   'Per questi reparti hai accettato una copertura ridotta (es. 80% delle ore del minimo nella settimana), ma l’orario ne copre meno.',
   'Pianificazione turni; Regole e presidi › Reparti (copertura accettata e fasce di presidio).',
   'Sposta o allunga turni verso il reparto finché la percentuale torna sopra la soglia, oppure abbassa la soglia o le fasce del reparto.',
@@ -135,6 +135,28 @@ const FAM={
   'Un errore interno ha impedito il controllo: l’esito non è affidabile.','Nessuna correzione dei dati: è un problema del programma.',
   'Salva, chiudi e riapri il programma. Se si ripete, conserva un backup e segnala il messaggio indicato.','Dopo la riapertura questa riga non compare più.',false],
  altro:['regole',[],n=>`${n} ${n===1?'altra criticità':'altre criticità'}`,'Regola del controllo dell’orario non rispettata.','Vedi la riga.','Apri la riga e correggi il dato indicato.','La riga sparisce da questo elenco dopo la modifica.',false]};
+// P1-1 (D-323): conseguenze se la criticità resta, per famiglia (oltre al blocco di validazione).
+const CONSEG={copertura:'In quelle fasce il negozio o il reparto resta con meno persone del minimo che hai impostato.',
+ copertura_ridotta:'Il reparto resta sotto la quota di ore che hai accettato per la settimana.',
+ chiavi:'Il negozio non può aprire o chiudere senza una persona con le chiavi.',
+ ore:'Le ore pagate o il monte ore della persona non tornano con il contratto; l’esportazione Zucchetti riporterebbe ore sbagliate.',
+ orari:'Il turno non si può esportare né stampare correttamente.',
+ spezzati:'La persona fa un turno che le regole del negozio non ammettono.',
+ riposi:'Riposo di legge o di contratto non rispettato: rischio di contestazione.',
+ reparti:'La persona copre un reparto per cui non è abilitata o fuori dal suo turno.',
+ assenze:'La persona risulta in turno mentre è assente: il turno non è reale.',
+ personali:'Non rispetti un vincolo personale dichiarato dalla persona.',
+ equita:'Le stesse persone continuano a fare più sabati, domeniche o chiusure delle altre.',
+ attesa:'Il programma non sa se la persona sarà disponibile: l’orario potrebbe cambiare dopo la decisione.',
+ anagrafica:'Le ore di queste persone non si possono esportare per Zucchetti.',
+ settimana:'Nessun controllo è possibile.',tecnico:'L’esito del controllo non è affidabile.',altro:'La regola indicata resta non rispettata.'};
+const bloccaTxt=g=>g.blocking?(g.blocking===g.items.length?'Sì':`Sì, ${g.blocking} casi su ${g.items.length}`)+': finché non è corretto la settimana non si può validare né pubblicare, e non si esporta per Zucchetti.'
+ :'No: puoi validare e pubblicare. Resta segnalato.';
+/** Messaggio del blocco di validazione/pubblicazione: per gruppo, con perché, esempio, cosa fare e dove. */
+function blockMessage(errors,title){const gs=groups((errors||[]).map(x=>({...x,sev:'blocca'})));const n=(errors||[]).length;
+ return `⛔ ${title}: ${n} ${n===1?'criticità bloccante':'criticità bloccanti'}${gs.length>1?` in ${gs.length} gruppi`:''}. La settimana resta com’era: nessun dato è stato modificato.\n\n`+
+  gs.slice(0,8).map((g,i)=>`${i+1}. ${g.titolo}\n   Perché: ${g.perche}\n   Esempio: ${g.items[0].message}${g.items.length>1?` (e altri ${g.items.length-1})`:''}\n   Cosa fare: ${g.cosa}\n   Dove: ${g.dove}`).join('\n\n')+
+  (gs.length>8?`\n\n… e altri ${gs.length-8} gruppi.`:'')+'\n\nApri «Verifica e pubblica»: ogni gruppo ha il pulsante «Correggi» e il controllo si ripete da solo dopo ogni modifica.';}
 const FAM_OF={};for(const [k,f] of Object.entries(FAM))for(const c of f[1])FAM_OF[c]=k;
 const famOf=code=>FAM_OF[code]||'altro';
 const TARGET_EXTRA={copertura:{label:'Apri Prepara la settimana',fn:'gopvPrepare94',args:[]}};
@@ -248,7 +270,7 @@ function close(){document.getElementById('gopv-weeks95')?.remove();}
 /** Blocco criticità raggruppate (usato da Verifica e pubblica e dalla Home). */
 function groupsHtml(gs,{go,limit=8,open:openFirst=false}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
  return gs.map((g,gi)=>`<details class="w95-grp t-${g.tipo}" data-w95-grp="${esc(g.fam)}" data-tipo="${esc(g.tipo)}" ${openFirst&&gi===0?'open':''}><summary><span class="w95-tipo">${esc(g.tipoLabel)}</span><b>${esc(g.titolo)}</b>${g.blocking?`<span class="sev blocca">${g.blocking} ${g.blocking===1?'bloccante':'bloccanti'}</span>`:'<span class="sev avviso">non blocca</span>'}</summary>
- <dl class="w95-help"><dt>Problema</dt><dd>${esc(g.titolo)}.</dd><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Dati interessati</dt><dd>${esc(g.items.slice(0,3).map(x=>x.message).join(' · '))}${g.items.length>3?` e altri ${g.items.length-3}`:''}</dd><dt>Dove intervenire</dt><dd>${esc(g.dove)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Come verificare</dt><dd>${esc(g.verifica)} Il controllo si aggiorna da solo dopo ogni modifica.</dd></dl>
+ <dl class="w95-help"><dt>Problema</dt><dd>${esc(g.titolo)}.</dd><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Dati interessati</dt><dd>${esc(g.items.slice(0,3).map(x=>x.message).join(' · '))}${g.items.length>3?` e altri ${g.items.length-3}`:''}</dd><dt>Dove intervenire</dt><dd>${esc(g.dove)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Blocca?</dt><dd>${esc(bloccaTxt(g))}</dd><dt>Se resta così</dt><dd>${esc(CONSEG[g.fam]||CONSEG.altro)}</dd><dt>Come verificare</dt><dd>${esc(g.verifica)} Il controllo si aggiorna da solo dopo ogni modifica.</dd></dl>
  <div class="w95-acts">${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}${g.extra?`<button type="button" class="ds-btn sec" ${call(g.extra.fn,g.extra.args)}>${esc(g.extra.label)}</button>`:''}</div>
  <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}
  ${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo: si risolvono allo stesso modo.</p>`:''}</div></details>`).join('');}
@@ -263,7 +285,7 @@ function stepsHtml(code){return `<ol class="w95-steps" aria-label="Fasi della se
 
 let css=false;function ensureCss(){if(css||typeof document==='undefined')return;css=true;if(document.querySelector('link[href="weeks95.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='weeks95.css';document.head.append(l);}
 
-const api={monday,addWeeks,today,currentWeek,nextWeek,isoWeek,weeksInYear,fromIso,label,numLabel,PHASES,TIPI,FAM,famOf,groups,phase,lightPhase,proposed,list,go,open,close,refresh,
+const api={monday,addWeeks,today,currentWeek,nextWeek,isoWeek,weeksInYear,fromIso,label,numLabel,PHASES,TIPI,FAM,CONSEG,famOf,groups,blockMessage,phase,lightPhase,proposed,list,go,open,close,refresh,
  pillHtml,groupsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
 root.GOPVWeeks=api;
 root.gopvWeeksOpen=open;
