@@ -399,6 +399,15 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         'violazioni': len(viol), 'violazioni_dettaglio': viol[:40],
         'turni_cambiati_vs_piano_precedente': changed,
     }
+    # P2-6 (D-340): indicatore distinto, non un voto: persone senza violazioni di regole obbligatorie.
+    import re as _re
+    _pv = set()
+    for it in viol:
+        for n in emps:
+            if _re.search(r'(^|\s)' + _re.escape(str(n)) + r'(\s|$|\()', str(it.get('dettaglio', ''))):
+                _pv.add(n)
+    m['persone_con_violazioni'] = len(_pv)
+    m['persone_senza_violazioni_obbligatorie_pct'] = pct(len(worked) - len(_pv & set(worked)), len(worked))
     # Indice di qualita' (0-100, trasparente): minimi 35%, reparti 15%, fabbisogno 20%, Money Time 10%,
     # ore esatte 10%, assenza violazioni 10% (ogni violazione -2 punti fino a 0).
     m['indice_qualita'] = round(.35 * m['copertura_minima_pct'] + .15 * m['copertura_reparti_pct'] + .20 * m['copertura_fabbisogno_pct']
@@ -763,7 +772,7 @@ VOCI = [('copertura_minima_pct', 'Minimo negozio rispettato (% fasce)'), ('minim
         ('dipendenti_ore_esatte_pct', 'Persone con ore esatte (%)'), ('spezzati_conteggiati', 'Spezzati (pausa >= 2 h)'),
         ('giorni_in_due_parti', 'Giornate in due parti'), ('cambi_reparto_nel_turno', 'Cambi reparto nel turno'),
         ('riposi_non_consecutivi_persone', 'Persone con riposi non affiancati'), ('chiavi_mancanti', 'Aperture/chiusure senza chiavi'),
-        ('violazioni', 'Regole violate')]
+        ('violazioni', 'Regole violate'), ('persone_senza_violazioni_obbligatorie_pct', 'Persone senza violazioni di regole obbligatorie (%)')]
 
 
 def _fmt(v):

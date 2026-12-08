@@ -1902,6 +1902,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     no_split_under_6h_hard = no_split_under_6h_mode == 'hard'
     pausa_breve_v97 = _v97_pausa_breve_max(cfg)
     parti_pausa_hard_v97 = _v97_parti_pausa_hard(cfg)
+    pausa_ovunque_v97 = str(cfg.get('turno_con_pausa_generati', 'indisponibilita') or '').strip().lower() == 'sempre'
     floor_part_slots_v97 = min(min_segment_slots, max(1, int(math.ceil(120 / gran))))  # turno con pausa: parti di almeno 2 h
     ore_contrattuali_mode_v63 = _mode_v63('ore_contrattuali', 'hard')
     max_ore_giorno_mode_v63 = _mode_v63('max_ore_giorno', 'hard')
@@ -2205,7 +2206,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 # v97 (P1-2, D-324): «turno con pausa» anche per i turni generati. Con una pausa fino a pausa_breve_max
                 # il giorno non e' uno spezzato vero (real_split = 0): la regola «niente spezzato fino a 6 h» non vale
                 # e ogni parte deve durare almeno 2 h (o il minimo delle parti se piu' basso), salvo parti_turno_con_pausa = obbligatoria.
-                if pausa_breve_v97 > 0:
+                # Prestazioni (collaudo 340): le variabili del turno con pausa si creano solo dove servono, cioe' nei giorni
+                # con una indisponibilita' oraria della persona (o ovunque con turno_con_pausa_generati = 'sempre').
+                pausa_day_v97 = pausa_breve_v97 > 0 and not full_unav and (pausa_ovunque_v97 or bool(partial[name].get(d)))
+                if pausa_day_v97:
                     short_pairs = []
                     for eidx, en in enumerate(ends):
                         for sidx in range(eidx + 1, len(starts)):
@@ -2256,7 +2260,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     # Sono vietati tutti gli end che chiuderebbero prima del minimo.
                     for eidx in range(sidx, min(len(ends), sidx + min_segment_slots - 1)):
                         if min_parte_spezzato_mode_v63 == 'hard':
-                            _sv = real_split if (pausa_breve_v97 > 0 and not parti_pausa_hard_v97 and eidx - sidx + 1 >= floor_part_slots_v97) else is_split_day
+                            _sv = real_split if (pausa_day_v97 and not parti_pausa_hard_v97 and eidx - sidx + 1 >= floor_part_slots_v97) else is_split_day
                             model.Add(st + ends[eidx] + _sv <= 2)
                         elif min_parte_spezzato_mode_v63 == 'soft':
                             bad_short = model.NewBoolVar(f'shortpart_{_safe_name_key(name)}_{d}_{sidx}_{eidx}')
@@ -7061,4 +7065,130 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
             out['memoria_rotazioni_v97'] = _v97_memoria_summary(data)
         except Exception as ex:
             out.setdefault('diagnostics', {})['memoria_rotazioni_v97_errore'] = repr(ex)
+    return out
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# v97 (P2-6, D-340; rifacimento del lavoro T-220 andato perso) — indicatori DISTINTI al posto del punteggio unico.
+# Ogni indicatore e' misurato a parte e dichiara quando non e' disponibile (mai 0 o 100 di comodo):
+#   vincoli obbligatori (turni generati; i turni inseriti a mano sono decisioni del direttore e si contano a parte),
+#   presidio minimo, obiettivo commerciale, Money Time, reparti (non controllati != 100%), ore di contratto,
+#   equita' della settimana tra persone confrontabili, equita' annuale (entro tolleranza), riposi preferiti,
+#   continuita' di reparto nel turno. Il vecchio 'score' resta nel file solo per compatibilita'.
+# ═══════════════════════════════════════════════════════════════════════
+def _v97_hm(v, default=None):
+    try:
+        if isinstance(v, (int, float)):
+            return int(v)
+        h, m = str(v).split(':')[:2]
+        return int(h) * 60 + int(m)
+    except Exception:
+        return default
+
+
+def _v97_indicatori(data, out):
+    ind = dict(out.get('indicatori_v100') or {})
+    if ind.get('errore'):
+        return ind
+    cfg = (data or {}).get('config') or {}
+    pct = lambda n, d: round(100.0 * n / d, 1) if d else None
+    turni = out.get('turni') or {}
+    rows = {}
+    for d in DAYS:
+        for r in turni.get(d) or []:
+            if r.get('nome') and not str(r.get('causale') or '').strip():
+                sg = _diag_segments_from_row(r)
+                if sg:
+                    rows[(r['nome'], d)] = (r, sg)
+    locked = {(r.get('nome'), d) for d, rs in ((data or {}).get('turni_manual_locked') or {}).items() for r in rs or [] if r.get('nome')}
+    planned = sorted({n for n, _ in rows})
+    viol = ((out.get('diagnostics') or {}).get('employee_audit') or {}).get('hard_violations') or []
+    manual_v = [v for v in viol if isinstance(v, dict) and (v.get('dipendente'), v.get('giorno') or v.get('a_giorno')) in locked]
+    gen_v = [v for v in viol if isinstance(v, dict) and v not in manual_v]
+    bad = {v.get('dipendente') for v in gen_v}
+    ind['pct_vincoli'] = pct(len([n for n in planned if n not in bad]), len(planned))
+    ind['violazioni_turni_a_mano'] = len(manual_v)
+    # equita' settimanale: scarto max-min <= 1 tra persone confrontabili, per tipologia
+    reg = (out.get('ottimizzazione_v91') or {}).get('regole_applicate') or {}
+    eq = reg.get('equita_v96') or {}
+    groups = [g for g in (eq.get('gruppi_confrontabili') or []) if len(g) > 1]
+    split_min = _to_int(cfg.get('soglia_conteggio_spezzato_min', 120), 120)
+
+    def cnt(n):
+        c = {'sabati': 0, 'domeniche': 0, 'aperture': 0, 'chiusure': 0, 'spezzati': 0}
+        for d in DAYS:
+            x = rows.get((n, d))
+            if not x:
+                continue
+            sg = x[1]
+            a = _v97_hm((cfg.get('apertura_min_gg') or {}).get(d), _v97_hm((cfg.get('apertura_gg') or {}).get(d)))
+            b = _v97_hm((cfg.get('chiusura_min_gg') or {}).get(d), _v97_hm((cfg.get('chiusura_gg') or {}).get(d)))
+            c['sabati'] += d == 'SAB'
+            c['domeniche'] += d == 'DOM'
+            c['aperture'] += a is not None and sg[0][0] <= a + 15
+            c['chiusure'] += b is not None and sg[-1][1] >= b - 15
+            c['spezzati'] += len(sg) > 1 and max(sg[i + 1][0] - sg[i][1] for i in range(len(sg) - 1)) >= split_min
+        return c
+    pairs = ok = 0
+    worst = 0
+    for g in groups:
+        cs = [cnt(n) for n in g]
+        for k in ('sabati', 'domeniche', 'aperture', 'chiusure', 'spezzati'):
+            sc = max(c[k] for c in cs) - min(c[k] for c in cs)
+            pairs += 1
+            ok += sc <= 1
+            worst = max(worst, sc)
+    ind['pct_equita_settimana'] = pct(ok, pairs)
+    ind['equita_settimana_scarto_max'] = worst if pairs else None
+    # equita' annuale: misure entro la tolleranza (solo dove c'e' un confronto)
+    tot = inside = 0
+    for nm, r in (eq.get('persone') or {}).items():
+        for k in ('domeniche', 'sabati', 'chiusure', 'spezzati'):
+            x = r.get(k) if isinstance(r, dict) else None
+            if isinstance(x, dict) and float(x.get('tolleranza') or 0) > 0:
+                tot += 1
+                inside += abs(float(x.get('scostamento') or 0)) <= float(x.get('tolleranza') or 0)
+    ind['pct_equita_anno'] = pct(inside, tot)
+    pr = out.get('riposi_preferiti_v94') or []
+    ind['pct_preferenze'] = pct(sum(1 for x in pr if x.get('rispettata')), len(pr))
+    ind['preferenze_totali'] = len(pr)
+    try:
+        cr = None
+        emps = {e.get('nome'): e for e in (data or {}).get('dipendenti') or []}
+        tot_r = same = 0
+        for (n, d), (r, sg) in rows.items():
+            ra = [x for x in (r.get('reparti_assegnati') or []) if isinstance(x, dict) and x.get('gruppo')]
+            tot_r += 1
+            same += len({str(x.get('gruppo')).upper() for x in ra}) <= 1
+        cr = pct(same, tot_r)
+    except Exception:
+        cr = None
+    ind['pct_continuita_reparto'] = cr
+    L = [
+        ('vincoli', 'Regole obbligatorie rispettate (persone)', ind.get('pct_vincoli'), 'Turni generati da Colab. ' + (f"{ind['violazioni_turni_a_mano']} scostamenti sono in turni inseriti a mano (tua decisione)." if ind['violazioni_turni_a_mano'] else '')),
+        ('presidio', 'Presidio minimo coperto (fasce)', ind.get('pct_min_reale'), ''),
+        ('commerciale', 'Obiettivo commerciale coperto', ind.get('pct_curva'), '' if ind.get('obiettivo_commerciale_significativo') else 'Non misurabile: l’obiettivo coincide con il minimo.'),
+        ('money_time', 'Money Time coperto', ind.get('pct_mt'), ''),
+        ('reparti', 'Minimi di reparto coperti', ind.get('pct_reparti'), '' if ind.get('pct_reparti') is not None else 'Nessun reparto con minimi da controllare (non è 100%).'),
+        ('ore', 'Ore di contratto esatte (persone)', ind.get('pct_ore_esatte'), ''),
+        ('equita_settimana', 'Equità della settimana tra confrontabili', ind.get('pct_equita_settimana'), (f"scarto massimo {worst}" if pairs else 'Nessun gruppo di persone confrontabili.')),
+        ('equita_anno', 'Equità annuale entro tolleranza', ind.get('pct_equita_anno'), '' if tot else 'Storico insufficiente per il confronto annuale.'),
+        ('preferenze', 'Riposi preferiti rispettati', ind.get('pct_preferenze'), '' if pr else 'Nessuna preferenza di riposo indicata.'),
+        ('continuita', 'Turni senza cambio di reparto', ind.get('pct_continuita_reparto'), ''),
+    ]
+    ind['indicatori'] = [{'k': k, 'etichetta': l, 'valore': v, 'disponibile': v is not None, 'nota': nt} for k, l, v, nt in L]
+    ind['versione_indicatori'] = 'v97'
+    return ind
+
+
+_run_scheduler_v97_ind = run_scheduler
+
+
+def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_label='A'):
+    out = _run_scheduler_v97_ind(data, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h, solution_label=solution_label)
+    if isinstance(out, dict) and isinstance(out.get('indicatori_v100'), dict) and out.get('turni'):
+        try:
+            out['indicatori_v100'] = _v97_indicatori(data, out)
+        except Exception as exc:  # gli indicatori non devono mai impedire il risultato
+            out['indicatori_v100']['errore_v97'] = repr(exc)
     return out
