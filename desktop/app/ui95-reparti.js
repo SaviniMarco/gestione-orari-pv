@@ -61,12 +61,13 @@ function table(i,p,c){const fs=shown(p,c);
  if(!fs)return fest;
  const same=c.r95tab==='FERIALI'&&c.r95day&&!p.giorni[c.r95day];
  return fest+`${same?`<p class="u-note">${esc(tabLabel(c))} è uguale agli altri feriali: se cambi qualcosa avrà fasce proprie.</p>`:''}
- <table class="u-tab" style="margin-top:6px"><thead><tr><th>Dalle</th><th>Alle</th><th class="n">Minimo</th><th class="n">Desiderato</th><th></th></tr></thead><tbody>
+ <table class="u-tab" style="margin-top:6px"><thead><tr><th>Dalle</th><th>Alle</th><th class="n">Minimo</th><th class="n">Desiderato</th><th class="n" title="Il minimo di questa fascia vale sempre al 100%, anche se il reparto accetta una copertura ridotta">Sempre 100%</th><th></th></tr></thead><tbody>
  ${fs.map((x,k)=>`<tr data-key="${'f|'+k}"><td><input type="text" class="t" data-r95f="${i}|${k}|dal" value="${esc(x.dal)}" placeholder="apertura" aria-label="Dalle, fascia ${k+1}"></td>
   <td><input type="text" class="t" data-r95f="${i}|${k}|al" value="${esc(x.al)}" placeholder="chiusura" aria-label="Alle, fascia ${k+1}"></td>
   <td class="n"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|min" value="${esc(x.min)}" aria-label="Minimo, fascia ${k+1}"></td>
   <td class="n"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|des" value="${esc(x.des)}" aria-label="Desiderato, fascia ${k+1}"></td>
-  <td class="n"><button type="button" class="ds-btn link" data-u="r95delf" data-k="${i}|${k}" aria-label="Elimina fascia ${k+1}">Elimina</button></td></tr>`).join('')||'<tr><td colspan="5" class="u-empty">Nessuna fascia: in questi giorni il reparto non è richiesto.</td></tr>'}
+  <td class="n"><input type="checkbox" data-r95f="${i}|${k}|ind" ${x.ind?'checked':''} aria-label="Minimo sempre al 100%, fascia ${k+1}"></td>
+  <td class="n"><button type="button" class="ds-btn link" data-u="r95delf" data-k="${i}|${k}" aria-label="Elimina fascia ${k+1}">Elimina</button></td></tr>`).join('')||'<tr><td colspan="6" class="u-empty">Nessuna fascia: in questi giorni il reparto non è richiesto.</td></tr>'}
  </tbody></table>
  <div class="u-err" data-err="r95" role="alert"></div>
  <div class="u-chips" style="margin-top:6px"><button type="button" class="ds-btn sec" data-u="r95addf" data-k="${i}">Aggiungi fascia</button>
@@ -200,6 +201,8 @@ function onChange(e,box,c){const t=e.target;
  if(t.dataset.r95cassa!=null){const i=+t.dataset.r95cassa;U.commit(D=>{D.gruppi_presidio[i].solo_cassa=!!t.checked;});return true;}
  if(!t.dataset.r95f)return false;const [i,k,f]=t.dataset.r95f.split('|'),D0=U.state(),p0=P.clone(D0.gruppi_presidio[+i].presidio_v95);
  const L=target(p0,c),x=L[+k];if(!x)return true;const raw=t.value.trim();
+ // P1-3 (D-320): fascia inderogabile = minimo sempre al 100%, anche con copertura ridotta accettata per il reparto.
+ if(f==='ind'){if(t.checked)x.ind=true;else delete x.ind;err(box,'');U.commit(D=>{D.gruppi_presidio[+i].presidio_v95=p0;});return true;}
  if(f==='dal'||f==='al'){if(raw===''){x[f]='';}else{const v=P.clock(raw);if(!v){t.setAttribute('aria-invalid','true');err(box,'Orario non valido: scrivi ad esempio 09:30 (vuoto = '+(f==='dal'?'apertura':'chiusura')+').');return true;}x[f]=v;}}
  else{const v=/^\d{1,2}$/.test(raw)?Number(raw):NaN;if(!Number.isInteger(v)||v<0||v>30){t.setAttribute('aria-invalid','true');err(box,'Scrivi un numero intero di persone tra 0 e 30.');return true;}x[f]=v;if(f==='min'&&x.des<v)x.des=v;}
  const errs=P.validate(L);if(errs.length){t.setAttribute('aria-invalid','true');err(box,errs[0]);return true;}

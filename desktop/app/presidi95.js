@@ -72,7 +72,7 @@ function dayFasce(p,d,festivo){const t=typeOf(p,d,festivo);
  if(t==='FERIALI')return p.fasce.FERIALI||[];if(t==='SAB'||t==='DOM')return p.fasce[t]||[];return p.giorni[d]||[];}
 /** Fasce per LUN…DOM della settimana (festivi risolti sulle date reali). */
 function weekFasce(p,weekStart,isFest,state){const f=isFest||festivoFn(state),out={},fest=[];
- DAYS.forEach((d,i)=>{const ds=dateOf(weekStart,i),fe=ds?f(ds):null;if(fe)fest.push(d);out[d]=sortF(dayFasce(p,d,!!fe)).filter(x=>x.min>0||x.des>0).map(x=>({dal:x.dal,al:x.al,min:x.min,des:Math.max(x.min,x.des)}));});
+ DAYS.forEach((d,i)=>{const ds=dateOf(weekStart,i),fe=ds?f(ds):null;if(fe)fest.push(d);out[d]=sortF(dayFasce(p,d,!!fe)).filter(x=>x.min>0||x.des>0).map(x=>({dal:x.dal,al:x.al,min:x.min,des:Math.max(x.min,x.des),...(x.ind&&x.min>0?{inderogabile:true}:{})}));});
  return{fasce:out,festivi:fest};}
 
 // ---------- file per Colab ----------
@@ -97,7 +97,7 @@ function reqAt(gd,d,sl,open,weekStart,isFest,state){if(!gd||!open)return null;le
  if(gd.fasce_v95&&typeof gd.fasce_v95==='object'){if(gd.vincolo_min_attivo===false)return{min:0,des:0};list=gd.fasce_v95[d]||[];}
  else if(gd.presidio_v95&&typeof gd.presidio_v95==='object'){const p=gd.presidio_v95;if(!p.attivo)return{min:0,des:0};const ds=dateOf(weekStart,DAYS.indexOf(d));list=dayFasce(p,d,!!(ds&&(isFest||festivoFn(state))(ds)));}
  else return null;
- const f=fasciaAt(list,sl,open);return f?{min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0))}:{min:0,des:0};}
+ const f=fasciaAt(list,sl,open);return f?{min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0)),ind:!!(f.ind||f.inderogabile)}:{min:0,des:0,ind:false};}
 /** Modalità del minimo del reparto: la sua, altrimenti quella generale. */
 function modeOf(gd,def){const m=String(gd?.modalita_v95??gd?.presidio_v95?.modalita??'').toLowerCase();return['hard','soft','off'].includes(m)?m:def;}
 // ---------- copertura ridotta accettata (D-180) ----------

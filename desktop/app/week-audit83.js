@@ -372,6 +372,8 @@ function auditSchedule(){
         if(req<=0&&(!checkTarget||target<=0))return;
         const have=groupHas(activeRows,sl,gn,g);
         if(pctR&&req>0){const t=reduced[gn]=reduced[gn]||{pct:pctR,need:0,have:0,slots:0};t.need+=req*gran;t.have+=Math.min(have,req)*gran;if(have<req)t.slots++;}
+        // P1-3 (D-320): fascia inderogabile = minimo al 100% anche con copertura ridotta accettata (blocca la validazione).
+        if(pctR&&req>0&&v95?.ind&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req} in una fascia «sempre 100%».`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn,inderogabile:true}));
         if(checkMin&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn}));
         if(checkTarget){
           if(have<target)pushUnique(errors,makeIssue('TARGET_REPARTO_HARD',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: target ${gn} ${have}/${target}.`,target-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:target,group:gn}));

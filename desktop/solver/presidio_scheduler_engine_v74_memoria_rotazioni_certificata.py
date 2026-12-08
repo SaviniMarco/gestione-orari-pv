@@ -2368,7 +2368,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         model.Add(v <= x[(name, d, sl)])
                         group_assign[key] = v
                     vars_req.append(group_assign[key])
-                if req > 0 and group_mode == 'hard':
+                # v97 (D-320): fascia «sempre 100%» di un reparto con copertura ridotta accettata: minimo obbligatorio.
+                inderog = bool(group_pct and isinstance(gdef.get('fasce_v95'), dict)
+                               and (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('inderogabile'))
+                if req > 0 and (group_mode == 'hard' or (inderog and not guaranteed_a_mode)):
                     model.Add(sum(vars_req) >= req)
                 elif req > 0 and group_mode == 'soft':
                     short = model.NewIntVar(0, req, f'gshort_{gsafe}_{d}_{sl}')
