@@ -100,11 +100,20 @@ function say(D,g){const p=g.presidio_v95;if(!p.pianificato)return`Colab non mett
 
 // ---------- Elimina reparto (BUG-180) ----------
 const upn=s=>String(s||'').trim().toUpperCase();
-function delPop(D,i,nat){const gs=D.gruppi_presidio,g=gs[i],G=upn(g.nome);
+function delPop(D,i,nat,arch){const gs=D.gruppi_presidio,g=gs[i],G=upn(g.nome);
  const ab=people(D).filter(([,x])=>(x.reparti_abilitati||[]).map(upn).includes(G)).length;
  const rows=DAYS.reduce((t,d)=>t+(D.entries?.[d]||[]).filter(r=>upn(r._grp||r.dept)===G&&r.dipendente).length,0);
  const opts=gs.map((x,j)=>j===i?'':`<option value="${esc(x.nome)}">${esc(x.nome)}</option>`).join('');
+ if(arch)return`<div class="r95-pop" role="dialog" aria-label="Archivia reparto"><b>Archiviare il reparto ${esc(g.nome)}?</b>
+ <p style="margin:4px 0">Il reparto esce da regole, presidio e file per Colab, ma resta salvato con fasce, opzioni e abilitazioni: puoi ripristinarlo quando vuoi da «Reparti archiviati». Le settimane passate e i report non cambiano.</p>
+ <ul style="margin:6px 0 6px 18px;padding:0">
+  ${nat.length?`<li>${nat.length} ${nat.length===1?'persona ha':'persone hanno'} ${esc(g.nome)} come reparto principale (${esc(nat.slice(0,4).join(', '))}${nat.length>4?'…':''}). Spostale in:
+   <select id="r95delto" aria-label="Nuovo reparto delle persone">${opts}<option value="">nessun reparto (da completare nella scheda)</option></select></li>`:'<li>Nessuna persona ha questo reparto come principale.</li>'}
+  ${ab?`<li>${ab} ${ab===1?'abilitazione viene sospesa':'abilitazioni vengono sospese'} e ${ab===1?'torna':'tornano'} con il ripristino.</li>`:''}
+  ${rows?`<li>${rows} turni di questa settimana restano alle persone e passano al nuovo reparto.</li>`:''}</ul>
+ <button type="button" class="ds-btn" data-u="r95arch" data-k="${i}">Archivia ${esc(g.nome)}</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button></div>`;
  return`<div class="r95-pop" role="dialog" aria-label="Elimina reparto"><b>Eliminare il reparto ${esc(g.nome)}?</b>
+ <p style="margin:4px 0">Se pensi di riusarlo (reparto stagionale, chiusura temporanea) scegli <button type="button" class="ds-btn link" data-u="r95pop" data-k="arch">Archivia</button>: non perdi le impostazioni.</p>
  <ul style="margin:6px 0 6px 18px;padding:0">
   ${nat.length?`<li>${nat.length} ${nat.length===1?'persona ha':'persone hanno'} ${esc(g.nome)} come reparto principale (${esc(nat.slice(0,4).join(', '))}${nat.length>4?'…':''}). Spostale in:
    <select id="r95delto" aria-label="Nuovo reparto delle persone">${opts}<option value="">nessun reparto (da completare nella scheda)</option></select></li>`:'<li>Nessuna persona ha questo reparto come principale.</li>'}
@@ -112,13 +121,34 @@ function delPop(D,i,nat){const gs=D.gruppi_presidio,g=gs[i],G=upn(g.nome);
   <li>Le fasce di presidio di ${esc(g.nome)} vengono cancellate (restano nei backup).</li>
   <li>Turni già scritti: ${rows?`${rows} turni restano alle persone e passano al nuovo reparto; `:''}le righe vuote del reparto vengono tolte.</li></ul>
  <button type="button" class="ds-btn" style="background:var(--ds-bad);border-color:var(--ds-bad);color:#fff" data-u="r95del" data-k="${i}">Elimina ${esc(g.nome)}</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button></div>`;}
-function deleteGroup(i,to){U.commit(D=>{const g=D.gruppi_presidio[i];if(!g)return;const G=upn(g.nome),T=String(to||'').trim();
+/** P1-5 (D-321): archivia = come elimina per la settimana corrente, ma il reparto resta in D.reparti_archiviati
+ *  con la sua configurazione, chi lo aveva come principale e chi era abilitato, per poterlo ripristinare. */
+function archiveGroup(i,to){U.commit(D=>{const g=D.gruppi_presidio[i];if(!g)return;const G=upn(g.nome);
+ const ps=Object.entries(D.turni_db||{}).filter(([,p])=>p);
+ const rec={reparto:P.clone(g),archiviato_il:new Date().toISOString(),settimana:D.week_start||'',
+  principali:ps.filter(([,p])=>upn(p.gruppo_presidio)===G).map(([n])=>n),
+  abilitati:ps.filter(([,p])=>(p.reparti_abilitati||[]).map(upn).includes(G)).map(([n])=>n),spostati_in:String(to||'').trim()};
+ (D.reparti_archiviati=Array.isArray(D.reparti_archiviati)?D.reparti_archiviati:[]).push(rec);
+ detach(D,i,to);});}
+function restoreGroup(k){let msg='';U.commit(D=>{const a=D.reparti_archiviati||[],rec=a[k];if(!rec)return;const g=P.clone(rec.reparto),G=upn(g.nome);
+ if((D.gruppi_presidio||[]).some(x=>upn(x.nome)===G)){msg=`Esiste già un reparto ${g.nome}: rinominalo prima di ripristinare quello archiviato.`;return;}
+ (D.gruppi_presidio=D.gruppi_presidio||[]).push(g);
+ for(const n of rec.abilitati||[]){const p=D.turni_db?.[n];if(!p)continue;const s=Array.isArray(p.reparti_abilitati)?p.reparti_abilitati:[];if(!s.map(upn).includes(G))s.push(g.nome);p.reparti_abilitati=s;}
+ a.splice(k,1);});return msg;}
+function deleteGroup(i,to){U.commit(D=>detach(D,i,to));}
+function detach(D,i,to){{const g=D.gruppi_presidio[i];if(!g)return;const G=upn(g.nome),T=String(to||'').trim();
  for(const p of Object.values(D.turni_db||{})){if(!p)continue;if(upn(p.gruppo_presidio)===G)p.gruppo_presidio=T;
   if(Array.isArray(p.reparti_abilitati))p.reparti_abilitati=p.reparti_abilitati.filter(x=>upn(x)!==G&&(!T||upn(x)!==upn(T)||upn(p.gruppo_presidio)!==upn(T)));}
  for(const d of DAYS){D.entries[d]=(D.entries?.[d]||[]).filter(r=>!(upn(r._grp||r.dept)===G&&!r.dipendente&&!(root.GOPVHours?.rowMinutes?.(r))&&!r.causale));
   for(const r of D.entries[d]){if(upn(r._grp)===G)r._grp=T;if(upn(r.dept)===G)r.dept=T;
    if(Array.isArray(r.reparti_assegnati))r.reparti_assegnati=r.reparti_assegnati.filter(x=>upn(x?.gruppo)!==G);}}
- D.gruppi_presidio.splice(i,1);});}
+ D.gruppi_presidio.splice(i,1);}}
+function archived(D,c){const a=Array.isArray(D.reparti_archiviati)?D.reparti_archiviati:[];if(!a.length)return'';
+ const pd=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleDateString('it-IT');};
+ return`<details class="r95-adv" data-key="arch"${c.r95archOpen?' open':''}><summary>Reparti archiviati (${a.length})</summary>
+ <ul style="margin:6px 0 0 18px;padding:0">${a.map((r,k)=>`<li style="margin:3px 0"><b>${esc(r.reparto?.nome||'?')}</b> <span class="u-muted">archiviato il ${esc(pd(r.archiviato_il))}${r.principali?.length?`, ${r.principali.length} persone spostate${r.spostati_in?' in '+esc(r.spostati_in):''}`:''}${r.abilitati?.length?`, ${r.abilitati.length} abilitazioni sospese`:''}</span>
+  <button type="button" class="ds-btn link" data-u="r95restore" data-k="${k}">Ripristina</button></li>`).join('')}</ul>
+ <p class="u-note">Il ripristino riporta fasce, opzioni e abilitazioni. Il reparto principale delle persone spostate si cambia nella loro scheda.</p></details>`;}
 
 // ---------- Le ore bastano? (D-180) ----------
 function covNote(D,g){const m=P.modeOf(g,gmode(D));
@@ -154,14 +184,14 @@ function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week
 function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[];
  if(c.r95sel==null||c.r95sel>=gs.length)c.r95sel=0;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
  const list=gs.map((g,i)=>`<button type="button" class="r95-rep ${i===c.r95sel?'on':''} ${g.presidio_v95.attivo&&g.presidio_v95.pianificato?'':'off'}" data-u="r95sel" data-k="${i}" aria-current="${i===c.r95sel}"><b>${esc(g.nome)}</b><span>${esc(summary(g))}</span></button>`).join('');
- if(!gs.length)return`<p class="u-empty">Nessun reparto.</p><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button>`;
+ if(!gs.length)return`<p class="u-empty">Nessun reparto.</p><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button>${archived(D,c)}`;
  const i=c.r95sel,g=gs[i],p=g.presidio_v95,ps=people(D),up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome);
  const nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).map(([n])=>n),oth=ps.filter(([,x])=>up(x.gruppo_presidio)!==G);
  const gm=MODES[gmode(D)]||gmode(D);
  const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:170px;font-weight:600" aria-label="Nome reparto">
    ${seg(i,'attivo',p.attivo,[[true,'Regola attiva'],[false,'Spenta per ora']],'Regola attiva')}
-   <button type="button" class="ds-btn link bad" data-u="r95pop" data-k="del" style="margin-left:auto">Elimina reparto…</button></div>
-  ${c.r95pop==='del'?delPop(D,i,nat):''}
+   <button type="button" class="ds-btn link" data-u="r95pop" data-k="arch" style="margin-left:auto">Archivia…</button><button type="button" class="ds-btn link bad" data-u="r95pop" data-k="del">Elimina reparto…</button></div>
+  ${c.r95pop==='del'||c.r95pop==='arch'?delPop(D,i,nat,c.r95pop==='arch'):''}
   <div class="u-err" data-err="grp" role="status"></div>
   <div class="r95-opt">
    <div class="r95-box"><b>Se manca il minimo</b>${seg(i,'modalita',p.modalita,[['hard','Obbligatoria','hard'],['soft','Preferibile','soft'],['','Generale']],'Se manca il minimo')}<small>Obbligatoria blocca la validazione. «Generale» segue la regola generale (ora: ${esc(gm)}).</small></div>
@@ -178,7 +208,7 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Giorno:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
   ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${coverage(D,c,i)}${advanced(g,i)}`;
  return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti impostati su «Generale». Ogni reparto può scegliere la sua.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
- <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button></nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
+ <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button>${archived(D,c)}</nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
 
 /** T-160: opzioni del reparto che prima erano solo nella tabella classica (continuità, prestiti, priorità). Stessi campi letti dal file per Colab. */
 const ADV_B=[['preferisci_gruppo_nativo','Preferisci le persone del reparto','Prima chi ha questo reparto come principale, poi gli abilitati.'],
@@ -230,6 +260,8 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;c
    if(sel.includes('SAB'))p.fasce.SAB=P.clone(src);if(sel.includes('DOM'))p.fasce.DOM=P.clone(src);if(sel.includes('FESTIVI'))p.fasce.FESTIVI=P.clone(src);});
   c.r95pop='';return true;}
  if(a==='r95del'){const box=b.closest('.ui90')||document,to=box.querySelector('#r95delto')?.value??'';deleteGroup(+i,to);c.r95pop='';c.r95sel=0;c.r95cov=null;return true;}
+ if(a==='r95arch'){const box=b.closest('.ui90')||document,to=box.querySelector('#r95delto')?.value??'';archiveGroup(+i,to);c.r95pop='';c.r95sel=0;c.r95cov=null;c.r95archOpen=true;return true;}
+ if(a==='r95restore'){const m=restoreGroup(+b.dataset.k);c.r95archOpen=true;if(m){root.alert?.(m);}else{c.r95sel=(U.state().gruppi_presidio||[]).length-1;c.r95cov=null;}U.rerender();return true;}
  if(a==='r95check'){runCheck(c);U.rerender();return true;}
  if(a==='r95accept'){const n=+rest;edit(p=>{if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;});return true;}
  if(a==='r95cprep'){const j=+(document.getElementById('r95cprep')?.value);const src=D0.gruppi_presidio[j]?.presidio_v95;if(!src)return true;
