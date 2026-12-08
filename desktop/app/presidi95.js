@@ -79,7 +79,11 @@ function weekFasce(p,weekStart,isFest,state){const f=isFest||festivoFn(state),ou
 function compileGroup(pg,g,weekStart,isFest,state){const p=ensure(g);if(!p)return pg;const w=weekFasce(p,weekStart,isFest,state);
  Object.assign(pg,{fasce_v95:w.fasce,festivi_v95:w.festivi,modalita_v95:p.modalita||'',vincolo_min_attivo:!!p.attivo,segue_curva_ingressi:!!p.conta_commerciale,
   // i campi storici non devono contare due volte: il motore usa solo fasce_v95
-  min:0,target:0,presidio_ore_attivo:false,presidio_ore:{},ore_dal:'',ore_al:''});return pg;}
+  min:0,target:0,presidio_ore_attivo:false,presidio_ore:{},ore_dal:'',ore_al:''});
+ // D-180: copertura ridotta accettata. Minimo obbligatorio + soglia < 100% = minimo flessibile fascia per fascia
+ // (modalita_v95 'soft') con un vincolo obbligatorio sul totale della settimana (copertura_min_pct_v96, motore v96.1).
+ delete pg.copertura_min_pct_v96;const r=reducedPct(g,generalMode(state,g));if(r){pg.modalita_v95='soft';pg.copertura_min_pct_v96=r;}
+ return pg;}
 function compilePayload(D,payload,isFest){if(!payload)return payload;ensureAll(D);const by={};for(const g of D?.gruppi_presidio||[])by[up(g.nome)]=g;
  const ws=payload.week_start||D?.week_start;
  payload.gruppi_presidio=(payload.gruppi_presidio||[]).filter(pg=>{const g=by[up(pg.nome)];return !(g&&g.presidio_v95&&!g.presidio_v95.pianificato);});
@@ -96,6 +100,16 @@ function reqAt(gd,d,sl,open,weekStart,isFest,state){if(!gd||!open)return null;le
  const f=fasciaAt(list,sl,open);return f?{min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0))}:{min:0,des:0};}
 /** Modalità del minimo del reparto: la sua, altrimenti quella generale. */
 function modeOf(gd,def){const m=String(gd?.modalita_v95??gd?.presidio_v95?.modalita??'').toLowerCase();return['hard','soft','off'].includes(m)?m:def;}
+// ---------- copertura ridotta accettata (D-180) ----------
+const PCTS=[100,90,80,70,60,50];
+/** Percentuale delle ore-persona del minimo che il reparto deve comunque avere nella settimana (100 = tutto il minimo). */
+function pctOf(g){const v=int(g?.copertura_min_pct_v96??g?.presidio_v95?.copertura_pct,100);return v>=1&&v<100?v:100;}
+/** Modalità generale (Regole) per il reparto: cassa_min per la cassa, presidio_min_reparto per gli altri. */
+function generalMode(state,g){const v=state?.scheduler_cfg?.rules_v61?.vincoli||{},cash=!!g?.solo_cassa||up(g?.nome)==='CASSA';
+ return String((cash?v.cassa_min:v.presidio_min_reparto)||'hard').toLowerCase();}
+/** Soglia attiva: solo per un minimo obbligatorio con percentuale < 100. Nel file per Colab è già risolta. */
+function reducedPct(g,def){if(!g)return null;if(g.copertura_min_pct_v96!=null){const v=int(g.copertura_min_pct_v96,100);return v>=1&&v<100?v:null;}
+ const p=pctOf(g);return p<100&&modeOf(g,def||'hard')==='hard'?p:null;}
 /** «Modifica il minimo per questa fascia» (una settimana): imposta il minimo in [ora, ora+60) nel file per Colab. */
 function overrideHour(pg,d,ora,minimo,open){if(!pg?.fasce_v95||!open)return false;const h=tm(ora);if(h==null)return false;
  const a=Math.max(h,open[0]),b=Math.min(h+60,open[1]);if(a>=b)return false;const out=[];let des=minimo;
@@ -115,7 +129,7 @@ function validate(list){const errs=[];const L=list||[];
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={DAYS,TYPES,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={DAYS,TYPES,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);

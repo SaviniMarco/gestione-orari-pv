@@ -3,8 +3,15 @@
 ## Colab senza cercare i file (T-200, richiesta di Marco 08/12)
 - **Cartella unica «Documenti › Gestione Orari PV › Colab»** con il notebook e il file della settimana (`scheduler_input_<settimana>.json`). Dopo «Crea il file per Colab» la cartella si apre con il file già selezionato, pronto da trascinare su Colab.
 - **Percorsi in pagina** (Genera con Colab): «Copia percorso» (si incolla nel campo «Nome file» della finestra di scelta) e «Mostra il file», per notebook e file.
-- **Notebook NB-96.1**: riquadro «Trascina qui il file» al posto del solo pulsante di Colab (se non funziona resta il pulsante standard). Motore invariato.
+- **Notebook NB-96.2 (include anche il motore v96.1)**: riquadro «Trascina qui il file» al posto del solo pulsante di Colab (se non funziona resta il pulsante standard). Motore invariato.
 - **Import**: area visibile «Trascina qui lo ZIP» e «Ultimo risultato scaricato» dalla cartella Download con «Importa questo file».
+
+## Copertura dei reparti e pulizia del menu (T-180, T-182) — nella versione unica di collaudo
+- **Elimina reparto funziona anche con persone assegnate** (BUG-180): prima il pulsante era disattivato e il motivo si vedeva solo passando col mouse. Ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni già scritti.
+- **Le ore bastano per i minimi?** (D-180): in Regole › Reparti, per ogni reparto ore richieste dai minimi, ore coperte al massimo con contratti, ferie e assenze della settimana, ore mancanti, percentuale e fasce scoperte; con le due strade: cambiare le fasce o accettare una copertura ridotta.
+- **Copertura ridotta accettata** (D-180): per reparto, 90/80/70/60/50% delle ore del minimo nella settimana. Colab (motore v96.1, notebook NB-96.1) garantisce la quota; «Verifica e pubblica» blocca solo se la quota non è raggiunta. Il controllo prima di Colab segnala «Copertura ridotta non raggiungibile» se nemmeno la quota è possibile.
+- **Minimo e desiderato spiegati** sotto la tabella delle fasce.
+- **Menu** (T-182): icone monocromatiche; «Importa dati» diventa «Apri archivio dati…» e avvisa che sostituisce tutti i dati (con backup); finestra Backup senza «Scheduler». Inventario delle altre schermate vecchie: `docs/MENU_E_SCHERMATE_VECCHIE.md`.
 
 ## 96 (in preparazione, nella versione unica di collaudo) — curva ingressi, obiettivi e Money Time (T-100)
 Collaudo v95 punti 2–6, 33, 34, 37. Dettagli, regole e numeri in `docs/CURVA_V96.md`.

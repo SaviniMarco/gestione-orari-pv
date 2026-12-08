@@ -209,6 +209,9 @@ function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventList
  box.addEventListener('toggle',e=>{if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').
 root.gopvOpenRules=function(topic){const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
+// D-180: apre un reparto preciso (da «Prepara la settimana» e dalle criticità di copertura).
+root.gopvOpenReparto=function(name){const c=U.ctxFor({id:'rules'}),S=U.state(),k=(S?.gruppi_presidio||[]).findIndex(g=>String(g.nome).trim().toUpperCase()===String(name||'').trim().toUpperCase());
+ c.topic='reparti';if(k>=0){c.r95sel=k;c.r95day='';c.r95pop='';}root.v68ShowDemand?.('rules');U.rerender();};
 U.screen({id:'rules',title:'Regole e presidi',panels:['rules'],render,bind,action,
  sig:(D,c)=>JSON.stringify([D.scheduler_cfg,D.gruppi_presidio,D.week_start,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.causali,D.causali_week,Object.values(D.turni_db||{}).map(p=>[p.gruppo_presidio,p.reparti_abilitati]),c.topic,c.grpMore,c.r95sel,c.r95tab,c.r95day,c.r95pop])});
 })(typeof window!=='undefined'?window:globalThis);

@@ -2,6 +2,10 @@
  * Sostituisce la tabella a 10 colonne (Fase 7). Dati: D.gruppi_presidio[i].presidio_v95 (presidi95.js, fonte unica);
  * nome, eliminazione e «Aggiungi reparto» restano quelli di ui90-rules.js (stessi data-g / data-u).
  * Le persone abilitate si cambiano anche da qui: D.turni_db[nome].reparti_abilitati (come nella scheda persona).
+ * BUG-180: «Elimina reparto» era disattivato quando il reparto aveva persone (solo un suggerimento al passaggio del mouse):
+ * ora chiede dove spostare le persone e spiega cosa succede a fasce, abilitazioni e turni.
+ * D-180/T-180: copertura ridotta accettata per reparto (presidio_v95.copertura_pct) e verifica «le ore bastano?» per
+ * reparto e per fascia (GOPV92Feasibility.groupCoverage sullo stesso file per Colab).
  */
 (function(root){
 'use strict';
@@ -42,7 +46,7 @@ const gmode=D=>String(D.scheduler_cfg?.rules_v61?.vincoli?.presidio_min_reparto|
 const people=D=>Object.entries(D.turni_db||{}).filter(([,p])=>p&&!p.cessato);
 function summary(g){const p=g.presidio_v95;if(!p)return'';if(!p.pianificato)return'non pianificato da Colab';if(!p.attivo)return'regola spenta';
  const all=[...Object.values(p.fasce).filter(Array.isArray).flat(),...Object.values(p.giorni||{}).flat()];if(!all.length)return'nessuna fascia';
- return`${(p.fasce.FERIALI||[]).length} fasce feriali · fino a ${Math.max(...all.map(x=>x.min))} pers.`;}
+ return`${(p.fasce.FERIALI||[]).length} fasce feriali · fino a ${Math.max(...all.map(x=>x.min))} pers.${P.pctOf(g)<100?` · copertura ${P.pctOf(g)}%`:''}`;}
 function seg(i,field,val,opts,label){return`<div class="u-mode" role="group" aria-label="${esc(label)}">${opts.map(([k,l,c])=>`<button type="button" data-u="r95set" data-k="${esc(i+'|'+field+'|'+k)}" class="${String(val)===String(k)?'on '+(c||''):''}" aria-pressed="${String(val)===String(k)}">${esc(l)}</button>`).join('')}</div>`;}
 /** Fasce mostrate/modificate nella scheda corrente (null = festivi che rimandano ad altro). */
 function shown(p,c){if(c.r95tab==='FERIALI')return c.r95day?(p.giorni[c.r95day]||p.fasce.FERIALI):p.fasce.FERIALI;
@@ -68,7 +72,9 @@ function table(i,p,c){const fs=shown(p,c);
  <div class="u-chips" style="margin-top:6px"><button type="button" class="ds-btn sec" data-u="r95addf" data-k="${i}">Aggiungi fascia</button>
   <button type="button" class="ds-btn link" data-u="r95pop" data-k="days">Copia su altri giorni…</button>
   ${c.r95tab==='FERIALI'&&c.r95day&&p.giorni[c.r95day]?`<button type="button" class="ds-btn link" data-u="r95reset" data-k="${i}">Torna uguale ai feriali</button>`:''}</div>
- <p class="u-note">«Dalle» vuoto = apertura del negozio, «Alle» vuoto = chiusura. Fuori dalle fasce il reparto non è richiesto.</p>`;}
+ <p class="u-note"><b>Minimo</b>: persone che devono esserci in quella fascia; obbligatorio = Colab non scende sotto (salvo copertura accettata), preferibile = ci prova.
+ <b>Desiderato</b>: persone in più che Colab aggiunge se avanzano ore dopo aver coperto i minimi; non blocca mai.
+ «Dalle» vuoto = apertura del negozio, «Alle» vuoto = chiusura. Fuori dalle fasce il reparto non è richiesto.</p>`;}
 function popup(D,i,c){const gs=D.gruppi_presidio;
  if(c.r95pop==='days')return`<div class="r95-pop"><b>Copia le fasce di ${esc(tabLabel(c))} su:</b><div class="r95-chips" style="margin:6px 0">${[...DAYS,'FESTIVI'].map(d=>`<label class="r95-chip"><input type="checkbox" data-r95cp="${d}"> ${d==='FESTIVI'?'Festivi':LAB[d]}</label>`).join('')}</div>
   <button type="button" class="ds-btn" data-u="r95cpdays" data-k="${i}">Copia</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button><p class="u-note">Copiare su un feriale gli dà fasce proprie; copiare su Lun–Ven insieme cambia tutti i feriali.</p></div>`;
@@ -88,8 +94,61 @@ function week(D,g){const p=g.presidio_v95,F=root.GOPVFestivi,ws=D.week_start;con
 function say(D,g){const p=g.presidio_v95;if(!p.pianificato)return`Colab non mette in orario il reparto ${esc(g.nome)} né le persone che vi appartengono.`;
  if(!p.attivo)return`Regola spenta: Colab non chiede presenze per ${esc(g.nome)}. Le fasce restano salvate.`;
  const fe=(p.fasce.FERIALI||[]).map(x=>`${x.dal||'apertura'}–${x.al||'chiusura'} almeno ${x.min}${x.des>x.min?' (meglio '+x.des+')':''}`).join(', ');
- const m=p.modalita||gmode(D);
- return`Colab capirà: nei feriali ${esc(g.nome)} ha ${esc(fe||'nessuna fascia')}. Il minimo è <b>${MODES[m]||m}</b>${p.modalita?'':' (regola generale)'}; ${p.conta_commerciale?'chi è nel reparto conta anche nel presidio commerciale':'chi è nel reparto <b>non</b> conta nel presidio commerciale'}.`;}
+ const m=p.modalita||gmode(D),r=P.reducedPct(g,gmode(D));
+ return`Colab capirà: nei feriali ${esc(g.nome)} ha ${esc(fe||'nessuna fascia')}. Il minimo è <b>${MODES[m]||m}</b>${p.modalita?'':' (regola generale)'}${r?`, con copertura accettata di almeno il <b>${r}%</b> delle ore del minimo nella settimana`:''}; ${p.conta_commerciale?'chi è nel reparto conta anche nel presidio commerciale':'chi è nel reparto <b>non</b> conta nel presidio commerciale'}.`;}
+
+// ---------- Elimina reparto (BUG-180) ----------
+const upn=s=>String(s||'').trim().toUpperCase();
+function delPop(D,i,nat){const gs=D.gruppi_presidio,g=gs[i],G=upn(g.nome);
+ const ab=people(D).filter(([,x])=>(x.reparti_abilitati||[]).map(upn).includes(G)).length;
+ const rows=DAYS.reduce((t,d)=>t+(D.entries?.[d]||[]).filter(r=>upn(r._grp||r.dept)===G&&r.dipendente).length,0);
+ const opts=gs.map((x,j)=>j===i?'':`<option value="${esc(x.nome)}">${esc(x.nome)}</option>`).join('');
+ return`<div class="r95-pop" role="dialog" aria-label="Elimina reparto"><b>Eliminare il reparto ${esc(g.nome)}?</b>
+ <ul style="margin:6px 0 6px 18px;padding:0">
+  ${nat.length?`<li>${nat.length} ${nat.length===1?'persona ha':'persone hanno'} ${esc(g.nome)} come reparto principale (${esc(nat.slice(0,4).join(', '))}${nat.length>4?'…':''}). Spostale in:
+   <select id="r95delto" aria-label="Nuovo reparto delle persone">${opts}<option value="">nessun reparto (da completare nella scheda)</option></select></li>`:'<li>Nessuna persona ha questo reparto come principale.</li>'}
+  ${ab?`<li>${ab} ${ab===1?'persona è abilitata':'persone sono abilitate'} a coprirlo: l’abilitazione viene tolta.</li>`:''}
+  <li>Le fasce di presidio di ${esc(g.nome)} vengono cancellate (restano nei backup).</li>
+  <li>Turni già scritti: ${rows?`${rows} turni restano alle persone e passano al nuovo reparto; `:''}le righe vuote del reparto vengono tolte.</li></ul>
+ <button type="button" class="ds-btn" style="background:var(--ds-bad);border-color:var(--ds-bad);color:#fff" data-u="r95del" data-k="${i}">Elimina ${esc(g.nome)}</button> <button type="button" class="ds-btn link" data-u="r95pop" data-k="">Annulla</button></div>`;}
+function deleteGroup(i,to){U.commit(D=>{const g=D.gruppi_presidio[i];if(!g)return;const G=upn(g.nome),T=String(to||'').trim();
+ for(const p of Object.values(D.turni_db||{})){if(!p)continue;if(upn(p.gruppo_presidio)===G)p.gruppo_presidio=T;
+  if(Array.isArray(p.reparti_abilitati))p.reparti_abilitati=p.reparti_abilitati.filter(x=>upn(x)!==G&&(!T||upn(x)!==upn(T)||upn(p.gruppo_presidio)!==upn(T)));}
+ for(const d of DAYS){D.entries[d]=(D.entries?.[d]||[]).filter(r=>!(upn(r._grp||r.dept)===G&&!r.dipendente&&!(root.GOPVHours?.rowMinutes?.(r))&&!r.causale));
+  for(const r of D.entries[d]){if(upn(r._grp)===G)r._grp=T;if(upn(r.dept)===G)r.dept=T;
+   if(Array.isArray(r.reparti_assegnati))r.reparti_assegnati=r.reparti_assegnati.filter(x=>upn(x?.gruppo)!==G);}}
+ D.gruppi_presidio.splice(i,1);});}
+
+// ---------- Le ore bastano? (D-180) ----------
+function covNote(D,g){const m=P.modeOf(g,gmode(D));
+ if(m!=='hard')return'Vale solo con minimo obbligatorio: ora il minimo è '+(MODES[m]||m)+', quindi Colab lo tratta già come obiettivo.';
+ return P.pctOf(g)<100?`Accettato almeno il ${P.pctOf(g)}% delle ore del minimo nella settimana: alcune fasce possono restare sotto il minimo, Colab e «Verifica e pubblica» garantiscono la quota.`
+  :'Tutto il minimo, in ogni fascia. Scegli una percentuale se le ore non bastano e accetti una copertura ridotta.';}
+function runCheck(c){const C=root.GOPV92Coverage,F=root.GOPV92Feasibility,S=U.state();if(!C||!F?.groupCoverage){c.r95cov={err:'Controllo non disponibile in questa versione.'};return;}
+ let dr;try{dr=C.dryRunPayload();}catch(e){c.r95cov={err:'Errore nella preparazione dei dati: '+e.message};return;}
+ if(!dr?.payload){c.r95cov={week:S.week_start,err:'Il file per Colab non si può ancora creare'+(dr?.blocchi?.[0]?': '+String(dr.blocchi[0]).replace(/⛔\s*/g,'').slice(0,240):'')+'. Apri «Prepara la settimana» per vedere cosa completare.'};return;}
+ try{c.r95cov={week:S.week_start,at:new Date(),rows:F.groupCoverage(dr.payload).reparti};}catch(e){c.r95cov={err:'Controllo non riuscito: '+e.message};}}
+const fh=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+const LIM={settimana:'le ore di contratto della settimana (tolte assenze e riposi) non bastano',giorno:'in alcuni giorni le persone presenti non bastano (massimo ore al giorno)',fascia:'in alcune fasce non ci sono abbastanza persone presenti e abilitate'};
+function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week===D.week_start?c.r95cov:(c.r95cov?.err&&!c.r95cov.week?c.r95cov:null);
+ const head=`<div class="r95-row" style="margin:14px 0 4px"><h3 style="margin:0">Le ore bastano per i minimi?</h3><button type="button" class="ds-btn sec" data-u="r95check" data-k="${i}">${cv?.rows?'Ricalcola':'Verifica con le ore di questa settimana'}</button></div>
+ <p class="u-note" style="margin-top:0">Confronta le ore-persona richieste dai minimi di ogni reparto con quelle che le persone possono dare al massimo (contratti, ferie e assenze, riposi, abilitazioni, ore condivise tra reparti). È lo stesso controllo che il programma fa prima di Colab.</p>`;
+ if(!cv)return head;if(cv.err)return head+`<p class="u-err" role="status">${esc(cv.err)}</p>`;
+ const G=upn(g.nome),rows=cv.rows||[];const r=rows.find(x=>x.reparto===G);
+ const esito=x=>x.ore_mancanti<=0?'<span class="ok">✓ copribile</span>':x.perc_max>=x.accettata_pct?`<span class="ok">✓ copribile al ${x.perc_max}%</span>`:`<span class="bad">✗ mancano ${fh(x.ore_mancanti)} h</span>`;
+ const tab=`<div class="u-scroll" style="max-height:none"><table class="u-tab"><thead><tr><th>Reparto</th><th class="n">Richieste</th><th class="n" title="Ore-persona che le persone possono coprire al massimo">Coperte max</th><th class="n">Mancano</th><th class="n">Copribile</th><th class="n">Accettata</th><th>Esito</th></tr></thead><tbody>
+ ${rows.map(x=>`<tr${x.reparto===G?' class="on" style="font-weight:600"':''}><td>${esc(x.reparto)}</td><td class="n">${fh(x.ore_richieste)} h</td><td class="n">${fh(x.ore_coperte_max)} h</td><td class="n">${x.ore_mancanti>0?fh(x.ore_mancanti)+' h':'—'}</td><td class="n">${x.perc_max}%</td><td class="n">${x.modalita==='hard'||x.accettata_pct<100?x.accettata_pct+'%':'<span class="u-muted">'+esc(MODES[x.modalita]||x.modalita)+'</span>'}</td><td>${esito(x)}</td></tr>`).join('')||'<tr><td colspan="7" class="u-empty">Nessun reparto con minimi in questa settimana.</td></tr>'}</tbody></table></div>
+ <p class="u-note">Calcolato alle ${cv.at.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})} per la settimana ${esc(U.weekLabel?U.weekLabel(D):D.week_start)}. Dopo una modifica a fasce, persone o assenze premi «Ricalcola». «Coperte al massimo» è un limite superiore: Colab potrebbe coprirne meno.</p>`;
+ if(!r)return head+tab;
+ if(r.ore_mancanti<=0)return head+tab+`<div class="r95-say">${esc(g.nome)}: i minimi si possono coprire per intero con le ore di questa settimana.</div>`;
+ const sug=P.PCTS.filter(v=>v<100&&v<=r.perc_max)[0];
+ const fl=r.fasce.slice(0,10).map(f=>`<li>${LAB[f.giorno]} ${esc(f.dal)}–${esc(f.al)}: minimo ${f.minimo}, al massimo ${f.utilizzabili} ${f.utilizzabili===1?'persona disponibile':'persone disponibili'}</li>`).join('');
+ return head+tab+`<div class="r95-pop"><b>${esc(g.nome)}: richieste ${fh(r.ore_richieste)} h, coperte al massimo ${fh(r.ore_coperte_max)} h (${r.perc_max}%), mancano ${fh(r.ore_mancanti)} h.</b>
+  <p style="margin:4px 0">Motivo: ${esc(LIM[r.limite]||'ore insufficienti')}. Persone abilitate: ${r.persone}, con ${fh(r.ore_persone)} h di contratto nette in tutto (tolte le assenze, compresi i turni già fissati, condivise con gli altri reparti).</p>
+  ${fl?`<p style="margin:4px 0">Fasce in cui il minimo non si può coprire:</p><ul style="margin:0 0 6px 18px;padding:0">${fl}${r.fasce.length>10?`<li>e altre ${r.fasce.length-10}</li>`:''}</ul>`:''}
+  <p style="margin:6px 0 4px"><b>Due strade:</b></p>
+  <p style="margin:0 0 4px">a) Cambia le fasce di presidio di ${esc(g.nome)} qui sopra (minimo più basso o fasce più corte), poi «Ricalcola».</p>
+  <p style="margin:0">b) ${r.perc_max>=r.accettata_pct&&r.accettata_pct<100?`Hai già accettato il ${r.accettata_pct}%: le ore bastano per questa quota.`:sug?`Accetta una copertura ridotta: <button type="button" class="ds-btn sec" data-u="r95accept" data-k="${i}|${sug}">Accetta il ${sug}%</button> (massimo raggiungibile ${r.perc_max}%).`:'Anche al 50% le ore non bastano: riduci i minimi o abilita altre persone al reparto (Dipendenti e contratti › «Può coprire anche»).'}</p></div>`;}
 
 function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[];
  if(c.r95sel==null||c.r95sel>=gs.length)c.r95sel=0;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
@@ -100,11 +159,13 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
  const gm=MODES[gmode(D)]||gmode(D);
  const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:170px;font-weight:600" aria-label="Nome reparto">
    ${seg(i,'attivo',p.attivo,[[true,'Regola attiva'],[false,'Spenta per ora']],'Regola attiva')}
-   <button type="button" class="ds-btn link" data-u="delgrp" data-k="${i}" ${nat.length?`disabled title="${nat.length} persone assegnate: spostale prima di eliminare"`:''} style="margin-left:auto">Elimina reparto</button></div>
+   <button type="button" class="ds-btn link bad" data-u="r95pop" data-k="del" style="margin-left:auto">Elimina reparto…</button></div>
+  ${c.r95pop==='del'?delPop(D,i,nat):''}
   <div class="u-err" data-err="grp" role="status"></div>
   <div class="r95-opt">
    <div class="r95-box"><b>Se manca il minimo</b>${seg(i,'modalita',p.modalita,[['hard','Obbligatoria','hard'],['soft','Preferibile','soft'],['','Generale']],'Se manca il minimo')}<small>Obbligatoria blocca la validazione. «Generale» segue la regola generale (ora: ${esc(gm)}).</small></div>
    <div class="r95-box"><b>Conta nel presidio commerciale</b>${seg(i,'conta_commerciale',p.conta_commerciale,[[true,'Sì'],[false,'No']],'Conta nel presidio commerciale')}<small>No per reparti di servizio (magazzino, direzione): chi è qui non copre la sala.</small></div>
+   <div class="r95-box"><b>Se le ore non bastano</b>${seg(i,'copertura_pct',P.pctOf(g),P.PCTS.map(v=>[v,v===100?'Tutto il minimo':v+'%']),'Copertura accettata')}<small>${covNote(D,g)}</small></div>
    <div class="r95-box"><b>Pianificato da Colab</b>${seg(i,'pianificato',p.pianificato,[[true,'Sì'],[false,'No']],'Pianificato da Colab')}<small>No = reparto e sue persone fuori dal calcolo.</small></div>
   </div>
   <h3 style="margin:6px 0 4px">Persone</h3>
@@ -114,7 +175,7 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   <div class="r95-row" style="margin:8px 0 2px"><h3 style="margin:0">Fasce di presidio</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
   <div class="r95-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${c.r95tab===k?'on':''}" aria-selected="${c.r95tab===k}">${l}</button>`).join('')}</div>
   ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Giorno:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
-  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${advanced(g,i)}`;
+  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${coverage(D,c,i)}${advanced(g,i)}`;
  return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti impostati su «Generale». Ogni reparto può scegliere la sua.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
  <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button></nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
 
@@ -151,6 +212,7 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;c
  if(a==='r95pop'){c.r95pop=b.dataset.k;U.rerender();return true;}
  if(a==='r95set'){const [f,v]=rest.split('|');const val=v==='true'?true:v==='false'?false:v;
   if(f==='festivi')edit(p=>{p.fasce.FESTIVI=v==='PROPRIE'?(Array.isArray(p.fasce.FESTIVI)?p.fasce.FESTIVI:P.clone(p.fasce.DOM||[])):v;});
+  else if(f==='copertura_pct')edit(p=>{const n=+v;if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;});
   else edit(p=>{p[f]=val;});return true;}
  if(a==='r95ab'){const name=rest;U.commit(D=>{const G=String(D.gruppi_presidio[+i].nome).trim().toUpperCase(),p=D.turni_db[name];if(!p)return;
   const s=(p.reparti_abilitati||[]).filter(x=>String(x).trim().toUpperCase()!==G);if(s.length===(p.reparti_abilitati||[]).length)s.push(D.gruppi_presidio[+i].nome);p.reparti_abilitati=s;});return true;}
@@ -164,6 +226,9 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;c
   edit(p=>{const fer=DAYS.slice(0,5);if(fer.every(d=>sel.includes(d))){p.fasce.FERIALI=P.clone(src);p.giorni={};}else sel.filter(d=>fer.includes(d)).forEach(d=>p.giorni[d]=P.clone(src));
    if(sel.includes('SAB'))p.fasce.SAB=P.clone(src);if(sel.includes('DOM'))p.fasce.DOM=P.clone(src);if(sel.includes('FESTIVI'))p.fasce.FESTIVI=P.clone(src);});
   c.r95pop='';return true;}
+ if(a==='r95del'){const box=b.closest('.ui90')||document,to=box.querySelector('#r95delto')?.value??'';deleteGroup(+i,to);c.r95pop='';c.r95sel=0;c.r95cov=null;return true;}
+ if(a==='r95check'){runCheck(c);U.rerender();return true;}
+ if(a==='r95accept'){const n=+rest;edit(p=>{if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;});return true;}
  if(a==='r95cprep'){const j=+(document.getElementById('r95cprep')?.value);const src=D0.gruppi_presidio[j]?.presidio_v95;if(!src)return true;
   edit(p=>{p.fasce=P.clone(src.fasce);p.giorni=P.clone(src.giorni||{});});c.r95pop='';return true;}
  return false;}
