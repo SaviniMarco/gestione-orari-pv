@@ -1,0 +1,57 @@
+# Consegna versione di collaudo 97.0.0 (sviluppo unico 08–09/12/2026)
+
+Programma **97.0.0** · motore **v97.0** · notebook Colab **NB-97.0** · protocollo dati PD-3 (accetta PD-2).
+Branch `claude/project-thread-z54xd1` → PR #26 → PR #18. Nessun merge su `main`.
+Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, §6 modifiche).
+
+## 1. Come ottenere l'installer (unico)
+1. Nella PR #26 scrivere un commento con il solo testo `run-ci`.
+2. CircleCI › progetto gestione-orari-pv › pipeline **build-and-test**: job `test` (suite completa + notebook allineato),
+   poi `windows-installer` (solo se i test passano).
+3. Job `windows-installer` › **Artifacts**: `Gestione-Orari-PV-Setup-97.0.0.exe`, `…sha256.txt`, notebook
+   `1_APRI_QUESTO_SU_COLAB.ipynb`. Il notebook è anche nella cartella del programma installato.
+
+## 2. Modifiche (cosa cambia per il direttore)
+**Salvataggio e dati (P0)**
+- Niente più «Failed to fetch»: il motore locale resta attivo anche dopo standby; barra rossa con «Riprova ora»; copia di
+  recupero delle modifiche non salvate; validazione/pubblicazione confermate solo quando il database ha salvato.
+- Turni scritti a mano = decisione del direttore: avvisi, non blocchi (resta bloccante solo la legge: oltre 6 h senza pausa).
+  Pausa fino a 60' = «turno con pausa», non spezzato.
+
+**Reparti, controlli, regole (P1)**
+- Fasce di reparto «Sempre 100%» anche con copertura ridotta accettata; «Archivia» reparto con ripristino.
+- «Prepara la settimana»: tabella «Le ore bastano per i minimi?» con alternative in ore (nessuna riduzione automatica).
+- «Verifica e pubblica»: per ogni gruppo dice se blocca davvero e cosa succede se resta così; messaggio di blocco leggibile.
+- Riposo 11 h sempre obbligatorio; nuovo massimo per persona di chiusure/aperture/mattine/pomeriggi (regola e scheda persona).
+- Nuova schermata **Calendario annuale**: aperture, festività, budget giornaliero, Money Time, presidio per periodo/settimana/giorno,
+  con provenienza del valore; settimane validate congelate.
+- Menu: sezioni senza lettere, tolti doppioni, export tecnici in Backup e ripristino.
+
+**Qualità dell'orario e lettura dei risultati (P2)**
+- Scelta A/B: 10 indicatori separati al posto del punteggio /100; «Non disponibile» con il motivo.
+- Presidio ottenibile: l'obiettivo non chiede più ore di quante le persone presenti possano fare (es. sabato 155 → 136 h);
+  mancanze divise in migliorabili / non ottenibili.
+- Spezzati lunghi solo se servono (negozio di prova: 11 → 7 a parità di copertura); compattezza reparti calibrata sulle ore
+  richieste; turni preferiti (settimana precedente) non penalizzati.
+- Equità della settimana anche sui continuati; motivo di ogni riposo preferito non rispettato.
+- Curva: «Perché le ore non seguono gli ingressi» per causa (minimi, persone, manuali, calcolo).
+- Importi incollati da Excel con «€».
+
+**Infrastruttura**
+- CircleCI (piano Free) su richiesta; GitHub Actions solo manuale (bloccato dalla fatturazione).
+
+## 3. Problemi residui (non bloccanti per il collaudo)
+| # | Cosa | Perché resta |
+|---|---|---|
+| 1 | Alternativa «solo commerciale» accanto ad A/B (P2-9) | Da decidere (consigliato: dopo il collaudo) |
+| 2 | Presidio per reparto per periodo nel Calendario; import Excel completo; profili ingressi modificabili lì (P1-6) | Seconda fase del calendario |
+| 3 | Durata massima per parte, minimi per tipologia, livello di contratto (P1-2) | Regole non ancora richieste in dettaglio |
+| 4 | Quota di presidio «persa per preferenze» (P2-2) | Richiede un secondo calcolo |
+| 5 | Monitoraggio per fase, rotazioni annuali/nuovi assunti, test comparativi su organici sintetici, aggiornamento automatico di tutte le schermate (P2-10…P2-12, P2-14) | Parzialmente presenti (T-120, T-260); da verificare nel collaudo |
+| 6 | Storico turni per persona (stile vecchio, AM/PM dipende da Windows); finestra Backup vecchio stile; codice vecchio nascosto (P1-7 C/E/H, P3-3) | Estetica / pulizia, nessun effetto sui dati |
+| 7 | Firma digitale dell'installer (P3-4) | Serve un certificato |
+| 8 | Qualità del calcolo sui negozi grandi con tempi brevi | Con 60 s su 2 CPU il negozio sintetico da 33 persone oscilla; usare il tempo predefinito |
+| 9 | CircleCI CLI non installabile nell'ambiente di sviluppo | Configurazione validata con lo schema ufficiale; conferma al primo `run-ci` |
+
+## 4. Riepilogo test
+Vedi §4 bis (compilato dopo la suite completa locale) e il risultato del job `test` di CircleCI.

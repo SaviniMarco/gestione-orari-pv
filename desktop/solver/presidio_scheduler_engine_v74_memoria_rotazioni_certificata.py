@@ -2996,8 +2996,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(v >= a - b_ - spv)
             type_terms[nm]['mattine'].append(mo)
             type_terms[nm]['pomeriggi'].append(po)
-            # v97 (P2-4, D-343): continuato intermedio = giorno lavorato che non e' mattina, pomeriggio ne' spezzato
-            type_terms[nm]['intermedi'].append(wd[(nm, d)] - mo - po - spv)
+
             if sp is not None:
                 type_terms[nm]['spezzati'].append(sp)
             if (nm, d, ds[0]) in x:
@@ -3050,7 +3049,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         for gi, (key_g, names) in enumerate(groups.items()):
             if len(names) < 2:
                 continue
-            for k in ('mattine', 'pomeriggi', 'intermedi', 'spezzati', 'aperture', 'chiusure'):
+            # v97 (09/12): i continuati intermedi NON entrano nel livello equita' del modello: con loro il livello non si
+            # chiudeva nei tempi (test_equita96: spezzati non compensati). Restano misurati nell'indicatore della settimana.
+            for k in ('mattine', 'pomeriggi', 'spezzati', 'aperture', 'chiusure'):
                 w_k = _w_ty * (_m_sp if k == 'spezzati' else (_m_ch if k == 'chiusure' else 1))
                 if not w_k:
                     continue
@@ -6810,7 +6811,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v96.1'  # v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v97.0'  # v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

@@ -60,7 +60,7 @@ assert out['esito_v93']['importabile'], out['esito_v93']
 iv = out['indicatori_v100']
 assert iv['obiettivo_commerciale_significativo'] and iv['pct_curva'] is not None and iv['pct_mt'] is not None, iv
 assert 'peso_giorno_v100' not in (out.get('ottimizzazione_v91') or {}).get('regole_applicate', {})  # opzione spenta (D-106)
-assert out['solver_engine_build'] == 'v96.1'
+assert out['solver_engine_build'] == 'v97.0'
 # Guardia prestazioni (collaudo 340): con il turno con pausa generalizzato i minimi erano scesi allo 0% in 60 s
 assert iv['pct_min_reale'] is not None and iv['pct_min_reale'] >= 50, iv['pct_min_reale']
 print(f"PASS calcolo 60 s: {out['esito_v93']['codice']}, copertura obiettivo {iv['pct_curva']}%, Money Time {iv['pct_mt']}%, minimi {iv['pct_min_reale']}%")
