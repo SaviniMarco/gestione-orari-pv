@@ -3170,9 +3170,18 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         # v97 (P2-5, D-344): prima 2, meno di una persona in piu' nel reparto (40): il motore preferiva lo spezzato lungo
         # pur di usare meno persone. Ora uno spezzato lungo costa piu' di una persona in piu': si usa solo se serve.
         split_cost = max(0, _to_int(cfg.get('peso_spezzato_v91', 50), 50))
+        # Un giorno con un turno «preferito» spezzato (es. la settimana precedente riproposta) non paga il costo:
+        # altrimenti il costo combatte la stabilita' dei turni chiesta dal direttore.
+        _pref_split = set()
+        for _src in ('turni_manual_preferred',):
+            for _g, _rows in (data.get(_src) or {}).items():
+                for _r in _rows or []:
+                    _sg = _diag_segments_from_row(_r)
+                    if len(_sg) > 1 and max(_sg[i + 1][0] - _sg[i][1] for i in range(len(_sg) - 1)) >= split_count_min:
+                        _pref_split.add((_r.get('nome'), str(_g).upper()))
         if split_cost:
             for (_n, _d), split_var in split_day_by_emp_day.items():
-                if split_var is not None:
+                if split_var is not None and (_n, _d) not in _pref_split:
                     obj_t3.append(-split_cost * split_var)
     for d in ([] if v91_hier else DAYS):
         active_curve = [float(curve[d][sl]) for sl in sorted(day_slots.get(d, set()))]
