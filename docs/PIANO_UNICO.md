@@ -162,3 +162,38 @@ La suite completa si esegue solo prima della consegna del ciclo.
 |---|---|---|---|---|
 | 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | Superata dalla richiesta successiva: CircleCI integrato nella PR #26 (`.circleci/config.yml`, trigger `run-ci`) |
 | 09/12 | CircleCI: unico FAIL `test_curva100.py` (minimi 0%); analizzare stato del solver, thread 2 vs 4, stabilità; non abbassare la soglia; modalità diagnostica per un solo test | No | P0 (blocca l'installer) | Fatto: BUG-351 thread limitati alle CPU, workflow `diagnosi-test` |
+| 09/12 | Valutazione post-97 di Marco (v. §8): non distribuire ancora; prima collaudo 97, raccolta anomalie, poi un unico intervento consolidato | In parte (P2-9…P2-14, P3-3, P3-4) | v. §8 | Registrato, nessuno sviluppo avviato |
+
+## 8. Valutazione post-97 e prossimo ciclo (registrato 09/12, nessuno sviluppo avviato)
+Decisione di Marco: niente nuove richieste di sviluppo finché la 97 non è collaudata; poi **un unico intervento consolidato**.
+Obiettivo del prodotto: ciclo settimanale semplice e affidabile = configurazione annuale → preparazione settimana → controllo
+preventivo → generazione Colab → verifica/pubblicazione/Zucchetti → memoria storica.
+
+**Ordine dei cicli**
+1. **97 – Stabilizzazione**: CircleCI verde, installer, collaudo reale delle correzioni (P0 di questo ciclo).
+2. **Completamento funzionale** (versione successiva):
+   - Calendario annuale: presidi dei singoli reparti per periodo; import/export Excel completo dei dati annuali; modifica dei
+     profili ingressi dal calendario; verifica integrazione budget ↔ ingressi ↔ FTE ↔ presidi ↔ Money Time (nuovo).
+   - Money Time: da completare (copertura massimizzata nelle fasce strategiche, coerente col calendario).
+   - Regole turni: durata massima della singola fascia di lavoro; minimo di turni per tipologia; **regole per tipo di contratto**
+     (FT, PT 30/24/20 h) senza configurare ogni persona (nuovo).
+   - Aggiornamento automatico di tutte le schermate e indicatori dopo ogni modifica (= P2-14, da certificare con test).
+   - Monitoraggio con tutti gli indicatori durante il calcolo (= P2-10).
+3. **Certificazione del motore**:
+   - Simulazione automatica su 52 settimane (= P2-11, nuovo test): sabati/domeniche lavorati e di riposo, weekend liberi, WTT,
+     mattine/pomeriggi/aperture/chiusure/spezzati, riproporzione per contratto/disponibilità/data di assunzione, ferie, cambio
+     anno senza perdita di storico, turni manuali contabilizzati; dimostrare che la memoria migliora le settimane successive
+     senza compensazioni eccessive.
+   - Scenari sintetici per dimensione/organizzazione nei test automatici (= P2-12): piccolo e poco flessibile (tipo Lugo),
+     risorse ridotte (Ferrara), multicompetenza e reparti (Forlì), weekend commerciale (Rimini), stagionalità (Savignano),
+     produttività vs copertura (Pesaro), organico numeroso (Ravenna). DB reali solo in copia locale per 2–3 negozi, mai su GitHub.
+   - Prestazioni: tempo per arrivare all'orario completo su Colab gratuito (2 CPU) con l'organico di Ravenna, misurato e
+     dichiarato (dopo BUG-351 i thread non superano le CPU).
+   - Qualità: distribuzione commerciale sugli ingressi, weekend non sottodimensionati, spezzati solo se utili, equità tra
+     confrontabili, costo in copertura delle preferenze (già misurato in P2-8: da rendere visibile).
+   - P2-9: **terza soluzione rimandata** (decisione Marco 09/12: restano solo A e B).
+4. **Versione definitiva**: pulizia grafica (storico turni per persona, backup e ripristino, finestre secondarie, orari in
+   formato 24 h ovunque), rimozione codice legacy (= P3-3), controllo di tutti i pulsanti/menu/collegamenti, guida operativa per
+   i direttori, firma digitale dell'installer (= P3-4, serve certificato di Marco), compatibilità con i PC aziendali,
+   **report diagnostico esportabile senza dati personali** per segnalare malfunzionamenti (nuovo), distribuzione dell'EXE
+   senza account GitHub.
