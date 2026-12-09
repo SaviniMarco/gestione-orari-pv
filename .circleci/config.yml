@@ -30,6 +30,9 @@ executors:
 jobs:
   test:
     executor: linux-test
+    environment:
+      # Test di prestazione del motore (tempo al primo orario completo su CPU lente): non bloccanti per l'installer
+      GOPV_TEST_PRESTAZIONI: test_curva100.py,test_equita96.py,test_copertura180.py
     parameters:
       filtro:
         type: string
@@ -60,7 +63,7 @@ jobs:
           working_directory: desktop
           command: /tmp/venv/bin/python tools/sync_notebook.py --check
       - run:
-          name: Suite completa
+          name: Suite (bloccante per l'installer)
           working_directory: desktop
           no_output_timeout: 30m
           environment:
@@ -69,19 +72,40 @@ jobs:
             GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
             GOPV_SOLVER_MAX_THREADS: '2'   # BUG-351: l'executor Docker mostra le CPU dell'host (nproc), la risorsa medium ne ha 2
           command: |
+            # Decisione di Marco 09/12 (opzione A): i test di prestazione del motore, sensibili alla velocita' della CPU
+            # (CPU di CircleCI medium ~2,4 volte piu' lenta di GitHub Actions), girano nello step successivo, NON bloccante.
+            # Soglie invariate; in modalita' diagnostica (solo_test) il test richiesto gira qui, bloccante.
+            if [ -z '<< parameters.filtro >>' ]; then export GOPV_TEST_EXCLUDE="$GOPV_TEST_PRESTAZIONI"; fi
             esito=0
             for i in $(seq 1 << parameters.ripetizioni >>); do
-              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · nproc $(nproc) · cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/d) · thread motore max $GOPV_SOLVER_MAX_THREADS"
+              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · nproc $(nproc) · cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/d) · thread motore max $GOPV_SOLVER_MAX_THREADS · esclusi: ${GOPV_TEST_EXCLUDE:-nessuno}"
               node tests/run_all.js '<< parameters.filtro >>' || esito=1
             done
             exit $esito
+      - run:
+          name: Test di prestazione del motore (NON bloccanti, esito negli Artifacts)
+          when: always
+          working_directory: desktop
+          no_output_timeout: 30m
+          environment:
+            GOPV_TEST_PYTHON: /tmp/venv/bin/python
+            GOPV_TEST_TIME_SCALE: '2'
+            GOPV_SOLVER_MAX_THREADS: '2'
+            GOPV_TEST_RESULTS_DIR: tests/results/prestazioni
+          command: |
+            if [ -n '<< parameters.filtro >>' ]; then echo "Modalita' diagnostica: gia' eseguiti nello step precedente"; exit 0; fi
+            GOPV_TEST_ONLY="$GOPV_TEST_PRESTAZIONI" node tests/run_all.js || echo "ATTENZIONE: test di prestazione del motore non superati su questa macchina (non bloccano l'installer, v. Artifacts risultati-test/prestazioni)"
+            exit 0
       - run:
           name: Riepilogo test (anche se la suite fallisce)
           when: always
           working_directory: desktop
           command: |
-            cat tests/results/summary.md || true
-            node -e "const s=require('./tests/results/summary.json');for(const r of s.results.filter(r=>r.status==='FAIL')){console.log('\n===== FAIL '+r.file+' (exit '+r.exit+', '+(r.ms/1000).toFixed(0)+' s)');try{const l=require('fs').readFileSync('tests/results/'+r.file+'.log','utf8').split('\n');console.log(l.slice(-40).join('\n'))}catch(e){}}" || true
+            for d in tests/results tests/results/prestazioni; do
+              [ -f $d/summary.md ] || continue
+              echo; echo "######## $d"; cat $d/summary.md
+              node -e "const d=process.argv[1],s=require('./'+d+'/summary.json');for(const r of s.results.filter(r=>r.status==='FAIL')){console.log('\n===== FAIL '+r.file+' (exit '+r.exit+', '+(r.ms/1000).toFixed(0)+' s)');try{const l=require('fs').readFileSync(d+'/'+r.file+'.log','utf8').split('\n');console.log(l.slice(-40).join('\n'))}catch(e){}}" $d || true
+            done
       - store_artifacts:
           when: always
           path: desktop/tests/results

@@ -4,8 +4,10 @@
 const fs=require('fs'),path=require('path'),{spawnSync}=require('child_process');
 const dir=__dirname,root=path.resolve(dir,'..'),filter=process.argv[2]||'';
 const py=process.env.GOPV_TEST_PYTHON||'python3';
-const out=path.join(dir,'results');fs.mkdirSync(out,{recursive:true});
-const files=fs.readdirSync(dir).filter(f=>/^test_.*\.(js|py)$/.test(f)&&f.includes(filter)).sort();
+const out=process.env.GOPV_TEST_RESULTS_DIR?path.resolve(process.env.GOPV_TEST_RESULTS_DIR):path.join(dir,'results');fs.mkdirSync(out,{recursive:true});
+// GOPV_TEST_ONLY / GOPV_TEST_EXCLUDE: elenchi di nomi esatti separati da virgola (CircleCI: test di prestazione del motore in uno step a parte)
+const list=v=>(process.env[v]||'').split(',').map(x=>x.trim()).filter(Boolean),only=list('GOPV_TEST_ONLY'),excl=list('GOPV_TEST_EXCLUDE');
+const files=fs.readdirSync(dir).filter(f=>/^test_.*\.(js|py)$/.test(f)&&f.includes(filter)&&(!only.length||only.includes(f))&&!excl.includes(f)).sort();
 function hasPythonDeps(){const r=spawnSync(py,['-c','import ortools,reportlab,openpyxl'],{encoding:'utf8'});return r.status===0;}
 const pyOk=files.some(f=>f.endsWith('.py'))&&hasPythonDeps();
 const results=[];

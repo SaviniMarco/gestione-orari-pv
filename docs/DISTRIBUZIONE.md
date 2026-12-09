@@ -21,6 +21,9 @@ GitHub Actions non parte (fatturazione dell'account). Test e installer si fanno 
 5. Il motore non usa mai più thread delle CPU disponibili (BUG-351). L'executor Docker di CircleCI mostra le CPU dell'host
    e non la quota: il limite è dichiarato con `GOPV_SOLVER_MAX_THREADS: '2'` (risorsa medium = 2 vCPU). Se si cambia
    `resource_class`, aggiornare anche questo valore.
+6. I test di prestazione del motore (`GOPV_TEST_PRESTAZIONI` nel job `test`: `test_curva100.py`, `test_equita96.py`,
+   `test_copertura180.py`) girano in uno step a parte **non bloccante**: se falliscono l'installer si compila lo stesso e
+   l'esito è in Artifacts › `risultati-test/prestazioni/` e nello step «Riepilogo test». Decisione di Marco del 09/12.
 
 ## 1. Creare la versione (una volta per versione)
 1. Quando una versione è approvata, Marco crea il tag con lo stesso numero di `desktop/app/version.js`

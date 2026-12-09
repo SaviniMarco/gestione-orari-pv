@@ -74,6 +74,11 @@ Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, 
   dell'host (nproc) e non espone la quota, quindi il limite di BUG-351 non scattava (4 thread su 2 CPU). Correzione: limite
   dichiarato `GOPV_SOLVER_MAX_THREADS=2` nella configurazione e letto dal motore; dopo, su 2 CPU, entrambi PASS (minimi 100%).
   `test_browser86`: attesa dell'import annuale portata a 60 s (è un'attesa dell'interfaccia, non una soglia di qualità).
-- Conferma finale: nuovo `run-ci`.
+- CircleCI, terzo `run-ci` su d8f93ae: limite attivo (2 thread su 2 CPU, cpu.max visibile), ma 3 FAIL di prestazione:
+  `test_curva100` (minimi 0,3%, PARZIALE), `test_copertura180` (quota 80%: CALZATURE 0%), `test_equita96` (24 h su 40).
+  Causa misurata: CPU di CircleCI medium ~2,4 volte più lenta (stesso esito qui su CPU rallentata, anche con il motore di
+  inizio ciclo). Decisione di Marco: questi 3 test in uno step separato non bloccante (soglie invariate); velocità del motore
+  su Colab con Ravenna = primo punto del collaudo (PIANO_UNICO §4).
+- Conferma finale: nuovo `run-ci`; installer se il resto della suite passa.
 - Non verificato qui: compilazione e prova Windows (solo CircleCI); `circleci config validate` (CLI non installabile:
   validato con lo schema ufficiale).

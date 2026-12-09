@@ -110,6 +110,16 @@ Un installer Windows, un notebook Colab, un report delle modifiche, un elenco cr
 
 ## 4. Collaudi a carico di Marco (dopo la consegna del ciclo)
 
+**Primo punto del collaudo 97 (decisione Marco 09/12): velocità del motore su Colab con l'organico di Ravenna.** Su
+CircleCI (CPU ~2,4 volte più lenta di GitHub Actions: `test_solver79` 11,3 s contro 4,7 s) lo scenario sintetico Ravenna
+(33 persone) non trova l'orario completo in 120 s e il ripiego «con mancanze» esce quasi vuoto (minimi 0,3%). Misurato
+anche qui su CPU rallentata: stesso esito con il motore di inizio ciclo (5698f72^, minimi 3,6%) → non è una regressione
+del ciclo, è sensibilità alla velocità della CPU. Su CPU veloce il primo orario completo arriva tra 29 e 112 s (2 thread).
+Da misurare su Colab gratuito (2 CPU): tempo al primo orario completo con il tempo massimo realmente usato; se resta
+lento, intervento sul motore (ripiego con mancanze che non deve uscire quasi vuoto; ricerca della prima soluzione).
+Fino ad allora i test di prestazione del motore (`test_curva100.py`, `test_equita96.py`, `test_copertura180.py`) su
+CircleCI girano in uno step separato **non bloccante** (soglie invariate, esito in Artifacts `risultati-test/prestazioni`).
+
 T-62 domeniche · T-68 migrazione reparti · T-101 curva su copia DB Ravenna · T-142 taratura equità · T-181 soglia reparto · T-281 matrice reparti dopo import · prova Colab reale del notebook con trascinamento · decisioni A–H del menu vecchio.
 
 ## 5. Test eseguiti
@@ -162,6 +172,7 @@ La suite completa si esegue solo prima della consegna del ciclo.
 |---|---|---|---|---|
 | 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | Superata dalla richiesta successiva: CircleCI integrato nella PR #26 (`.circleci/config.yml`, trigger `run-ci`) |
 | 09/12 | CircleCI: unico FAIL `test_curva100.py` (minimi 0%); analizzare stato del solver, thread 2 vs 4, stabilità; non abbassare la soglia; modalità diagnostica per un solo test | No | P0 (blocca l'installer) | Fatto: BUG-351 thread limitati alle CPU, workflow `diagnosi-test` |
+| 09/12 | CircleCI terzo run: 3 FAIL di prestazione (curva100, equita96, copertura180) anche con 2 thread. Decisione Marco (opzione A): sbloccare l'installer, test di prestazione non bloccanti, velocità del motore su Colab = primo punto del collaudo 97 | No | P0 | Fatto (v. §4) |
 | 09/12 | Valutazione post-97 di Marco (v. §8): non distribuire ancora; prima collaudo 97, raccolta anomalie, poi un unico intervento consolidato | In parte (P2-9…P2-14, P3-3, P3-4) | v. §8 | Registrato, nessuno sviluppo avviato |
 
 ## 8. Valutazione post-97 e prossimo ciclo (registrato 09/12, nessuno sviluppo avviato)
