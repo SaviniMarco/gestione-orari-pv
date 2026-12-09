@@ -160,4 +160,4 @@ La suite completa si esegue solo prima della consegna del ciclo.
 
 | Data | Richiesta | Già presente? | Priorità | Stato |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | In attesa: CLI `circleci` non installata nell'ambiente, chiesto a Marco |
