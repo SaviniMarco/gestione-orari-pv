@@ -54,4 +54,13 @@ Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, 
 | 9 | CircleCI CLI non installabile nell'ambiente di sviluppo | Configurazione validata con lo schema ufficiale; conferma al primo `run-ci` |
 
 ## 4. Riepilogo test
-Vedi §4 bis (compilato dopo la suite completa locale) e il risultato del job `test` di CircleCI.
+- **Suite completa locale** (09/12, container 4 CPU, `GOPV_REQUIRE_ALL=1`, 98 file): 95 PASS, 3 FAIL.
+  - `test_calcoli96_ui.js`: attendeva ancora «motore v96.1» → aggiornato a v97.0, PASS.
+  - `test_viste_classiche160.js`: usava la voce di menu «Impostazioni del negozio» tolta in P1-7 → apre la stessa schermata, PASS.
+  - `test_equita96.py`: livello equità non concluso nei tempi durante un'esecuzione parallela; dopo aver riportato il
+    livello equità del modello come prima (continuati solo nell'indicatore): PASS 2 volte su 2.
+- Dopo l'ultima modifica al motore: `test_regole91`, `test_indicatori340`, `test_spezzati344`, `test_colab200`, `test_notebook84` PASS.
+- Notebook Colab allineato al motore e al verificatore (`tools/sync_notebook.py --check`).
+- Conferma finale: job `test` di CircleCI (2 CPU, tempi dei test del motore ×2) al primo `run-ci`.
+- Non verificato qui: compilazione e prova Windows (solo CircleCI); `circleci config validate` (CLI non installabile:
+  validato con lo schema ufficiale).

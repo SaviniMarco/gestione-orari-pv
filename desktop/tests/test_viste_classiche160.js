@@ -53,7 +53,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS ferie e calendario: 4 strumenti del calendario collegati, ore di assenza mese/anno (40 h ÷ 7 per giorno)');
 
  // 4. Regole › Negozio (punto 30): dati negozio e tempo pieno con spiegazione; Impostazioni apre questa scheda.
- await p.locator('#gopv-nav [data-nav="settings"]').click();await p.locator('#p-rules #u-ft-rule').waitFor();
+ await p.evaluate(()=>gopvOpenStore());/* P1-7: voce di menu tolta, stessa schermata */await p.locator('#p-rules #u-ft-rule').waitFor();
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/FTE = ore di contratto ÷ ore di un tempo pieno/);
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/settimane passate non vengono ricalcolate/);
  await p.locator('#p-rules [data-store="nome_pv"]').fill('');await p.locator('#p-rules [data-store="nome_pv"]').press('Tab');
