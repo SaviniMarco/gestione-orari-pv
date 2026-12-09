@@ -51,7 +51,15 @@ jobs:
             GOPV_REQUIRE_ALL: '1'
             GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
           command: node tests/run_all.js
+      - run:
+          name: Riepilogo test (anche se la suite fallisce)
+          when: always
+          working_directory: desktop
+          command: |
+            cat tests/results/summary.md || true
+            node -e "const s=require('./tests/results/summary.json');for(const r of s.results.filter(r=>r.status==='FAIL')){console.log('\n===== FAIL '+r.file+' (exit '+r.exit+', '+(r.ms/1000).toFixed(0)+' s)');try{const l=require('fs').readFileSync('tests/results/'+r.file+'.log','utf8').split('\n');console.log(l.slice(-40).join('\n'))}catch(e){}}" || true
       - store_artifacts:
+          when: always
           path: desktop/tests/results
           destination: risultati-test
       - store_artifacts:
