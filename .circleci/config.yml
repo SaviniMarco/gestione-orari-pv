@@ -1,0 +1,111 @@
+# Gestione Orari PV — CircleCI (piano Free). Pipeline «build-and-test».
+# Si avvia SOLO su richiesta: trigger del progetto CircleCI «commento esatto run-ci nella pull request»
+# (impostato nelle impostazioni del progetto, non qui) oppure avvio manuale dall'app CircleCI.
+# Nessun deploy, nessuna pubblicazione, nessun segreto: l'installer resta negli Artifacts del job.
+# Riprende le procedure dei workflow GitHub Actions desktop-tests.yml e desktop-windows.yml.
+version: 2.1
+
+executors:
+  linux-test:
+    docker:
+      - image: cimg/node:24.14.0-browsers   # stesso Node 24.14.0 del runtime incluso nel setup (app/version.js)
+    resource_class: medium                  # 2 vCPU come il runner GitHub: tempi del motore scalati x2
+    working_directory: ~/repo
+  windows:
+    machine:
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
+    shell: powershell.exe -ExecutionPolicy Bypass
+
+jobs:
+  test:
+    executor: linux-test
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - npm-v1-{{ checksum "desktop/package.json" }}
+      - run:
+          name: Dipendenze di test (solo nel job; il programma distribuito non usa npm, Python o OR-Tools)
+          working_directory: desktop
+          command: |
+            npm install --no-audit --no-fund
+            npx playwright install --with-deps chromium
+            python3 -m venv /tmp/venv || (sudo apt-get update && sudo apt-get install -y python3-venv && python3 -m venv /tmp/venv)
+            /tmp/venv/bin/python -m pip install --quiet ortools==9.15.6755 reportlab openpyxl
+      - save_cache:
+          key: npm-v1-{{ checksum "desktop/package.json" }}
+          paths:
+            - ~/.npm
+            - ~/.cache/ms-playwright
+      - run:
+          name: Notebook Colab allineato al motore e al verificatore
+          working_directory: desktop
+          command: /tmp/venv/bin/python tools/sync_notebook.py --check
+      - run:
+          name: Suite completa
+          working_directory: desktop
+          no_output_timeout: 30m
+          environment:
+            GOPV_TEST_PYTHON: /tmp/venv/bin/python
+            GOPV_REQUIRE_ALL: '1'
+            GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
+          command: node tests/run_all.js
+      - store_artifacts:
+          path: desktop/tests/results
+          destination: risultati-test
+      - store_artifacts:
+          path: desktop/solver/1_APRI_QUESTO_SU_COLAB.ipynb
+          destination: notebook/1_APRI_QUESTO_SU_COLAB.ipynb
+
+  windows-installer:
+    executor: windows
+    steps:
+      - checkout
+      - run:
+          name: Inno Setup 6
+          command: |
+            choco install innosetup -y --no-progress
+            if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw 'Inno Setup non installato' }
+      - run:
+          name: Runtime verificato (SHA256) e compilazione installer
+          command: |
+            Set-Location desktop
+            New-Item runtime_cache -ItemType Directory -Force | Out-Null
+            $vj = Get-Content app/version.js -Raw
+            $node = [regex]::Match($vj, "node:'([0-9.]+)'").Groups[1].Value
+            $expected = [regex]::Match($vj, "sha256:'([0-9a-f]{64})'").Groups[1].Value
+            $version = [regex]::Match($vj, "version:'([0-9.]+)'").Groups[1].Value
+            if (!$node -or !$expected -or !$version) { throw 'Versione, runtime o impronta non leggibili da app/version.js' }
+            Invoke-WebRequest "https://nodejs.org/dist/v$node/win-x64/node.exe" -OutFile runtime_cache/node.exe -UseBasicParsing
+            if ((Get-FileHash runtime_cache/node.exe -Algorithm SHA256).Hash -ne $expected) { throw 'Hash del runtime errato' }
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" setup/desktop.iss
+            if ($LASTEXITCODE) { throw 'Compilazione fallita' }
+      - run:
+          name: Installa, avvia, aggiorna e disinstalla
+          command: |
+            Set-Location desktop
+            $env:RUNNER_TEMP = $env:TEMP                       # smoke.ps1 nasce per GitHub Actions
+            $env:Path = "$PWD\runtime_cache;$env:Path"          # «node» = runtime verificato incluso nel setup
+            ./setup/smoke.ps1
+      - run:
+          name: Installer con nome e impronta SHA256 della versione
+          command: |
+            Set-Location desktop
+            $version = [regex]::Match((Get-Content app/version.js -Raw), "version:'([0-9.]+)'").Groups[1].Value
+            New-Item ../artifacts -ItemType Directory -Force | Out-Null
+            Copy-Item setup/dist/Gestione-Orari-PV-Setup.exe "../artifacts/Gestione-Orari-PV-Setup-$version.exe"
+            (Get-FileHash "../artifacts/Gestione-Orari-PV-Setup-$version.exe" -Algorithm SHA256).Hash + "  Gestione-Orari-PV-Setup-$version.exe" | Out-File -Encoding ascii "../artifacts/Gestione-Orari-PV-Setup-$version.sha256.txt"
+            Copy-Item solver/1_APRI_QUESTO_SU_COLAB.ipynb ../artifacts/
+            Get-ChildItem ../artifacts
+      - store_artifacts:
+          path: artifacts
+          destination: installer
+
+workflows:
+  build-and-test:
+    jobs:
+      - test
+      - windows-installer:
+          requires:
+            - test

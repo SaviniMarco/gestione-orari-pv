@@ -2,13 +2,9 @@ name: Desktop Test
 # A3: ogni pull request esegue l'intera suite applicativa (unitari, database, browser, solver).
 # Python e OR-Tools sono installati SOLO nel runner per testare il notebook Colab:
 # il programma distribuito non contiene né usa OR-Tools.
+# 09/12 (Marco): compilazioni e test solo su richiesta. CI principale: CircleCI (.circleci/config.yml, commento «run-ci»).
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop-tests.yml']
-  push:
-    branches: [main]
-    paths: ['desktop/**', '.github/workflows/desktop-tests.yml']
 permissions:
   contents: read
 jobs:

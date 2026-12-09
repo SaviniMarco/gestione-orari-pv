@@ -3,6 +3,19 @@
 Il codice resta nel repository privato. Si distribuisce **solo l’installer**, che non contiene sorgenti di sviluppo,
 database o dati di negozi.
 
+## 0. Installer di collaudo con CircleCI (dal 09/12/2026, piano Free)
+GitHub Actions non parte (fatturazione dell'account). Test e installer si fanno su **CircleCI**, solo su richiesta.
+1. Nella pull request scrivere un commento che contenga **esattamente** `run-ci` (nient'altro). È il trigger impostato
+   nel progetto CircleCI «gestione-orari-pv» (organizzazione GestioneOrariPV). Push e modifiche NON avviano nulla.
+2. La pipeline **build-and-test** (`.circleci/config.yml`) esegue:
+   - `test` (Linux): controllo che il notebook Colab sia allineato al motore, suite completa (`node tests/run_all.js`,
+     motore con OR-Tools solo nel job). Artifacts: `risultati-test/`, `notebook/1_APRI_QUESTO_SU_COLAB.ipynb`.
+   - `windows-installer` (Windows, solo se i test passano): runtime Node verificato con SHA256, compilazione con
+     Inno Setup 6, prova di installazione, aggiornamento con programma aperto, backup e disinstallazione con dati
+     conservati. Artifacts: `installer/Gestione-Orari-PV-Setup-<versione>.exe`, `.sha256.txt`, notebook Colab.
+3. Scaricare l'installer: CircleCI › progetto › pipeline › job `windows-installer` › scheda **Artifacts**.
+   Consumo indicativo: ~600 crediti i test + ~500 l'installer (piano Free: 30.000 al mese).
+
 ## 1. Creare la versione (una volta per versione)
 1. Quando una versione è approvata, Marco crea il tag con lo stesso numero di `desktop/app/version.js`
    (es. `v95.0.0`): da GitHub › Releases › «Draft a new release» › «Choose a tag» › `v95.0.0` sul branch approvato,
