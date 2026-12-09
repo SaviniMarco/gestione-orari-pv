@@ -59,14 +59,45 @@ def _v91_hierarchical(cfg):
     return str(strategy.get('obiettivo') or (cfg or {}).get('obiettivo_v91') or 'gerarchico').strip().lower() != 'pesato'
 
 
-def _v91_workers(cfg):
-    """Thread CP-SAT: quelli richiesti dal programma, mai meno di 1. Il valore resta quello del programma
-    (default 2 = vCPU di una sessione Colab gratuita); vedi DECISIONS D-30 per la misura."""
+def _v97_cpu_disponibili():
+    """BUG-351: CPU davvero utilizzabili dal processo = minimo tra CPU assegnate (affinita') e quota del contenitore
+    (cgroup v2 cpu.max / v1 cfs_quota). os.cpu_count() da solo vede tutte le CPU dell'host anche in un contenitore da 2."""
+    import os
+    try:
+        n = len(os.sched_getaffinity(0))
+    except Exception:
+        n = os.cpu_count() or 1
+    quota = None
+    try:
+        q, per = open('/sys/fs/cgroup/cpu.max').read().split()[:2]
+        if q != 'max':
+            quota = float(q) / float(per)
+    except Exception:
+        try:
+            q = float(open('/sys/fs/cgroup/cpu/cpu.cfs_quota_us').read().strip())
+            per = float(open('/sys/fs/cgroup/cpu/cpu.cfs_period_us').read().strip())
+            if q > 0 and per > 0:
+                quota = q / per
+        except Exception:
+            pass
+    if quota:
+        n = min(n, max(1, int(math.floor(quota + 1e-9))))
+    return max(1, int(n))
+
+
+def _v91_workers_richiesti(cfg):
     try:
         req = int((cfg or {}).get('n_workers') or ((cfg or {}).get('solver_strategy') or {}).get('n_workers') or 8)
     except Exception:
         req = 8
     return max(1, req)
+
+
+def _v91_workers(cfg):
+    """Thread CP-SAT: quelli richiesti dal programma (default 2 = vCPU di una sessione Colab gratuita), mai meno di 1
+    e (BUG-351) mai piu' delle CPU disponibili: 4 thread su 2 CPU dimezzano la velocita' di ogni thread e nel test
+    a 120 s il primo orario completo non arrivava (minimi 0-88%), con 2 thread arriva in ~45 s (minimi 100%)."""
+    return max(1, min(_v91_workers_richiesti(cfg), _v97_cpu_disponibili()))
 
 
 def _v91_new_solver(cfg, time_s):
@@ -7282,4 +7313,10 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
             out['indicatori_v100'] = _v97_indicatori(data, out)
         except Exception as exc:  # gli indicatori non devono mai impedire il risultato
             out['indicatori_v100']['errore_v97'] = repr(exc)
+    if isinstance(out, dict):
+        try:  # BUG-351: thread richiesti dal programma e thread usati davvero (mai oltre le CPU disponibili)
+            cfg = (data or {}).get('config') or {}
+            out['thread_cpu_v97'] = {'richiesti': _v91_workers_richiesti(cfg), 'usati': _v91_workers(cfg), 'cpu_disponibili': _v97_cpu_disponibili()}
+        except Exception:
+            pass
     return out

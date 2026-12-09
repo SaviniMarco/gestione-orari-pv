@@ -15,6 +15,10 @@ GitHub Actions non parte (fatturazione dell'account). Test e installer si fanno 
      conservati. Artifacts: `installer/Gestione-Orari-PV-Setup-<versione>.exe`, `.sha256.txt`, notebook Colab.
 3. Scaricare l'installer: CircleCI › progetto › pipeline › job `windows-installer` › scheda **Artifacts**.
    Consumo indicativo: ~600 crediti i test + ~500 l'installer (piano Free: 30.000 al mese).
+4. **Diagnosi di un solo test** (senza suite completa né installer): CircleCI › progetto › «Trigger pipeline» sul branch
+   della PR, parametri `solo_test` = parte del nome del file (es. `test_curva100.py`) e `ripetizioni` (es. 3). Parte il
+   workflow `diagnosi-test`; con `solo_test` vuoto (come da `run-ci`) parte la pipeline completa.
+5. Il motore non usa mai più thread delle CPU disponibili (BUG-351): sul job Linux (2 CPU) `n_workers=4` diventa 2.
 
 ## 1. Creare la versione (una volta per versione)
 1. Quando una versione è approvata, Marco crea il tag con lo stesso numero di `desktop/app/version.js`

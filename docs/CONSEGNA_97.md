@@ -17,6 +17,9 @@ Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, 
   recupero delle modifiche non salvate; validazione/pubblicazione confermate solo quando il database ha salvato.
 - Turni scritti a mano = decisione del direttore: avvisi, non blocchi (resta bloccante solo la legge: oltre 6 h senza pausa).
   Pausa fino a 60' = «turno con pausa», non spezzato.
+- Calcolo Colab: il motore non usa più thread delle CPU della sessione (es. «Potenza di calcolo» 8 su Colab gratuito con
+  2 CPU → 2). Con troppi thread l'orario completo poteva non arrivare nel tempo massimo (BUG-351). Il risultato dice
+  thread richiesti e usati (`thread_cpu_v97`).
 
 **Reparti, controlli, regole (P1)**
 - Fasce di reparto «Sempre 100%» anche con copertura ridotta accettata; «Archivia» reparto con ripristino.
@@ -61,6 +64,11 @@ Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, 
     livello equità del modello come prima (continuati solo nell'indicatore): PASS 2 volte su 2.
 - Dopo l'ultima modifica al motore: `test_regole91`, `test_indicatori340`, `test_spezzati344`, `test_colab200`, `test_notebook84` PASS.
 - Notebook Colab allineato al motore e al verificatore (`tools/sync_notebook.py --check`).
-- Conferma finale: job `test` di CircleCI (2 CPU, tempi dei test del motore ×2) al primo `run-ci`.
+- CircleCI, primo `run-ci` su f1e7838 (09/12): 97 PASS, 1 FAIL (`test_curva100.py`, minimi 0%). Causa (BUG-351): 4 thread
+  del motore su 2 CPU; il primo orario completo non arrivava in 120 s e restava l'orario «con mancanze». Riprodotto qui su
+  2 CPU con il motore precedente: 3 esecuzioni su 3 PARZIALE (minimi 84–88%). Correzione: il motore limita i thread alle
+  CPU disponibili (anche con quota del contenitore). Dopo: 6 esecuzioni su 6 COMPLETO, minimi 100%, copertura obiettivo
+  80–88%, primo orario completo ~45 s. La soglia del test resta ≥ 50%; il test ora verifica anche i thread usati.
+- Conferma finale: nuovo `run-ci` sul commit con BUG-351.
 - Non verificato qui: compilazione e prova Windows (solo CircleCI); `circleci config validate` (CLI non installabile:
   validato con lo schema ufficiale).

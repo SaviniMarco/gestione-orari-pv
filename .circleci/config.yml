@@ -5,6 +5,16 @@
 # Riprende le procedure dei workflow GitHub Actions desktop-tests.yml e desktop-windows.yml.
 version: 2.1
 
+# Modalita' diagnostica (BUG-351): avvio manuale «Trigger pipeline» con il parametro solo_test (es. test_curva100.py)
+# esegue solo i test il cui nome contiene quel testo, ripetuti «ripetizioni» volte, senza installer.
+parameters:
+  solo_test:
+    type: string
+    default: ''
+  ripetizioni:
+    type: integer
+    default: 1
+
 executors:
   linux-test:
     docker:
@@ -20,6 +30,13 @@ executors:
 jobs:
   test:
     executor: linux-test
+    parameters:
+      filtro:
+        type: string
+        default: ''
+      ripetizioni:
+        type: integer
+        default: 1
     steps:
       - checkout
       - restore_cache:
@@ -50,7 +67,13 @@ jobs:
             GOPV_TEST_PYTHON: /tmp/venv/bin/python
             GOPV_REQUIRE_ALL: '1'
             GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
-          command: node tests/run_all.js
+          command: |
+            esito=0
+            for i in $(seq 1 << parameters.ripetizioni >>); do
+              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · CPU $(nproc) · thread motore limitati alle CPU disponibili"
+              node tests/run_all.js '<< parameters.filtro >>' || esito=1
+            done
+            exit $esito
       - run:
           name: Riepilogo test (anche se la suite fallisce)
           when: always
@@ -112,8 +135,18 @@ jobs:
 
 workflows:
   build-and-test:
+    when:
+      equal: ['', << pipeline.parameters.solo_test >>]
     jobs:
       - test
       - windows-installer:
           requires:
             - test
+  diagnosi-test:
+    when:
+      not:
+        equal: ['', << pipeline.parameters.solo_test >>]
+    jobs:
+      - test:
+          filtro: << pipeline.parameters.solo_test >>
+          ripetizioni: << pipeline.parameters.ripetizioni >>
