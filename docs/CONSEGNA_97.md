@@ -69,6 +69,11 @@ Dettaglio di ogni punto, ID e test: `docs/PIANO_UNICO.md` (§3 stato, §5 test, 
   2 CPU con il motore precedente: 3 esecuzioni su 3 PARZIALE (minimi 84–88%). Correzione: il motore limita i thread alle
   CPU disponibili (anche con quota del contenitore). Dopo: 6 esecuzioni su 6 COMPLETO, minimi 100%, copertura obiettivo
   80–88%, primo orario completo ~45 s. La soglia del test resta ≥ 50%; il test ora verifica anche i thread usati.
-- Conferma finale: nuovo `run-ci` sul commit con BUG-351.
+- CircleCI, secondo `run-ci` su 529ff68: 95 PASS, 3 FAIL (`test_curva100` minimi 0,3%, `test_equita96` 24 h su 40 con
+  A_CON_MANCANZE, `test_browser86` attesa di 20 s superata). Causa dei primi due: l'executor Docker di CircleCI mostra le CPU
+  dell'host (nproc) e non espone la quota, quindi il limite di BUG-351 non scattava (4 thread su 2 CPU). Correzione: limite
+  dichiarato `GOPV_SOLVER_MAX_THREADS=2` nella configurazione e letto dal motore; dopo, su 2 CPU, entrambi PASS (minimi 100%).
+  `test_browser86`: attesa dell'import annuale portata a 60 s (è un'attesa dell'interfaccia, non una soglia di qualità).
+- Conferma finale: nuovo `run-ci`.
 - Non verificato qui: compilazione e prova Windows (solo CircleCI); `circleci config validate` (CLI non installabile:
   validato con lo schema ufficiale).

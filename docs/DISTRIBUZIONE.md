@@ -18,7 +18,9 @@ GitHub Actions non parte (fatturazione dell'account). Test e installer si fanno 
 4. **Diagnosi di un solo test** (senza suite completa né installer): CircleCI › progetto › «Trigger pipeline» sul branch
    della PR, parametri `solo_test` = parte del nome del file (es. `test_curva100.py`) e `ripetizioni` (es. 3). Parte il
    workflow `diagnosi-test`; con `solo_test` vuoto (come da `run-ci`) parte la pipeline completa.
-5. Il motore non usa mai più thread delle CPU disponibili (BUG-351): sul job Linux (2 CPU) `n_workers=4` diventa 2.
+5. Il motore non usa mai più thread delle CPU disponibili (BUG-351). L'executor Docker di CircleCI mostra le CPU dell'host
+   e non la quota: il limite è dichiarato con `GOPV_SOLVER_MAX_THREADS: '2'` (risorsa medium = 2 vCPU). Se si cambia
+   `resource_class`, aggiornare anche questo valore.
 
 ## 1. Creare la versione (una volta per versione)
 1. Quando una versione è approvata, Marco crea il tag con lo stesso numero di `desktop/app/version.js`

@@ -15,7 +15,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  a.ok(info);
  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
  const ctx=await browser.newContext({acceptDownloads:true,viewport:{width:1024,height:740}}),page=await ctx.newPage(),errors=[];
- page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.setDefaultTimeout(20000);
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.setDefaultTimeout(60000);  // CircleCI (2 vCPU condivise): l'import annuale ha superato 20 s una volta
  await page.goto('http://127.0.0.1:'+info.port);await page.waitForFunction(()=>window.__V64_HOOKS__);await page.waitForTimeout(4300);
  await page.evaluate(w=>{
   D.codice_negozio='075';D.nome_pv='Fixture v86';D.week_start=w;D.week_status='bozza';D.week_status_by_week={[w]:'bozza'};

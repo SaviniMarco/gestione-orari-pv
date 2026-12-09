@@ -67,10 +67,11 @@ jobs:
             GOPV_TEST_PYTHON: /tmp/venv/bin/python
             GOPV_REQUIRE_ALL: '1'
             GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
+            GOPV_SOLVER_MAX_THREADS: '2'   # BUG-351: l'executor Docker mostra le CPU dell'host (nproc), la risorsa medium ne ha 2
           command: |
             esito=0
             for i in $(seq 1 << parameters.ripetizioni >>); do
-              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · CPU $(nproc) · thread motore limitati alle CPU disponibili"
+              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · nproc $(nproc) · cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/d) · thread motore max $GOPV_SOLVER_MAX_THREADS"
               node tests/run_all.js '<< parameters.filtro >>' || esito=1
             done
             exit $esito

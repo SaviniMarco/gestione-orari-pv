@@ -66,5 +66,5 @@ assert out['solver_engine_build'] == 'v97.0'
 th = out['thread_cpu_v97']
 assert th['richiesti'] == 4 and 1 <= th['usati'] <= th['cpu_disponibili'] and th['usati'] == min(4, th['cpu_disponibili']), th
 # Guardia prestazioni (collaudo 340): con il turno con pausa generalizzato i minimi erano scesi allo 0% in 60 s
-assert iv['pct_min_reale'] is not None and iv['pct_min_reale'] >= 50, iv['pct_min_reale']
+assert iv['pct_min_reale'] is not None and iv['pct_min_reale'] >= 50, (iv['pct_min_reale'], th, out['esito_v93'].get('codice'), out['esito_v93'].get('primo_orario_completo_s'))
 print(f"PASS calcolo {int(60 * _SCALE)} s, thread {th['usati']}/{th['richiesti']} su {th['cpu_disponibili']} CPU: {out['esito_v93']['codice']}, copertura obiettivo {iv['pct_curva']}%, Money Time {iv['pct_mt']}%, minimi {iv['pct_min_reale']}%")

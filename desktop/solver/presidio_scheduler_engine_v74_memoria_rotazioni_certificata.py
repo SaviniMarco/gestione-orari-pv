@@ -82,6 +82,14 @@ def _v97_cpu_disponibili():
             pass
     if quota:
         n = min(n, max(1, int(math.floor(quota + 1e-9))))
+    # Alcuni contenitori (es. executor Docker di CircleCI) mostrano tutte le CPU dell'host e non espongono la quota:
+    # il limite si dichiara con GOPV_SOLVER_MAX_THREADS (= CPU della risorsa scelta).
+    try:
+        env_max = int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '') or 0)
+        if env_max > 0:
+            n = min(n, env_max)
+    except Exception:
+        pass
     return max(1, int(n))
 
 
