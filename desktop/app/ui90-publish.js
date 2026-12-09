@@ -20,7 +20,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  const show=c.all?block:block.slice(0,10);
  // Fase 12: fasi A–G e criticità per tipo (weeks95.js). Senza il modulo resta la vista precedente.
  const W=root.GOPVWeeks;let ph=null;try{ph=W?W.phase(D,m,{prep:true}):null;}catch(_){ph=null;}
- return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`,actions:`<button class="ds-btn sec" ${U.go('v76Check')}>Controllo completo (dettaglio)</button>`})}
+ return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`})}
  ${ph?W.bannerHtml(ph)+W.stepsHtml(ph.code):''}<div class="u-steps" style="${ph?'display:none;':''}grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
  <div class="u-cols">${ph?phaseCard(ph,c):`<div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} bloccanti</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>

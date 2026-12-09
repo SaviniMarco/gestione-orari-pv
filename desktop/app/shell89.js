@@ -13,11 +13,11 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // database senza dirlo: ora si chiama «Apri archivio dati…» e chiede conferma (gopvImportArchive).
 const NAV=[
  ['',[['home','Settimana in corso','⌂','v68ShowHome',[],['dashboard']]]],
- ['A · Configurazione',[['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']],['cal330','Calendario annuale','▤','gopvShowCalendar',[],['cal330']]]],
- ['B · Pianificazione periodica',[['prod','Budget e produttività','€','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','◷','v68ShowPeople',['ferie'],['ferie']]]],
- ['C · Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','↯','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
- ['D · Controllo di gestione',[['report','Report e storico','↗','v68ShowFinal',['report'],['report','pda','note','riep']]]],
- ['E · Amministrazione',[['backup','Backup e ripristino','⟲','v64OpenDesktop',[],[]],['import','Apri archivio dati…','⇪','gopvImportArchive',[],[]],['settings','Impostazioni del negozio','⚙','gopvOpenStore',[],[]]]]];
+ ['Configurazione',[['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']],['cal330','Calendario annuale','▤','gopvShowCalendar',[],['cal330']]]],
+ ['Pianificazione periodica',[['prod','Budget e produttività','€','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e calendario','◷','v68ShowPeople',['ferie'],['ferie']]]],
+ ['Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','↯','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
+ ['Controllo di gestione',[['report','Report e storico','↗','v68ShowFinal',['report'],['report','pda','note','riep']]]],
+ ['Amministrazione',[['backup','Backup e ripristino','⟲','v64OpenDesktop',[],[]],['import','Apri archivio dati…','⇪','gopvImportArchive',[],[]]]]];// P1-7 (D-349): A senza lettere (si confondevano con gli stati A–G); B «Impostazioni del negozio» tolta: resta in Regole › Negozio e in Cerca
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
 
 // T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).

@@ -19,7 +19,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.locator('#gopv-nav [data-nav="cal330"]').click();await p.locator(R+'.c330-grid').waitFor();
  a.match(await p.locator(R+'h2').first().innerText(),/Dicembre 2026/);
  a.equal(await p.locator('#gopv-nav [data-nav="cal330"]').getAttribute('aria-current')!==null||await p.locator('#gopv-nav [data-nav="cal330"].on').count()===1,true);
- console.log('PASS menu A · Configurazione › Calendario annuale, vista mese della settimana aperta');
+ console.log('PASS menu Configurazione › Calendario annuale, vista mese della settimana aperta');
 
  // 2) festività
  await p.locator(R+'[data-c330h="Natale"]').selectOption('chiuso');await delay(300);

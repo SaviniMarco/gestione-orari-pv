@@ -12,7 +12,14 @@ versione unica di collaudo), con dati sintetici (`tests/fixtures/ui90_seed.js`).
 | 4 | Menu | Il numero rosso di «Verifica e pubblica» veniva ricostruito a ogni aggiornamento (una riga di codice finita dentro un commento) | Corretto |
 | 5 | Backup e ripristino | Riquadro «Solver esterno» con «Vai allo Scheduler» (apriva la vecchia scheda Scheduler) e «📥 SCEGLI FILE SOLVER E IMPORTA» | «Calcolo su Google Colab», «Vai a Genera con Colab», «Importa risultato Colab» |
 
-## Da decidere (non modificato)
+## Decisioni applicate (09/12, P1-7, D-349 — Marco: «completa tutte le modifiche ancora aperte», proposte consigliate)
+- A: sezioni del menu senza lettere. B: «Impostazioni del negozio» tolta dal menu (Regole › Negozio, Cerca Ctrl+K).
+- C: «Dipendenti» → «Dipendenti salvati nel database» (contava il database salvato, non i dati aperti). Restyle completo della finestra: residuo.
+- D: tolto «Controllo completo (dettaglio)» da Verifica e pubblica (la pagina ha il dettaglio per gruppo).
+- F: tolto «Archivio settimane…» dal menu Altro (si usa «Settimane ▾»). G: «Esporta settimana (file JSON)…» ed «Esporta anagrafica e impostazioni» spostati in Backup e ripristino › Esportazioni.
+- E (restyle Storico turni per persona; il formato AM/PM dipende dalle impostazioni internazionali di Windows nei campi ora del browser) e H (rimozione del codice vecchio nascosto): residui, non bloccanti.
+
+## Da decidere (stato al 08/12)
 | # | Dove | Cosa si vede | Proposta |
 |---|---|---|---|
 | A | Menu, lettere A–E delle sezioni | Le lettere A–E delle sezioni si confondono con gli stati A–G della settimana (es. «E · Amministrazione» e «E · Con criticità») | Togliere le lettere dalle sezioni del menu |

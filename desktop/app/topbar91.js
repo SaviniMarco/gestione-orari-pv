@@ -14,8 +14,8 @@ const classic=()=>false;// T-160: nessuna barra classica
 const fn=n=>typeof root[n]==='function'?root[n]:null;
 // [gruppo, [etichetta, funzione, argomenti, tono]]
 const MENU=[
- ['Settimana',[['Nuova settimana','nuovaSett'],['Copia settimana…','apriCopiaSett'],['Archivio settimane…','apriMenuApri'],['Aggiorna calendari e riepiloghi','sincronizzaCompleta']]],
- ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze'],['Esporta settimana (file JSON)…','apriMenuSalva'],['Esporta anagrafica e impostazioni','salvaMaster']]],
+ ['Settimana',[['Nuova settimana','nuovaSett'],['Copia settimana…','apriCopiaSett'],['Aggiorna calendari e riepiloghi','sincronizzaCompleta']]],
+ ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze']]],// P1-7 (D-349): F archivio = selettore «Settimane ▾»; G export tecnici in Backup e ripristino
  ['Richieste rapide',[['Nuovo vincolo o indisponibilità…','apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true]]]],
  ['Svuota (con conferma)',[['Svuota giorno corrente…','_menuSvuotaGiorno',[],'warn'],['Svuota settimana corrente…','_menuSvuotaSettimana',[],'warn'],['Reset completo dei dati…','resetDemoSafe',[],'bad']]],
  ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]],['Installazione',[['Disinstalla programma…','v77Uninstall',[],'warn']]]];// PR #9: disinstallazione separata dall'aiuto

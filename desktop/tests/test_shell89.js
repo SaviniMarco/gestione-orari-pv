@@ -70,7 +70,9 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  console.log('PASS tempo reale: +1 h su un turno → Home aggiornata a '+expected+' senza ricaricare');
 
  // Impostazioni: tempo pieno; focus conservato durante aggiornamenti; valore non valido rifiutato.
- await p.locator('#gopv-nav [data-nav="settings"]').click();await p.locator('#p-rules #u-ft-rule').waitFor();
+ a.equal(await p.locator('#gopv-nav [data-nav="settings"]').count(),0,'nessuna voce doppia «Impostazioni del negozio»');
+ a.ok(!/[A-E] · /.test(await p.locator('#gopv-nav').innerText()),'sezioni del menu senza lettere A–E');
+ await p.evaluate(()=>gopvOpenStore());await p.locator('#p-rules #u-ft-rule').waitFor();
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/FTE.*Produttività/s,'spiegazione di a cosa serve');
  await p.locator('#p-rules #u-ft-rule [data-u="ft"]').click();const ft=p.locator('#gopv-ft');await ft.fill('7');
  await p.evaluate(()=>{D.entries.LUN[0].u2='18:00';setMod();document.body.dispatchEvent(new Event('change',{bubbles:true}));});await delay(1800);
