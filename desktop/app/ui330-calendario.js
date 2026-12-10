@@ -91,11 +91,17 @@ function weekHtml(D,c){const G=C(),w=G.monday(c.sel||ds(c.y,c.m,1)),wb=G.weekBud
  ${fz?'<p class="c330-note">Settimana validata o pubblicata: usa i valori fissati alla validazione, le modifiche al calendario non la cambiano.</p>':''}
  <table class="u-tab"><thead><tr><th>Giorno</th><th>Orario</th><th class="n">Budget ricavi</th><th>Tipo</th><th class="n">Presidio min.</th><th class="n">Desiderato</th><th>Money Time</th></tr></thead><tbody>${rows}</tbody>
  <tfoot><tr><th colspan="2">Totale settimana</th><th class="n">${money(wb.totale)}</th><td colspan="4"><small>${money(wb.ufficiale)} ufficiali${wb.settimanale!=null?` · budget settimanale ${money(wb.settimanale)}${wb.quadra===false?` · <b class="c330-err">non quadra: scarto ${money(wb.scarto)}</b>`:wb.quadra?' · quadra':''}`:''}</small></td></tr></tfoot></table>
+ ${weekBook(D,w,fz)}
  ${fz?'':`<h3>Eccezione solo per questa settimana</h3><div class="c330-row"><label>Presidio minimo <input type="text" inputmode="numeric" data-c330w="presidio_min" value="${esc(wv.presidio_min??'')}" placeholder="eredita"></label>
  <label>Desiderato <input type="text" inputmode="numeric" data-c330w="presidio_des" value="${esc(wv.presidio_des??'')}" placeholder="eredita"></label>
  <label>Money Time % <input type="text" inputmode="numeric" data-c330w="mt" value="${esc(wv.mt?.soglia??'')}" placeholder="eredita"></label>
  <button class="ds-btn sec" data-u="c330wsave" data-k="${w}">Applica alla settimana</button></div>`}</div>`;}
 
+// UX-02: budget della settimana (libro annuale: ricavi, FTE, ferie, straordinari) inserito solo qui; Budget e produttività lo mostra.
+function weekBook(D,w,fz){const A=root.GOPV86,P=root.GOPV86UI;if(!A||!P?.setWeekBudget)return '';let b={};try{b=A.week(A.book(D.produttivita),w)?.budget||{};}catch(_){b={};}
+ const f=k=>{const v=b[k];return v==null?'':(root.GOPV85?root.GOPV85.format(v,k==='sales'?0:2).replace(/,00$/,''):String(v));};
+ return `<h3>Budget della settimana</h3><div class="c330-row" data-ux02="budget-settimana">${A.fields.budget.map(k=>`<label>${esc(A.names[k])} <input type="text" inputmode="decimal" class="w" ${w===D.week_start?`data-week-field="budget.${k}"`:`data-c330wb="${k}"`} data-week="${w}" value="${esc(f(k))}" ${fz?'disabled':''} aria-label="${esc(A.names[k])} budget settimana"></label>`).join('')}</div>
+ <p class="c330-note">FTE, ferie e straordinari danno le ore disponibili della Produttività. I ricavi della settimana si ripartiscono sui giorni senza budget giornaliero (valore «stimato»).</p>`;}
 // ---------- pannello del giorno ----------
 function under(f){return f.under?`Senza: ${f.under.src==='G'?'regola generale':esc(f.under.label)}`:'';}
 function dayPanel(D,c){const d=c.sel;if(!d)return `<div class="u-card"><p class="u-empty">Scegli un giorno nel calendario per vederne e modificarne i valori.</p></div>`;
@@ -219,6 +225,8 @@ function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dat
  if(a==='c330copyok'){const giorni=[...box.querySelectorAll('[data-c330copy]:checked')].map(x=>x.dataset.c330copy);const p=c.copy;let res;
   const r=safe(()=>{res=U.commit(D=>G.copyYearApply(D,p,{giorni}));});c.copy=null;if(r===true){c.y=p.to;c.ok=`Copiati ${res.periodi} periodi e ${res.giorni} eccezioni sul ${p.to}.`;}else c.err=r.message;U.rerender();return;}}
 function onChange(e,box,c){const t=e.target,G=C();
+ if(t.dataset.weekField){setTimeout(U.rerender,0);return true;}// settimana aperta: salvataggio dal gestore comune (productivity-ui86 manual())
+ if(t.dataset.c330wb){c.err='';try{U.commit(()=>root.GOPV86UI.setWeekBudget(t.dataset.week,t.dataset.c330wb,t.value));c.ok='Budget della settimana salvato.';}catch(x){c.err=x.message;t.setAttribute('aria-invalid','true');}U.rerender();return true;}
  if(t.dataset.c330p==='precedenza'){U.commit(D=>{G.ensure(D).precedenza=t.value;});return true;}
  if(t.dataset.c330h){const n=t.dataset.c330h;c.herr='';const r=(()=>{try{U.commit(D=>G.setHoliday(D,n,t.value===''?null:t.value==='chiuso'?{chiuso:true}:{a:'10:00',b:'20:00'}));return true;}catch(x){return x;}})();if(r!==true){c.herr=r.message;U.rerender();}return true;}
  if(t.dataset.c330ha){const [n,f]=t.dataset.c330ha.split('|'),old=G.store(U.state())?.festivita?.[n]||{};c.herr='';
@@ -235,5 +243,8 @@ function show(){let p=document.getElementById('p-cal330');const host=document.ge
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');
  document.querySelectorAll('#tabs>.tab').forEach(x=>x.classList.remove('on'));U.mount(true);root.GOPVShell?.sync?.();root.scrollTo?.(0,0);return p;}
 root.gopvShowCalendar=show;
+// UX-02: apertura diretta (da Budget e produttività, Regole › Orari, Home): gopvOpenCalendar({view:'settimana',tab:'budget',date}).
+root.gopvOpenCalendar=function(o={}){const s=U.screens?.find(x=>x.id==='cal330'),c=s?U.ctxFor(s):U.ctxFor({id:'cal330'});const d=o.date||U.state()?.week_start;
+ if(o.view)c.view=o.view;if(o.tab)c.tab=o.tab;if(d){c.sel=d;c.y=+d.slice(0,4);c.m=+d.slice(5,7);c.selset=null;}show();U.rerender();};
 root.GOPV330CalUI={show,render,applyDay};
 })(typeof window!=='undefined'?window:globalThis);

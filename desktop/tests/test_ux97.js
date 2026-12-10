@@ -49,6 +49,39 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const f=p.locator('#panels>.panel.on input[data-it24]').first();await f.fill('1930');await f.blur();a.equal(await f.inputValue(),'19:30');
  console.log(`PASS orari a 24 ore nei campi del programma (${tm.n} nel Report: ${tm.vals.join(', ')}; «1930» → 19:30)`);
 
+ // UX-03: impostazioni del calcolo in un posto solo (Genera con Colab › Impostazioni avanzate), un solo predefinito per B
+ await nav('rules');
+ a.equal(await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on .u-topic b')].some(x=>/Calcolo/.test(x.textContent))),false,'Regole senza «Calcolo con Colab»');
+ await p.evaluate(()=>v68ShowFinal('colab'));await delay(400);
+ const cb=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on'),d=on.querySelector('details[data-ux03="calcolo"]');
+  return {has:!!d,open:d?.open,hdr:[...on.querySelectorAll('.u-head button, header button')].some(x=>/Regole del calcolo/.test(x.textContent)),sum:d?.querySelector('summary')?.textContent.replace(/\s+/g,' ')||'',
+   labels:d?[...d.querySelectorAll('.u-rule')].map(r=>(r.textContent.match(/Tempo massimo soluzione A/g)||[]).length).filter(Boolean):[],b:D.scheduler_cfg.solver_strategy.tempo_max_b_min,bt:D.scheduler_cfg.tempo_max_b_min};});
+ a.equal(cb.has,true);a.equal(cb.open,false,'riquadro chiuso');a.equal(cb.hdr,false,'niente pulsante «Regole del calcolo»');a.deepEqual(cb.labels,[1],'etichetta una volta');
+ a.match(cb.sum,/B 12 min/);a.equal(cb.b,12);a.equal(cb.bt,12);
+ await p.locator('#panels>.panel.on details[data-ux03="calcolo"] summary').click();
+ const ia=p.locator('#panels>.panel.on details[data-ux03="calcolo"] input[data-num="scheduler_cfg.solver_strategy.tempo_max_a_min"]');await ia.fill('40');await ia.blur();await delay(300);
+ a.equal(await p.evaluate(()=>[D.scheduler_cfg.solver_strategy.tempo_max_a_min,D.scheduler_cfg.tempo_max_a_min].join()),'40,40');
+ a.equal(await p.evaluate(()=>document.querySelector('#panels>.panel.on details[data-ux03="calcolo"]').open),true,'resta aperto dopo la modifica');
+ console.log('PASS impostazioni del calcolo solo in Genera con Colab (riquadro chiuso, etichette una volta, B predefinito 12 min ovunque, A 40 salvato)');
+
+ // UX-02: un posto per ogni dato. Budget della settimana nel Calendario annuale; Budget e produttività in sola lettura; orari per data nel calendario
+ await nav('prod');
+ const pr=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on .ui90');return {wf:on.querySelectorAll('[data-week-field^="budget."]').length,rb:on.querySelectorAll('[data-prod-field="ricavi_bdg"]').length,
+  link:!!on.querySelector('[data-ux02="budget"] button'),minimi:[...on.querySelectorAll('button')].some(b=>/Minimi di presidio/.test(b.textContent))};});
+ a.deepEqual(pr,{wf:0,rb:0,link:true,minimi:false},JSON.stringify(pr));
+ await p.locator('#panels>.panel.on [data-ux02="budget"] button.sec').click();await delay(400);
+ const cw=await p.evaluate(()=>({on:document.querySelector('#panels>.panel.on')?.id,n:document.querySelectorAll('#p-cal330.on [data-ux02="budget-settimana"] input').length}));
+ a.deepEqual(cw,{on:'p-cal330',n:4});
+ const fs2=p.locator('#p-cal330.on [data-week-field="budget.sales"]');await fs2.fill('25.000');await fs2.press('Tab');await delay(300);
+ a.equal(await p.evaluate(()=>GOPV86.week(GOPV86.book(D.produttivita),D.week_start).budget.sales),25000);
+ // un'altra settimana: stesso campo, salvataggio diretto nel libro annuale
+ await p.locator('#p-cal330.on [data-u="c330wnav"][data-k="7"]').click();await delay(300);
+ const nx=p.locator('#p-cal330.on [data-c330wb="fte"]');await nx.fill('12,5');await nx.press('Tab');await delay(300);
+ a.equal(await p.evaluate(()=>GOPV86.week(GOPV86.book(D.produttivita),GOPVCal.add(D.week_start,7)).budget.fte),12.5);
+ await nav('rules');
+ a.equal(await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on button')].some(b=>/Eventi della settimana/.test(b.textContent))),false);
+ console.log('PASS budget della settimana solo nel Calendario annuale (settimana aperta e successiva), Budget e produttività in sola lettura, niente «Minimi di presidio» né «Eventi della settimana»');
+
  a.deepEqual(errors,[]);
  await b.close();srv.kill();
 })().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

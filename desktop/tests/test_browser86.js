@@ -78,8 +78,9 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  await saved(d=>!P.week(d.produttivita.annual86,week).budget&&P.week(d.produttivita.annual86,week).actual.fte===0).catch(async e=>{console.error(await page.locator('#p86-msg').textContent(),P.week(stored().produttivita.annual86,week),await page.evaluate(()=>GOPV86.book(D.produttivita).lastImport?.changes));throw e;});
  a.equal(await page.evaluate(()=>GOPV86UI.open('LUN')[0]),540);a.equal(await page.evaluate(()=>D.produttivita.curva_ingressi.LUN?.['09:00']??null),null);
  console.log('PASS browser: reimportazione invariata, annulla ultima importazione senza perdere lo zero preesistente');
- await go('week');await f('budget','fte').fill('8,6');await f('budget','fte').press('Tab');
- await go('traffic');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').blur();
+ // UX-02: budget della settimana nel Calendario annuale (vista Settimana).
+ await page.evaluate(()=>gopvOpenCalendar({view:'settimana',tab:'budget'}));{const c=page.locator('#p-cal330.on [data-week-field="budget.fte"]');await c.fill('8,6');await c.press('Tab');}
+ await page.evaluate(()=>v68ShowDemand('prod'));await page.locator('#p-prod.on .ui90').waitFor();await go('traffic');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').blur();
  await page.evaluate(to=>{
   D.week_archive[to]={status:'bozza',entries:Object.fromEntries(GG.map(g=>[g,[]]))};
   const b=GOPV86.book(D.produttivita);GOPV86.apply(b,2027,[{path:['weeks',to,'budget','fte'],value:7.25},{path:['weeks',to,'actual','fte'],value:4.25}], 'Fixture');

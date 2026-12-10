@@ -67,7 +67,7 @@ function nextAction(m){
  if(!m.week)return {t:'Seleziona la settimana',fn:'focusWeek',args:[]};
  if(!m.shop)return {t:'Configura il negozio',fn:'v68ShowPeople',args:['db']};
  if(!m.headcount)return {t:'Inserisci i dipendenti',fn:'v68ShowPeople',args:['db']};
- if(!m.sales)return {t:'Inserisci i ricavi budget',fn:'v68ShowDemand',args:['prod']};
+ if(!m.sales)return {t:'Inserisci i ricavi budget',fn:root.gopvOpenCalendar?'gopvOpenCalendar':'v68ShowDemand',args:root.gopvOpenCalendar?[{view:'settimana',tab:'budget'}]:['prod']};
  if(!m.rows)return {t:'Genera l’orario con Colab',fn:'v68ShowFinal',args:['colab']};
  if(m.blocking){const f=m.issues.find(x=>x.sev==='blocca');return {t:'Risolvi '+m.blocking+(m.blocking===1?' criticità bloccante':' criticità bloccanti'),fn:f.go.fn,args:f.go.args};}
  if(m.status==='bozza')return {t:'Valida la settimana',fn:'v68ShowFinal',args:['controls']};

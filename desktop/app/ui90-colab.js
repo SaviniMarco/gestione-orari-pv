@@ -21,16 +21,20 @@ function blockers(D){const out=[];
 function progress(D){try{return root.v81SolverProgress?root.v81SolverProgress():{exported:null,imported:null};}catch(_){return {exported:null,imported:null};}}
 const when=t=>t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 
+// UX-03: impostazioni del calcolo solo qui (prima anche in Regole › Calcolo con Colab), in un riquadro chiuso.
+function calcBox(c,D){const S=root.GOPVCalcSettings;if(!S)return '';
+ return `<details class="u-adv" data-ux03="calcolo" ${c.calcOpen?'open':''} style="margin-top:8px"><summary><b>Impostazioni avanzate</b> <span class="u-muted">· ${esc(S.summary(D))}</span></summary><div style="margin-top:6px">${S.html(D)}</div></details>`;}
 function render(c,D){const b=blockers(D),{exported,imported}=progress(D),R=root.GOPV96Runs;
  let est={estimate:['?','?'],max:0};try{est=root.GOPV82.timing(root._v61SolverComplexity?.(),D.scheduler_cfg?.tempo_max_a_min);}catch(_){}
  const s1=exported?'done':b.length?'block':'cur',s2=imported?'done':exported?'cur':'',s3=imported?'done':exported?'cur':'';
  const rows=Object.values(D.entries||{}).flat().filter(r=>r?.dipendente&&root.GOPVHours?.rowMinutes(r)>0).length;
  return `<div class="u-page">${U.head({title:'Genera l’orario con Colab',sub:`${esc(U.weekLabel(D))} · ${imported?'risultato importato il '+when(imported):exported?'file creato il '+when(exported)+': continua su Colab':'prepara il file di calcolo'}${rows&&!imported?` · in griglia ci sono già ${rows} turni`:''}`,
-  actions:`<button class="ds-btn sec" ${U.go('v68ShowDemand',['rules'])}>Regole del calcolo</button>`})}
+  actions:''})}
  <div class="u-steps">
   <section class="u-step ${s1}"><h2>Prepara il file</h2><p>Persone, disponibilità, assenze, regole e minimi di copertura della settimana in un file per Colab.</p>
    ${b.length?`<div class="u-alert bad" style="margin:0"><b>Da sistemare prima del calcolo (${b.length})</b>${b.map(x=>`<div class="u-issue"><span class="t">${esc(x.text)}</span><button class="ds-btn sec" ${U.go(x.fn,x.args)}>Risolvi <span aria-hidden="true">→</span></button></div>`).join('')}</div>`:'<p class="ok">✓ Dati pronti. I controlli completi si ripetono quando crei il file.</p>'}
    ${R?R.renderMode(D,U.go):''}
+   ${calcBox(c,D)}
    <div class="row"><button class="ds-btn" ${U.go('v66ExportForColab')} ${b.length?'disabled':''}>Crea il file per Colab</button><button class="ds-btn sec" ${U.go('v66RunPrecheck')}>Verifica dati e regole</button></div></section>
   <section class="u-step ${s2}"><h2>Calcola su Google Colab</h2><p>Attesa indicativa <b>${esc(est.estimate.join('–'))} minuti</b> (massimo ${esc(Math.round((est.max||0)/60))} min per la soluzione A).</p>
    <ol style="margin:0;padding-left:18px;color:var(--ds-muted)"><li>Apri Colab e carica il notebook del programma (File → Carica notebook).</li><li>Premi «Esegui tutto» e trascina nel riquadro blu il file creato al passo 1 (o premi «Scegli il file»).</li><li>Segui il cruscotto: mostra la prima soluzione completa e i miglioramenti. Per fermare prima, premi ■ (Interrompi): l’orario già trovato non si perde.</li><li>Attendi il download del file risultato (.zip).</li></ol>
@@ -48,7 +52,9 @@ function render(c,D){const b=blockers(D),{exported,imported}=progress(D),R=root.
 root.gopvOpenColabFolder=()=>root.GOPVDesktop?.openPath('colab');
 const api={blockers,progress};root.GOPVColab=api;
 if(U)U.screen({id:'colab',title:'Genera con Colab',panels:['colab'],render,
- action:(a,b,e,ctx,box)=>{root.GOPVColabFiles?.action(a,b,e,box);},bind:box=>{root.GOPVColabFiles?.bind(box);},
- sig:D=>JSON.stringify([D.week_start,D.turni_db,D.ui_v66,D.scheduler_cfg?.arresto_v96,root.GOPV96Runs?.fingerprint(D).hash,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
+ action:(a,b,e,ctx,box)=>{root.GOPVColabFiles?.action(a,b,e,box);},bind:box=>{root.GOPVColabFiles?.bind(box);if(box.__ux03)return;box.__ux03=true;
+  box.addEventListener('change',e=>root.GOPVCalcSettings?.change(e));
+  box.addEventListener('toggle',e=>{if(e.target?.dataset?.ux03==='calcolo')U.ctxFor({id:'colab'}).calcOpen=e.target.open;},true);},
+ sig:(D,c)=>JSON.stringify([c&&c.calcOpen,D.scheduler_cfg?.solver_strategy,D.scheduler_cfg?.freeze_mode,D.week_start,D.turni_db,D.ui_v66,D.scheduler_cfg?.arresto_v96,root.GOPV96Runs?.fingerprint(D).hash,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

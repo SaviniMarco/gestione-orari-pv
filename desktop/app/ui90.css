@@ -277,3 +277,7 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-tools-m button{justify-content:flex-start;text-align:left}
 .u-tools-m small{display:block;color:var(--ds-muted);font-weight:400}
 .u-steps .u-alert{max-height:18rem;overflow:auto}
+/* UX-03: impostazioni avanzate del calcolo in «Genera con Colab» */
+.u-adv{border:1px solid var(--ds-line,#e3e6ea);border-radius:8px;padding:8px 10px;background:var(--ds-bg2,#fafbfc)}.u-adv>summary{cursor:pointer;color:var(--ds-acc)}.u-adv>summary .u-muted{font-weight:400;font-size:12px}
+/* UX-02: valori in sola lettura (budget della settimana in Budget e produttività) */
+.u-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 6px}.u-dl dt{color:var(--ds-muted)}.u-dl dd{margin:0;font-weight:600;text-align:right}

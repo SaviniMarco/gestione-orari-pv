@@ -66,7 +66,7 @@ function ensure(){try{root._v61EnsureRules?.();}catch(_){}}
 function setPath(path,val){ensure();U.commit(D=>{let o=D;const ps=path.split('.');for(let i=0;i<ps.length-1;i++)o=o[ps[i]]||(o[ps[i]]={});o[ps.at(-1)]=val;
  if(path==='scheduler_cfg.presidio_min_default'||path===L+'presidio_min_default'){D.scheduler_cfg.presidio_min_default=val;const l=D.scheduler_cfg.rules_v61?.limiti;if(l)l.presidio_min_default=val;}});ensure();}
 function mode(D,path,label){const v=get(D,path)||'soft';return `<div class="u-mode" role="group" aria-label="${esc(label||'Modalità')}">${MODES.map(([k,l])=>`<button type="button" class="${v===k?'on '+k:''}" aria-pressed="${v===k}" data-u="mode" data-k="${esc(path+'|'+k)}">${l}</button>`).join('')}</div>`;}
-function numIn(D,[path,lab,min,max,step,unit],w=64){const v=get(D,path);return `<label class="u-switch" title="${esc(lab)}: ${min}–${max}"><span class="u-muted">${esc(lab)}</span><input type="text" inputmode="decimal" class="num" data-num="${esc(path)}" data-min="${min}" data-max="${max}" data-step="${step}" value="${esc(v==null?'':String(v).replace('.',','))}" aria-label="${esc(lab)}" style="width:${w}px"><span class="u-muted">${esc(unit)}</span></label>`;}
+function numIn(D,[path,lab,min,max,step,unit],w=64,noLab){const v=get(D,path);return `<label class="u-switch" title="${esc(lab)}: ${min}–${max}">${noLab?'':`<span class="u-muted">${esc(lab)}</span>`}<input type="text" inputmode="decimal" class="num" data-num="${esc(path)}" data-min="${min}" data-max="${max}" data-step="${step}" value="${esc(v==null?'':String(v).replace('.',','))}" aria-label="${esc(lab)}" style="width:${w}px"><span class="u-muted">${esc(unit)}</span></label>`;}
 function sel(D,[p,l,opts]){return `<select data-sel="${esc(p)}" aria-label="${esc(l)}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(get(D,p))===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select>`;}
 
 // ---------- Riassunti ----------
@@ -92,7 +92,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['cassa','Cassa e chiavi',ruleSummary(D,RULES.cassa)],
   ['assenze','Assenze e turni fissati',ruleSummary(D,RULES.assenze)],
   ['equita','Equità e stabilità',ruleSummary(D,RULES.equita)],
-  ['calcolo','Calcolo con Colab',esc(`${STRAT[c.solver_strategy?.mode]||'calcolo completo'} · precisione ${c.solver_strategy?.gran_slot_final||15} min · fino a ${n(c.solver_strategy?.tempo_max_a_min??'—')} min`)],
+  // UX-03: le impostazioni del calcolo sono solo in «Genera con Colab» › Impostazioni avanzate.
   ['causali','Causali di assenza',esc(`${(D.causali||[]).length} causali giornaliere · ${(D.causali_week||[]).length} causali settimanali`)],
   ['zucchetti','Esportazione Zucchetti',esc(`3 controlli sempre obbligatori · data ${Z()?Z().formatLabel(Z().dateFormat(D)):'GG/MM/AAAA'} · profilo ${D.scheduler_cfg?.zucchetti_profile?.confirmed?'verificato':'da verificare'}`)]];}
 
@@ -105,7 +105,7 @@ function edOrari(D){const m=D.scheduler_cfg?._opening_migration90;
  ${DAYS.map((g,i)=>{const c=D.scheduler_cfg||{},closed=!!c.chiuso_gg?.[g],a=c.apertura_gg?.[g]||c.apertura||'09:00',b=c.chiusura_gg?.[g]||c.chiusura||'21:00';
   return `<tr data-key="${'o|'+g}"><td>${DAY_LONG[i]}</td><td><label class="u-switch"><input type="checkbox" data-open="${g}" ${closed?'':'checked'}> ${closed?'chiuso':'aperto'}</label></td><td><input type="text" data-oa="${g}" value="${esc(a)}" style="width:72px" ${closed?'disabled':''} aria-label="Apertura ${DAY_LONG[i]}"></td><td><input type="text" data-ob="${g}" value="${esc(b)}" style="width:72px" ${closed?'disabled':''} aria-label="Chiusura ${DAY_LONG[i]}"></td><td class="n">${closed?'—':fmt((GOPVHours.endMin(b)-GOPVHours.startMin(a))/60,1)}</td></tr>`;}).join('')}</tbody></table>
  <div class="u-err" data-err="orari" role="status"></div>
- <p class="u-note">Valgono per tutte le settimane: controllo dei turni, fabbisogno della Produttività e calcolo Colab. Chiusure o aperture straordinarie di una data: <button class="ds-btn link" ${U.go('gopvOpenProdEvents')}>Eventi della settimana →</button></p>`;}
+ <p class="u-note">Valgono per tutte le settimane: controllo dei turni, fabbisogno della Produttività e calcolo Colab. Orari diversi per periodo o per una data (festività, chiusure, aperture straordinarie): <button class="ds-btn link" ${U.go('gopvOpenCalendar',[{view:'mese',tab:'orari'}])}>Calendario annuale →</button></p>`;}
 function edPresidio(D,c){const cfg=D.scheduler_cfg||{},ex=exceptions(D);
  const hours=[];for(let h=6;h<24;h++)hours.push(String(h).padStart(2,'0')+':00');
  const o=DAYS.map(g=>GOPVOpening.base(D,g));const used=hours.filter(h=>o.some(x=>x&&x.a<=h&&h<x.b));
@@ -136,9 +136,16 @@ function edRepartiStorico(D,c){const gs=D.gruppi_presidio||[],people=Object.valu
 const LEGGE=new Set([V+'riposo_11h']);// ferie, indisponibilità e formazione: già fisse (zucchetti95 FIXED)
 function legalRow(l,h){return `<div class="u-rule" data-legge="1"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl" style="grid-column:1/-1"><span class="u-chip bad" title="Norma di legge o dato certo">Sempre obbligatoria</span> <small class="u-muted">Norma di legge o dato certo: non si può rendere preferibile né disattivare.</small></div></div>`;}
 function edRules(D,rows){return rows.map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):LEGGE.has(p)?legalRow(l,h):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div></div>`).join('');}
-function edCalcolo(D){return `${CALC.map(([p,l,h,opts])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${sel(D,[p,l,opts])}</div></div>`).join('')}
- ${CALC_NUM.map(([p,l,h,a,b,s,u])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${numIn(D,[p,l,a,b,s,u])}</div></div>`).join('')}
- <p class="u-note">Il calcolo avviene solo su Google Colab. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab →</button></p>`;}
+function edCalcolo(D){ensure();return `${CALC.map(([p,l,h,opts])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${sel(D,[p,l,opts])}</div></div>`).join('')}
+ ${CALC_NUM.map(([p,l,h,a,b,s,u])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${numIn(D,[p,l,a,b,s,u],64,true)}</div></div>`).join('')}
+ <p class="u-note">Valori consigliati: calcolo completo, precisione 15 minuti, A 25 min, B 12 min, 2 thread.</p>`;}
+// UX-03: unico punto delle impostazioni del calcolo = «Genera con Colab» (riquadro «Impostazioni avanzate», chiuso).
+function calcChange(e){const t=e.target;if(!t?.closest?.('[data-ux03="calcolo"]'))return false;
+ if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return true;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return true;}
+ if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return true;}
+ return false;}
+function calcSummary(D){const c=D.scheduler_cfg||{},st=c.solver_strategy||{};return `${STRAT[st.mode]||'calcolo completo'} · precisione ${st.gran_slot_final||15} min · A ${n(st.tempo_max_a_min??25)} min · B ${n(st.tempo_max_b_min??12)} min · ${n(st.n_workers??2)} thread`;}
+root.GOPVCalcSettings={html:edCalcolo,change:calcChange,summary:calcSummary};
 function edZucchetti(D){const z=Z();if(!z)return '<p class="u-empty">Impostazioni Zucchetti non disponibili.</p>';const f=z.dateFormat(D),ok=!!D.scheduler_cfg?.zucchetti_profile?.confirmed;
  return `<p class="u-note" style="margin-top:0">Questi controlli non si possono disattivare: proteggono il file che Zucchetti importa in busta paga. Se uno non è rispettato, l’esportazione si blocca e l’anteprima indica chi correggere.</p>
  ${z.ZUC_KEYS.map(k=>z.fixedRow(k)).join('')}
@@ -164,7 +171,7 @@ function edCausali(D){const B=typeof CAUSALE_BEHAVIOR!=='undefined'?CAUSALE_BEHA
  <h3>Causali di settimana intera</h3><table class="u-tab"><thead><tr><th>Causale</th><th>Ore pagate</th><th>Conta nel presidio</th><th>Tipo</th><th>Codice Zucchetti</th><th></th></tr></thead><tbody>${week||'<tr><td colspan="6" class="u-empty">Nessuna causale settimanale.</td></tr>'}</tbody></table>
  <p><button class="ds-btn sec" ${U.go('openCausaleWeekModal',[null])}>Nuova causale settimanale</button></p>
  <p class="u-note">Le causali si scrivono nella griglia dei turni (es. <kbd>ferie</kbd>, <kbd>mal</kbd>). I codici Zucchetti delle causali giornaliere sono nel profilo Zucchetti.</p>`;}
-const EDIT={negozio:edNegozio,causali:edCausali,moneytime:D=>root.GOPV100UI?root.GOPV100UI.mtEditor(D):'<p class="u-empty">Non disponibile.</p>',orari:edOrari,presidio:edPresidio,reparti:edReparti,calcolo:edCalcolo,zucchetti:edZucchetti};
+const EDIT={negozio:edNegozio,causali:edCausali,moneytime:D=>root.GOPV100UI?root.GOPV100UI.mtEditor(D):'<p class="u-empty">Non disponibile.</p>',orari:edOrari,presidio:edPresidio,reparti:edReparti,zucchetti:edZucchetti};
 const HINT={moneytime:'Fasce di maggiore affluenza: Colab dà più peso alla loro copertura. Stessa regola in grafici, file per Colab e motore.',negozio:'Dati del punto vendita usati in report, PDF, backup ed export, e il riferimento delle ore di un tempo pieno.',causali:'Assenze e causali che si possono scrivere nella griglia: se le ore sono pagate e se la persona conta nel presidio.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
 
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
@@ -216,7 +223,7 @@ function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))re
 function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventListener('change',e=>onChange(e,box));
  box.addEventListener('toggle',e=>{if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').
-root.gopvOpenRules=function(topic){const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
+root.gopvOpenRules=function(topic){if(topic==='calcolo'){root.v68ShowFinal?.('colab');requestAnimationFrame(()=>{const d=document.querySelector('[data-ux03="calcolo"]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});return;}const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
 // D-180: apre un reparto preciso (da «Prepara la settimana» e dalle criticità di copertura).
 root.gopvOpenReparto=function(name){const c=U.ctxFor({id:'rules'}),S=U.state(),k=(S?.gruppi_presidio||[]).findIndex(g=>String(g.nome).trim().toUpperCase()===String(name||'').trim().toUpperCase());
  c.topic='reparti';if(k>=0){c.r95sel=k;c.r95day='';c.r95pop='';}root.v68ShowDemand?.('rules');U.rerender();};

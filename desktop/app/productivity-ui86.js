@@ -135,6 +135,15 @@ function manual(el,commit=false){
  A.apply(a,y,[{path,old,value:v}],sect==='actual'?'Manuale · ufficiale':'Manuale');
  projectBudget();setMod();
 }
+// UX-02: budget della settimana (libro annuale) scritto dal Calendario annuale, per qualsiasi settimana. Stesse regole di manual().
+function setWeekBudget(s,key,raw,confirmFn){if(!A.validDate(s))throw new Error('Settimana non valida.');if(!A.fields.budget.includes(key))throw new Error('Campo non valido: '+key);
+ const v=String(raw??'').trim()===''?null:A.numeric(String(raw),key==='sales'?'itMoney':'decimal');
+ const a=B(),y=A.year(s,calendarMode()),path=['weeks',s,'budget',key],old=A.pathVal(A.get(a,y),path);
+ if(v===null)return old??null;// come manual(): campo vuoto = nessuna modifica
+ if(!Number.isFinite(v)||v<0||Math.abs(v)>1e12)throw new Error(`${A.names[key]}: numero non valido. Per i ricavi scrivi per esempio 25.000 o 25000.`);
+ if(old===v)return v;
+ if(A.plausible(key,v,typeof _maxTestePresidioAttive==='function'?_maxTestePresidioAttive():0)&&!(confirmFn||confirm)(`Valore fuori scala (${fmt(v)}). Confermi ${A.names[key]}?`))return old;
+ A.apply(a,y,[{path,old,value:v}],'Manuale · calendario');if(s===D.week_start)projectBudget();return v;}
 function editEvent(g){
  if(!isReady()||!A.validDate(D.week_start))return;
  const s=D.week_start,d=A.day(s,A.days.indexOf(g)),store=B(),y=+d.slice(0,4),path=['events',d],old=A.pathVal(A.get(store,y),path),e=old||{};
@@ -368,5 +377,5 @@ function syncOpening(){
 }
 // UI 90: la nuova pagina sceglie la vista (archivio) e la conserva ai ridisegni successivi della sezione.
 function setView(v){activeView87=['week','traffic','archive'].includes(v)?v:'week';const p=document.getElementById('p-prod');if(p&&p.dataset.view87!==activeView87)p.dataset.view87=activeView87;}
-window.GOPV86UI={slotTable,riskSummary,setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned, softTargets, plannedSlot, dataTables};
+window.GOPV86UI={setWeekBudget,slotTable,riskSummary,setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned, softTargets, plannedSlot, dataTables};
 })();
