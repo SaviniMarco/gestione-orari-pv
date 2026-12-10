@@ -212,8 +212,8 @@ preventivo → generazione Colab → verifica/pubblicazione/Zucchetti → memori
    senza account GitHub.
 
 ## 9. Revisione dell'interfaccia 97.0.0 (richiesta Marco 10/12, solo analisi)
-Dettaglio con screenshot: `docs/AUDIT_UI_97.md` (immagini in project files `audit-ui-97/`). Nessuna modifica al codice
-finché Marco non approva le proposte; poi un unico intervento consolidato nell'ordine del §3 di quel documento.
+Dettaglio con screenshot: `docs/AUDIT_UI_97.md` (immagini in project files `audit-ui-97/`). Marco ha risposto «ok» alle proposte UX-01…UX-20 il 10/12 (nell'ordine del §3). Nessuna modifica al codice
+prima dell'ok anche sul modello dei salvataggi (UX-21); poi un unico intervento consolidato nell'ordine del §3 di quel documento.
 
 | ID | Sintesi | Priorità |
 |---|---|---|
@@ -224,4 +224,5 @@ finché Marco non approva le proposte; poi un unico intervento consolidato nell'
 | UX-02, UX-03 | Un solo posto per ogni dato: aperture/budget/presidio per data nel Calendario annuale; impostazioni del calcolo in Genera con Colab | Alta |
 | UX-04 | Azioni distruttive fuori da «Altro», in Backup › Zona pericolosa | Alta |
 | UX-19, UX-20 | Report e storico, Backup e ripristino con la grafica nuova | Alta / Media |
+| UX-21 | Salvataggi (richiesta Marco 10/12): salvataggio automatico unico, punti di ripristino automatici, ripristino selettivo (settimana, anagrafica, ferie, regole/calendario), cancella settimana e reset totale sicuri in Backup › Zona pericolosa, togliere import/export vecchi. Modello proposto a Marco, in attesa di ok; si fa con UX-04/UX-20 | Alta |
 | UX-05, 07, 08, 09, 11–15, 17 | Selettore settimana, gergo, doppioni, test «giro dei pulsanti», schede Dipendenti/Reparti/Budget/Ferie/Colab più semplici | Media / Bassa |
