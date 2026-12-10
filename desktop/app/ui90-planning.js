@@ -18,7 +18,10 @@ const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart
 function stdFor(D,name,g){const t=D.turni_db?.[name]?.turni||{};const out={};for(const k of Object.keys(t))if(t[k]?.[g]?.e1)out[k]=t[k][g];return out;}
 function prodInfo(D,m){const pr=D.produttivita||{},sales=(pr.giorni||[]).reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0);return {sales,prod:m.planned&&sales?sales/m.planned:0,target:U.num(pr.prod_bdg)};}
 
-function header(D,m,mode){const st=U.status(D),blocking=root.GOPVHome?root.GOPVHome.current(D).blocking:m.audit.errors.length,p=prodInfo(D,m);
+// UX-16: nelle fasi A–C (settimana non generata) i controlli dei turni sono «in attesa», come nel badge del menu e in Home.
+let early=null;
+function phaseInfo(D){try{const hm=root.GOPVHome?.current?.(D),ph=hm&&root.GOPVWeeks?.phase?.(D,hm);if(ph)return {early:!!ph.early,blocking:ph.early?ph.blockingShown:hm.blocking,codes:new Set((ph.shown||[]).map(x=>x.code))};if(hm)return {early:false,blocking:hm.blocking,codes:null};}catch(_){}return null;}
+function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.early?pi.codes:null;const blocking=pi?pi.blocking:m.audit.errors.length,p=prodInfo(D,m);
  const d=m.planned-m.due;
  return U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.pill(st)}`,
   actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
@@ -33,9 +36,9 @@ function header(D,m,mode){const st=U.status(D),blocking=root.GOPVHome?root.GOPVH
 // ---------- Vista settimana ----------
 function cellHtml(D,p,g,i,edit){const c=p.days[g],key=p.name+'|'+g;
  if(edit&&edit.name===p.name&&edit.g===g)return `<td class="c ed" data-key="${esc(key)}"><input class="u-cell-in" data-key="ed" aria-label="Turno di ${esc(p.name)} ${DAY_LONG[i]}" value="${esc(edit.value??W.editText(c.row))}" autocomplete="off" spellcheck="false">${ctx.err?`<div class="u-cell-err" role="alert" id="u-err">${esc(ctx.err)}</div>`:''}</td>`;
- const iss=p.issues.filter(x=>String(x.key||'').includes('|'+g));
+ const iss=p.issues.filter(x=>String(x.key||'').includes('|'+g)&&(!early||early.has(x.code)));
  const mv=RW&&RU()?RU().movedTags(RW.days[g]?.people?.[p.name]):'';
- return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?'<span class="off">riposo</span>':c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+ return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
 function shown(D,m,days){const u=ui();if(!RW||!RU())return m.people;const f=RU().effFilter(D,u);if(!f.kind||f.kind==='all')return m.people;
  const keep=new Set(RP().filterPeople(m.people.map(p=>p.name),f,RW.days,RW.audit,D,days));return m.people.filter(p=>keep.has(p.name));}
 function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown(D,m);

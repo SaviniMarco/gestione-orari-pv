@@ -280,7 +280,7 @@ function openApp(port){
   const profile=ensureDir(path.join(paths.root,'edge-profile'));
   const url=`http://${HOST}:${port}/`;
   try{
-    const child=spawn(edgePath(),[`--app=${url}`,`--user-data-dir=${profile}`,'--no-first-run'],{detached:true,stdio:'ignore'});
+    const child=spawn(edgePath(),[`--app=${url}`,`--user-data-dir=${profile}`,'--no-first-run','--lang=it-IT','--accept-lang=it-IT,it'],{detached:true,stdio:'ignore'});
     child.on('error',e=>{
       log('Edge open error',e.message);
       try{spawn('cmd.exe',['/d','/s','/c','start','',url],{detached:true,stdio:'ignore',windowsHide:true}).unref();}catch(e2){log('Browser fallback error',e2.message);}
