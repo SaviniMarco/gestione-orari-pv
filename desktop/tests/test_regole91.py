@@ -4,8 +4,8 @@ Eseguito dalla cartella desktop: python tests/test_regole91.py
 1) riposi minimi FULL TIME (obbligatori): massimo 7 - min_riposi_ft giorni, anche se il contratto ne prevede di piu';
    il controllo del programma (week-audit83) segnala lo stesso limite;
 2) riposi minimi PART TIME: stessa regola con min_riposi_pt;
-3) stabilita' turni: il peso della pagina Regole arriva al modello (4 -> 12 per quarto d'ora, 0 = nessuna preferenza)
-   e con peso 10 i turni preferiti (settimana precedente) restano su >= 85% dei quarti d'ora, almeno 3 punti sopra il peso 0;
+3) stabilita' turni: il peso della pagina Regole arriva al modello (4 -> 12 per quarto d'ora, 0 = nessuna preferenza);
+   la quota di turni mantenuti (>= 85%, +3 punti sul peso 0) e' in test_stabilita91.py (prestazioni, dipende dalla CPU);
 4) preferenza per il reparto abituale (fallback reparto): il peso della pagina Regole arriva al modello;
 5) passo dello straordinario B (0,5 h): lo straordinario assegnato e' multiplo del passo;
 6) riposi consecutivi preferiti = no: la preferenza viene spenta;
@@ -105,7 +105,8 @@ wd, mg = worked_days(out, pt['nome']), applied(out).get('max_giorni_lavorabili',
 assert out.get('turni') and wd <= 5 and mg is not None and mg <= 5, f"{pt['nome']} part time: attesi al massimo 5 giorni (modello e orario), trovati modello {mg}, orario {wd}, stato {out.get('solver_status')}"
 print('PASS riposi minimi part time: regola 2 riposi applicata al part time; OFF la disattiva')
 
-# 3) Stabilita' turni (preferenza nel livello «fabbisogno»): caso d'uso reale = riproporre i turni della settimana
+# 3) Stabilita' turni: qui solo il peso nel modello; la quota di turni mantenuti e' in test_stabilita91.py
+#    (prestazioni, non bloccante in CircleCI, decisione di Marco 10/12). Contesto: caso d'uso reale = riproporre i turni della settimana
 #    precedente. Si misura su TUTTI i quarti d'ora della settimana (oltre 900), non su un singolo turno: con 40 s su 2
 #    core il livello fabbisogno termina FEASIBLE (non OPTIMAL) e un singolo turno puo' spostarsi di 30' per caso.
 #    Tre misure in sandbox (peso 10 / peso 0): 94/72, 91/82, 99/86 -> soglie 85% e +3 punti.
@@ -128,22 +129,14 @@ prev = e.run_scheduler(short(base10, 40), allow_overtime=False, solution_label='
 pref = {g: [{k: r[k] for k in ('nome', 'e1', 'u1', 'e2', 'u2') if r.get(k)} for r in rows
             if r.get('nome') and r.get('e1') and not r.get('causale')] for g, rows in prev['turni'].items()}
 assert prev['solver_solution_mode'] == 'A_COMPLETA', f"settimana precedente: atteso A_COMPLETA, trovato {prev['solver_solution_mode']}"
-P = slots(prev['turni'])
-kept = {}
 for w in (10, 0):
     d3 = copy.deepcopy(base10); d3['turni_manual_preferred'] = pref
     d3['config']['rules_v61']['pesi']['stabilita_turni'] = w
     o = e.run_scheduler(short(d3, 40), allow_overtime=False, solution_label='A')
     assert o['solver_solution_mode'] == 'A_COMPLETA', f"peso {w}: atteso A_COMPLETA, trovato {o['solver_solution_mode']}"
     assert applied(o)['stabilita_turni_peso_slot'] == 3 * w, f"peso {w}: atteso {3 * w} per quarto d'ora nel modello, trovato {applied(o)}"
-    kept[w] = len(slots(o['turni']) & P) / len(P)
-assert kept[10] >= 0.85, f"peso 10: attesi >= 85% dei {len(P)} quarti d'ora preferiti mantenuti, trovato {kept[10]:.0%}"
-# P3-2 (09/12): instabile in CI (93% contro 92%). Se anche senza peso il calcolo ripropone gia' >= 90% dei turni
-# (il suggerimento della settimana precedente guida la ricerca) la differenza non e' misurabile: si verifica allora solo
-# che il peso arrivi al modello (sopra) e che con peso 10 resti >= 85%.
-assert kept[10] >= kept[0] + 0.03 or kept[0] >= 0.90, f"peso 10 deve mantenere almeno 3 punti in piu' del peso 0: trovati {kept[10]:.0%} contro {kept[0]:.0%}"
-print(f"PASS stabilita turni: turni della settimana precedente mantenuti al {kept[10]:.0%} con peso 10 contro {kept[0]:.0%} con peso 0 "
-      f"({len(P)} quarti d'ora)")
+print('PASS stabilita turni: il peso della pagina Regole arriva al modello (10 -> 30, 0 -> nessuna preferenza) con orario completo; '
+      'la quota di turni mantenuti (qualita a tempo fisso, dipende dalla CPU) e\' in test_stabilita91.py')
 
 # 4) Preferenza per il reparto abituale (peso «fallback reparto»): predefinito 5 -> 6 come prima; 10 -> 12, anche se il
 #    reparto porta il valore predefinito 6 esportato dal programma; un valore diverso sul reparto prevale.
