@@ -434,6 +434,8 @@ function homeCard(){
  const host=document.getElementById('p-dashboard');if(!host||!host.classList.contains('on'))return;
  let card=host.querySelector('#p94-home');if(!card){card=document.createElement('section');card.id='p94-home';card.className='p94-state';host.prepend(card);}
  let a;try{a=compute().analisi;}catch(_){return;}
+ // UX-10: senza nulla da decidere il riquadro ripeteva la voce «Prepara la settimana» della lista «Cosa manca».
+ if(a.stato==='Nessuna impossibilità evidente'&&!a.mancanze_aperte){card.remove();return;}
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];card.className='p94-state '+cls;
  card.innerHTML=`<b>Prepara la settimana</b> · ${esc(a.stato)}${a.mancanze?` · ${plural(a.mancanze_aperte,'mancanza da decidere','mancanze da decidere')}`:''} <button class="ds-btn" data-p94-open style="margin-left:10px">Apri</button>`;
  card.querySelector('[data-p94-open]').onclick=show;

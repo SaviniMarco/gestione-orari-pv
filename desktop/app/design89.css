@@ -49,7 +49,7 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .sub{color:var(--ds-muted);margin:0 0 var(--ds-sp-3)}
 .gopv-home .head{display:flex;align-items:flex-start;gap:var(--ds-sp-3);flex-wrap:wrap}
 .gopv-home .head .next{margin-left:auto}
-.gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:var(--ds-sp-3);margin-bottom:var(--ds-sp-3)}
+.gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:var(--ds-sp-3);margin-bottom:var(--ds-sp-3)}
 .gopv-home .kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:10px 12px;min-width:0}
 .gopv-home .kpi .l{color:var(--ds-muted);font-size:var(--ds-fs-sm)}
 .gopv-home .kpi .v{font-size:var(--ds-fs-xl);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}

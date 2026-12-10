@@ -93,15 +93,15 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  ${kpi('Persone in turno',`${m.worked} / ${m.headcount}`,`${fmt(m.fte,1)} FTE a contratto`)}
  ${kpi('Ore pianificate',fmt(m.planned,1)+' h',`contratto ${fmt(m.contract,1)} h`+(m.avail?` · disponibili ${fmt(m.avail,1)} h`:''))}
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
- ${kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute')}
- ${m.prod?kpi('Produttività pianificata',fmt(m.prod,1)+' €/h',m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget?' · <span class="bad">sotto target</span>':''):'target non impostato'):kpi('Produttività pianificata','—',`<button class="ds-btn link" ${call('v68ShowDemand',['prod'])}>${m.sales?'mancano i turni':'inserisci i ricavi budget'} →</button>`,true)}
+ ${m.rows?kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute'):kpi('Straordinari / mancanti','—','nessun turno pianificato',true)}
+ ${m.prod?kpi('Produttività pianificata',fmt(m.prod,1)+' €/h',m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget?' · <span class="bad">sotto target</span>':''):'target non impostato'):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
  ${m.rows&&ph&&ph.early?kpi('Presidio minimo','—','si verifica quando l’orario è generato',true):m.rows?kpi('Presidio minimo',m.presSlots?`<span class="bad">${fmt(m.presHours,1)} h scoperte</span>`:'<span class="ok">Coperto</span>',m.presSlots?`${m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').length} intervalli sotto il minimo`:'in tutte le fasce'):kpi('Presidio minimo','—','nessun turno pianificato',true)}
- ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'settimana':'<button class="ds-btn link" '+call('v68ShowDemand',['prod'])+'>inserisci →</button>',!m.sales)}
+ ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'settimana':'non inseriti',!m.sales)}
  </div>${proposeHtml(m)}
  <div class="cols">${ph?phaseCard(ph):`<section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
  ${show.map(x=>`<div class="issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Risolvi <span aria-hidden="true">→</span></button></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}
  ${m.issues.length>show.length?`<div class="more">Altre ${m.issues.length-show.length} criticità: <button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri il controllo completo →</button></div>`:''}</section>`}
- <section class="card"><h2>Avanzamento</h2><div class="steps">${st.map(([l,ok,fn,a],i)=>`<button class="${ok?'done':i===cur?'cur':''}" ${call(fn,a)}>${ok?'✓ ':''}${l}</button>`).join('')}</div>
+ <section class="card"><h2>Giorni della settimana</h2>
  <table><tr><th>Giorno</th><th class="n">Ore</th><th class="n">Persone</th><th class="n">Ricavi bdg</th><th></th></tr>
  ${m.byDay.map(d=>`<tr><td>${d.g}</td><td class="n">${fmt(d.h,1)}</td><td class="n">${d.people}</td><td class="n">${d.sales?fmt(d.sales)+' €':'—'}</td><td><button class="ds-btn link" ${call('v68ShowPlanning',[d.g])}>apri</button></td></tr>`).join('')}</table></section></div></div>`;}
 

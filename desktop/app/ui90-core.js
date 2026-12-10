@@ -107,8 +107,10 @@ if(typeof document!=='undefined'){
 /** Compatibilità: la «Vista classica» non esiste più (T-160). */
 function classicLink(){return '';}
 function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
+// UX-01: lo stato della settimana si mostra sempre con la fase A–G (come in alto e in Home), non con «bozza».
+function phasePill(D){const W=root.GOPVWeeks;try{if(W&&D?.week_start){const c=W.lightPhase(D,D.week_start);return W.pillHtml(c);}}catch(_){}return pill(status(D));}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,seg,pill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
