@@ -50,7 +50,7 @@ function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),
  const fb=with85(()=>{try{return typeof root._prod85Feedback==='function'?root._prod85Feedback():'';}catch(_){return '';}});
  return `<div class="u-kpis">
   ${U.kpi('Ricavi budget',sales?fmt(sales)+' €':'—',cons?`consuntivo ${fmt(cons)} €${cd.length<7?` su ${cd.length} giorni`:''}${consB?` (<b class="${cons>=consB?'ok':'bad'}">${sgn((cons/consB-1)*100,1)}%</b> vs budget ${cd.length<7?'degli stessi giorni':''})`:''}`:'consuntivo non inserito',sales?'':'na')}
-  ${U.kpi('Ore disponibili',fmt(avail,1)+' h',`${fmt(U.num(b.fte??pr.fte_bdg),2)} FTE × ${fmt(ft)} h − ferie + straord.`)}
+  ${U.num(b.fte??pr.fte_bdg)>0?U.kpi('Ore disponibili',fmt(avail,1)+' h',`${fmt(U.num(b.fte??pr.fte_bdg),2)} FTE budget × ${fmt(ft)} h − ferie + straordinari`):U.kpi('Ore disponibili','—',`FTE budget non inserito · <button class="ds-btn link" ${U.go('gopvOpenCalendar',[{view:'settimana',tab:'budget'}])}>inseriscilo nel calendario</button>`,'na')}
   ${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',obT?`${sgn(m.planned-obT)} h rispetto al budget dei giorni`:'')}
   ${U.kpi('Produttività budget',target?fmt(target,1)+' €/h':'—','ricavi budget ÷ ore disponibili',target?'':'na')}
   ${U.kpi('Produttività pianificata',plan?fmt(plan,1)+' €/h':'—',plan&&target?`<b class="${plan>=target?'ok':'bad'}">${sgn(plan-target,1)} €/h</b> rispetto al budget`:'ricavi budget ÷ ore pianificate',plan?'':'na')}
@@ -126,7 +126,7 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  const tabs=[['week','Settimana'],['traffic','Ingressi e obiettivi'],['targets','Obiettivi giornalieri'],['archive','Archivio annuale ed Excel']];
  return `<div class="u-page">${U.head({title:'Budget e produttività',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
-  actions:`<button class="ds-btn" ${U.go('v68ShowPeople',['ferie'])} title="Passo successivo: ferie, permessi e richieste della settimana">Assenze e richieste <span aria-hidden="true">→</span></button>`})}
+  actions:''})}
  <div class="u-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
  ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D):tab==='targets'?tabTargets(D):'<p class="u-note">Riepilogo annuale, calendario commerciale, importazione ed esportazione Excel (stessi dati del libro annuale).</p>'}</div>`;}

@@ -87,7 +87,7 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  const prep=m.headcount>0&&m.sales>0,calc=m.rows>0,chk=calc&&!m.blocking,pub=m.status==='pubblicata';const st=[['Prepara',prep,'v68ShowDemand',['prod']],['Calcola',calc,'v68ShowFinal',['colab']],['Controlla',chk,'v68ShowFinal',['controls']],['Pubblica',pub,'v68ShowFinal',['controls']]];
  const cur=st.findIndex(x=>!x[1]);const show=m.issues.slice(0,12);
  return `<div class="gopv-home" data-gopv-home="1">
- <div class="head"><div><h1>${esc(m.store||'Il mio negozio')} · settimana ${esc(W&&m.week?W.label(m.week):date||'da scegliere')}</h1><p class="sub">${ph?`${W.numLabel(m.week)} · ${W.pillHtml(ph.code,ph.label)} · <button class="ds-btn link" ${call('gopvWeeksOpen',[])}>Cambia settimana</button>`:`Stato <span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`} · tempo pieno ${fmt(m.ft)} h</p></div>
+ <div class="head"><div><h1>${esc(m.store||'Il mio negozio')} · settimana ${esc(W&&m.week?W.label(m.week):date||'da scegliere')}</h1><p class="sub">${ph?`${W.numLabel(m.week)} · ${W.pillHtml(ph.code,ph.label)} · `:`Stato <span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`} · tempo pieno ${fmt(m.ft)} h</p></div>
  <button class="ds-btn next" ${call(n.fn,n.args)}>${esc(n.t)} <span aria-hidden="true">→</span></button></div>
  <div class="kpis">
  ${kpi('Persone in turno',`${m.worked} / ${m.headcount}`,`${fmt(m.fte,1)} FTE a contratto`)}

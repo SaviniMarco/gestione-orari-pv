@@ -30,7 +30,7 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
 
  // 1. scorciatoie ed elenco
  let pk=await openPicker();
- a.match(await pk.locator('[data-w95-k="corrente"]').innerText(),/Settimana corrente\s*21–27 dic 2026/);
+ a.match(await pk.locator('[data-w95-k="corrente"]').innerText(),/Settimana di oggi\s*21–27 dic 2026/);
  a.match(await pk.locator('[data-w95-k="prossima"]').innerText(),/Prossima settimana\s*28 dic 2026 – 3 gen 2027/);
  a.match(await pk.locator('[data-w95-k="proposta"]').innerText(),/Prima da pianificare\s*28 dic 2026 – 3 gen 2027/);
  await shot(p,'1-selettore-settimane');const sel=pk.locator('.w95-item.on');a.match(await sel.innerText(),/Sett\. 50\/2026[\s\S]*7–13 dic 2026[\s\S]*B · In compilazione[\s\S]*aperta/);

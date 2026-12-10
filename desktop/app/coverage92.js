@@ -5,7 +5,7 @@
  *    - Assegna copertura per questa fascia: una persona (anche direttore/vice fuori presidio) conta nel reparto solo in
  *      quel giorno e orario. Se è già in turno le ore non cambiano; se non lavora quel giorno si aggiungono le ore della
  *      fascia. Nel file per Colab diventa un turno bloccato con il reparto indicato (vincolante).
- *    - Modifica una richiesta o un turno: apre Ferie e calendario o il giorno in Pianificazione turni.
+ *    - Modifica una richiesta o un turno: apre Ferie e assenze o il giorno in Pianificazione turni.
  *    - Modifica il minimo per questa fascia: vale solo per quella settimana, giorno, ora e reparto.
  * Dati: D.coperture_forzate_v92[settimana] e D.minimi_fascia_v92[settimana]. Niente viene cancellato.
  */
@@ -146,7 +146,7 @@ function openResolve(p,payload,opts={}){
  <h3>1. Assegna copertura per questa fascia</h3><p>La persona conta ${p.reparto?'in '+esc(p.reparto):'nel presidio'} solo ${esc(p.giorno)} ${esc(p.dal)}–${esc(p.al)}. Il minimo resta ${esc(p.minimo)}. Colab la mantiene in questa fascia.</p>
  <div class="gopv92-list">${c.map((x,i)=>`<label class="${x.ok?'':'no'}"><input type="radio" name="who" value="${i}" ${x.ok?'':'disabled'}> <b>${esc(x.nome)}</b> — ${esc(x.ruolo)}<small>${esc(x.stato)}</small></label>`).join('')}</div>
  <div class="gopv92-row"><button class="ds-btn" data-assign disabled>Conferma assegnazione</button></div>
- <h3>2. Modifica una richiesta o un turno</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e calendario</button><button class="ds-btn sec" data-day>Apri ${esc(p.giorno)} in Pianificazione turni</button></div>
+ <h3>2. Modifica una richiesta o un turno</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e assenze</button><button class="ds-btn sec" data-day>Apri ${esc(p.giorno)} in Pianificazione turni</button></div>
  <h3>3. Modifica il minimo per questa fascia</h3><p>Vale solo per questa settimana, ${esc(p.giorno)} ore ${esc(hours0.join(', '))}, ${esc(p.reparto||'negozio')}. La regola generale non cambia.</p>
  <div class="gopv92-row">Nuovo minimo <input type="number" min="0" max="${Math.max(0,(p.minimo||1)-1)}" value="${Math.max(0,p.utilizzabili||0)}" data-min style="width:70px"><button class="ds-btn sec" data-setmin>Applica il nuovo minimo</button></div>
  </div><footer><button class="ds-btn sec" data-back>Torna al controllo</button></footer>`,box=>{

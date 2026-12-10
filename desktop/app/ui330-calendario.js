@@ -20,7 +20,9 @@ const ds=(y,m,d)=>`${y}-${pad(m)}-${pad(d)}`;
 const money=v=>v==null?'—':Math.round(v).toLocaleString('it-IT')+' €';
 const dLabel=s=>new Date(s+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const short=s=>new Date(s+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'});
-const badge=(src,title)=>src&&src!=='G'?`<span class="c330-b s-${src}" title="${esc(title||LEG[src]||'')}">${src}</span>`:'';
+// UX-13: provenienza con simboli colorati, non lettere (si confondevano con le fasi A–G della settimana).
+const ICON={P:'▬',F:'★',S:'◧',D:'●',E:'◆',Z:'🔒'};
+const badge=(src,title)=>src&&src!=='G'?`<span class="c330-b s-${src}" data-src="${src}" title="${esc(title||LEG[src]||'')}" aria-label="${esc(LEG[src]||'')}">${ICON[src]||'•'}</span>`:'';
 const fmtO=o=>!o?'—':o.chiuso?'chiuso':`${o.a}–${o.b}`;
 const shortO=o=>!o?'—':o.chiuso?'chiuso':`${o.a.replace(/:00$/,'').replace(/^0/,'')}–${o.b.replace(/:00$/,'').replace(/^0/,'')}`;
 
@@ -81,7 +83,7 @@ function yearHtml(D,c){const G=C(),y=c.y;
   const cells=[...Array(off)].map(()=>'<span></span>');for(let d=1;d<=n;d++){const dt=ds(y,m,d),r=day(D,dt),o=r.orari.v;const cl=o.chiuso?'X':r.orari.src!=='G'?r.orari.src:(r.presidio_min.src!=='G'?r.presidio_min.src:r.mt.src!=='G'?r.mt.src:'');
    cells.push(`<span class="${cl}" title="${esc(dt+(r.festa?' '+r.festa:'')+' · '+fmtO(o))}">${d}</span>`);}
   return `<div><button class="ds-btn link" data-u="c330month" data-k="${m}"><b>${nm}</b></button> <small class="u-muted">${money(G.monthTotal(D,y,m,'solare').totale)}</small><div class="c330-mini">${GG.map(g=>`<span class="u-muted">${g[0]}</span>`).join('')}${cells.join('')}</div></div>`;}).join('')}</div>
- <div class="c330-leg"><span><span class="c330-b s-P">P</span> periodo</span><span><span class="c330-b s-F">F</span> festività</span><span><span class="c330-b s-D">D</span> eccezione o evento del giorno</span><span>grigio: chiuso</span></div></div>`;}
+ <div class="c330-leg"><span>${badge('P')} periodo</span><span>${badge('F')} festività</span><span>${badge('D')} eccezione o evento del giorno</span><span>grigio: chiuso</span></div></div>`;}
 function weekHtml(D,c){const G=C(),w=G.monday(c.sel||ds(c.y,c.m,1)),wb=G.weekBudget(D,w),fz=G.frozen(D,w),wv=G.store(D)?.settimane?.[w]?.valori||{};
  const rows=G.weekDates(w).map((d,i)=>{const r=day(D,d),b=wb.days[i],o=r.orari.v;
   return `<tr data-date="${d}"><td><button class="ds-btn link" data-u="c330day" data-k="${d}">${GG[i]} ${d.slice(8)}/${d.slice(5,7)}</button>${r.festa?` <small>${esc(r.festa)}</small>`:''}</td><td>${esc(fmtO(o))} ${badge(r.orari.src,r.orari.label)}</td>
@@ -104,7 +106,7 @@ function weekBook(D,w,fz){const A=root.GOPV86,P=root.GOPV86UI;if(!A||!P?.setWeek
  <p class="c330-note">FTE, ferie e straordinari danno le ore disponibili della Produttività. I ricavi della settimana si ripartiscono sui giorni senza budget giornaliero (valore «stimato»).</p>`;}
 // ---------- pannello del giorno ----------
 function under(f){return f.under?`Senza: ${f.under.src==='G'?'regola generale':esc(f.under.label)}`:'';}
-function dayPanel(D,c){const d=c.sel;if(!d)return `<div class="u-card"><p class="u-empty">Scegli un giorno nel calendario per vederne e modificarne i valori.</p></div>`;
+function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux13="nessun-giorno">Fai clic su un giorno per vederne e modificarne i valori.</p>`;
  const G=C(),r=day(D,d),o=r.orari.v,ro=r._frozen,b=G.budgetOf(D,d),bw=budgetCell(D,d,{}),dv=G.store(D)?.giorni?.[d]?.valori||{};
  const wk=root.GOPV86?.weeks?(()=>{try{const w=root.GOPV86.weeks(+d.slice(0,4)).find(x=>x.start<=d&&d<=x.end);return w?`settimana ${w.n} · mese commerciale ${MESI[w.month-1].toLowerCase()}`:'';}catch(_){return '';}})():'';
  const dis=ro?'disabled':'';
@@ -164,7 +166,7 @@ function render(c,D){css();const G=C();if(!G)return '<div class="u-page"><p clas
  const main=c.view==='anno'?yearHtml(D,c):c.view==='settimana'?weekHtml(D,c):monthHtml(D,c);
  return `<div class="u-page">${U.head({title:'Calendario annuale',sub:'Imposti una volta: ogni settimana riprende da qui aperture, budget, Money Time e presidio. Le settimane validate o pubblicate non cambiano.',
   actions:`${views}<button class="ds-btn sec" data-u="c330copy">Copia sul ${c.y+1}…</button>`,tabs})}
- <div class="c330-leg">${Object.entries(LEG).filter(([k])=>k!=='Z').map(([k,l])=>`<span>${k==='G'?'<span class="c330-b" style="background:#eceff1">G</span>':badge(k)} ${esc(l)}</span>`).join('')}<span>🔒 settimana validata o pubblicata: non cambia più</span></div>
+ <div class="c330-leg"><span>senza simbolo: regola generale</span>${Object.entries(LEG).filter(([k])=>k!=='Z'&&k!=='G').map(([k,l])=>`<span>${badge(k)} ${esc(l)}</span>`).join('')}<span>🔒 settimana validata o pubblicata: non cambia più</span></div>
  ${c.copy?copyHtml(D,c):''}
  <div class="c330-wrap"><div>${main}${c.tab==='budget'?pasteHtml(c):''}</div><div class="c330-side">${dayPanel(D,c)}${periodsHtml(D,c)}${c.tab==='orari'||c.tab==='tutto'?holidaysHtml(D,c):''}</div></div></div>`;}
 

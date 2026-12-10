@@ -321,7 +321,7 @@ function runs(D,week){
 // ---------- interfaccia (schermata «Genera con Colab») ----------
 function renderVersions(D){
  const v=versions(),last=runs(D)[0];
- return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b> · protocollo ${esc(v.protocollo)}${v.dati!=null?` (dati PD-${esc(v.dati)})`:''}${last&&!last.legacy?` · ultimo calcolo <b>${esc(last.id.slice(-12))}</b>`:''}. Il notebook le controlla prima di iniziare.</div>`;
+ return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b>. Il notebook controlla da solo che siano compatibili. <span class="u-muted" title="${esc(`Protocollo ${v.protocollo}${v.dati!=null?' · dati PD-'+v.dati:''}${last&&!last.legacy?' · ultimo calcolo '+last.id:''}`)}">ⓘ dettagli</span></div>`;// UX-07: protocollo e codici solo nel suggerimento
 }
 function renderMode(D,go){
  const m=mode(D);

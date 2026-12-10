@@ -286,3 +286,9 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .ds-btn.danger{background:#B71C1C;border-color:#B71C1C;color:#fff}.ds-btn.danger:disabled{opacity:.5}
 .b97-danger{border:1px solid #E6A1A1}.b97-danger>summary{cursor:pointer;color:#B71C1C}
 [data-ux21="punti"] tr.on>td{background:#F4F8FC}[data-ux21="punti"] tr.u-sub>td{padding-top:0}
+/* UX-15: in «Ferie e assenze» le colonne Ore mese / Ore anno restano sempre visibili (fisse a destra) */
+.u-cal tr>:nth-last-child(1){position:sticky;right:0;z-index:1;min-width:58px;padding:0 6px;box-shadow:-1px 0 0 #e3e7ec}
+.u-cal tr>:nth-last-child(2){position:sticky;right:58px;z-index:1;min-width:58px;padding:0 6px}
+.u-cal thead tr>:nth-last-child(-n+2){z-index:3}
+/* UX-05: l'etichetta della settimana è l'unico selettore (apre l'elenco delle settimane) */
+#gopv-top button.wk{color:inherit;border:0;font:inherit;font-weight:600}#gopv-top button.wk:hover{background:rgba(255,255,255,.2)}

@@ -1,4 +1,4 @@
-/* Ferie, assenze e calendario (UI 90): calendario mensile persone × giorni, inserimento rapido, approvazioni.
+/* Ferie e assenze (UI 90): calendario mensile persone × giorni, inserimento rapido, approvazioni.
  * Fonte dei dati: D.ferie_annuali (calendario annuale). Il salvataggio usa la funzione esistente v73SaveCalendarEvent
  * (stesse regole: permessi a ore, indisponibilità, normalizzazione, sicurezza pianificazione).
  */
@@ -51,7 +51,7 @@ function render(c,D){ctx=c;const mo=month(c,D),wk=weekKeys(D),ns=names(D),pend=p
  const swaps=(D.richieste_cambio_turno_v69||[]).filter(r=>r.week_start===D.week_start&&r.status==='da_approvare').length;
  const reqs=(D.richieste_ferie||[]).filter(r=>status(r)==='da_approvare').length;
  const sel=c.cell;
- return `<div class="u-page">${U.head({title:'Ferie, assenze e calendario',sub:`${esc(D.nome_pv||'Negozio')} · in questa settimana ${weekAbs} giorni di assenza`,
+ return `<div class="u-page">${U.head({title:'Ferie e assenze',sub:`${esc(D.nome_pv||'Negozio')} · in questa settimana ${weekAbs} giorni di assenza`,
   actions:`<button class="ds-btn" data-u="new">Nuova assenza</button>${U.moreActions('Richieste e strumenti',`<button type="button" class="ds-btn link" role="menuitem" ${U.go('apriArchivioRichieste')}>Archivio richieste${reqs?` <span class="u-chip warn">${reqs}</span>`:''}<small>richieste di ferie e permessi</small></button><button type="button" class="ds-btn link" role="menuitem" ${U.go('v69OpenSwap')}>Cambi turno${swaps?` <span class="u-chip warn">${swaps}</span>`:''}<small>scambi tra colleghi da approvare</small></button>${tools()}`,reqs+swaps)}<button class="ds-btn" ${U.go('gopvShowWeek')} title="Passo successivo: turni della settimana">Griglia dei turni <span aria-hidden="true">→</span></button>`})}
  ${pend.length?`<div class="u-alert warn"><b>${pend.length} ${pend.length===1?'assenza in attesa':'assenze in attesa'} di approvazione.</b> Finché non sono approvate o respinte bloccano il calcolo della settimana interessata. ${pend.slice(0,4).map(p=>`<button class="ds-btn link" data-u="pick" data-k="${esc(p.n+'|'+p.k)}">${esc(p.n)} ${p.k.slice(8)}/${p.k.slice(5,7)}</button>`).join(' ')}</div>`:''}
  <div class="${side?'u-master':'u-full'}"><div class="u-card" style="padding:10px 0 0">
@@ -95,6 +95,6 @@ function bind(box){if(box.__u90abs)return;box.__u90abs=true;
  box.addEventListener('input',e=>{const f=e.target.dataset?.ff;if(f&&ctx.form)ctx.form[f]=e.target.value;});
  box.addEventListener('change',e=>{if(e.target.matches('[data-ff="tipo"]')){ctx.form=readForm(box);U.rerender();}});}
 
-U.screen({id:'absences',title:'Ferie, assenze e calendario',panels:['ferie'],render,bind,action,
+U.screen({id:'absences',title:'Ferie e assenze',panels:['ferie'],render,bind,action,
  sig:(D,c)=>JSON.stringify([D.ferie_annuali,D.turni_db&&Object.keys(D.turni_db),D._dipOrdine,D.week_start,D.richieste_ferie?.length,D.richieste_cambio_turno_v69?.length,c.month,c.cell,c.form,c.err])});
 })(typeof window!=='undefined'?window:globalThis);

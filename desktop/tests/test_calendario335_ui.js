@@ -23,7 +23,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 2) festività
  await p.locator(R+'[data-c330h="Natale"]').selectOption('chiuso');await delay(300);
- a.match(await cell('2026-12-25').innerText(),/chiuso\s*F/);
+ a.match(await cell('2026-12-25').innerText(),/chiuso\s*★/);
  a.equal(await p.evaluate(()=>GOPVCal.store(D).festivita.Natale.chiuso),true);
  console.log('PASS festività per nome: Natale chiuso (F), vale ogni anno');
 
@@ -34,7 +34,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await pan.locator('[data-c330="presidio_min"]').fill('5');await pan.locator('[data-c330="mt_soglia"]').fill('70');await click('[data-u="c330apply"]');
  const st=await p.evaluate(()=>({ev:D.produttivita.annual86.years[2026].events['2026-12-24'],bud:GOPVCal.budgetOf(D,'2026-12-24'),r:GOPVCal.resolveDay(D,'2026-12-24')}));
  a.equal(st.ev.to,'18:00');a.equal(st.bud,14200);a.equal(st.r.presidio_min.v,5);a.equal(st.r.presidio_min.src,'D');a.equal(st.r.mt.v.soglia,70);
- const t24=await cell('2026-12-24').innerText();a.match(t24,/9–18\s*E/);
+ const t24=await cell('2026-12-24').innerText();a.match(t24,/9–18\s*◆/);
  a.match(await pan.innerText(),/Senza: regola generale/);a.match(await pan.innerText(),/ufficiale/);
  console.log('PASS giorno: 24/12 9–18 (evento del giorno), budget 14.200 € ufficiale, presidio 5 e Money Time 70% (D), «Senza: regola generale»');
 
@@ -47,7 +47,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const per=await p.evaluate(()=>({n:GOPVCal.store(D).periodi.length,r:GOPVCal.resolveDay(D,'2026-12-10'),sab:GOPVCal.resolveDay(D,'2026-12-12').orari,eff:GOPVWeekAudit.effectiveConfig(D)}));
  a.equal(per.n,1);a.equal(per.r.presidio_min.v,4);a.equal(per.r.presidio_min.src,'P');a.equal(per.r.presidio_des.v,7);a.equal(per.sab.v.b,'21:00');
  a.equal(per.eff.chiusura_gg.SAB,'21:00');a.equal(Object.values(per.eff.presidio_min_fasce.LUN)[0],4);a.equal(per.eff.presidio_des_gg_v330.LUN,7);
- a.match(await cell('2026-12-12').innerText(),/9–21\s*P/);a.match(await p.locator(R+'[data-per]').innerText(),/Natale.*presidio 4, desiderato 7.*MT\s+75%/s);
+ a.match(await cell('2026-12-12').innerText(),/9–21\s*▬/);a.match(await p.locator(R+'[data-per]').innerText(),/Natale.*presidio 4, desiderato 7.*MT\s+75%/s);
  console.log('PASS periodo «Natale»: sabato 9–21, presidio 4 / desiderato 7, MT 75% (P) nella configurazione effettiva della settimana (controllo e Colab)');
 
  // 5) budget incollato

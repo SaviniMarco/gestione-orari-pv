@@ -421,7 +421,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
 # Nomi delle pagine e dei campi come appaiono nel programma (menu a sinistra e schede).
 P_PERSONE = 'Dipendenti e contratti'
 P_REGOLE = 'Regole e presidi'
-P_FERIE = 'Ferie e calendario'
+P_FERIE = 'Ferie e assenze'
 P_GRIGLIA = 'Pianificazione turni'
 
 VIOLAZIONI = {  # codice -> (perche', dove correggere)

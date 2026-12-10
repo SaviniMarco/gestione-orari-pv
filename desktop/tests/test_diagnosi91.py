@@ -54,7 +54,7 @@ probs = ver.diagnosi(bad, out)
 hit = [pr for pr in probs if pr['tipo'] == 'Regola violata: LAVORO_IN_ASSENZA']
 assert hit, f"atteso LAVORO_IN_ASSENZA per {row['nome']} {day}, trovati: {[pr['tipo'] for pr in probs]}"
 assert row['nome'] in hit[0]['dove'] and day in hit[0]['dove'], hit[0]
-assert 'Pianificazione turni' in hit[0]['dove_correggere'] and 'Ferie e calendario' in hit[0]['dove_correggere'], hit[0]
+assert 'Pianificazione turni' in hit[0]['dove_correggere'] and 'Ferie e assenze' in hit[0]['dove_correggere'], hit[0]
 check_fields(probs, 'errore inserito')
 print(f"PASS errore inserito: «{hit[0]['dove']}» -> perche': {hit[0]['perche']} -> dove correggere: {hit[0]['dove_correggere']}")
 

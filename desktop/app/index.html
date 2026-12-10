@@ -5084,9 +5084,10 @@ function _prod85Feedback(){
  if(document.querySelector('#prod85-content input[aria-invalid=true]'))msgs.push('Correggi i valori non validi evidenziati: resta memorizzato l’ultimo valore valido.');
  if(a.missing)msgs.push(a.missing+' fasce aperte senza ingressi: stima provvisoria con peso medio delle fasce compilate; se non ci sono ingressi positivi, distribuzione uniforme.');
  if(!a.missing&&_prod85Slots().every(x=>!x.weight))msgs.push('Ingressi tutti a zero: distribuzione uniforme.');
- for(const [label,h,r] of [['BDG',b,a],['Stimato',c,z]]){
- if(h-r.distributed>1e-6)msgs.push(label+': '+GOPV85.format(h-r.distributed)+' h non distribuibili per il limite delle persone disponibili.');
- if(r.minimumShort)msgs.push(label+': minimo non raggiungibile in '+r.minimumShort+' fasce.');
+ // UX-07: frasi in italiano operativo (prima «BDG: minimo non raggiungibile in N fasce»).
+ for(const [label,h,r] of [['Con le ore a budget',b,a],['Con le ore stimate',c,z]]){
+ if(h-r.distributed>1e-6)msgs.push(label+' restano '+GOPV85.format(h-r.distributed)+' h che non si possono distribuire: le persone disponibili non bastano.');
+ if(r.minimumShort)msgs.push(label+' il minimo di presidio non si raggiunge in '+r.minimumShort+' fasce.');
  }
  return msgs.join(' ');
 }
@@ -17914,7 +17915,7 @@ function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function bytes(v){const n=Number(v||0);if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(1)+' MB';}
 function fmtDate(v){if(!v)return '—';try{return new Date(v).toLocaleString('it-IT');}catch{return v;}}
 function serialize(){if(typeof D==='undefined')throw new Error('Dati applicazione non disponibili');if(typeof ensure63==='function')ensure63();return JSON.stringify(D);}
-function updateSaveLabel(ok=true,msg=''){const el=document.getElementById('autosave-lbl');if(el){el.textContent=msg||(ok?'SQLite salvato':'Errore salvataggio');el.style.color=ok?'#A5D6A7':'#FF8A80';}const st=document.getElementById('savest');if(st){st.className=ok?'sok':'serr';st.textContent=ok?'✓ DB':'⚠ DB';}}
+function updateSaveLabel(ok=true,msg=''){const el=document.getElementById('autosave-lbl');if(el){el.textContent=msg||(ok?'Salvato':'Errore salvataggio');el.style.color=ok?'#A5D6A7':'#FF8A80';}const st=document.getElementById('savest');if(st){st.className=ok?'sok':'serr';st.textContent=ok?'✓ DB':'⚠ DB';}}
 async function saveNow(reason='autosave'){
   if(!desktop()||loadingDesktop||loadFailed)return null;
   try{
@@ -17922,7 +17923,7 @@ async function saveNow(reason='autosave'){
     const result=await GOPVDesktop.saveState(payload,reason);
     lastSavedPayload=payload;lastSaveAt=result?.savedAt||new Date().toISOString();
     try{await GOPVDesktop.setSetting('pv_code',String(D.codice_negozio||D.nome_pv||'PV'));}catch(_){ }
-    updateSaveLabel(!result.warning,result.warning|| (reason==='autosave'?'SQLite automatico':'SQLite '+reason));
+    updateSaveLabel(!result.warning,result.warning|| (reason==='autosave'?'Salvato':'Salvato'));
     return result;
   }catch(e){console.error('Desktop save',e);updateSaveLabel(false,e.message);if(reason!=='autosave'&&typeof notify==='function')notify('❌ Salvataggio desktop: '+e.message);return null;}
 }
@@ -17942,10 +17943,10 @@ async function loadDesktopState(){
     if(row?.payload){
       const loaded=JSON.parse(row.payload);
       Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,loaded);
-      refreshViews();lastSavedPayload=serialize();lastSaveAt=row.updated_at;updateSaveLabel(!row.warning,row.warning||('SQLite '+fmtDate(row.updated_at)));
+      refreshViews();lastSavedPayload=serialize();lastSaveAt=row.updated_at;updateSaveLabel(!row.warning,row.warning||('Salvato '+fmtDate(row.updated_at)));
     }else{
       await GOPVDesktop.saveState(serialize(),'migrazione_iniziale');
-      updateSaveLabel(true,'SQLite inizializzato');
+      updateSaveLabel(true,'Database creato');
     }
   }catch(e){loadFailed=true;console.error('Desktop load',e);updateSaveLabel(false,'Errore caricamento DB');alert('Errore caricamento database locale: '+e.message);}
   finally{loadingDesktop=false;window.__GOPV_READY__=!loadFailed;window.__GOPV_LOAD_FAILED__=loadFailed;window.v81RenderWeekState?.();window.dispatchEvent(new Event('gopv-ready'));}

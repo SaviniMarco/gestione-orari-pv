@@ -14,7 +14,7 @@ const ABS=new Set(['MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZ
 const WORK=new Set(['FORMAZIONE']);
 const PLANNED=new Set(['FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
 const PAID=new Set(['FERIE','MALATTIA','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FESTIVITA']);
-const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e calendario',P_GRIGLIA='Pianificazione turni';
+const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e assenze',P_GRIGLIA='Pianificazione turni';
 const up=v=>String(v??'').trim().toUpperCase();
 // v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
 const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);

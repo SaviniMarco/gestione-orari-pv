@@ -40,7 +40,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(await p.locator(`#p-LUN .u-tl[data-key="tl|${who}"] .nm`).innerText(),new RegExp(other));
  console.log(`PASS vista giorno: + Vincolo e Stampa giorno, nota e reparto del giorno salvati sulla riga (${who} → ${other} solo lunedì)`);
 
- // 3. Ferie e calendario: strumenti del calendario e ore di assenza mese/anno (prima solo «Vista dipendente» classica).
+ // 3. Ferie e assenze: strumenti del calendario e ore di assenza mese/anno (prima solo «Vista dipendente» classica).
  await p.evaluate(()=>{const y=(D.ferie_annuali=D.ferie_annuali||{})['2026']=D.ferie_annuali['2026']||{};y['VERDI SARA']={...(y['VERDI SARA']||{}),'2026-12-09':{tipo:'ferie',stato:'approvato'}};delete y['VERDI SARA']['2026-12-09'].ore;setMod();});
  await nav('ferie');
  const tools=await p.evaluate(()=>[...document.querySelectorAll('#p-ferie .u-tools-m [data-u="go"]')].map(x=>JSON.parse(x.dataset.args)[0]).filter(f=>f.startsWith('_v62')));

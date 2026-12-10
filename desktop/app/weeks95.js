@@ -106,7 +106,7 @@ const FAM={
   'La riga sparisce da questo elenco dopo la modifica.',false],
  assenze:['regole',['ASSENZA_VIOLATA','INDISPONIBILITA_ORARIA'],n=>`${n} ${n===1?'turno sovrapposto':'turni sovrapposti'} a ferie o indisponibilità`,
   'La persona ha un turno in un giorno o in un orario in cui è assente o indisponibile.',
-  'Pianificazione turni del giorno indicato; le assenze sono in Ferie e calendario.',
+  'Pianificazione turni del giorno indicato; le assenze sono in Ferie e assenze.',
   'Togli il turno, oppure correggi l’assenza se è sbagliata.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  personali:['preferenze',['GIORNO_OFF_FISSO','WEEKEND_NON_DISPONIBILE'],n=>`${n} ${n===1?'turno contrario':'turni contrari'} ai vincoli personali`,
@@ -126,7 +126,7 @@ const FAM={
   'La riga sparisce da questo elenco dopo la modifica.',true],
  attesa:['dati',['RICHIESTE_IN_ATTESA','CALENDARIO_IN_ATTESA','CAMBI_TURNO_IN_ATTESA'],n=>`${n} ${n===1?'richiesta':'richieste'} ancora da decidere`,
   'Ci sono richieste (permessi, eventi di calendario, cambi turno) né approvate né rifiutate: il programma non sa se la persona è disponibile.',
-  'Ferie e calendario.',
+  'Ferie e assenze.',
   'Approva o rifiuta ogni richiesta in attesa.',
   'La riga sparisce da questo elenco dopo la decisione.',false],
  anagrafica:['dati',['MATRICOLA_MANCANTE'],n=>`${n} ${n===1?'dipendente':'dipendenti'} senza matricola Zucchetti`,
@@ -253,12 +253,12 @@ function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}
 function pickerHtml(D,t){const items=list(D,t),cur=currentWeek(t),nxt=nextWeek(t),prop=proposed(D,t),sel=D?.week_start||'',iw=isoWeek(sel||cur);
  const sc=(w,l,k)=>`<button type="button" class="ds-btn ${w===sel?'sec':''}" data-w95-go="${w}" data-w95-k="${k}"><b>${esc(l)}</b><small>${esc(label(w))}</small></button>`;
  return `<div class="w95-box" role="dialog" aria-label="Scegli la settimana"><div class="w95-hd"><h2>Scegli la settimana</h2><button type="button" class="ds-btn sec" data-w95-close aria-label="Chiudi">Chiudi</button></div>
- <div class="w95-sc">${sc(cur,'Settimana corrente','corrente')}${sc(nxt,'Prossima settimana','prossima')}${sc(prop,'Prima da pianificare','proposta')}</div>
+ <div class="w95-sc">${sc(cur,'Settimana di oggi','corrente')}${sc(nxt,'Prossima settimana','prossima')}${sc(prop,'Prima da pianificare','proposta')}</div>
  <div class="w95-direct"><label>Dal calendario <input type="date" data-w95-date value="${esc(sel)}" aria-label="Scegli un giorno: si apre la sua settimana"></label>
  <label>Settimana n. <input type="number" min="1" max="53" data-w95-n value="${iw?.week||''}" style="width:4.2em"></label><label>anno <input type="number" min="2000" max="2100" data-w95-y value="${iw?.year||''}" style="width:5.5em"></label>
  <button type="button" class="ds-btn sec" data-w95-num>Vai</button><span class="w95-err" data-w95-err role="alert"></span></div>
  <div class="w95-list" role="listbox">${items.map(x=>`<button type="button" role="option" aria-selected="${x.selected}" class="w95-item${x.selected?' on':''}${x.past?' past':''}" data-w95-go="${x.w}">
-  <span class="n">${esc(x.num)}</span><span class="d">${esc(x.label)}</span>${pillHtml(x.phase)}<span class="tags">${x.current?'<i>corrente</i>':''}${x.next?'<i>prossima</i>':''}${x.proposed?'<i class="prop">da pianificare</i>':''}${x.selected?'<i class="sel">aperta</i>':''}</span>${x.note?`<small>${esc(x.note)}</small>`:''}</button>`).join('')}</div>
+  <span class="n">${esc(x.num)}</span><span class="d">${esc(x.label)}</span>${pillHtml(x.phase)}<span class="tags">${x.selected?'<i class="sel">aperta</i>':''}${x.proposed&&!x.selected?'<i class="prop">da pianificare</i>':''}</span>${x.note?`<small>${esc(x.note)}</small>`:''}</button>`).join('')}</div>
  <p class="w95-note">Ogni settimana ha i suoi dati: turni, budget, ingressi, ferie, decisioni e rotazioni non passano da una settimana all’altra. Cambiando settimana quella aperta viene salvata nell’archivio.</p></div>`;}
 function open(){const S=state();if(!S||typeof document==='undefined')return null;ensureCss();close();
  const w=document.createElement('div');w.id='gopv-weeks95';w.innerHTML=pickerHtml(S);document.body.append(w);

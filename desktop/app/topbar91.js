@@ -2,7 +2,7 @@
  * che restano nel DOM, nascoste, perché le funzioni classiche le usano. Nessuna nuova logica: ogni comando chiama la funzione esistente.
  * Contenuto: nome e versione · settimana (‹ data ›) · stato della settimana · stato del salvataggio e Salva · Annulla / Ripeti · Altro.
  * Tolti perché già presenti una sola volta altrove: Regole, Impostazioni negozio (menu Impostazioni), Backup e ripristino,
- * Importa dati / Apri JSON (menu a sinistra), Controllo completo (= Verifica e pubblica), Richieste (Ferie e calendario),
+ * Importa dati / Apri JSON (menu a sinistra), Controllo completo (= Verifica e pubblica), Richieste (Ferie e assenze),
  * export Zucchetti (Verifica e pubblica), ricarica output solver (Genera con Colab).
  * Barra della versione precedente rimossa (T-160): la testata storica resta nel DOM, sempre nascosta.
  */
@@ -30,8 +30,8 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
   return `<div class="grp"><div class="gl">${esc(g)}</div>${its.map(([l,f,args,tone])=>`<button type="button" role="menuitem" data-fn="${esc(f)}" data-args="${esc(JSON.stringify(args||[]))}" class="${tone||''}">${esc(l)}</button>`).join('')}</div>`;}).join('');
  bar.innerHTML=`<div class="brand"><b>Gestione Orari PV</b><small id="gopv-top-ver"></small></div>
  <div class="week" role="group" aria-label="Settimana"><button type="button" class="ic" data-t="prev" title="Settimana precedente" aria-label="Settimana precedente">‹</button>
-  <label class="wk"><span id="gopv-top-wk"></span><input type="date" id="gopv-top-date" aria-label="Scegli la settimana (lunedì)"></label>
-  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button><button type="button" class="w95-open" data-t="weeks" title="Elenco delle settimane con il loro stato, settimana corrente, prossima e da pianificare">Settimane ▾</button></div>
+  <button type="button" class="wk w95-open" data-t="weeks" title="Scegli la settimana: elenco con lo stato di ciascuna, calendario o numero di settimana"><span id="gopv-top-wk"></span> <span aria-hidden="true">▾</span></button><input type="date" id="gopv-top-date" hidden aria-hidden="true" tabindex="-1">
+  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button></div>
  <button type="button" class="st" id="gopv-top-state" data-t="state" title="Stato della settimana: apri Verifica e pubblica"></button>
  <span class="sp"></span>
  <span class="sv" id="gopv-top-save" role="status"></span>
@@ -40,7 +40,7 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
  <details class="more" id="gopv-top-more"><summary title="Altri comandi">Altro</summary><div class="menu" role="menu">
   <div class="grp"><div class="gl">Dimensione del testo</div><div class="zoom"><button type="button" data-z="-10" aria-label="Riduci">−</button><span id="gopv-top-zoom">100%</span><button type="button" data-z="10" aria-label="Ingrandisci">+</button><button type="button" data-z="0" class="link">Ripristina</button></div></div>
   ${items}</div></details>`;
- bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();
+ bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();// UX-05: frecce + un solo selettore (etichetta della settimana)
   if(t==='weeks')return root.GOPVWeeks?.open?.();if(t==='prev')return shift(-7);if(t==='next')return shift(7);
   if(t==='state')return fn('v68ShowFinal')?.('controls');
   if(t==='save')return fn('v75Save')?.();

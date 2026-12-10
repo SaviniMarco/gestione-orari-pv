@@ -25,7 +25,7 @@ function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.earl
  const d=m.planned-m.due;
  return U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
   actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
-   <span class="u-sep"></span><button class="ds-btn sec icon" data-u="undo" title="Annulla (Ctrl+Z)" aria-label="Annulla">↶</button><button class="ds-btn sec icon" data-u="redo" title="Ripeti (Ctrl+Y)" aria-label="Ripeti">↷</button>
+
    <button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
  `<div class="u-kpis">${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
   ${U.kpi('Produttività pianificata',p.prod?fmt(p.prod,1)+' €/h':'—',p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target?' · <b class="bad">sotto</b>':''):'target non impostato',p.prod?'':'na')}

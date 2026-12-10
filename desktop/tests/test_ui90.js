@@ -50,12 +50,12 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await editor.press('End');await p.keyboard.type('6');await editor.press('Enter');a.equal(await mins('VERDI SARA','VEN'),360);
  console.log('PASS griglia: un aggiornamento in tempo reale non chiude l’editor né sposta il focus');
 
- // 5. Annulla e ripeti dalla griglia (stessa cronologia del programma).
+ // 5. Annulla e ripeti (UX-08: solo nella barra in alto, stessa cronologia del programma).
  await cell('ROSSI ANNA','DOM').click();await editor.fill('ferie');await editor.press('Enter');
  a.equal(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale),'FERIE');
- await p.locator('.ui90 [data-u="undo"]').first().click();await delay(200);
+ await p.locator('#gopv-top-undo').click();await delay(200);
  a.notEqual(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale||''),'FERIE');
- await p.locator('.ui90 [data-u="redo"]').first().click();await delay(200);
+ await p.locator('#gopv-top-redo').click();await delay(200);
  a.equal(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale),'FERIE');
  a.match(await cell('ROSSI ANNA','DOM').innerText(),/FERIE/i);
  console.log('PASS griglia: annulla e ripeti aggiornano dato e vista');
