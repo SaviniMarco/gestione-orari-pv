@@ -173,6 +173,7 @@ La suite completa si esegue solo prima della consegna del ciclo.
 | 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | Superata dalla richiesta successiva: CircleCI integrato nella PR #26 (`.circleci/config.yml`, trigger `run-ci`) |
 | 09/12 | CircleCI: unico FAIL `test_curva100.py` (minimi 0%); analizzare stato del solver, thread 2 vs 4, stabilità; non abbassare la soglia; modalità diagnostica per un solo test | No | P0 (blocca l'installer) | Fatto: BUG-351 thread limitati alle CPU, workflow `diagnosi-test` |
 | 09/12 | CircleCI terzo run: 3 FAIL di prestazione (curva100, equita96, copertura180) anche con 2 thread. Decisione Marco (opzione A): sbloccare l'installer, test di prestazione non bloccanti, velocità del motore su Colab = primo punto del collaudo 97 | No | P0 | Fatto (v. §4) |
+| 10/12 | Revisione completa dell'interfaccia (layout, bottoni, funzioni, semplicità) | In parte (§8 Versione definitiva) | v. §9 | Analisi fatta (docs/AUDIT_UI_97.md), in attesa dell'ok di Marco |
 | 10/12 | Export per Colab: se manca «Potenza di calcolo» scrive `n_workers` 8 (`index.html:15606`, `cfg.n_workers||8`) invece del predefinito 2; il motore lo riduce comunque alle CPU disponibili (BUG-351) | No | P3 | Registrato, da correggere nel prossimo ciclo |
 | 09/12 | Valutazione post-97 di Marco (v. §8): non distribuire ancora; prima collaudo 97, raccolta anomalie, poi un unico intervento consolidato | In parte (P2-9…P2-14, P3-3, P3-4) | v. §8 | Registrato, nessuno sviluppo avviato |
 
@@ -209,3 +210,18 @@ preventivo → generazione Colab → verifica/pubblicazione/Zucchetti → memori
    i direttori, firma digitale dell'installer (= P3-4, serve certificato di Marco), compatibilità con i PC aziendali,
    **report diagnostico esportabile senza dati personali** per segnalare malfunzionamenti (nuovo), distribuzione dell'EXE
    senza account GitHub.
+
+## 9. Revisione dell'interfaccia 97.0.0 (richiesta Marco 10/12, solo analisi)
+Dettaglio con screenshot: `docs/AUDIT_UI_97.md` (immagini in project files `audit-ui-97/`). Nessuna modifica al codice
+finché Marco non approva le proposte; poi un unico intervento consolidato nell'ordine del §3 di quel documento.
+
+| ID | Sintesi | Priorità |
+|---|---|---|
+| UX-16 | Pianificazione su settimana vuota: «riposo» ovunque e 74 criticità (difetto) | Alta |
+| UX-18 | Valida/Pubblica/CSV Zucchetti attivi su settimana vuota (difetto) | Alta |
+| UX-06 | Ore e date in formato italiano ovunque (niente AM/PM) | Alta |
+| UX-01, UX-10 | Stato della settimana unico (A–G) e riquadro «Prossimo passo» in Home | Alta |
+| UX-02, UX-03 | Un solo posto per ogni dato: aperture/budget/presidio per data nel Calendario annuale; impostazioni del calcolo in Genera con Colab | Alta |
+| UX-04 | Azioni distruttive fuori da «Altro», in Backup › Zona pericolosa | Alta |
+| UX-19, UX-20 | Report e storico, Backup e ripristino con la grafica nuova | Alta / Media |
+| UX-05, 07, 08, 09, 11–15, 17 | Selettore settimana, gergo, doppioni, test «giro dei pulsanti», schede Dipendenti/Reparti/Budget/Ferie/Colab più semplici | Media / Bassa |
