@@ -36,7 +36,7 @@ const ok=m=>console.log('PASS',m);
  // 4. report equità
  await p.evaluate(()=>{D.week_start='2027-03-01';v68ShowFinal('report');});const rep=p.locator('[data-eq96-report]');await rep.waitFor();
  a.match(await rep.innerText(),/Equità e rotazioni/);a.equal(await rep.locator('[data-eq96-row]').count(),5);
- await rep.locator('[data-eq96-p]').selectOption('tutto');await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
+ await p.locator('[data-eq96-p]').selectOption('tutto');/* UX-19: filtro unico della schermata (equità e storico) */await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
  await rep.screenshot({path:path.join(out,'equita96_report.png')});ok('Report e storico: tabella comparativa con periodo selezionabile (anno → storico pluriennale)');
  // 5. storico arricchito alla validazione
  const rot=await p.evaluate(()=>{D.week_start='2026-12-07';return window._v62UpdateRotazioniHistory(true);});

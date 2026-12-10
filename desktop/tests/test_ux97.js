@@ -43,11 +43,16 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS Verifica e pubblica: Valida, Pubblica, Anteprima e Scarica CSV disattivati su settimana vuota, con il motivo scritto');
 
  // UX-06: campi orario del Report = testo 24 h (prima 07:00 PM)
- await nav('report');
+ await nav('report');await p.locator('#panels>.panel.on [data-ux19="filtro"] details summary').click();
  const tm=await p.evaluate(()=>{const ins=[...document.querySelectorAll('#panels>.panel.on input[data-it24]')];return {n:ins.length,types:[...new Set(ins.map(x=>x.type))],vals:ins.map(x=>x.value),left:document.querySelectorAll('input[type="time"]').length};});
  a.ok(tm.n>=2,JSON.stringify(tm));a.deepEqual(tm.types,['text']);a.ok(tm.vals.every(v=>/^\d\d:\d\d$/.test(v)),tm.vals);a.equal(tm.left,0,'nessun campo orario del browser rimasto');
  const f=p.locator('#panels>.panel.on input[data-it24]').first();await f.fill('1930');await f.blur();a.equal(await f.inputValue(),'19:30');
- console.log(`PASS orari a 24 ore nei campi del programma (${tm.n} nel Report: ${tm.vals.join(', ')}; «1930» → 19:30)`);
+ // UX-19: filtro unico, formato italiano, esportazioni in un menu, nessuna vecchia barra
+ const rp=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on');return {filtri:on.querySelectorAll('[data-eq96-p]').length,old:!!on.querySelector('.toolbar #rep-dip, button[onclick="_repRun()"]'),
+  menu:[...on.querySelectorAll('[data-ux19="esporta"] button')].map(b=>b.textContent.trim()),txt:on.querySelector('[data-ux19="storico"]')?.innerText||'',dates:[...on.querySelectorAll('[data-ux19="storico"] td:first-child')].map(x=>x.textContent).slice(0,3)};});
+ a.equal(rp.filtri,1,'un solo filtro di periodo');a.equal(rp.old,false,'vecchia barra dello storico tolta');a.ok(rp.menu.length>=4&&rp.menu.some(x=>/CSV/.test(x)),rp.menu.join('|'));
+ a.doesNotMatch(rp.txt,/\d\.\d\dh|AM|PM/);a.ok(rp.dates.every(d=>/^\d\d\/\d\d\/\d{4}$|^Nessun/.test(d)),rp.dates.join(','));
+ console.log(`PASS orari a 24 ore nei campi del programma (${tm.n} nel Report: ${tm.vals.join(', ')}; «1930» → 19:30); Report con filtro unico, date gg/mm/aaaa ed esportazioni in un menu`);
 
  // UX-03: impostazioni del calcolo in un posto solo (Genera con Colab › Impostazioni avanzate), un solo predefinito per B
  await nav('rules');
