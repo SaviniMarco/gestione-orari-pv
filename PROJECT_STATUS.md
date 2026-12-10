@@ -2,6 +2,10 @@
 
 **Aggiornato:** 2026-12-08 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
 
+## 97.0.0 — revisione interfaccia UX-01…UX-21 (10/12/2026, branch `claude/project-thread-z54xd1`, PR #26)
+Tutte le 21 proposte approvate da Marco sono fatte (commit 5efdd61…f185917 e successivi). Suite completa in sandbox con i soli test di prestazione esclusi (step non bloccante in CircleCI). Da riprendere: un solo run-ci (Marco) per l'installer, collaudo di Marco su Windows con copia del DB. Non provato su Windows/Edge né su Colab reale.
+
+
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
 ← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia` ← PR #7 `claude/fase6-revisione-completa` (90.0.0)

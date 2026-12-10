@@ -173,8 +173,8 @@ La suite completa si esegue solo prima della consegna del ciclo.
 | 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | Superata dalla richiesta successiva: CircleCI integrato nella PR #26 (`.circleci/config.yml`, trigger `run-ci`) |
 | 09/12 | CircleCI: unico FAIL `test_curva100.py` (minimi 0%); analizzare stato del solver, thread 2 vs 4, stabilità; non abbassare la soglia; modalità diagnostica per un solo test | No | P0 (blocca l'installer) | Fatto: BUG-351 thread limitati alle CPU, workflow `diagnosi-test` |
 | 09/12 | CircleCI terzo run: 3 FAIL di prestazione (curva100, equita96, copertura180) anche con 2 thread. Decisione Marco (opzione A): sbloccare l'installer, test di prestazione non bloccanti, velocità del motore su Colab = primo punto del collaudo 97 | No | P0 | Fatto (v. §4) |
-| 10/12 | Revisione completa dell'interfaccia (layout, bottoni, funzioni, semplicità) | In parte (§8 Versione definitiva) | v. §9 | Analisi fatta (docs/AUDIT_UI_97.md), in attesa dell'ok di Marco |
-| 10/12 | Export per Colab: se manca «Potenza di calcolo» scrive `n_workers` 8 (`index.html:15606`, `cfg.n_workers||8`) invece del predefinito 2; il motore lo riduce comunque alle CPU disponibili (BUG-351) | No | P3 | Registrato, da correggere nel prossimo ciclo |
+| 10/12 | Revisione completa dell'interfaccia (layout, bottoni, funzioni, semplicità) | In parte (§8 Versione definitiva) | v. §9 | Approvata da Marco e **fatta** (UX-01…UX-21, §9), in attesa dell'installer e del collaudo |
+| 10/12 | Export per Colab: se manca «Potenza di calcolo» scrive `n_workers` 8 (`index.html:15606`, `cfg.n_workers||8`) invece del predefinito 2; il motore lo riduce comunque alle CPU disponibili (BUG-351) | No | P3 | Corretto nell'intervento UX (fallback 2; predefinito B unificato a 12 min) |
 | 09/12 | Valutazione post-97 di Marco (v. §8): non distribuire ancora; prima collaudo 97, raccolta anomalie, poi un unico intervento consolidato | In parte (P2-9…P2-14, P3-3, P3-4) | v. §8 | Registrato, nessuno sviluppo avviato |
 
 ## 8. Valutazione post-97 e prossimo ciclo (registrato 09/12, nessuno sviluppo avviato)
@@ -211,7 +211,7 @@ preventivo → generazione Colab → verifica/pubblicazione/Zucchetti → memori
    **report diagnostico esportabile senza dati personali** per segnalare malfunzionamenti (nuovo), distribuzione dell'EXE
    senza account GitHub.
 
-## 9. Revisione dell'interfaccia 97.0.0 (richiesta Marco 10/12, solo analisi)
+## 9. Revisione dell'interfaccia 97.0.0 (richiesta Marco 10/12; ok di Marco 10/12; fatta 10/12)
 Dettaglio con screenshot: `docs/AUDIT_UI_97.md` (immagini in project files `audit-ui-97/`). Marco ha risposto «ok» alle proposte UX-01…UX-20 il 10/12 (nell'ordine del §3). Nessuna modifica al codice
 prima dell'ok anche sul modello dei salvataggi (UX-21); poi un unico intervento consolidato nell'ordine del §3 di quel documento.
 
@@ -226,3 +226,22 @@ prima dell'ok anche sul modello dei salvataggi (UX-21); poi un unico intervento 
 | UX-19, UX-20 | Report e storico, Backup e ripristino con la grafica nuova | Alta / Media |
 | UX-21 | Salvataggi (richiesta Marco 10/12): salvataggio automatico unico, punti di ripristino automatici, ripristino selettivo (settimana, anagrafica, ferie, regole/calendario), cancella settimana e reset totale sicuri in Backup › Zona pericolosa, togliere import/export vecchi. Modello proposto a Marco, in attesa di ok; si fa con UX-04/UX-20 | Alta |
 | UX-05, 07, 08, 09, 11–15, 17 | Selettore settimana, gergo, doppioni, test «giro dei pulsanti», schede Dipendenti/Reparti/Budget/Ferie/Colab più semplici | Media / Bassa |
+
+**Stato 10/12: tutte fatte** sul branch `claude/project-thread-z54xd1` (PR #26), commit 5efdd61, a748e0f, 4d43cec, 4a2e826,
+9894fe4, 554ea8b, f185917. Test nuovi: `test_ux97.js`, `test_salvataggi97.js`, `test_salvataggi97_ui.js`,
+`test_giro_pulsanti97.js` (UX-09). Scelte e differenze rispetto alla proposta (da confermare al collaudo):
+- UX-18: «Valida» è disattivato solo quando la settimana **non ha turni**; un orario scritto a mano in fase A–C resta
+  validabile (il server ripete i controlli). Anche «Pubblica» è disattivato solo senza turni: la pubblicazione diretta
+  (valida e pubblica, con i controlli ripetuti) resta possibile come prima. CSV Zucchetti solo da settimana validata/pubblicata.
+- UX-02: il budget della settimana (ricavi, FTE, ferie, straordinari) si inserisce nel Calendario annuale › Settimana
+  (anche per settimane diverse da quella aperta); Budget e produttività lo mostra in sola lettura con «Modifica nel
+  Calendario annuale». La variazione degli ingressi di una data resta in Budget › Ingressi e obiettivi («Variazione
+  ingressi»): il calendario non ha quel dato. Le 4 schede di Budget restano (le due «di inserimento» ora sono di analisi).
+- UX-21: punti di ripristino = copie del database (file `.json` accanto con data, motivo, contenuto); conservati ultimi 30 +
+  1 al mese per 12 mesi; ripristino selettivo con differenze e punto di ripristino prima; una settimana validata/pubblicata
+  va riaperta prima di ripristinarla o cancellarla; dal punto una settimana validata torna in bozza. Reset «tutto tranne
+  persone, regole, calendario e budget» oppure «tutto»; conferma scritta (data della settimana / RESET).
+- UX-05: un solo selettore (l'etichetta della settimana in alto); nell'elenco solo «aperta» e «da pianificare».
+- UX-13: provenienza dei valori nel calendario con simboli (▬ periodo, ★ festività, ◧ settimana, ● giorno, ◆ evento).
+- Rinominata «Ferie e calendario» → «Ferie e assenze» anche nei messaggi del verificatore Colab (`verifica_orario_v91.py`,
+  cella 3 del notebook): solo testo, nessun cambio di calcolo.

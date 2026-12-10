@@ -39,7 +39,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await nav('controls');
  const ct=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on');const q=s=>on.querySelector(s);const by=t=>[...on.querySelectorAll('button')].find(x=>x.textContent.trim()===t);
   return {val:q('[data-k="validata"]').disabled,pub:q('[data-k="pubblicata"]').disabled,ant:by('Anteprima').disabled,csv:by('Scarica CSV').disabled,why:q('[data-ux18="motivo"]')?.textContent||''};});
- a.deepEqual([ct.val,ct.pub,ct.ant,ct.csv],[true,true,true,true],JSON.stringify(ct));a.match(ct.why,/Valida si attiva/);
+ a.deepEqual([ct.val,ct.pub,ct.ant,ct.csv],[true,true,true,true],JSON.stringify(ct));a.match(ct.why,/Valida e Pubblica si attivano/);
  console.log('PASS Verifica e pubblica: Valida, Pubblica, Anteprima e Scarica CSV disattivati su settimana vuota, con il motivo scritto');
 
  // UX-06: campi orario del Report = testo 24 h (prima 07:00 PM)

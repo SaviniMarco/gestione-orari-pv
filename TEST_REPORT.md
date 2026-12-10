@@ -1,5 +1,10 @@
 # TEST_REPORT.md
 
+## 97.0.0 · Revisione interfaccia UX-01…UX-21 (2026-12-10, Linux, Node 22, Chromium Playwright, Python 3 + ortools 9.15.6755, `GOPV_TEST_TIME_SCALE=2`)
+- Suite completa `node tests/run_all.js` esclusi i 3 test di prestazione (`test_curva100.py`, `test_equita96.py`, `test_copertura180.py`, step non bloccante in CircleCI; motore non toccato): **100 PASS, 2 FAIL su 102**. Correzione: Pubblica era disattivato anche su settimana in bozza con turni, mentre la pubblicazione diretta (che ripete i controlli) deve restare possibile → ora disattivato solo senza turni, come Valida. Rieseguiti da soli `test_browser_approval83.js`, `test_ux97.js`, `test_browser82.js`, `test_dock_a2.js`: PASS.
+- Nuovi: `test_ux97.js`, `test_salvataggi97.js`, `test_salvataggi97_ui.js`, `test_giro_pulsanti97.js` (11 schermate, 60 pulsanti cliccati, nessun errore, nessun pulsante muto).
+- **Non eseguito**: Windows/Edge, Colab reale, database reale.
+
 ## T-200 · Colab senza cercare i file (2026-12-08, Linux, Node 22, Chromium Playwright, Python 3 + ortools 9.15.6755)
 - Nuovi: `test_colab200_ui.js` (programma reale + SQLite + Chromium: notebook nella cartella Colab all'avvio, copia del file a ogni export, percorsi e «Copia percorso», API limitate alle cartelle Colab/Download, ZIP abbinati per identificativo del calcolo ignorando quelli più recenti di altre settimane/calcoli, import, area di trascinamento, riquadro del notebook con file > 1 MB letto a pezzi) e `test_colab200.py` (cella di caricamento con Colab simulato, ripiego su `files.upload`, nome dello ZIP).
 - Suite completa prima del merge con la versione unica: JS 61/61 PASS, Python 16/16 PASS. CI PR #24: `test_equita96.py` 4c fallito una volta (motore non toccato, tempo limite), verde alla riesecuzione.

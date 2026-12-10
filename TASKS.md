@@ -72,4 +72,5 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-262 | Secondo collaudo punto 12: simulazione annuale con regola domeniche (max 2 riposi/mese) e nuovi assunti (`tests/audit_equita/simula260.py`, `analizza260.py`) | Claude | In corso | `claude/project-thread-1mb3p3` |
 | T-263 | Secondo collaudo punto 21: versioni distinte, protocollo dati numerato (PD-3), controllo compatibilità nel motore, nel notebook e all'importazione (D-260; `test_versioni260.js`) | Claude | In revisione | `claude/project-thread-1mb3p3` |
 | T-264 | Secondo collaudo punto 22: suite di test comparativi su organici sintetici | Claude | Da fare | — |
-| T-265 | Versione unica di collaudo 97.0.0 (integrazione dei thread paralleli, installer, report) | Claude | Da fare | — |
+| T-265 | Versione unica di collaudo 97.0.0 (integrazione dei thread paralleli, installer, report) | Claude | In revisione | `claude/project-thread-z54xd1` · PR #26 |
+| T-266 | Revisione interfaccia 97.0.0 UX-01…UX-21 (`docs/AUDIT_UI_97.md`) | Claude | In revisione: collaudo Marco | `claude/project-thread-z54xd1` · PR #26 |
