@@ -217,7 +217,11 @@ async function readWorkbook(bytes,Zip=root.JSZip,Parser=root.DOMParser){
     if(!header)throw Error('Non trovo le intestazioni nella prima riga del foglio «'+name+'».');
     return rows;
   };
-  return {people:await read('Dipendenti',people),shifts:await read('Turni ABC',shifts,true)};
+  // Anagrafica completa (anagrafica98.js): fogli dei reparti facoltativi; con i reparti il foglio Dipendenti può mancare.
+  const A=root.GOPVAnagrafica,out={reparti:[],fasce:[],regole:[]};
+  if(A)for(const k of ['reparti','fasce','regole'])out[k]=await read(A.SHEETS[k],A.HEAD[k],true);
+  const hasRep=all(wb,'sheet').some(s=>A&&s.getAttribute('name')===A.SHEETS.reparti);
+  return {...out,people:await read('Dipendenti',people,hasRep),shifts:await read('Turni ABC',shifts,true)};
 }
 function join(chunks,n){const total=new Uint8Array(n);let offset=0;for(const c of chunks){total.set(c,offset);offset+=c.length;}return total;}
 const api={headers:{people:peopleTemplate,shifts},inspect,stage,readWorkbook};
@@ -229,10 +233,10 @@ function open(){
   if(document.getElementById('people82-modal'))return;
   const modal=document.createElement('dialog');modal.id='people82-modal';modal.setAttribute('aria-labelledby','people82-title');
   modal.style.cssText='width:min(680px,94vw);max-height:85vh;overflow-y:auto;margin:auto;padding:22px;border:1px solid #b7cddd;border-radius:12px;color:#18324a;font:inherit';
-  modal.innerHTML='<h2 id="people82-title" style="margin:0 0 12px">Importa dipendenti da Excel</h2><p>Compila il modello, selezionalo e controlla l’anteprima. Una matricola già presente aggiorna la scheda; le celle vuote conservano i dati esistenti. Per i riposi fissi scegli Sì nei giorni interessati. Per i dipendenti fissi compila anche Turni ABC.</p><p><b>Reparti configurati:</b> <span id="people82-groups"></span></p><p class="p86-actions"><label class="p86-file">Scegli o trascina il file Excel (.xlsx)<input type="file" aria-label="File Excel dipendenti" id="people82-file" accept=".xlsx"></label><span id="people82-filename" aria-live="polite"></span></p><div id="people82-preview" aria-live="polite"></div><p style="display:flex;gap:8px;justify-content:flex-end"><button class="v68-btn" type="button" id="people82-close">Chiudi</button><button class="v68-btn primary" type="button" id="people82-apply" disabled>Salva nel database</button></p>';
+  modal.innerHTML='<h2 id="people82-title" style="margin:0 0 12px">Importa anagrafica da Excel</h2><p>Un solo file per reparti e dipendenti. Si importano nell’ordine: reparti (fasce e regole), dipendenti, reparti abilitati, turni A/B/C. Controlla l’anteprima: si salva tutto insieme o niente, dopo un punto di ripristino. Le celle vuote conservano i dati esistenti.</p><p><b>Reparti configurati:</b> <span id="people82-groups"></span></p><p class="p86-actions"><label class="p86-file">Scegli o trascina il file Excel (.xlsx)<input type="file" aria-label="File Excel dipendenti" id="people82-file" accept=".xlsx"></label><span id="people82-filename" aria-live="polite"></span></p><div id="people82-preview" aria-live="polite"></div><div id="people82-confirm"></div><p style="display:flex;gap:8px;justify-content:flex-end"><button class="v68-btn" type="button" id="people82-close">Chiudi</button><button class="v68-btn primary" type="button" id="people82-apply" disabled>Salva nel database</button></p>';
   document.body.appendChild(modal);
   const get=id=>modal.querySelector('#people82-'+id);
-  get('groups').textContent=(D.gruppi_presidio||[]).map(g=>g.nome).join(', ')||'Nessuno. Configura i reparti prima di aggiungere persone.';
+  get('groups').textContent=(D.gruppi_presidio||[]).map(g=>g.nome).join(', ')||'Nessuno: compilali nel foglio «Reparti» del modello, oppure il programma propone di crearli.';
   const preview=get('preview'),apply=get('apply'),file=get('file'),close=get('close');
   let workbook,report,running=false,request=0;
   function show(message,items=[],isError=false){
@@ -252,17 +256,34 @@ function open(){
       preview.appendChild(ul);
     }
   }
+  const A=root.GOPVAnagrafica,opt={createMissing:false,confirmChanges:false},conf=get('confirm');
   function refresh(){
-    report=inspect(D,workbook);
-    const added=report.changes.filter(x=>!x.old).length,updated=report.changes.length-added;
     const fmt=x=>x.tab+(x.row?' · riga '+x.row:'')+': '+x.message;
-    show(report.errors.length?report.errors.length+' errori da correggere. Nessun dato sarà importato.':
-      added+' da aggiungere · '+updated+' da aggiornare'+(report.warnings.length?' · '+report.warnings.length+' avvisi':''),
-      report.errors.length?report.errors.map(fmt):[...report.warnings.map(fmt),...report.changes.map(x=>(x.old?'Aggiorna: ':'Aggiungi: ')+x.name+' · '+x.person.matricola)],!!report.errors.length);
-    apply.disabled=!!report.errors.length||!report.changes.length;
+    if(!A){
+      report=inspect(D,workbook);
+      const added=report.changes.filter(x=>!x.old).length,updated=report.changes.length-added;
+      show(report.errors.length?report.errors.length+' errori da correggere. Nessun dato sarà importato.':
+        added+' da aggiungere · '+updated+' da aggiornare'+(report.warnings.length?' · '+report.warnings.length+' avvisi':''),
+        report.errors.length?report.errors.map(fmt):[...report.warnings.map(fmt),...report.changes.map(x=>(x.old?'Aggiorna: ':'Aggiungi: ')+x.name+' · '+x.person.matricola)],!!report.errors.length);
+      apply.disabled=!!report.errors.length||!report.changes.length;return;
+    }
+    report=A.inspectAll(D,workbook,opt);const c=report.counts,R=report.reparti;
+    const head='Reparti: '+c.repartiNuovi+' nuovi · '+c.repartiModificati+' modificati'+(c.repartiMancanti?' · '+c.repartiMancanti+' da creare':'')+' — Dipendenti: '+c.dipendentiNuovi+' da aggiungere · '+c.dipendentiAggiornati+' da aggiornare'+(report.warnings.length?' · '+report.warnings.length+' avvisi':'');
+    const items=report.errors.length?report.errors.map(fmt):[
+      ...R.created.map(n=>'Nuovo reparto: '+n),
+      ...[...R.work.values()].filter(w=>w.diff).flatMap(w=>w.diff.map(d=>'Reparto '+w.name+' · '+d)),
+      ...report.missing.map(x=>'Reparto da creare (citato in Dipendenti, righe '+x.rows.slice(0,6).join(', ')+(x.rows.length>6?'…':'')+'): '+x.name),
+      ...report.warnings.map(fmt),
+      ...report.people.changes.map(x=>(x.old?'Aggiorna: ':'Aggiungi: ')+x.name+' · '+x.person.matricola)];
+    show(report.errors.length?report.errors.length+' errori da correggere. Nessun dato sarà importato.':head,items,!!report.errors.length);
+    conf.replaceChildren();
+    const box=(k,text)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:6px 0';const i=document.createElement('input');i.type='checkbox';i.checked=opt[k];i.dataset.p82=k;i.onchange=()=>{opt[k]=i.checked;refresh();};l.append(i,' '+text);conf.appendChild(l);};
+    if(!report.errors.length&&report.missing.length)box('createMissing','Crea i reparti mancanti ('+report.missing.map(x=>x.name).join(', ')+'), vuoti: le fasce si completano in Regole › Reparti.');
+    if(!report.errors.length&&R.changed.length)box('confirmChanges','Confermo le modifiche ai reparti esistenti ('+R.changed.join(', ')+').');
+    apply.disabled=!report.ready;
   }
   file.onchange=async()=>{
-    const token=++request;workbook=null;apply.disabled=true;
+    const token=++request;opt.createMissing=opt.confirmChanges=false;workbook=null;apply.disabled=true;
     if(!file.files[0]){preview.replaceChildren();return;}
     get('filename').textContent=file.files[0].name;show('Lettura del file…');
     try{
@@ -290,14 +311,14 @@ function open(){
       const b=JSON.parse(before),metadata=new Set(['_app_version','_schema_version']);
       if(Object.keys({...b,...D}).some(k=>!metadata.has(k)&&JSON.stringify(b[k])!==JSON.stringify(D[k])))
         throw Error('I dati sono cambiati dall’anteprima. Controlla nuovamente prima di salvare.');
-      const next=stage(D,report);
+      const next=A?A.stageAll(D,report):stage(D,report);
       await GOPVDesktop.saveState(JSON.stringify(next),'import_dipendenti_excel');
       Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);
     }catch(e){
       running=false;file.disabled=close.disabled=false;apply.disabled=false;show('Importazione non riuscita: '+e.message);return;
     }
     running=false;modal.close();
-    root.v81RenderWeekState?.();root.v68ShowPeople?.('db');if(typeof notify==='function')notify('Anagrafica Excel salvata: '+report.changes.length+' schede.');
+    root.v81RenderWeekState?.();root.v68ShowPeople?.('db');if(typeof notify==='function')notify(A?'Anagrafica Excel salvata: '+(report.counts.repartiNuovi+report.counts.repartiMancanti)+' reparti nuovi, '+report.counts.repartiModificati+' modificati, '+(report.counts.dipendentiNuovi+report.counts.dipendentiAggiornati)+' schede dipendenti.':'Anagrafica Excel salvata: '+report.changes.length+' schede.');
   };
   apply.disabled=true;modal.showModal();
 }
@@ -307,8 +328,8 @@ function decorate(){
   if(!host||document.getElementById('people82-tools'))return;
   const bar=document.createElement('div');bar.id='people82-tools';bar.className='v64-body';
   bar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap';
-  bar.innerHTML='<b>Caricamento dipendenti da Excel</b> <span>Scarica il modello, compilalo e importa il file.</span> <a class="v68-btn" href="Modello_Dipendenti.xlsx" download>Scarica modello Excel</a> <button class="v68-btn" type="button">Importa Excel</button>';
-  bar.querySelector('button').onclick=open;
+  bar.innerHTML='<b>Caricamento dipendenti da Excel</b> <span>Scarica il modello, compilalo e importa il file.</span> <a class="v68-btn" href="Modello_Dipendenti.xlsx" download>Scarica modello Excel</a> <button class="v68-btn" type="button">Importa Excel</button> <button class="v68-btn" type="button" data-p82="out">Esporta anagrafica</button>';
+  bar.querySelector('button').onclick=open;bar.querySelector('[data-p82=out]').onclick=()=>root.GOPVAnagrafica?.download?.();
   host.before(bar);
 }
 document.addEventListener('DOMContentLoaded',()=>{

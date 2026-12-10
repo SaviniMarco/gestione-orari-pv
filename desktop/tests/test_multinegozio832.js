@@ -32,11 +32,11 @@ async function workbook(f){
   for(const n of p.off||[])values['Riposo '+days[n]]='Sì';
   return headers.people.map(h=>values[h]??'');
  });
- const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
- const targets=[...rels.matchAll(/Target=["']([^"']*worksheets[^"']*)["']/g)].map(m=>m[1].startsWith('/')?m[1].slice(1):'xl/'+m[1]);
- A(targets.length>=2);
- zip.file(targets[0],sheet([headers.people,...people]));
- zip.file(targets[1],sheet([headers.shifts,...turni]));
+ // Il modello ha anche i fogli dei reparti (anagrafica98): i fogli si trovano per nome, non per posizione.
+ const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string'),wbx=await zip.file('xl/workbook.xml').async('string');
+ const target=name=>{const id=new RegExp('name="'+name+'"[^>]*r:id="([^"]+)"').exec(wbx)[1],t=new RegExp('Id="'+id+'"[^>]*Target="([^"]+)"').exec(rels)?.[1]||new RegExp('Target="([^"]+)"[^>]*Id="'+id+'"').exec(rels)[1];return t.startsWith('/')?t.slice(1):'xl/'+t;};
+ zip.file(target('Dipendenti'),sheet([headers.people,...people]));
+ zip.file(target('Turni ABC'),sheet([headers.shifts,...turni]));
  return zip.generateAsync({type:'nodebuffer'});
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

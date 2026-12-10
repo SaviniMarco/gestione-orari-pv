@@ -62,7 +62,7 @@ function render(c,D){ctx=c;const {m,ft,rows}=list(D);if(!c.sel||!D.turni_db?.[c.
  const shop=STORE.slice(0,3).every(([k])=>String(D[k]||'').trim());
  const sel=m.people.find(p=>p.name===c.sel);const fte=m.people.reduce((a,p)=>a+(ft?p.contract/ft:0),0);
  return `<div class="u-page">${U.head({title:'Dipendenti e contratti',sub:`${m.people.length} persone · ${fmt(fte,2)} FTE · tempo pieno ${fmt(ft)} h`,
-  actions:`<button class="ds-btn" data-u="new">Nuovo dipendente</button>${U.moreActions('Excel e reparti',`<button type="button" class="ds-btn link" role="menuitem" data-u="xls">Importa da Excel<small>aggiunge o aggiorna le persone</small></button><a class="ds-btn link" role="menuitem" href="Modello_Dipendenti.xlsx" download>Scarica modello Excel<small>file da compilare</small></a><button type="button" class="ds-btn link" role="menuitem" ${U.go('v68ShowDemand',['rules'])}>Reparti e regole<small>presidi e regole dei turni</small></button>`)}`})}
+  actions:`<button class="ds-btn" data-u="new">Nuovo dipendente</button>${U.moreActions('Excel e reparti',`<button type="button" class="ds-btn link" role="menuitem" data-u="xls">Importa da Excel<small>reparti e persone, con anteprima</small></button><a class="ds-btn link" role="menuitem" href="Modello_Dipendenti.xlsx" download>Scarica modello Excel<small>reparti, fasce, regole e dipendenti</small></a><button type="button" class="ds-btn link" role="menuitem" data-u="xlsout">Esporta anagrafica in Excel<small>reparti e dipendenti di questo negozio</small></button><button type="button" class="ds-btn link" role="menuitem" ${U.go('v68ShowDemand',['rules'])}>Reparti e regole<small>presidi e regole dei turni</small></button>`)}`})}
  ${shop?'':`<div class="u-alert warn" data-key="shop"><b>Dati del negozio da completare</b> (nome, codice, store manager): servono per report, PDF e backup. <button class="ds-btn link" ${U.go('gopvOpenStore')}>Impostazioni del negozio →</button></div>`}
  <div class="u-master"><div class="u-card" style="padding:10px 0 0">
   <div class="u-search" style="padding:0 12px"><input type="text" data-q placeholder="Cerca per nome, reparto o matricola…" aria-label="Cerca dipendente" value="${esc(c.q||'')}"><span class="u-muted">${rows.length} di ${m.people.length}</span><select data-sort aria-label="Ordina le persone (anche nella griglia)" title="Ordine delle persone nell’elenco e nella griglia dei turni"><option value="">Ordina per…</option><option value="reparto">Reparto e nome</option><option value="nome">Nome</option><option value="contratto">Ore di contratto</option></select></div>
@@ -91,6 +91,7 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
 function action(a,b){const D=U.state(),n=b.dataset.k||ctx.sel;
  if(a==='new'){root.openDip?.(null);return;}
  if(a==='xls'){root.GOPVPeopleExcel?.openImport?.();return;}
+ if(a==='xlsout'){root.GOPVAnagrafica?.download?.();return;}
  if(a==='full'){root.openDip?.(ctx.sel);return;}
  if(a==='del'){root.deleteDip?.(ctx.sel);U.rerender();return;}
  if(a==='up'||a==='down'){root.moveDip?.(n,a==='up'?-1:1);U.rerender();return;}

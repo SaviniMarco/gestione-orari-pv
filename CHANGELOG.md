@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## Anagrafica completa in Excel: reparti + dipendenti (T-267, 10/12/2026, PR #26)
+- **Un solo file per tutto il negozio**: il modello Excel ha ora i fogli «Reparti» (conta nel presidio di sala, pianificato da Colab, reparto cassa, festivi), «Fasce reparto» (minimo, desiderato, inderogabile per feriali, singolo giorno, sabato, domenica, festivi) e «Regole reparto» (minimo attivo, obbligatorio/preferibile/generale, copertura accettata, preferenze per Colab), oltre a «Dipendenti» e «Turni ABC». Elenchi a valori fissi in Excel; matricole e orari come testo.
+- **Ordine di importazione** reparti → dipendenti → reparti abilitati → turni A/B/C. Un reparto citato in Dipendenti ma non configurato dà **un solo avviso** con la proposta di crearlo (casella di conferma), non un errore per riga.
+- **Reparti esistenti**: anteprima delle sole differenze e salvataggio dopo conferma. Duplicati e incoerenze bloccano l'importazione; si salva tutto o niente, con un punto di ripristino prima.
+- **Esporta anagrafica in Excel** (Dipendenti e contratti › Excel e reparti): stesso formato del modello, ricostruisce reparti e dipendenti in un database vuoto.
+
 ## 97.0.0 — revisione interfaccia UX-01…UX-21 (10/12/2026, PR #26, dettagli in `docs/AUDIT_UI_97.md` e `docs/PIANO_UNICO.md` §9)
 - **Settimana non generata**: celle «—» (riposo solo con R), criticità «in attesa», Valida/Pubblica/Anteprima/CSV disattivati con il motivo solo se la settimana non ha turni (UX-16, UX-18). Stato della settimana unico (fasi A–G) in tutte le schermate (UX-01). Orari a 24 ore (UX-06).
 - **Salvataggi** (UX-21, UX-04, UX-20): salvataggio automatico unico; punti di ripristino automatici (ultimi 30 + uno al mese per 12 mesi) con motivo e contenuto; ripristino selettivo (tutto, una settimana, persone e contratti, ferie e assenze, regole e calendario) con le differenze e un punto di ripristino prima; «Zona pericolosa» in Backup (cancella settimana, reset totale o tranne persone e regole) con conferma scritta; tolti import/export JSON vecchi; restano copia completa su file e import da versioni precedenti.
