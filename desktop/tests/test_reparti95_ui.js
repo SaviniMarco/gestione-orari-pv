@@ -71,7 +71,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS copia: fasce di CASSE copiate su CALZATURE; ROSSI ANNA abilitata a CALZATURE dal pannello');
 
  // 6. File per Colab: fasce risolte sulle date reali, modalità del reparto, reparto non pianificato escluso.
- await click('[data-u="r95sel"][data-k="3"]');await click('[data-u="r95set"][data-k="3|pianificato|false"]');
+ await click('[data-u="r95sel"][data-k="3"]');await click('.r95-adv[data-key="adv|3"] summary');/* UX-12: in «Avanzate» */await click('[data-u="r95set"][data-k="3|pianificato|false"]');
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload);
  a(pay,'file per Colab creato in prova');
  const cas=pay.gruppi_presidio.find(g=>g.nome==='CASSE');

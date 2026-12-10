@@ -27,7 +27,7 @@ const ok=m=>console.log('PASS',m);
  await p.evaluate(()=>gopvOpenPerson('MAGAZZINO UNO'));const sel=p.locator('select[data-f="pianificazione"]');await sel.waitFor();
  a.equal(await sel.inputValue(),'auto');a.ok(await p.locator('input[data-f="escluso_presidio"]').isChecked());
  await sel.selectOption('manuale');await p.waitForFunction(()=>D.turni_db['MAGAZZINO UNO'].pianificazione==='manuale');
- await p.locator('.u-card h3:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
+ await p.locator('.u-card summary:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
  await p.locator('select[data-f="pianificazione"]').evaluate(e=>e.closest('.u-card').scrollIntoView());await p.screenshot({path:path.join(out,'equita96_scheda.png')});
  ok('scheda: «Chi pianifica i turni» separato da «Non conta nel presidio», salvato');
  // 3. file per Colab: pianificazione esportata
