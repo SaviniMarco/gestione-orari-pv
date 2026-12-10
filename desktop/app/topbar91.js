@@ -17,8 +17,7 @@ const MENU=[
  ['Settimana',[['Nuova settimana','nuovaSett'],['Copia settimana…','apriCopiaSett'],['Aggiorna calendari e riepiloghi','sincronizzaCompleta']]],
  ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze']]],// P1-7 (D-349): F archivio = selettore «Settimane ▾»; G export tecnici in Backup e ripristino
  ['Richieste rapide',[['Nuovo vincolo o indisponibilità…','apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true]]]],
- ['Svuota (con conferma)',[['Svuota giorno corrente…','_menuSvuotaGiorno',[],'warn'],['Svuota settimana corrente…','_menuSvuotaSettimana',[],'warn'],['Reset completo dei dati…','resetDemoSafe',[],'bad']]],
- ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]],['Installazione',[['Disinstalla programma…','v77Uninstall',[],'warn']]]];// PR #9: disinstallazione separata dall'aiuto
+ ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]]];// UX-04: svuota, reset e disinstalla solo in Backup e ripristino › Zona pericolosa
 
 function weekInfo(){const S=state();const w=S?.week_start||'';let label='—';try{label=root.GOPVUI?.weekLabel?root.GOPVUI.weekLabel(S):w;}catch(_){label=w;}return {w,label};}
 function shift(days){const w=state()?.week_start;if(!/^\d{4}-\d{2}-\d{2}$/.test(w||''))return;const d=new Date(w+'T00:00:00');d.setDate(d.getDate()+days);

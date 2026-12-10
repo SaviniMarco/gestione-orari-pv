@@ -281,3 +281,8 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-adv{border:1px solid var(--ds-line,#e3e6ea);border-radius:8px;padding:8px 10px;background:var(--ds-bg2,#fafbfc)}.u-adv>summary{cursor:pointer;color:var(--ds-acc)}.u-adv>summary .u-muted{font-weight:400;font-size:12px}
 /* UX-02: valori in sola lettura (budget della settimana in Budget e produttività) */
 .u-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 6px}.u-dl dt{color:var(--ds-muted)}.u-dl dd{margin:0;font-weight:600;text-align:right}
+/* UX-20/21/04: Backup e ripristino */
+.u-alert.info{background:#EEF4FA;border-color:#C9DAEA}
+.ds-btn.danger{background:#B71C1C;border-color:#B71C1C;color:#fff}.ds-btn.danger:disabled{opacity:.5}
+.b97-danger{border:1px solid #E6A1A1}.b97-danger>summary{cursor:pointer;color:#B71C1C}
+[data-ux21="punti"] tr.on>td{background:#F4F8FC}[data-ux21="punti"] tr.u-sub>td{padding-top:0}

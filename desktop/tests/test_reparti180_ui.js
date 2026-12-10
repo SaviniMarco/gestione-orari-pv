@@ -54,11 +54,12 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const icons=await p.$$eval('#gopv-nav .item .ico',xs=>xs.map(x=>x.textContent));
  a.ok(icons.every(t=>!/\p{Extended_Pictographic}/u.test(t)||t==='⚙'||t==='↗'||t==='⌂'||t==='✓'),icons.join(' '));
  a.ok(!icons.some(t=>/[👥📊📅📈💾⚡]/u.test(t)),'nessuna emoji a colori');
- a.equal(await p.locator('#gopv-nav [data-nav="import"] .lbl').innerText(),'Apri archivio dati…');
+ // UX-20: l'importazione dei vecchi archivi è dentro Backup e ripristino («Importa da una versione precedente»), non più nel menu.
+ a.equal(await p.locator('#gopv-nav [data-nav="import"]').count(),0);
  answer=false;const n0=dialogs.length;
  const chose=await p.evaluate(()=>{let clicked=false;const f=document.getElementById('fin'),o=f.click;f.click=()=>{clicked=true;};const r=GOPVShell.importArchive();f.click=o;return {r,clicked};});
  a.deepEqual(chose,{r:false,clicked:false},'Annulla: nessun file aperto');a.match(dialogs[n0],/SOSTITUISCE tutti i dati/);a.match(dialogs[n0],/backup automatico/);
  answer=true;
- console.log('PASS menu: icone monocromatiche, «Apri archivio dati…» spiega che sostituisce i dati e chiede conferma');
+ console.log('PASS menu: icone monocromatiche, importazione dei vecchi archivi (Backup e ripristino) spiega che sostituisce i dati e chiede conferma');
  a.deepEqual(errors,[],errors.join(' / '));console.log('PASS nessun errore JavaScript');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await b?.close();srv.kill();if(srv.exitCode===null)await new Promise(r=>srv.once('exit',r));fs.rmSync(root,{recursive:true,force:true})});

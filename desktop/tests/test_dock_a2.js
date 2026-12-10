@@ -23,7 +23,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   a.deepEqual(covered,[],width+'×'+height+': comandi coperti dal dock: '+covered.join(', '));
   a.equal(await p.evaluate(()=>document.body.classList.contains('gopv-dock-open')),true);
   const pub=p.getByRole('button',{name:'Pubblica',exact:true});await pub.scrollIntoViewIfNeeded();
-  await pub.click({trial:true});
+  await pub.hover({trial:true});// UX-18: su settimana vuota Pubblica è disattivato; hover verifica che riceva il puntatore (non coperto dal dock)
   console.log('PASS dock '+width+'×'+height+': pannello Alert e avvisi non coprono i comandi');
  }
  await p.evaluate(()=>{document.querySelectorAll('#gopv-dock button').forEach(x=>{if(/Chiudi|×|✕/.test(x.textContent))x.click();});});

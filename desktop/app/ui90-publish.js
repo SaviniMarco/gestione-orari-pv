@@ -21,7 +21,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  // Fase 12: fasi A–G e criticità per tipo (weeks95.js). Senza il modulo resta la vista precedente.
  const W=root.GOPVWeeks;let ph=null;try{ph=W?W.phase(D,m,{prep:true}):null;}catch(_){ph=null;}
  // UX-18: Valida disattivata finché la settimana non ha turni o è ancora nelle fasi A–C (i blocchi restano in v63SetWeekStatus).
- const valOff=!(m.rows>0)||!!(ph&&ph.early);
+ const valOff=!(m.rows>0);// UX-18: solo settimana senza turni (un orario scritto a mano si può validare: il server ripete i controlli)
  return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`})}
  ${ph?W.bannerHtml(ph)+W.stepsHtml(ph.code):''}<div class="u-steps" style="${ph?'display:none;':''}grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
@@ -34,11 +34,11 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  <div><div class="u-card"><h2>Stato della settimana</h2>
   <div class="u-kv"><span>Ore pianificate</span><b>${fmt(m.planned,1)} h</b><span>Persone in turno</span><b>${m.worked??'—'} / ${m.headcount??'—'}</b><span>Presidio minimo</span>${ph&&ph.early?'<b class="u-muted">si verifica a orario generato</b>':`<b class="${m.presHours?'bad':'ok'}">${m.presHours?fmt(m.presHours,1)+' h scoperte':'coperto'}</b>`}</div>
   <div class="u-chips" style="margin-top:12px">
-   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata"${valOff?' disabled aria-disabled="true"':''} title="${ph&&ph.early?'Si può validare quando l’orario è generato e senza criticità bloccanti':block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
+   <button class="ds-btn ${canVal?'':'sec'}" data-u="status" data-k="validata"${valOff?' disabled aria-disabled="true"':''} title="${valOff?'Si può validare quando la settimana ha i turni':block.length?'Ci sono criticità bloccanti: la validazione verrà respinta con il dettaglio':st==='validata'||st==='pubblicata'?'Già validata':'Consolida la settimana nello storico'}">Valida</button>
    <button class="ds-btn ${canPub?'':'sec'}" data-u="status" data-k="pubblicata"${canPub?'':' disabled aria-disabled="true"'} title="${canPub?'Segna l’orario come comunicato':'Richiede una settimana validata e senza criticità bloccanti'}">Pubblica</button>
    ${st!=='bozza'?`<button class="ds-btn sec" data-u="status" data-k="bozza">Riporta in bozza</button>`:''}
    <button class="ds-btn link" ${U.go('v63OpenState')}>Storico stati</button></div>
-  ${valOff||!canPub&&st!=='pubblicata'?`<p class="u-note" data-ux18="motivo">${esc(valOff?(m.rows>0?'Valida si attiva quando l’orario è generato e controllato.':'Valida si attiva quando la settimana ha i turni (Genera con Colab o griglia).'):'Pubblica si attiva dopo la validazione.')}</p>`:''}
+  ${valOff||!canPub&&st!=='pubblicata'?`<p class="u-note" data-ux18="motivo">${esc(valOff?'Valida si attiva quando la settimana ha i turni (Genera con Colab o griglia).':'Pubblica si attiva dopo la validazione.')}</p>`:''}
   <p class="u-note">Validare salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata».</p></div>
  <div class="u-card"><h2>Esporta per Zucchetti</h2><p class="${z?.cls||'u-muted'}" data-z95="${esc(z?.key||'na')}" style="margin:0 0 8px">${esc(z?.text||'Il controllo del tracciato avviene al momento dell’esportazione.')}</p>
   <div class="u-chips"><button class="ds-btn sec" ${U.go('apriPreviewZucchetti')}${m.rows>0?'':' disabled aria-disabled="true" title="Niente da mostrare: la settimana non ha turni"'}>Anteprima</button><button class="ds-btn sec" ${U.go('esportaZucchetti')} ${st==='pubblicata'||st==='validata'?'':'disabled aria-disabled="true" title="Disponibile dopo la validazione della settimana"'}>Scarica CSV</button><button class="ds-btn link" ${U.go('v63OpenZucchettiProfile')}>Profilo Zucchetti</button></div></div>
