@@ -173,6 +173,7 @@ La suite completa si esegue solo prima della consegna del ciclo.
 | 09/12 | Configurazione CircleCI di partenza (functions, Smarter Testing) su branch separato `circleci-project-setup`, pipeline che passa | No (oggi CI su GitHub Actions, bloccato dalla fatturazione) | Richiesta esplicita, fuori dal piano P | Superata dalla richiesta successiva: CircleCI integrato nella PR #26 (`.circleci/config.yml`, trigger `run-ci`) |
 | 09/12 | CircleCI: unico FAIL `test_curva100.py` (minimi 0%); analizzare stato del solver, thread 2 vs 4, stabilità; non abbassare la soglia; modalità diagnostica per un solo test | No | P0 (blocca l'installer) | Fatto: BUG-351 thread limitati alle CPU, workflow `diagnosi-test` |
 | 09/12 | CircleCI terzo run: 3 FAIL di prestazione (curva100, equita96, copertura180) anche con 2 thread. Decisione Marco (opzione A): sbloccare l'installer, test di prestazione non bloccanti, velocità del motore su Colab = primo punto del collaudo 97 | No | P0 | Fatto (v. §4) |
+| 10/12 | Export per Colab: se manca «Potenza di calcolo» scrive `n_workers` 8 (`index.html:15606`, `cfg.n_workers||8`) invece del predefinito 2; il motore lo riduce comunque alle CPU disponibili (BUG-351) | No | P3 | Registrato, da correggere nel prossimo ciclo |
 | 09/12 | Valutazione post-97 di Marco (v. §8): non distribuire ancora; prima collaudo 97, raccolta anomalie, poi un unico intervento consolidato | In parte (P2-9…P2-14, P3-3, P3-4) | v. §8 | Registrato, nessuno sviluppo avviato |
 
 ## 8. Valutazione post-97 e prossimo ciclo (registrato 09/12, nessuno sviluppo avviato)
