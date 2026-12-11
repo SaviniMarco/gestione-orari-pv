@@ -1,3 +1,4 @@
+#@title ② Motore di calcolo (codice nascosto: non serve aprirlo)
 # v74 memory-rotation certified solver. Compatibile con payload v61-v74; regole configurabili,
 # assenze/indisponibilita protette, permessi orari normalizzati, fallback parziale
 # esplicito e diagnostica delle mancanze.

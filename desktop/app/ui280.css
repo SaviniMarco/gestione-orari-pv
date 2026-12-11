@@ -49,3 +49,16 @@
 .ui90 .r280-w.bad button,.ui90 td.r280-w.bad{background:#f9d7d3;color:#8a1a10}
 .ui90 .r280-w.off button,.ui90 .r280-w.na button,.ui90 .r280-w.escluso button,.ui90 td.r280-w.na{background:#eef1f4;color:#5d6b7a}
 .ui90 .r280-w button:focus-visible{box-shadow:var(--ds-focus);outline:none}
+
+/* Collaudo 11/12 (Marco): griglia del presidio per reparto più grande e leggibile. Con «Presidio per reparto» la colonna
+ * dei riquadri va sotto la giornata (che usa tutta la larghezza) e le caselle sono più alte con numeri più grandi. */
+.ui90 .u-day.r280-big{grid-template-columns:minmax(0,1fr)}
+.ui90 .u-day.r280-big>.u-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;align-items:start}
+.ui90 .u-day.r280-big>.u-side>.u-card{margin:0}
+.ui90 .r280-hdr{padding:6px 12px 2px;border-bottom:1px solid #eef1f5}
+.ui90 .r280-ttl{font-size:var(--ds-fs)}.ui90 .r280-ttl small{color:var(--ds-muted);font-size:var(--ds-fs-xs);white-space:normal}
+.ui90 .u-day.r280-big .r280-row{min-height:40px}
+.ui90 .u-day.r280-big .r280-tr{height:36px}
+.ui90 .u-day.r280-big .r280-s{font-size:15px;line-height:32px;border-right:1px solid rgba(255,255,255,.9)}
+.ui90 .u-day.r280-big .r280-row .nm b,.ui90 .u-day.r280-big .r280-row .u-name{font-size:15px}
+.ui90 .r280-row .nm{flex-direction:column;align-items:flex-start;gap:1px}

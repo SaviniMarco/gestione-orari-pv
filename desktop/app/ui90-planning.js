@@ -79,7 +79,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
   byHour.push({h,have:Math.min(...ss.map(s=>s.have)),haveMax:Math.max(...ss.map(s=>s.have)),present:Math.max(...ss.map(s=>s.present)),req:Math.max(...ss.map(s=>s.required)),need:ss[0].need,est:ss[0].est,short:ss.some(s=>s.short),miss:ss.reduce((a,s)=>a+s.shortage*cov.gran/60,0)});}
  const issues=(m.issues||[]).filter(x=>x.day===g||String(x.key||'').includes('|'+g));
  const short=cov.slots.filter(s=>s.short).length;
- return chips+`<div class="u-day">
+ return chips+`<div class="u-day${rep&&dc?' r280-big':''}">
  <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions"><button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button></span></div>
   <div class="u-tl head"><div class="nm"></div>${axis}</div>
   ${rep&&dc?RU().dayRows(dc,{pct,w},u):`<div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>obiettivo</small></div><div class="tr cv">${bars}</div></div>`}
@@ -136,8 +136,10 @@ function action(a,b){const u=ui();
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
  // T-280: presidio per reparto
  if(a==='cov'){u.cov=b.dataset.k;U.rerender();return;}
- if(a==='rgrp'){u.rg=b.dataset.k||'';u.ri=null;U.rerender();return;}
- if(a==='rslot'){const k=b.dataset.k,j=k.lastIndexOf('|');u.rg=k.slice(0,j);u.ri=+k.slice(j+1);U.rerender();return;}
+ // Collaudo 11/12: con la griglia grande il dettaglio sta sotto la giornata; dopo il clic lo si porta in vista.
+ const showDet=()=>setTimeout(()=>{const el=document.querySelector('#panels>.panel.on [data-key="r280-det"]');if(el&&el.closest('.u-day.r280-big')){const r=el.getBoundingClientRect();if(r.top>innerHeight-80||r.bottom<0)el.scrollIntoView({block:'nearest',behavior:'smooth'});}},60);
+ if(a==='rgrp'){u.rg=b.dataset.k||'';u.ri=null;U.rerender();if(u.rg)showDet();return;}
+ if(a==='rslot'){const k=b.dataset.k,j=k.lastIndexOf('|');u.rg=k.slice(0,j);u.ri=+k.slice(j+1);U.rerender();showDet();return;}
  if(a==='rweek'){const [gr,g]=b.dataset.k.split('|');u.cov='rep';u.rg=gr;u.ri=null;u.mode='day';u.day=g;ctx.edit=null;if(U.activeId()!==g)open(g);else U.rerender();return;}
  if(a==='rmove'){const [n,f,t,gr]=b.dataset.k.split('|');U.commit(D=>RP().moveSlot(D,u.day,n,+f,+t,gr));}}
 let internal=false;

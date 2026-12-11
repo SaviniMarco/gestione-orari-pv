@@ -16,7 +16,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // UX-04: niente azioni distruttive nel menu «Altro»
  const altro=await p.evaluate(()=>[...document.querySelectorAll('#gopv-top-more button')].map(x=>x.textContent).join('|'));
  a.doesNotMatch(altro,/Svuota|Reset|Disinstalla/);
- await open();
+ await open();await p.waitForFunction(()=>document.querySelectorAll('#p-backup97.on [data-ux04="zona"]').length===1);// sotto carico la schermata si ridisegna dopo il primo blocco
  const blocks=await p.evaluate(()=>[...document.querySelectorAll('#p-backup97.on [data-ux20],#p-backup97.on [data-ux21],#p-backup97.on [data-ux04]')].map(x=>x.dataset.ux20||x.dataset.ux21||x.dataset.ux04));
  a.deepEqual(blocks.filter(x=>x!=='backup'),['salvataggi','drive','esportazioni','zona']);a.equal(await p.locator('#p-backup97 [data-ux04="zona"]').evaluate(d=>d.open),false,'zona pericolosa chiusa');
  a.equal(await p.locator('#v64-modal').count(),0,'non più finestra sovrapposta');a.doesNotMatch(await p.locator('#p-backup97').innerText(),/Colab|JSON/);

@@ -20,7 +20,8 @@ function tip(gr,s){const st=s.status;const base=`${gr.label} ${s.time}–${s.unt
 
 // ---------- vista giorno: righe reparto allineate alla scala oraria ----------
 function dayRows(dc,geo,ui){const sel=ui.rg;
- return `<div class="u-tl r280-hdr" data-key="r280-hdr"><div class="nm"><b>Presidio per reparto</b><small>persone assegnate per fascia di 15 min</small></div><div class="tr r280-note">${legend()}</div></div>`+
+ // Collaudo 11/12: legenda su una riga propria a tutta larghezza (prima copriva «persone assegnate per fascia di 15 min»).
+ return `<div class="r280-hdr" data-key="r280-hdr"><div class="r280-ttl"><b>Presidio per reparto</b> <small>persone assegnate in ogni fascia di 15 minuti · clic su un numero per il dettaglio</small></div>${legend()}</div>`+
  dc.groups.map(gr=>`<div class="u-tl r280-row${gr.name===sel?' sel':''}" data-key="${esc('r280|'+gr.name)}"><div class="nm"><button type="button" class="u-name" data-u="rgrp" data-k="${esc(gr.name)}" title="Dettaglio di ${esc(gr.label)}">${esc(gr.label)}</button><small>${gr.kind==='hard'||gr.kind==='soft'||gr.kind==='ridotta'?`${gr.sum.pct==null?'—':fmt(gr.sum.pct,0)+'%'} · ${gr.sum.missDes>0?`<b class="${gr.sum.badH>0?'bad':'warn'}">−${h2(gr.sum.missDes)} h·p</b>`:'<span class="ok">✓</span>'}`:esc(R.KIND_LABEL[gr.kind])}</small></div>
   <div class="tr r280-tr">${gr.slots.map((s,i)=>`<button type="button" class="r280-s ${s.status}${s.have>s.des&&s.des>0?' over':''}${gr.name===sel&&i===ui.ri?' on':''}" style="left:${geo.pct(s.t)};width:${geo.w(s.t,s.t+dc.gran)}" data-u="rslot" data-k="${esc(gr.name+'|'+i)}" title="${esc(tip(gr,s))}" aria-label="${esc(tip(gr,s))}">${s.have}</button>`).join('')}</div></div>`).join('');}
 

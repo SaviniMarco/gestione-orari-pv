@@ -292,3 +292,6 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-cal thead tr>:nth-last-child(-n+2){z-index:3}
 /* UX-05: l'etichetta della settimana è l'unico selettore (apre l'elenco delle settimane) */
 #gopv-top button.wk{color:inherit;border:0;font:inherit;font-weight:600}#gopv-top button.wk:hover{background:rgba(255,255,255,.2)}
+/* Collaudo 11/12: colonne «Ore mese» e «Ore anno» del calendario assenze senza sovrapposizioni a 1366 px. */
+.u-cal tbody tr>:nth-last-child(-n+2),.u-cal thead tr>:nth-last-child(-n+2){position:static;box-sizing:border-box;width:72px;min-width:72px;white-space:nowrap}/* non più fisse a destra: coprivano gli ultimi giorni del mese */
+.u-cal thead tr>:nth-last-child(-n+2){position:sticky;top:0;right:auto}

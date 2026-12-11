@@ -1,5 +1,14 @@
 # TEST_REPORT.md
 
+## T-270 / T-271 · Collaudo 11/12 e resoconto settimane (2026-12-11, Linux, Node 22, Chromium Playwright)
+- Nuovi test:
+  - `test_resoconto99.js`: stati da fare → in preparazione → preventivo → modificata → consuntivata. Differenze per persona e giorno (malattia, ore). Il preventivo non cambia alle ripubblicazioni. Il consuntivo non cambia lo stato. Preventivo ricostruito dall'archivio. Settimane dell'anno (53 nel 2026).
+  - `test_resoconto99_ui.js`: programma reale. Pubblicazione dal programma che conserva il preventivo, malattia dopo la pubblicazione, differenze, «Conferma consuntivo», filtri, anno, apertura di un'altra settimana.
+  - `test_stampe98_ui.js`: finestra unica con 9 documenti e un pulsante per riga. Anteprime di settimana, giorno, riepilogo, anagrafica senza pulsanti e assenze di una persona. Calendario ferie nei colori del programma.
+- Test mirati, 15 PASS: reparti280(_ui), ui90, viste_classiche160, shell89 (13 voci), giro_pulsanti97, ux97, layout87, fase7, master98_ui, salvataggi97_ui, stampe98_ui, resoconto99(_ui). Notebook: calcoli96, colab200(.py/_ui), monitor96, notebook84, pilota91, solver79, versioni260.
+- `test_salvataggi97_ui.js`: falliva una volta in sequenza, perché sotto carico la schermata si ridisegnava. Ora attende la schermata completa (nessuna soglia cambiata).
+- Controllo delle sovrapposizioni: tutte le schermate a 1366×768 e 1920×1080, nessun testo coperto (restano 2 falsi positivi noti: testo tagliato dentro una cella scorrevole).
+
 ## T-269 · Excel unico del negozio (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
 - Nuovi test:
   - `test_master98.js`: 18 fogli e istruzioni; andata e ritorno senza differenze (anche dopo le modifiche); modifiche in tutti i fogli; cella vuota = invariato; «-» cancella; persone assenti non eliminate; assenza a cavallo d'anno; 2026 e poi 2027 conservati; settimana a cavallo d'anno; due file insieme senza ritorni indietro; avviso file vecchio; 12 errori senza salvataggio; reparto mancante con conferma; file vecchi accettati.
