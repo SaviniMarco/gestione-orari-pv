@@ -1,5 +1,9 @@
 # TEST_REPORT.md
 
+## T-268 · Excel dell’anno unico (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
+- Nuovi: `test_annuale98.js` (anno 2027 caricato con 2026 intatto, andata e ritorno senza differenze anche in DB vuoto, «-» cancella, date seriali e orari come frazione, 13 casi di errore senza salvataggio, settimana validata protetta, avviso altro negozio) e `test_annuale98_ui.js` (programma reale: pannello nel Calendario annuale e in Budget › Archivio, area di trascinamento ≥130 px, file compilato da openpyxl trascinato, anteprima «Anno 2027 · anno successivo», import con punto di ripristino, file non xlsx con messaggio chiaro, area di trascinamento nell'import anagrafica).
+- Adattati `test_browser86.js` (nome pulsante «Modello solo produttività»). Mirati: annuale98, annuale98_ui, anagrafica98, anagrafica98_ui, browser85, browser86, c4_b6_ui, calendario335_ui, giro_pulsanti97, layout87, multinegozio832, people82, ux97: **13/13 PASS** (calendario335_ui corretto: titolo del pannello da h2 a h3). Non provato in Excel su Windows né con il file di Marco.
+
 ## T-267 · Anagrafica completa in Excel (2026-12-10, Linux, Node 22, Chromium Playwright)
 - Nuovi: `test_anagrafica98.js` (DB vuoto con reparto citato solo in Dipendenti, 12 righe con reparto mancante = 0 errori e 1 proposta, differenze e conferma su reparto esistente, 11 casi di errore/duplicato senza salvataggio, esportazione → DB vuoto identica, file xlsx e modello allineato) e `test_anagrafica98_ui.js` (programma reale da database vuoto: anteprima, conferma, salvataggio unico con punto di ripristino, esportazione, modifica con conferma).
 - Adattato `test_multinegozio832.js` (fogli del modello cercati per nome). Mirati: anagrafica98, anagrafica98_ui, people82, multinegozio832, database, giro_pulsanti97, ux97, reparti180_ui, reparti95_ui, workflow88: **10/10 PASS**. Non provato in Excel su Windows (file verificato con openpyxl).

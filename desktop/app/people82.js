@@ -233,11 +233,16 @@ function open(){
   if(document.getElementById('people82-modal'))return;
   const modal=document.createElement('dialog');modal.id='people82-modal';modal.setAttribute('aria-labelledby','people82-title');
   modal.style.cssText='width:min(680px,94vw);max-height:85vh;overflow-y:auto;margin:auto;padding:22px;border:1px solid #b7cddd;border-radius:12px;color:#18324a;font:inherit';
-  modal.innerHTML='<h2 id="people82-title" style="margin:0 0 12px">Importa anagrafica da Excel</h2><p>Un solo file per reparti e dipendenti. Si importano nell’ordine: reparti (fasce e regole), dipendenti, reparti abilitati, turni A/B/C. Controlla l’anteprima: si salva tutto insieme o niente, dopo un punto di ripristino. Le celle vuote conservano i dati esistenti.</p><p><b>Reparti configurati:</b> <span id="people82-groups"></span></p><p class="p86-actions"><label class="p86-file">Scegli o trascina il file Excel (.xlsx)<input type="file" aria-label="File Excel dipendenti" id="people82-file" accept=".xlsx"></label><span id="people82-filename" aria-live="polite"></span></p><div id="people82-preview" aria-live="polite"></div><div id="people82-confirm"></div><p style="display:flex;gap:8px;justify-content:flex-end"><button class="v68-btn" type="button" id="people82-close">Chiudi</button><button class="v68-btn primary" type="button" id="people82-apply" disabled>Salva nel database</button></p>';
+  modal.innerHTML='<h2 id="people82-title" style="margin:0 0 12px">Importa anagrafica da Excel</h2><p>Un solo file per reparti e dipendenti. Si importano nell’ordine: reparti (fasce e regole), dipendenti, reparti abilitati, turni A/B/C. Controlla l’anteprima: si salva tutto insieme o niente, dopo un punto di ripristino. Le celle vuote conservano i dati esistenti.</p><p><b>Reparti configurati:</b> <span id="people82-groups"></span></p><label class="a98-drop" id="people82-drop" style="margin:8px 0"><b>Trascina qui il file Excel</b><span>oppure clicca per sceglierlo (.xlsx)</span><input type="file" aria-label="File Excel dipendenti" id="people82-file" accept=".xlsx" style="position:absolute;width:1px;height:1px;opacity:0"></label><p id="people82-filename" aria-live="polite" style="margin:0 0 6px"></p><div id="people82-preview" aria-live="polite"></div><div id="people82-confirm"></div><p style="display:flex;gap:8px;justify-content:flex-end"><button class="v68-btn" type="button" id="people82-close">Chiudi</button><button class="v68-btn primary" type="button" id="people82-apply" disabled>Salva nel database</button></p>';
   document.body.appendChild(modal);
   const get=id=>modal.querySelector('#people82-'+id);
   get('groups').textContent=(D.gruppi_presidio||[]).map(g=>g.nome).join(', ')||'Nessuno: compilali nel foglio «Reparti» del modello, oppure il programma propone di crearli.';
   const preview=get('preview'),apply=get('apply'),file=get('file'),close=get('close');
+  // Area di trascinamento grande (richiesta Marco 11/12): il file lasciato qui va al campo di scelta.
+  const drop=get('drop');
+  for(const t of ['dragenter','dragover'])drop.addEventListener(t,e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';drop.classList.add('on');});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('on'));
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('on');if(!e.dataTransfer?.files?.length)return;file.files=e.dataTransfer.files;file.dispatchEvent(new Event('change'));});
   let workbook,report,running=false,request=0;
   function show(message,items=[],isError=false){
     preview.replaceChildren();

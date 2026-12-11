@@ -129,13 +129,13 @@ function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
   actions:''})}
  <div class="u-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
- ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D):tab==='targets'?tabTargets(D):'<p class="u-note">Riepilogo annuale, calendario commerciale, importazione ed esportazione Excel (stessi dati del libro annuale).</p>'}</div>`;}
+ ${tab==='week'?tabWeek(D,m):tab==='traffic'?tabTraffic(D):tab==='targets'?tabTargets(D):(root.GOPVAnnuale?root.GOPVAnnuale.panelHtml(ctx.xly||+String(D.week_start||new Date().toISOString()).slice(0,4)):'')+'<p class="u-note">Sotto: riepilogo annuale, calendario commerciale e il vecchio modello Excel della sola produttività (resta per i file già compilati).</p>'}</div>`;}
 
 // La scheda Archivio mostra sotto l'intestazione la sezione annuale esistente (#prod85-content, vista «archive»), con lo stile del design system.
 function layout(box){const p=box?.parentElement;if(!p)return;const legacy=(ctx.tab||'week')==='archive';
  if(p.classList.contains('ui90-legacy')!==legacy)p.classList.toggle('ui90-legacy',legacy);
  if(legacy&&p.dataset.view87!=='archive'){if(root.GOPV86UI?.setView)root.GOPV86UI.setView('archive');else p.dataset.view87='archive';}}
-function bind(box){layout(box);if(box.__u90prod)return;box.__u90prod=true;
+function bind(box){layout(box);root.GOPVAnnuale?.delegate(box,()=>ctx.xly||+String(U.state().week_start||new Date().toISOString()).slice(0,4),y=>{ctx.xly=y;U.rerender();});if(box.__u90prod)return;box.__u90prod=true;
  const msg=t=>{const m=document.getElementById('u-prod-msg');if(m)m.textContent=t||'';};
  const send=(el,commit)=>{if(typeof root._prod85Input!=='function')return;root._prod85Input(el,true,commit);msg(el.getAttribute('aria-invalid')==='true'?(el.title||'Valore non valido: ultimo valore valido conservato.'):'');};
  const n=(v,kind)=>{const t=String(v??'').trim();if(t==='')return null;return root.GOPV86?.numeric?root.GOPV86.numeric(t,kind):Number(t);};
@@ -168,5 +168,5 @@ root.gopvOpenProd=function(tab,day){const c=U.ctxFor({id:'productivity'});if(tab
 // UX-02: chiusure e aperture straordinarie di una data si impostano nel Calendario annuale.
 root.gopvOpenProdEvents=function(day){const s=U.state()?.week_start,i=DAYS.indexOf(day);root.gopvOpenCalendar?root.gopvOpenCalendar({view:'mese',date:s&&i>=0&&root.GOPVCal?root.GOPVCal.add(s,i):s}):root.gopvOpenProd('traffic',DAYS.includes(day)?day:DAYS[0]);};
 U.screen({id:'productivity',title:'Budget e produttività',panels:['prod'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.week_start,D.produttivita,D.entries,D.turni_db,D.scheduler_cfg,D.ore_full_time,D.wfm_v69,c.tab,c.view,c.day,c.c100,D.curve_snapshots_v100])});
+ sig:(D,c)=>JSON.stringify([D.week_start,D.produttivita,D.entries,D.turni_db,D.scheduler_cfg,D.ore_full_time,D.wfm_v69,c.tab,c.view,c.day,c.c100,D.curve_snapshots_v100,c.xly])});
 })(typeof window!=='undefined'?window:globalThis);

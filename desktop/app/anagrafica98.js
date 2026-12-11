@@ -221,7 +221,7 @@ function lists(name){const R='Reparti!$A$2:$A$500',q=a=>'"'+a.join(',')+'"';
  if(name==='Turni ABC'){L[2]='"A,B,C"';L[3]=q(DAYS);}
  return L;}
 const TEXT_COLS={[SHEETS.fasce]:[3,4],'Turni ABC':[1,4,5,6,7],Dipendenti:[1]};
-async function write(tbl,Zip=root.JSZip,type='blob'){
+async function write(tbl,Zip=root.JSZip,type='blob',opt={}){const LISTS=opt.lists||lists,TEXT=opt.text||TEXT_COLS;
  const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',PR='http://schemas.openxmlformats.org/package/2006/relationships';
  const esc=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const col=i=>i<26?String.fromCharCode(65+i):col(Math.floor(i/26)-1)+col(i%26);
@@ -232,13 +232,13 @@ async function write(tbl,Zip=root.JSZip,type='blob'){
  zip.file('xl/_rels/workbook.xml.rels',dec+'<Relationships xmlns="'+PR+'">'+names.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+R+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rIdS" Type="'+R+'/styles" Target="styles.xml"/></Relationships>');
  // stili: 0 normale, 1 intestazione, 2 testo (@)
  zip.file('xl/styles.xml',dec+'<styleSheet xmlns="'+NS+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF20364D"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
- names.forEach((n,ix)=>{const rows=tbl[n],w=n==='Istruzioni'?1:Math.max(1,(rows[0]||[]).length),text=TEXT_COLS[n]||[];
+ names.forEach((n,ix)=>{const rows=tbl[n],w=n==='Istruzioni'?1:Math.max(1,(rows[0]||[]).length),text=TEXT[n]||[];
   const cols='<cols>'+(n==='Istruzioni'?'<col min="1" max="1" width="140" customWidth="1"/>':Array.from({length:w},(_,j)=>'<col min="'+(j+1)+'" max="'+(j+1)+'" width="'+(j===0?24:18)+'" customWidth="1"'+(text.includes(j+1)?' style="2"':'')+'/>').join(''))+'</cols>';
   const data=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const ref=col(j)+(i+1),s=i===0&&n!=='Istruzioni'?1:text.includes(j+1)?2:0;
    if(v==null||v==='')return '<c r="'+ref+'" s="'+s+'"/>';
    if(typeof v==='number'&&Number.isFinite(v)&&s!==2)return '<c r="'+ref+'" s="'+s+'"><v>'+v+'</v></c>';
    return '<c r="'+ref+'" t="inlineStr" s="'+s+'"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>';}).join('')+'</row>').join('');
-  const L=lists(n),dv=Object.entries(L).filter(([,f])=>f).map(([c,f])=>'<dataValidation type="list" allowBlank="1" showErrorMessage="1"'+(/^Reparti!/.test(f)?' errorStyle="warning" error="Reparto non presente nel foglio Reparti: all’importazione il programma propone di crearlo."':' error="Scegli un valore dall’elenco."')+' sqref="'+col(+c-1)+'2:'+col(+c-1)+'2000"><formula1>'+esc(f)+'</formula1></dataValidation>');
+  const L=LISTS(n)||{},dv=Object.entries(L).filter(([,f])=>f).map(([c,f])=>'<dataValidation type="list" allowBlank="1" showErrorMessage="1"'+(/^Reparti!/.test(f)?' errorStyle="warning" error="Reparto non presente nel foglio Reparti: all’importazione il programma propone di crearlo."':' error="Scegli un valore dall’elenco."')+' sqref="'+col(+c-1)+'2:'+col(+c-1)+'2000"><formula1>'+esc(f)+'</formula1></dataValidation>');
   const pane=n==='Istruzioni'?'':'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
   zip.file('xl/worksheets/sheet'+(ix+1)+'.xml',dec+'<worksheet xmlns="'+NS+'">'+pane+cols+'<sheetData>'+data+'</sheetData>'+(dv.length?'<dataValidations count="'+dv.length+'">'+dv.join('')+'</dataValidations>':'')+'</worksheet>');});
  return zip.generateAsync({type,compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}

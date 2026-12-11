@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## Excel dell’anno: tutti i dati annuali in un file (T-268, 11/12/2026, PR #26)
+- **Un solo file per anno** (Calendario annuale e Budget › Archivio, «Scarica l’Excel del …»): fogli Giorni (aperture/chiusure, chiuso, budget ricavi, variazione ingressi %, evento, nota, presidio), Settimane (budget e consuntivo), Ingressi (mese × fascia × giorno), Periodi (orari, presidio, Money Time), Festività. Precompilato con i dati esistenti; compilabile anche da un'AI.
+- **L'anno si legge dal file** (foglio «Anno»): a ottobre si può caricare l'anno successivo senza toccare quello in corso. Anteprima per area con l'anno di destinazione ben visibile, salvataggio unico dopo conferma con punto di ripristino. Nessun codice negozio obbligatorio (altro negozio = solo avviso). Settimane validate: orari e presidio protetti.
+- **Trascinamento** del file in un'area grande (anche nell'import anagrafica). Il vecchio modello resta come «Modello solo produttività» per i file già compilati.
+
 ## Anagrafica completa in Excel: reparti + dipendenti (T-267, 10/12/2026, PR #26)
 - **Un solo file per tutto il negozio**: il modello Excel ha ora i fogli «Reparti» (conta nel presidio di sala, pianificato da Colab, reparto cassa, festivi), «Fasce reparto» (minimo, desiderato, inderogabile per feriali, singolo giorno, sabato, domenica, festivi) e «Regole reparto» (minimo attivo, obbligatorio/preferibile/generale, copertura accettata, preferenze per Colab), oltre a «Dipendenti» e «Turni ABC». Elenchi a valori fissi in Excel; matricole e orari come testo.
 - **Ordine di importazione** reparti → dipendenti → reparti abilitati → turni A/B/C. Un reparto citato in Dipendenti ma non configurato dà **un solo avviso** con la proposta di crearlo (casella di conferma), non un errore per riga.

@@ -167,7 +167,7 @@ function render(c,D){css();const G=C();if(!G)return '<div class="u-page"><p clas
  return `<div class="u-page">${U.head({title:'Calendario annuale',sub:'Imposti una volta: ogni settimana riprende da qui aperture, budget, Money Time e presidio. Le settimane validate o pubblicate non cambiano.',
   actions:`${views}<button class="ds-btn sec" data-u="c330copy">Copia sul ${c.y+1}…</button>`,tabs})}
  <div class="c330-leg"><span>senza simbolo: regola generale</span>${Object.entries(LEG).filter(([k])=>k!=='Z'&&k!=='G').map(([k,l])=>`<span>${badge(k)} ${esc(l)}</span>`).join('')}<span>🔒 settimana validata o pubblicata: non cambia più</span></div>
- ${c.copy?copyHtml(D,c):''}
+ ${root.GOPVAnnuale?root.GOPVAnnuale.panelHtml(c.xly||c.y):''}${c.copy?copyHtml(D,c):''}
  <div class="c330-wrap"><div>${main}${c.tab==='budget'?pasteHtml(c):''}</div><div class="c330-side">${dayPanel(D,c)}${periodsHtml(D,c)}${c.tab==='orari'||c.tab==='tutto'?holidaysHtml(D,c):''}</div></div></div>`;}
 
 function copyHtml(D,c){const p=c.copy;return `<div class="u-card" data-c330-copy><h2>Copia sul ${p.to}</h2>
@@ -234,10 +234,10 @@ function onChange(e,box,c){const t=e.target,G=C();
  if(t.dataset.c330ha){const [n,f]=t.dataset.c330ha.split('|'),old=G.store(U.state())?.festivita?.[n]||{};c.herr='';
   try{U.commit(D=>G.setHoliday(D,n,{...old,[f]:t.value.trim()}));}catch(x){c.herr=x.message;U.rerender();}return true;}
  return false;}
-function bind(box,c){if(box.__c330)return;box.__c330=true;box.addEventListener('change',e=>{const s=U.screens.find(x=>x.id===box.dataset.screen);if(s?.id==='cal330')onChange(e,box,U.ctxFor(s));});}
+function bind(box,c){root.GOPVAnnuale?.delegate(box,()=>{const s=U.screens.find(x=>x.id==='cal330'),k=U.ctxFor(s);return k.xly||k.y;},y=>{const s=U.screens.find(x=>x.id==='cal330');U.ctxFor(s).xly=y;U.rerender();});if(box.__c330)return;box.__c330=true;box.addEventListener('change',e=>{const s=U.screens.find(x=>x.id===box.dataset.screen);if(s?.id==='cal330')onChange(e,box,U.ctxFor(s));});}
 
 U.screen({id:'cal330',title:'Calendario annuale',panels:['cal330'],render,action,bind,
- sig:(D,c)=>JSON.stringify([D.calendario_v330,D.produttivita?.annual86?.years,D.scheduler_cfg,D.week_status_by_week,D.week_status,D.week_start,c.y,c.m,c.view,c.tab,c.sel,c.selset,c.per,c.err,c.ok,c.perr,c.herr,c.pmsg,!!c.copy])});
+ sig:(D,c)=>JSON.stringify([D.calendario_v330,D.produttivita?.annual86?.years,D.scheduler_cfg,D.week_status_by_week,D.week_status,D.week_start,c.y,c.m,c.view,c.tab,c.sel,c.selset,c.per,c.err,c.ok,c.perr,c.herr,c.pmsg,!!c.copy,c.xly])});
 
 /** Apre la schermata (pannello creato al primo uso, come «Prepara la settimana»). */
 function show(){let p=document.getElementById('p-cal330');const host=document.getElementById('panels');
@@ -247,6 +247,6 @@ function show(){let p=document.getElementById('p-cal330');const host=document.ge
 root.gopvShowCalendar=show;
 // UX-02: apertura diretta (da Budget e produttività, Regole › Orari, Home): gopvOpenCalendar({view:'settimana',tab:'budget',date}).
 root.gopvOpenCalendar=function(o={}){const s=U.screens?.find(x=>x.id==='cal330'),c=s?U.ctxFor(s):U.ctxFor({id:'cal330'});const d=o.date||U.state()?.week_start;
- if(o.view)c.view=o.view;if(o.tab)c.tab=o.tab;if(d){c.sel=d;c.y=+d.slice(0,4);c.m=+d.slice(5,7);c.selset=null;}show();U.rerender();};
+ if(o.view)c.view=o.view;if(o.tab)c.tab=o.tab;if(o.xly)c.xly=o.xly;if(d){c.sel=d;c.y=+d.slice(0,4);c.m=+d.slice(5,7);c.selset=null;}show();U.rerender();};
 root.GOPV330CalUI={show,render,applyDay};
 })(typeof window!=='undefined'?window:globalThis);

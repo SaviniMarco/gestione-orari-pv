@@ -47,7 +47,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  a.equal(await page.evaluate(()=>_maxTestePresidioDisponibili(0,9)),9);
  console.log('PASS browser: FTE ufficiale 0 scritto in SQLite; 10 persone con un contratto zero, 9 dopo ferie');
  await go('archive');
- const dl=page.waitForEvent('download').catch(()=>null);await page.getByRole('button',{name:'Scarica modello Excel'}).click();await page.waitForTimeout(300);const download=await dl;a.ok(download,await page.locator('#p86-msg').textContent());
+ const dl=page.waitForEvent('download').catch(()=>null);await page.getByRole('button',{name:'Modello solo produttività'}).click();await page.waitForTimeout(300);const download=await dl;a.ok(download,await page.locator('#p86-msg').textContent());
  const xlsx=await download.path();a.ok(xlsx);const zip=await Zip.loadAsync(fs.readFileSync(xlsx));
  a.match(await zip.file('xl/worksheets/sheet3.xml').async('string'),/2026-12-28/);
  if(process.env.GOPV_TEST_PYTHON){

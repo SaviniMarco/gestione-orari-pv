@@ -75,3 +75,4 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-265 | Versione unica di collaudo 97.0.0 (integrazione dei thread paralleli, installer, report) | Claude | In revisione | `claude/project-thread-z54xd1` · PR #26 |
 | T-266 | Revisione interfaccia 97.0.0 UX-01…UX-21 (`docs/AUDIT_UI_97.md`) | Claude | In revisione: collaudo Marco | `claude/project-thread-z54xd1` · PR #26 |
 | T-267 | Anagrafica completa in Excel: fogli Reparti / Fasce reparto / Regole reparto, import ordinato, reparti mancanti con conferma, esportazione | Claude | In revisione: collaudo Marco | `claude/project-thread-z54xd1` · PR #26 |
+| T-268 | Excel dell’anno unico (`app/annuale98.js`): anno letto dal file, Giorni/Settimane/Ingressi/Periodi/Festività, anteprima e salvataggio unico, area di trascinamento grande | Claude | In revisione: collaudo Marco | `claude/project-thread-z54xd1` · PR #26 |
