@@ -243,7 +243,7 @@ async function write(tbl,Zip=root.JSZip,type='blob',opt={}){const LISTS=opt.list
   zip.file('xl/worksheets/sheet'+(ix+1)+'.xml',dec+'<worksheet xmlns="'+NS+'">'+pane+cols+'<sheetData>'+data+'</sheetData>'+(dv.length?'<dataValidations count="'+dv.length+'">'+dv.join('')+'</dataValidations>':'')+'</worksheet>');});
  return zip.generateAsync({type,compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});}
 
-const api={HEAD,SHEETS,GIORNI,inspectReparti,inspectAll,stageAll,tables,write,diff};
+const api={HEAD,SHEETS,GIORNI,inspectReparti,inspectAll,stageAll,tables,write,diff,lists,TEXT_COLS,ISTR};
 if(typeof module==='object'&&module.exports){module.exports=api;return;}
 root.GOPVAnagrafica=api;
 /** Esporta reparti e dipendenti del negozio (ricostruisce l'anagrafica in un altro database). */

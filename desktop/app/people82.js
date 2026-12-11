@@ -224,7 +224,7 @@ async function readWorkbook(bytes,Zip=root.JSZip,Parser=root.DOMParser){
   return {...out,people:await read('Dipendenti',people,hasRep),shifts:await read('Turni ABC',shifts,true)};
 }
 function join(chunks,n){const total=new Uint8Array(n);let offset=0;for(const c of chunks){total.set(c,offset);offset+=c.length;}return total;}
-const api={headers:{people:peopleTemplate,shifts},inspect,stage,readWorkbook};
+const api={headers:{people:peopleTemplate,shifts,peopleOrder:[...people,...restHeaders]},inspect,stage,readWorkbook};
 if(typeof module==='object'&&module.exports){module.exports=api;return;}
 root.GOPVPeopleExcel=api;
 

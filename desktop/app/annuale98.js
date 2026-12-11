@@ -173,8 +173,8 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],G=C
  // 2) Festività (regola per nome)
  const fest=F()?.anno?F().anno(y,state?.patrono_data,state?.patrono_nome):{},fNames=new Map(Object.values(fest).map(n=>[key(n),n]));
  for(const {row,v} of rowsOf(tables,S.festivita,HEAD.festivita,errors)||[])try{
-  const n=fNames.get(key(v['Festività']));if(!n)throw Error('Festività «'+clean(v['Festività'])+'» non riconosciuta nel '+y+'.');
-  if(unset(v.Regola))continue;const r=pick(v.Regola,REG,'Regola'),old=G.store(next)?.festivita?.[n]||null;
+  if(unset(v.Regola))continue;// riga senza regola: nessuna modifica (anche se il nome del patrono è cambiato)
+  const n=fNames.get(key(v['Festività']));if(!n)throw Error('Festività «'+clean(v['Festività'])+'» non riconosciuta nel '+y+'.');const r=pick(v.Regola,REG,'Regola'),old=G.store(next)?.festivita?.[n]||null;
   const want=r==='chiuso'?{chiuso:true}:r==='orario'?{a:time(v.Apertura,'Apertura'),b:time(v.Chiusura,'Chiusura')}:null;
   if(want&&!want.chiuso&&tmin(want.b)<=tmin(want.a))throw Error('La chiusura deve essere dopo l’apertura.');
   if(same(old,want))continue;G.setHoliday(next,n,want);ch('Festività',n+': '+(want?want.chiuso?'chiuso':want.a+'–'+want.b:'come regola generale')+' (ogni anno)');
@@ -244,7 +244,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],G=C
   yearNote:y===cur?'anno in corso':y===cur+1?'anno successivo: l’anno in corso non cambia':y<cur?'anno passato':'anno futuro',
   counts:{totale:changes.length}};}
 
-const api={MODEL,SHEETS:S,HEAD,tables,inspect,write,read,date,rowsOf};
+const api={MODEL,SHEETS:S,HEAD,tables,inspect,write,read,date,rowsOf,lists,TEXT,time,num,yesNo,pick,EVT};
 if(typeof module==='object'&&module.exports){module.exports=api;return;}
 root.GOPVAnnuale=api;
 
@@ -299,7 +299,8 @@ api.panelHtml=function(y){const cur=new Date().getFullYear(),ys=[cur-1,cur,cur+1
  <button class="ds-btn sec" type="button" data-a98dl>Scarica l’Excel del ${y}</button><small class="u-muted">contiene già i dati inseriti; le celle vuote sono da compilare</small></div>
  <div class="a98-drop" data-a98drop tabindex="0" role="button" aria-label="Trascina qui l’Excel dell’anno oppure clicca per sceglierlo"><b>Trascina qui l’Excel dell’anno</b><span>oppure clicca per sceglierlo · l’anno lo legge dal file</span></div></div>`;};
 /** Eventi delegati sul contenitore della schermata (sopravvivono ai ridisegni). */
-api.delegate=function(box,getY,setY){if(!box||box.__a98)return;box.__a98=true;
+api.delegate=function(box,getY0,setY0){if(!box)return;box.__a98h={getY:getY0,setY:setY0};if(box.__a98)return;box.__a98=true;
+ const getY=()=>box.__a98h.getY(),setY=y=>box.__a98h.setY(y);// contenitore condiviso tra schermate
  let inp=null;const pickFile=()=>{if(!inp){inp=document.createElement('input');inp.type='file';inp.accept='.xlsx';inp.hidden=true;inp.dataset.a98file='1';document.body.appendChild(inp);
    inp.onchange=()=>{const f=inp.files?.[0];inp.value='';if(f)api.importFile(f);};}inp.click();};
  const zone=e=>e.target?.closest?.('[data-a98drop]');

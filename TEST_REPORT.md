@@ -1,5 +1,15 @@
 # TEST_REPORT.md
 
+## T-269 · Excel unico del negozio (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
+- Nuovi test:
+  - `test_master98.js`: 18 fogli e istruzioni; andata e ritorno senza differenze (anche dopo le modifiche); modifiche in tutti i fogli; cella vuota = invariato; «-» cancella; persone assenti non eliminate; assenza a cavallo d'anno; 2026 e poi 2027 conservati; settimana a cavallo d'anno; due file insieme senza ritorni indietro; avviso file vecchio; 12 errori senza salvataggio; reparto mancante con conferma; file vecchi accettati.
+  - `test_master98_ui.js`: programma reale; voce di menu; scarico di due anni; due file compilati da openpyxl e trascinati insieme; anteprima per file; conferma del reparto nuovo; salvataggio con punto di ripristino; rimandi da Calendario e Budget.
+- Adattati:
+  - `test_annuale98_ui.js` (il file dell'anno ora si carica dall'Excel unico);
+  - `test_shell89.js` (12 voci di menu).
+- Mirati, **29/29 PASS** (prima esecuzione 27/29, 2 corretti e rieseguiti): master98, master98_ui, annuale98, annuale98_ui, anagrafica98, anagrafica98_ui, people82, browser78, browser85, browser86, c4_b6_ui, calendario335_ui, curva100_ui, dock_a2, fase7, giro_pulsanti97, layout87, multinegozio832, reparti180_ui, reparti321_ui, reparti95_ui, salvataggi97_ui, settimane95_ui, shell89, ui90, ux97, viste_classiche160, workflow88, zucchetti95.
+- Non provato in Excel su Windows né con un file compilato da un'AI vera.
+
 ## T-268 · Excel dell’anno unico (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
 - Nuovi: `test_annuale98.js` (anno 2027 caricato con 2026 intatto, andata e ritorno senza differenze anche in DB vuoto, «-» cancella, date seriali e orari come frazione, 13 casi di errore senza salvataggio, settimana validata protetta, avviso altro negozio) e `test_annuale98_ui.js` (programma reale: pannello nel Calendario annuale e in Budget › Archivio, area di trascinamento ≥130 px, file compilato da openpyxl trascinato, anteprima «Anno 2027 · anno successivo», import con punto di ripristino, file non xlsx con messaggio chiaro, area di trascinamento nell'import anagrafica).
 - Adattati `test_browser86.js` (nome pulsante «Modello solo produttività»). Mirati: annuale98, annuale98_ui, anagrafica98, anagrafica98_ui, browser85, browser86, c4_b6_ui, calendario335_ui, giro_pulsanti97, layout87, multinegozio832, people82, ux97: **13/13 PASS** (calendario335_ui corretto: titolo del pannello da h2 a h3). Non provato in Excel su Windows né con il file di Marco.

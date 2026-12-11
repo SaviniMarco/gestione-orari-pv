@@ -1,0 +1,41 @@
+# Excel unico del negozio (T-269, 11/12/2026)
+
+Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano, che può compilare anche un'AI, da scaricare e ricaricare.
+
+**Dove:** Configurazione › Excel unico del negozio. Calendario annuale e Budget › Archivio rimandano qui.
+
+## Regole
+- Il file si scarica già compilato con i dati del programma. Le celle vuote sono da compilare.
+- **Cella vuota** = il dato resta com'è. **«-»** = cancella quel valore.
+- Persone e reparti assenti dal file **non** vengono eliminati.
+- Il foglio «Anno» indica l'anno dei fogli annuali. Ogni file porta i dati nel suo anno: 2026 e 2027 caricati in momenti diversi restano entrambi.
+- Una settimana a cavallo di due anni legge ingressi, eventi e budget giornaliero di ogni giorno dal suo anno di calendario. Il budget settimanale segue l'anno commerciale.
+- Si possono trascinare più file insieme. Dal secondo file in poi entrano solo le celle diverse da com'era il programma prima del caricamento, così i valori precompilati non annullano le modifiche dei file precedenti.
+- Se un file è stato scaricato prima dell'ultimo caricamento, l'anteprima mostra un avviso.
+- Prima di salvare c'è un'anteprima per file con l'anno. Se ci sono reparti nuovi o modificati, serve la conferma. Si salva tutto o niente, dopo un punto di ripristino «prima_excel_unico».
+- Il programma accetta anche i file vecchi: anagrafica (Modello_Dipendenti) ed Excel dell'anno.
+
+## Fogli e destinazione
+
+| Foglio | Contenuto | Dove finisce |
+|---|---|---|
+| Istruzioni | Regole d'uso, anche per un'AI | — |
+| Anno | Anno, negozio, modello, data di scarico | Anno di destinazione dei fogli annuali |
+| Negozio | Nome, codice, manager, patrono, ore di un tempo pieno | Regole › Negozio |
+| Orari negozio | Regola generale per giorno | Regole › Orari |
+| Regole | 55 impostazioni con codice fisso: presidio, Money Time, durata, riposi, spezzati e tipologie, cassa e chiavi, turni fissati, equità, calcolo Colab, formato data Zucchetti | Regole e presidi, Genera con Colab, Zucchetti |
+| Presidio per fascia | Eccezioni orarie al presidio minimo | Regole › Presidio |
+| Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti | Regole › Reparti (T-267) |
+| Dipendenti, Turni ABC | Anagrafica e turni fissi | Dipendenti e contratti (T-267) |
+| Dipendenti altro | Chi pianifica, solo weekend, limiti per tipologia | Scheda persona |
+| Ferie e assenze | Periodi per matricola, tipo, fascia oraria, ore, stato | Ferie e assenze |
+| Giorni, Settimane, Ingressi, Periodi, Festività | Dati dell'anno | Calendario annuale, Budget e produttività (T-268) |
+
+## Restano fuori (si fanno nelle schermate)
+- Turni della settimana in griglia.
+- Causali di assenza e codici Zucchetti delle causali.
+- Scelte manuali delle singole fasce Money Time.
+- Richieste e approvazioni.
+- Storico e archivio delle settimane.
+
+Un codice di regola sconosciuto è un errore, così un'AI non può inventare impostazioni.

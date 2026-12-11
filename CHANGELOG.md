@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## Excel unico del negozio (T-269, 11/12/2026, PR #26)
+- **Configurazione › Excel unico del negozio**: un solo file con 18 fogli, cioè tutto ciò che si inserisce a mano. Comprende negozio, orari, 55 regole (presidio, Money Time, riposi, spezzati, cassa e chiavi, equità, calcolo Colab, formato Zucchetti), presidio per fascia, reparti, dipendenti, turni A/B/C, dipendenti altro, ferie e assenze e i dati dell'anno. Contiene le istruzioni anche per un'AI e dichiara cosa resta fuori (`docs/EXCEL_UNICO.md`).
+- **Più file e più anni**: si trascinano anche insieme. Ogni file porta i dati annuali nel suo anno e gli altri anni restano. Dal secondo file entrano solo le sue modifiche. Un file scaricato prima dell'ultimo caricamento genera un avviso. Cella vuota = invariato, «-» = cancella, persone e reparti assenti dal file restano.
+- Anteprima per file con l'anno, conferma per i reparti nuovi o modificati, salvataggio unico con punto di ripristino. Funzionano anche i file vecchi (anagrafica, Excel dell'anno). Calendario annuale e Budget › Archivio rimandano all'Excel unico.
+- Correzione: le righe della festività senza regola non danno più errore se è cambiato il nome del patrono.
+
 ## Excel dell’anno: tutti i dati annuali in un file (T-268, 11/12/2026, PR #26)
 - **Un solo file per anno** (Calendario annuale e Budget › Archivio, «Scarica l’Excel del …»): fogli Giorni (aperture/chiusure, chiuso, budget ricavi, variazione ingressi %, evento, nota, presidio), Settimane (budget e consuntivo), Ingressi (mese × fascia × giorno), Periodi (orari, presidio, Money Time), Festività. Precompilato con i dati esistenti; compilabile anche da un'AI.
 - **L'anno si legge dal file** (foglio «Anno»): a ottobre si può caricare l'anno successivo senza toccare quello in corso. Anteprima per area con l'anno di destinazione ben visibile, salvataggio unico dopo conferma con punto di ripristino. Nessun codice negozio obbligatorio (altro negozio = solo avviso). Settimane validate: orari e presidio protetti.

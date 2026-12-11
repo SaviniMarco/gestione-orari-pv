@@ -167,7 +167,7 @@ function render(c,D){css();const G=C();if(!G)return '<div class="u-page"><p clas
  return `<div class="u-page">${U.head({title:'Calendario annuale',sub:'Imposti una volta: ogni settimana riprende da qui aperture, budget, Money Time e presidio. Le settimane validate o pubblicate non cambiano.',
   actions:`${views}<button class="ds-btn sec" data-u="c330copy">Copia sul ${c.y+1}…</button>`,tabs})}
  <div class="c330-leg"><span>senza simbolo: regola generale</span>${Object.entries(LEG).filter(([k])=>k!=='Z'&&k!=='G').map(([k,l])=>`<span>${badge(k)} ${esc(l)}</span>`).join('')}<span>🔒 settimana validata o pubblicata: non cambia più</span></div>
- ${root.GOPVAnnuale?root.GOPVAnnuale.panelHtml(c.xly||c.y):''}${c.copy?copyHtml(D,c):''}
+ ${root.GOPVMaster?root.GOPVMaster.linkHtml('orari, budget e dati dell’anno'):root.GOPVAnnuale?root.GOPVAnnuale.panelHtml(c.xly||c.y):''}${c.copy?copyHtml(D,c):''}
  <div class="c330-wrap"><div>${main}${c.tab==='budget'?pasteHtml(c):''}</div><div class="c330-side">${dayPanel(D,c)}${periodsHtml(D,c)}${c.tab==='orari'||c.tab==='tutto'?holidaysHtml(D,c):''}</div></div></div>`;}
 
 function copyHtml(D,c){const p=c.copy;return `<div class="u-card" data-c330-copy><h2>Copia sul ${p.to}</h2>
@@ -234,7 +234,7 @@ function onChange(e,box,c){const t=e.target,G=C();
  if(t.dataset.c330ha){const [n,f]=t.dataset.c330ha.split('|'),old=G.store(U.state())?.festivita?.[n]||{};c.herr='';
   try{U.commit(D=>G.setHoliday(D,n,{...old,[f]:t.value.trim()}));}catch(x){c.herr=x.message;U.rerender();}return true;}
  return false;}
-function bind(box,c){root.GOPVAnnuale?.delegate(box,()=>{const s=U.screens.find(x=>x.id==='cal330'),k=U.ctxFor(s);return k.xly||k.y;},y=>{const s=U.screens.find(x=>x.id==='cal330');U.ctxFor(s).xly=y;U.rerender();});if(box.__c330)return;box.__c330=true;box.addEventListener('change',e=>{const s=U.screens.find(x=>x.id===box.dataset.screen);if(s?.id==='cal330')onChange(e,box,U.ctxFor(s));});}
+function bind(box,c){root.GOPVMaster?.delegate(box,()=>new Date().getFullYear(),()=>{});root.GOPVAnnuale?.delegate(box,()=>{const s=U.screens.find(x=>x.id==='cal330'),k=U.ctxFor(s);return k.xly||k.y;},y=>{const s=U.screens.find(x=>x.id==='cal330');U.ctxFor(s).xly=y;U.rerender();});if(box.__c330)return;box.__c330=true;box.addEventListener('change',e=>{const s=U.screens.find(x=>x.id===box.dataset.screen);if(s?.id==='cal330')onChange(e,box,U.ctxFor(s));});}
 
 U.screen({id:'cal330',title:'Calendario annuale',panels:['cal330'],render,action,bind,
  sig:(D,c)=>JSON.stringify([D.calendario_v330,D.produttivita?.annual86?.years,D.scheduler_cfg,D.week_status_by_week,D.week_status,D.week_start,c.y,c.m,c.view,c.tab,c.sel,c.selset,c.per,c.err,c.ok,c.perr,c.herr,c.pmsg,!!c.copy,c.xly])});
