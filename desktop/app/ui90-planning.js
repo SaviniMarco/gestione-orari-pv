@@ -97,7 +97,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
  const issues=(m.issues||[]).filter(x=>x.day===g||String(x.key||'').includes('|'+g));
  const short=cov.slots.filter(s=>s.short).length;
  return chips+`<div class="u-day${rep&&dc?' r280-big':''}">
- <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions"><button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button></span></div>
+ <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions">${SB()?`<button class="ds-btn sec" data-u="opt-open" data-k="${g}|${cov.open}|${cov.close}" title="Copre le fasce sotto il minimo con pochi cambiamenti, solo nella fascia scelta">Migliora la copertura</button>`:''}<button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button></span></div>
   <div class="u-tl head"><div class="nm"></div>${axis}</div>
   ${rep&&dc?RU().dayRows(dc,{pct,w},u):`<div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>obiettivo</small></div><div class="tr cv">${bars}</div></div>`}
   ${RU()?`<div class="u-tl r280-fl" data-key="r280-fl"><div class="nm"></div><div>${RU().filterBar(D,u)}</div></div>`:''}
@@ -139,13 +139,31 @@ function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';co
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  try{RW=RP()?RP().week(D):null;}catch(e){console.error('T-280 copertura reparti',e);RW=null;}
  if(c.panel&&DAYS.includes(c.panel)&&u.mode==='day')u.day=c.panel;
- return `<div class="u-page u-plan">${header(D,m,u.mode)}${subCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
+ return `<div class="u-page u-plan">${header(D,m,u.mode)}${subCard(D)}${optCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
 
 /** EV-23: sostituzione di un'assenza. Si apre da sola quando nella griglia un turno diventa malattia/ferie/permesso,
  * oppure dalla scheda del giorno di una persona assente («Cerca un sostituto»). Proposte simulate (GOPVSostituzioni,
  * stesse regole del controllo finale); nulla cambia finché il direttore non sceglie «Applica»; Annulla con Ctrl+Z. */
 const SB=()=>root.GOPVSostituzioni;
 const fmtH=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,'0')}`:`${h} h`;};
+function optCard(D){const o=ctx.opt;if(!o||!SB())return '';const i=DAYS.indexOf(o.g);
+ const reps=[...new Set(Object.values(D.turni_db||{}).map(x=>String(x.gruppo_presidio||'').trim()).filter(Boolean))];
+ const head=`<h2>Migliora la copertura · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="opt-close" style="margin-left:auto">Chiudi</button></h2>
+  <div class="u-opt-f"><label>Dalle <input type="time" data-opt="a" value="${hhmm(o.a)}"></label><label>Alle <input type="time" data-opt="b" value="${hhmm(o.b)}"></label>
+  <label>Persone <select data-opt="rep"><option value="">tutte</option>${reps.map(x=>`<option value="${esc(x)}" ${x===o.rep?'selected':''}>solo ${esc(x)}</option>`).join('')}</select></label>
+  <button type="button" class="ds-btn" data-u="opt-run">Calcola</button></div>`;
+ if(o.done)return `<div class="u-card u-sub" data-key="opt">${head}<p class="u-ok" data-opt-done>${esc(o.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p></div>`;
+ const r=o.res;if(!r)return `<div class="u-card u-sub" data-key="opt">${head}<p class="u-hint">Scegli la fascia e le persone, poi «Calcola». Fuori dalla selezione nulla cambia; nulla si applica senza conferma.</p></div>`;
+ const body=r.migliorato?`<p data-opt-res>Presidio mancante nella fascia: <b>${fmtH(r.prima)}</b> → <b>${r.dopo?fmtH(r.dopo):'nessuno'}</b> con ${r.passi.length} ${r.passi.length===1?'cambiamento':'cambiamenti'}.</p>
+  <ol>${r.passi.map(p=>`<li><b>${esc(p.nome)}</b>: ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (+${String(p.ore_aggiuntive).replace('.',',')} h)${p.avvisi.length?` <small>· ${p.avvisi.map(esc).join(' · ')}</small>`:''}</li>`).join('')}</ol>
+  ${r.dopo&&r.resto_con_avvisi?'<p class="u-hint" data-opt-rest>Per coprire il resto servirebbero turni irregolari (oltre le ore massime, spezzati o pause lunghe): se vuoi, scrivili a mano.</p>':''}
+  <p><button type="button" class="ds-btn" data-u="opt-apply">Applica ${r.passi.length===1?'il cambiamento':'i cambiamenti'}</button></p>`
+  :`<p data-opt-res>${r.prima?`Nessun miglioramento possibile nella selezione con turni regolari: resta l'orario attuale (presidio mancante ${fmtH(r.prima)}).`:'Nella selezione il presidio minimo è già coperto.'}</p>
+  ${r.ampliamento?`<p><button type="button" class="ds-btn sec" data-u="opt-widen">Allarga a ${esc(r.ampliamento)}</button></p>`:''}
+  ${r.scartate.length?`<details><summary>Motivi (${r.scartate.length})</summary><ul>${r.scartate.slice(0,20).map(x=>`<li>${esc(x.nome)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}`;
+ return `<div class="u-card u-sub" data-key="opt">${head}${body}</div>`;}
+function runOpt(D){const o=ctx.opt;const names=o.rep?Object.keys(D.turni_db||{}).filter(n=>String(D.turni_db[n].gruppo_presidio||'').trim()===o.rep):undefined;
+ o.sig=JSON.stringify(D.entries?.[o.g]||[]);try{o.res=SB().optimize(D,o.g,{a:o.a,b:o.b,names});delete o.res.stato;}catch(e){o.res={migliorato:false,prima:0,passi:[],scartate:[{nome:'',motivo:e.message}]};}}
 function subCard(D){const s=ctx.sub;if(!s||!SB())return '';const g=s.g,i=DAYS.indexOf(g);
  const sig=JSON.stringify([s.name,g,D.entries?.[g]||[],D.scheduler_cfg?.rules_v61||null]);
  if(!s.res||s.sig!==sig){try{s.res=SB().propose(D,s.name,g,s.lost);s.err='';}catch(e){s.res=null;s.err=e.message;}s.sig=sig;}
@@ -187,6 +205,13 @@ function action(a,b){const u=ui();
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
  if(a==='sub-close'){ctx.sub=null;U.rerender();return;}
+ if(a==='opt-open'){const [g,o1,c1]=String(b.dataset.k||'').split('|');ctx.opt={g,a:+o1,b:+c1,rep:''};U.rerender();return;}
+ if(a==='opt-close'){ctx.opt=null;U.rerender();return;}
+ if(a==='opt-run'||a==='opt-widen'){const o=ctx.opt;if(!o)return;const card=b.closest('[data-key="opt"]'),tm=v=>{const m=/^(\d{2}):(\d{2})/.exec(v||'');return m?+m[1]*60+ +m[2]:null;};
+  if(a==='opt-run'){const x=tm(card?.querySelector('[data-opt="a"]')?.value),y=tm(card?.querySelector('[data-opt="b"]')?.value);if(x!=null&&y!=null&&y>x){o.a=x;o.b=y;}o.rep=card?.querySelector('[data-opt="rep"]')?.value||'';}
+  else if(o.res?.ampliamento==='tutta la giornata'){const c=W.dayCoverage(U.state(),o.g,null);o.a=c?.open??0;o.b=c?.close??1440;}else o.rep='';
+  o.done='';runOpt(U.state());U.rerender();return;}
+ if(a==='opt-apply'){const o=ctx.opt;if(o&&o.sig!==JSON.stringify(U.state().entries?.[o.g]||[])){runOpt(U.state());U.rerender();return;}const r=o?.res;if(!r?.migliorato)return;U.commit(D=>SB().applyOptimize(D,r));o.done=`${r.passi.length===1?'Applicato 1 cambiamento':'Applicati '+r.passi.length+' cambiamenti'}: presidio mancante nella fascia da ${fmtH(r.prima)} a ${r.dopo?fmtH(r.dopo):'nessuno'}.`;o.res=null;U.rerender();return;}
  if(a==='sub-open'){const [n,g]=String(b.dataset.k||'').split('|');ctx.sub={name:n,g,lost:null};U.rerender();return;}
  if(a==='sub-apply'){const s=ctx.sub,p=s?.res?.proposte?.[+b.dataset.k];if(!p)return;
   U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (+${String(p.ore_aggiuntive).replace('.',',')} h).`;U.rerender();return;}

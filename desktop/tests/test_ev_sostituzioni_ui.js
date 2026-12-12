@@ -39,5 +39,19 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  await p.click('#x-info');await p.waitForSelector('[data-u="sub-open"]');await p.click('[data-u="sub-open"]');await p.waitForSelector('.u-sub');
  a.match(await p.locator('.u-sub').innerText(),/Turno perso: non noto/);
  console.log('PASS vista giorno: «Cerca un sostituto» sulla persona assente apre la scheda (fasce scoperte del giorno)');
+ // EV-24: vista giorno › «Migliora la copertura» su una fascia: simulazione, poi Applica, poi Ctrl+Z
+ await p.locator('[data-u="sub-close"]').click();
+ await p.click('[data-u="opt-open"]');await p.waitForSelector('[data-key="opt"]');
+ const snapO=await p.evaluate(()=>JSON.stringify(D.entries.MAR));
+ await p.fill('[data-opt="a"]','09:00');await p.fill('[data-opt="b"]','21:00');await p.click('[data-u="opt-run"]');await p.waitForSelector('[data-opt-res]');
+ a.equal(await p.evaluate(()=>JSON.stringify(D.entries.MAR)),snapO,'calcolo: nessuna scrittura');
+ const txt=await p.locator('[data-opt-res]').innerText();
+ if(SHOTS)await p.screenshot({path:path.join(SHOTS,'ottimizza.png'),fullPage:false});
+ if(await p.locator('[data-u="opt-apply"]').count()){await p.click('[data-u="opt-apply"]');await p.waitForSelector('[data-opt-done]');
+  a.notEqual(await p.evaluate(()=>JSON.stringify(D.entries.MAR)),snapO);a.match(await p.locator('[data-opt-done]').innerText(),/Applicat[oi] \d+ cambiament[oi]/);
+  await p.locator('body').click({position:{x:5,y:5}}).catch(()=>{});await p.keyboard.press('Control+z');
+  await p.waitForFunction(s=>JSON.stringify(D.entries.MAR)===s,snapO);
+  console.log('PASS EV-24 «Migliora la copertura» 9–21:',txt.replace(/\s+/g,' '),'· applicato e annullato con Ctrl+Z');}
+ else{a.match(txt,/Nessun miglioramento|già coperto/);console.log('PASS EV-24 «Migliora la copertura»: nessun miglioramento possibile, orario invariato:',txt.slice(0,90));}
  void before;a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();})().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

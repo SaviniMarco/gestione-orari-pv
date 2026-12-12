@@ -48,3 +48,16 @@ console.log('PASS EV-23 applica: scritta solo la riga di',first.nome,'(nota «so
 // senza turno perso noto: si usano le fasce scoperte del giorno
 const r4=S.propose(JSON.parse(snap),'Carla','LUN',null);a.deepEqual(r4.finestra,[{a:540,b:660},{a:900,b:1260}]);a.ok(r4.proposte.length>0);
 console.log('PASS EV-23 senza turno perso: finestra = fasce scoperte del giorno (9–11 e 15–21)');
+// EV-24 ottimizza selezione: solo dentro la fascia scelta, pochi cambiamenti, stato attuale conservato se non migliora
+{const D5=JSON.parse(snap);const snap5=JSON.stringify(D5);
+ const o=S.optimize(D5,'LUN',{a:900,b:1080});
+ a.equal(JSON.stringify(D5),snap5,'ottimizzazione simulata: nessuna scrittura');
+ a.equal(o.prima,180,'selezione 15-18: 1 persona mancante per 3 h');a.equal(o.dopo,0);a.ok(o.migliorato);a.ok(o.passi.length>=1&&o.passi.length<=2,JSON.stringify(o.passi));
+ a.equal(o.fuori_dopo,o.fuori_prima,'fuori dalla selezione la mancanza non cambia (9-11 e 18-21 restano)');
+ for(const st of o.passi)for(const sg of st.segs){const was=(D5.entries.LUN.find(r=>r.dipendente===st.nome)||{});const old=GOPVHours.segments(was).map(x=>({a:x.from,b:x.to}));
+  for(let m=sg.a;m<sg.b;m++)if(m<900||m>=1080)a.ok(old.some(x=>x.a<=m&&m<x.b),st.nome+': minuto '+m+' aggiunto fuori selezione');}
+ S.applyOptimize(D5,o);a.equal(S.shortage(D5,'LUN').slots.filter(x=>x.t>=900&&x.t<1080).length,0);
+ console.log('PASS EV-24 ottimizza 15–18: da 3 h a 0 con',o.passi.length,'cambiamento/i (',o.passi.map(p=>p.nome).join(', '),'), nulla fuori selezione');
+ const D6=JSON.parse(snap);const o6=S.optimize(D6,'LUN',{a:900,b:1080,names:['Bruno']});
+ a.equal(o6.migliorato,false);a.equal(o6.passi.length,0);a.equal(o6.ampliamento,'tutta la giornata');a.ok(o6.scartate.some(x=>x.nome==='Bruno'));
+ console.log('PASS EV-24 impossibile con la sola persona scelta: nessuna modifica, motivo («'+o6.scartate[0].motivo.slice(0,50)+'») e ampliamento minimo suggerito');}

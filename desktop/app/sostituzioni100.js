@@ -75,7 +75,7 @@ function propose(D,assente,g,lost,opt={}){
  const window=lost?.segs?.length?lost.segs:mergeSlots(before.slots,before.gran||15);
  const out={assente,giorno:g,turno_perso:lost||null,finestra:window,scoperto:before,proposte:[],scartate:[]};
  if(!window.length)return out;
- const names=Object.keys(D.turni_db||{}).filter(n=>n!==assente);
+ const names=Object.keys(D.turni_db||{}).filter(n=>n!==assente&&(!opt.names||opt.names.includes(n)));
  const cands=[],baseAudit=A().forState(D).auditSchedule();
  for(const n of names){const db=D.turni_db[n]||{};if(db.escluso_pianificazione||db.attivo===false||db.cessato)continue;
   const row=rowFor(D,g,n);
@@ -83,7 +83,9 @@ function propose(D,assente,g,lost,opt={}){
   if(isAbs(row)){out.scartate.push({nome:n,motivo:'assente'});continue;}
   const cur=segsOf(row);
   if(cur.length){const vs=variants(cur,window,opt.gap??60);if(vs.length)cands.push({nome:n,tipo:'estendi',varianti:vs});}
-  else cands.push({nome:n,tipo:'chiama',segs:window.map(s=>({...s})),aggiunti:window.reduce((a,s)=>a+s.b-s.a,0)});}
+  else{const all={segs:window.map(s=>({...s})),aggiunti:window.reduce((a,s)=>a+s.b-s.a,0)};
+   const one=window.length>1?[...window].sort((x,y)=>(y.b-y.a)-(x.b-x.a)).map(s=>({segs:[{...s}],aggiunti:s.b-s.a,parziale:true})):[];
+   cands.push({nome:n,tipo:'chiama',varianti:[all,...one]});}}
  for(const c0 of cands){
   const base=personIssues(D,c0.nome,baseAudit);let c=c0,sim,p,after,iss,why='';
   // estensione: dalla più lunga alla più corta, la prima che non aggiunge errori bloccanti alla persona
@@ -113,7 +115,7 @@ function dueOf(D,n,r){try{const d=(r||A().forState(D).auditSchedule()).due?.[n];
 function plannedOf(D,n){let h=0;for(const g of DAYS){const r=rowFor(D,g,n);if(r&&!isAbs(r))h+=H().rowHours(r);}return h;}
 const fmtMin=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${pad(r)}`:`${h} h`;};
 function consequences(p,before){const c=[];
- c.push(p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)})`);
+ c.push(p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)}${p.parziale?', solo una parte':''})`);
  c.push(p.scoperto_dopo?`presidio mancante: da ${fmtMin(before.tot)} a ${fmtMin(p.scoperto_dopo)}`:'presidio minimo coperto');
  if(p.oltre_contratto>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
  if(p.attivita_perse>0)c.push(`${p.attivita_perse} attività del turno perso restano da riassegnare`);
@@ -122,7 +124,35 @@ function consequences(p,before){const c=[];
 /** Applica la proposta scelta allo stato vero (da chiamare dentro GOPVUI.commit). */
 function apply(D,p){if(!p||!p.nome||!p.giorno||!p.segs?.length)throw Error('Proposta non valida');return applyTo(D,{...p,nota:p.nota??'sostituzione'});}
 
-const api={lostShift,propose,apply,shortage,extendSegs,mergeSlots};
+/** EV-24 — Ottimizza una selezione (giorno, fascia dalle/alle, persone): pochi cambiamenti, solo dentro la selezione.
+ * Passi successivi sulla copia: a ogni passo la proposta migliore per le fasce ancora scoperte DENTRO la selezione
+ * (estensioni senza tolleranza: nessun minuto aggiunto fuori dalla fascia scelta). Si ferma quando non migliora.
+ * Per default solo cambiamenti che non aggiungono avvisi (turni regolari); il resto si segnala (resto_con_avvisi).
+ * Il risultato è accettato solo se riduce la mancanza; altrimenti lo stato attuale resta il migliore (nessuna modifica).
+ * Se non c'è soluzione: motivi (persone scartate) e ampliamento minimo suggerito (tutta la giornata, poi tutti). */
+function optimize(D,g,sel={},opt={}){
+ const a0=sel.a??0,b0=sel.b??1440,sim=clone(D),steps=[],max=opt.maxSteps??6;
+ const inSel=s=>({a:Math.max(a0,s.a),b:Math.min(b0,s.b)});
+ const start=shortage(D,g),startIn=inside(start,a0,b0);let last=null,conAvvisi=false;
+ for(let k=0;k<max;k++){const cur=shortage(sim,g);const win=mergeSlots(cur.slots.filter(x=>x.t>=a0&&x.t<b0),cur.gran||15).map(inSel).filter(s=>s.b>s.a);
+  if(!win.length)break;
+  const r=propose(sim,null,g,{segs:win,attivita:[]},{gap:0,names:sel.names});last=r;
+  // prima i cambiamenti senza avvisi (turni regolari), poi gli altri: meno copertura per passo ma orari puliti
+  const best=r.proposte.find(p=>p.recuperati>0&&!p.avvisi.length)||(opt.soloPuliti===false?r.proposte.find(p=>p.recuperati>0):null);
+  if(!best&&r.proposte.some(p=>p.recuperati>0))conAvvisi=true;
+  if(!best)break;applyTo(sim,{...best,nota:'ottimizzazione'});steps.push({nome:best.nome,tipo:best.tipo,segs:best.segs,ore_aggiuntive:best.ore_aggiuntive,avvisi:best.avvisi,conseguenze:best.conseguenze});}
+ const end=shortage(sim,g),endIn=inside(end,a0,b0);
+ const better=steps.length>0&&endIn<startIn;
+ const out={giorno:g,selezione:{a:a0,b:b0,names:sel.names||null},prima:startIn,dopo:better?endIn:startIn,passi:better?steps:[],migliorato:better,
+  resto_con_avvisi:conAvvisi,fuori_prima:start.tot-startIn,fuori_dopo:better?end.tot-endIn:start.tot-startIn,scartate:last?.scartate||[]};
+ if(!better)out.ampliamento=startIn===0?null:(a0>0||b0<1440)?'tutta la giornata':sel.names?'tutte le persone':null;
+ if(better)out.stato=sim;
+ return out;}
+function inside(sh,a,b){return sh.slots.filter(x=>x.t>=a&&x.t<b).reduce((z,x)=>z+(x.store+x.dept)*(sh.gran||15),0);}
+/** Applica gli stessi passi allo stato vero (dentro GOPVUI.commit): solo le righe cambiate. */
+function applyOptimize(D,res){for(const p of res.passi||[])applyTo(D,{...p,giorno:res.giorno,attivita:[],nota:'ottimizzazione'});}
+
+const api={lostShift,propose,apply,shortage,extendSegs,mergeSlots,optimize,applyOptimize};
 root.GOPVSostituzioni=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
