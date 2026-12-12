@@ -31,7 +31,9 @@
    *    continuità);
    *  BUONO altrimenti. Gli indicatori «non disponibili» non contano né a favore né contro.
    *  Ogni motivo porta un suggerimento concreto (dove intervenire). */
-  const BLOCK=['vincoli','presidio','reparti'];
+  // EV-21: livello 1 dalla gerarchia comune (gerarchia100.js); elenco di riserva identico se il modulo non è caricato.
+  const GER=()=>root.GOPVGerarchia||(typeof require==='function'?(()=>{try{return require('./gerarchia100.js');}catch(_){return null;}})():null);
+  const blockKeys=()=>GER()?['vincoli','presidio','reparti','commerciale','money_time','ore','equita_settimana','equita_anno','preferenze','continuita'].filter(k=>GER().ofIndicator(k)===1):['vincoli','presidio','reparti'];
   const TIP={vincoli:'Apri «Verifica e pubblica»: l\'elenco mostra persona e giorno di ogni regola non rispettata.',
    presidio:'In «Pianificazione › Giorno» usa «Migliora la copertura» sulle fasce rosse, oppure riduci il minimo solo per questa settimana in «Prepara la settimana».',
    reparti:'In «Presidio per reparto» sposta una persona abilitata sulla fascia scoperta.',
@@ -43,7 +45,7 @@
    preferenze:'Le preferenze non rispettate sono elencate nella nota: valuta «R» se il riposo è necessario.',
    continuita:'In «Presidio per reparto» riduci i cambi di reparto nello stesso turno.'};
   function verdict(sol){
-    if(!sol)return null;const L=list(sol),why=[];let level=2;
+    if(!sol)return null;const L=list(sol),why=[],BLOCK=blockKeys();let level=2;
     const es=sol.esito_v93||{},att=(es.attivita_mancanti||[]).filter(z=>z&&z.obbligatoria);
     for(const x of L){if(x.valore==null)continue;
       if(BLOCK.includes(x.k)&&x.valore<100){level=0;why.push({k:x.k,grave:true,testo:`${x.etichetta}: ${shown(x.valore).toLocaleString('it-IT')}%`,consiglio:TIP[x.k]});}
