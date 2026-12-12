@@ -137,6 +137,26 @@ function estimate(payload,day='DOM'){
  const decisi=people.filter(e=>lockedRow(e.nome)?.riposo_esplicito).map(e=>e.nome);
  return{giorno:day,disponibili:avail.length,necessarie:need,possibili:Math.max(0,avail.length-need),obbligati,decisi,settimane_storico:Object.keys(d?.rotazioni_history||{}).filter(w=>R().historyWeekOk(w,week())).length};
 }
+/** EV-18 (opzione senza domande, D-73 invariata): indice di precedenza per la domenica libera, SOLO informativo.
+ * Ordine: chi ha lavorato più domeniche della media del gruppo (debito), poi domeniche consecutive, poi settimane
+ * dall'ultima domenica libera. Esclusi: assenti, giorno fisso, riposo già deciso, chi ha già 2 domeniche di riposo nel mese.
+ * Nessuna scrittura: decide Colab (equità weekend sullo storico), il direttore interviene solo con «R». */
+function priority(payload,day='DOM'){
+ const d=S(),f=F(),M=f.model(payload);if(!M.open[day])return[];
+ const lockedRow=n=>((payload.turni_manual_locked||{})[day]||[]).find(r=>r.nome===n);
+ const people=M.emps.filter(e=>!M.excluded(e)).map(e=>({nome:e.nome,assunzione:(d?.turni_db?.[e.nome]||{}).data_inizio_contratto??(d?.turni_db?.[e.nome]||{}).data_assunzione,e}));
+ const g=stats(d?.rotazioni_history||{},people,week(),day);
+ return people.filter(p=>!M.absence(p.e,day,null)&&!lockedRow(p.nome)&&!M.fixed[p.nome]?.[day]&&(day!=='DOM'||month(p.nome).dates.length<2))
+  .map(p=>({nome:p.nome,s:g.per[p.nome],mese:day==='DOM'?month(p.nome).dates.length:null}))
+  .sort((a,b)=>(b.s.debito-a.s.debito)||(b.s.consecutive-a.s.consecutive)||((b.s.dall_ultima_libera??99)-(a.s.dall_ultima_libera??99))||a.nome.localeCompare(b.nome))
+  .map((x,i)=>({pos:i+1,nome:x.nome,motivo:reason(x.s),debito:Math.round(x.s.debito*10)/10,consecutive:x.s.consecutive,mese:x.mese,spiegazione:(x.mese!=null?x.mese+'/2 domeniche di riposo nel mese. ':'')+(x.s.nuovo?`nuovo nello storico di quest'anno: nessun debito di ${LABP[day]}`:motive(day,x.s,g))}));
+}
+function priorityHtml(payload,e){
+ let L=[];try{L=priority(payload,'DOM');}catch(_){return'';}
+ if(!e||!e.possibili||!L.length)return'';
+ const top=L.slice(0,Math.max(e.possibili,Math.min(L.length,5)));
+ return `<div class="p94-prio" data-eq-prio><div class="p94-note"><b>Chi ha la precedenza</b> (solo informazione: decide Colab)</div><ol class="p94-prio-l">${top.map(x=>`<li data-prio="${esc(x.nome)}"><b>${esc(x.nome)}</b>${x.motivo?'':' · nessun motivo di equità'} <span class="p94-note">${esc(x.spiegazione)}</span></li>`).join('')}</ol></div>`;
+}
 function render(host,payload){
  if(!host)return;if(!payload){host.innerHTML='';return;}
  let e=null,err='';try{e=estimate(payload,'DOM');}catch(x){err=x.message;}
@@ -146,13 +166,14 @@ function render(host,payload){
   :`Domenica: servono almeno ${e.necessarie} persone per il presidio e ne sono disponibili ${e.disponibili}. Il presidio non permette domeniche libere questa settimana: nessuna domanda.`;
  host.innerHTML=`<details class="p94-eq" ${old.length?"open":""}><summary class="p94-h">Domeniche libere: le decide Colab</summary>
   <p class="p94-note" data-eq-stima>${esc(msg)}</p>
+  ${priorityHtml(payload,e)}
   <p class="p94-note">Regole sempre applicate: al massimo 2 domeniche di riposo nel mese (le ferie non contano), giorno libero fisso rispettato, nessun riposo a chi serve per le chiavi.${e&&e.obbligati?` ${e.obbligati} persona/e hanno già 2 domeniche di riposo nel mese: questa domenica lavorano.`:''} Se vuoi decidere tu un riposo, scrivi «R» nella griglia${e&&e.decisi.length?` (già decisi: ${esc(e.decisi.join(', '))})`:''}.</p>
   ${old.map(x=>`<div class="p94-row obiettivo" data-eq="${esc(x.nome)}|${x.giorno}"><div class="t"><div class="tag">Preferenza salvata in precedenza</div><div class="txt">${esc(x.nome)} · ${esc(LAB[x.giorno]||x.giorno)} libera (Colab può cambiarla)</div></div>${ro?'':`<button class="ds-btn sec" data-cancel-pref="${esc(x.nome)}|${x.giorno}">Togli</button>`}</div>`).join('')}</details>`;
  host.querySelectorAll('[data-cancel-pref]').forEach(b=>b.onclick=()=>{const [n,g]=b.dataset.cancelPref.split('|');cancel(n,g);cache.sig='';P()?.render(true);});
 }
 function decisionsHtml(){return list().map(x=>`<div class="p94-dec" data-dec="eq"><span><b>${x.stato==='confermato'?'Riposo confermato':'Preferenza di riposo'}:</b> ${esc(x.nome)} · ${esc(LAB[x.giorno]||x.giorno)} libera${x.stato==='confermato'?' · vincolante («R»)':' · Colab può cambiarla'}</span></div>`).join('');}
 
-const api={stats,estimate,proposals,needed,checkBlock,prefer,confirm,cancel,applyToPayload,render,decisionsHtml,signature,list};
+const api={stats,estimate,priority,proposals,needed,checkBlock,prefer,confirm,cancel,applyToPayload,render,decisionsHtml,signature,list};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV94Equity=api;
 })(typeof window!=='undefined'?window:globalThis);

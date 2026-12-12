@@ -158,7 +158,8 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | Import/export Excel | test_ev_excel §6 |
 | Export → Colab → import → controllo finale | test_ev_ciclo_colab_ui (motore reale) |
 | EV-19 | ✓ | (questo commit) | test_ev_ferie, test_ev_ferie_ui | `app/ferie100.js`: simulazione prima di approvare (dettaglio richiesta in attesa e «Simula prima di salvare»), nessuna scrittura nel DB; prossime 8 settimane verde/giallo/rosso; periodi alternativi ±6 settimane; mai approvazione automatica |
-| EV-18, EV-20, EV-21, EV-23…EV-32 | ○ | | | blocchi D–H |
+| EV-18 | ✓ (parziale, D-73) | (questo commit) | test_domeniche_mese, test_prepara94_ui | già presenti: equità weekend/tipologie nel motore, max 2 domeniche/mese, preferenza vs «R» vincolante, report equità. Aggiunto: indice di precedenza per la domenica libera in Prepara, solo informativo. Le proposte da accettare/rifiutare NON tornano senza decisione di Marco (scheda 12/12) |
+| EV-20, EV-21, EV-23…EV-32 | ○ | | | blocchi E–H |
 
 ## 4. Decisioni necessarie (aperte)
 - Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.
