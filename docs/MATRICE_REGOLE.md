@@ -100,5 +100,9 @@ coperture e bilancio ore. Motore locale JS: non esiste ancora (blocco E).
 | Abilitate / escluse | sì | sì | sì | sì (`abilitati`) | sì | sì | ATTIVITA_NON_ABILITATO / PERSONA_ESCLUSA | sì | — | test_ev_risorse, test_ev_motore |
 | Responsabili minimi | sì | sì | — | sì | sì, morbido | sì | ATTIVITA_RESPONSABILE_MANCANTE | sì | — | test_ev_risorse |
 | Conta nel presidio vendita | sì | sì | sì | sì (`vendita`) | sì (non sottratto dal presidio) | sì | presidio e reparti | sì | sì | test_ev_controllo, test_ev_attivita_ui |
-| Fuori orario / giorno chiuso | sì | sì | — | `fuori_apertura_min` | non modellato (a mano) | sì | TURNO_GIORNO_CHIUSO/FUORI_APERTURA coperti dall'attività | sì | — | test_ev_risorse |
+| Fuori orario (prima dell'apertura / dopo la chiusura) | sì | sì | — (solo nell'orario) | sì (`slot_min`/`totali` fuori orario) | sì (v98.2): intervalli solo per chi fa l'attività, turno continuo | sì | FUORI_APERTURA se non in attività | sì | sì | test_ev_matrice, test_ev_motore_fuori, test_ev_ciclo_colab_ui |
+| Giorno chiuso | sì | sì | — | `fuori_chiuso_min` | non modellato (a mano) | sì | TURNO_GIORNO_CHIUSO coperto dall'attività | sì | — | test_ev_risorse |
+| Matrice per fasce (min/desiderato/max, monte nelle celle) | sì (editor) | sì | sì | sì | sì | sì | ATTIVITA_FUORI_FASCIA, ATTIVITA_PERSONE_*, ATTIVITA_ORE_MANCANTI | sì | sì | test_ev_matrice, test_ev_matrice_editor, test_ev_matrice_ui |
+| Continuità / blocco minimo e massimo | sì | sì | — | sì | sì (preferita morbida sulle fasce, obbligatoria e blocchi come vincoli) | sì | — | sì | — | test_ev_motore_fuori |
+| Attività obbligatoria scoperta nell'esito | — | — | — | — | esito PARZIALE, `attivita_mancanti` | sì | ATTIVITA_PERSONE_MANCANTI | sì | — | test_ev_motore_fuori, test_ev_ciclo_colab_ui |
 | Eccezioni settimana (annulla/sposta) | sì | sì | sì (Risolvi) | sì | sì | — | sì | sì | — | test_ev_risorse, test_ev_controllo |

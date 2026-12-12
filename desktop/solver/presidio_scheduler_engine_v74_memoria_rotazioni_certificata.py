@@ -2576,10 +2576,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(sh >= need - expr)
                 obj_t1.append(-w_short * sh)
             if ys_all:
-                # non oltre il necessario: le fasce in più restano alla vendita
-                over = model.NewIntVar(0, len(ys_all), f'atover_{aname}_{len(obj_t3)}')
+                # non oltre il necessario: le fasce in più restano alla vendita. v98.2: nel primo livello (prima era
+                # nell'ultimo, che con poco tempo o CPU lenta non veniva raggiunto: 29-39 fasce-persona su 16 richieste)
+                over = model.NewIntVar(0, len(ys_all), f'atover_{aname}_{len(obj_t1)}')
                 model.Add(over >= expr - need)
-                obj_t3.append(-20 * over)
+                obj_t1.append(-1 * over)
             for n in act.get('obbligatori') or []:
                 vs = [v for m, v in ys_all if m == n]
                 if vs:
@@ -7136,7 +7137,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.1'  # v98.2 (in sviluppo): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.2'  # v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -7452,9 +7453,9 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 
 # ═══════════════════════════════════════════════════════════════════════
 # v97 (T-263, secondo collaudo punto 21): VERSIONI DISTINTE E PROTOCOLLO DATI NUMERATO
-#   programma (Desktop)  GOPVVersion.version          es. 98.1.0
-#   notebook             NOTEBOOK_VERSION             es. NB-98.1
-#   motore               _V93_ENGINE_BUILD            es. v98.1
+#   programma (Desktop)  GOPVVersion.version          es. 98.2.0
+#   notebook             NOTEBOOK_VERSION             es. NB-98.2
+#   motore               _V93_ENGINE_BUILD            es. v98.2
 #   protocollo           _V63_SOLVER_VERSION          nome storico del formato (v80_COPERTURA_REPARTI, invariato)
 #   protocollo dati      _V97_PROTOCOLLO_DATI         numero intero, cresce quando cambia la struttura del file
 #                        PD-2 = file v96 (obiettivi dalla curva, pianificazione, versioni_v96); PD-3 = file che dichiara

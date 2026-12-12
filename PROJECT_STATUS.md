@@ -1,6 +1,11 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.1.0 (`desktop/app/version.js`, motore v98.1, notebook NB-98.1) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.2.0 (`desktop/app/version.js`, motore v98.2, notebook NB-98.2) · **Linea attiva:** `desktop/`
+
+## 98.2.0 — matrice temporale delle attività (12/12/2026, PR #26, blocco B2)
+EV-33…EV-40 del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`: matrice per fasce, editor stile Excel, fasce fuori orario e continuità nel
+motore Colab, esito parziale con attività obbligatoria scoperta, attività abilitate nella scheda dipendente, Excel «Attività fasce».
+Da riprendere: log del run-ci 98.1.0 fallito (Marco), nuovo run-ci, collaudo; poi blocchi D–H.
 
 ## 98.1.0 — attività operative e controllo preventivo (12/12/2026, PR #26, installer intermedio)
 Blocchi A–C del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md` (EV-01…EV-17, EV-22). Da riprendere: run-ci (Marco) per

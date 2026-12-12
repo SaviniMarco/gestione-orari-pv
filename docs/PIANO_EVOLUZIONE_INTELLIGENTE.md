@@ -137,7 +137,26 @@ porta a Marco una decisione prima di consegnare.
 | EV-36/EV-37 | ✓ | (questo commit) | test_ev_motore_fuori, test_ev_motore, test_ev_matrice | motore: intervalli fuori orario aperti solo a chi fa l'attività (turno continuo, ore contate una volta), continuità preferita/obbligatoria, blocco min/max; verificatore e diagnosi accettano il fuori orario solo se in attività; Excel colonne Continuità/Blocco. Tempi: nessun costo senza attività (stesso modello) |
 | EV-38 | ✓ | (questo commit) | test_ev_motore_fuori | esito motore: attività obbligatoria scoperta → PARZIALE, approvabile=false, attivita_mancanti con giorno/fascia/quante, spiegazione nel messaggio |
 | EV-35 | ✓ | (questo commit) | test_ev_matrice_ui §9 | scheda dipendente › «Attività abilitate»: ruolo (abilitata/preferenziale/obbligatoria/esclusa) e responsabile, stessa fonte D.attivita_v100; abilitazione ≠ reparto; sezione assente se il negozio non usa attività |
-| EV-40 | ○ | | | B2 avviato 12/12 14:15 (Marco: «partire con tutti i nuovi aggiornamenti» mentre collauda la 98.1.0) |
+| EV-40 | ✓ | (commit 98.2.0) | vedi tabella dei 17 casi sotto | versione 98.2.0 / v98.2 / NB-98.2; B2 avviato 12/12 14:15 (Marco: «partire con tutti i nuovi aggiornamenti» mentre collauda la 98.1.0) |
+
+**Quando è collaudabile il blocco B2:** con l'installer 98.2.0, cioè dopo un run-ci verde sulla PR #26 (Marco). Prima serve il log del
+run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa su CircleCI.
+
+**I 17 casi richiesti (punto 9 della richiesta del 12/12) → prova che li copre**
+
+| Caso | Prova |
+|---|---|
+| 4 o più fasce in un giorno; vuoti tra le fasce; fascia unica di 15'; persone diverse durante il giorno; giorni diversi | test_ev_matrice §1–2, test_ev_matrice_editor §1, test_ev_motore_fuori (15' il venerdì) |
+| Riassortimento prima dell'apertura; attività a cavallo dell'apertura | test_ev_motore_fuori, test_ev_ciclo_colab_ui |
+| Monte ore solo nelle celle consentite | test_ev_matrice §4, test_ev_matrice_editor §7 (il motore crea variabili solo sulle celle inviate) |
+| Persona obbligatoria indisponibile | test_ev_motore_fuori (LUCA indisponibile → sostituito; solo lui abilitato → PARZIALE con spiegazione) |
+| Persona abilitata a più attività; nessuna doppia assegnazione | test_ev_motore_fuori |
+| Continuità | test_ev_motore_fuori (obbligatoria, blocco minimo 60') |
+| Variazione dell'apertura domenicale | test_ev_matrice §1, test_ev_matrice_editor §5, test_ev_matrice_ui §6 (A-60 con apertura alle 10) |
+| Salvataggio e riapertura | test_ev_matrice_ui §8 |
+| Ricorrenze ed eccezioni | test_ev_matrice §6 |
+| Import/export Excel | test_ev_excel §6 |
+| Export → Colab → import → controllo finale | test_ev_ciclo_colab_ui (motore reale) |
 | EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo il blocco B2 |
 
 ## 4. Decisioni necessarie (aperte)
