@@ -1,0 +1,218 @@
+/* Modello unico del tempo e delle risorse + attività operative (mandato Marco 12/12, EV-03, EV-05…EV-11).
+ * Fonte unica, pura (nessun DOM), usata da: controllo finale e server (week-audit83), copertura per reparto (reparti280 tramite
+ * week-audit83), controllo prima di Colab, bilancio ore, griglia «Organizzazione», Excel unico, file per Colab.
+ *
+ * Dati
+ *  D.attivita_v100 = {catalogo:[attività], rev}          anagrafica delle attività (ID stabile, mai riusato)
+ *  riga del turno: row.attivita = [{id, da:'07:00', a:'10:00'}]   tempo della persona dedicato a un'attività
+ *
+ * Regole
+ *  - Una fascia di 15' di una persona ha UN solo impiego: attività operativa OPPURE vendita (reparto / cassa).
+ *  - L'attività dice se in quel tempo la persona conta nel presidio vendita, nel presidio del reparto, in cassa
+ *    (predefinito: no, no, no; presenza fisica sì). Nessuna percentuale: conta o non conta.
+ *  - Le ricorrenze NON sono copiate nelle settimane: le occorrenze si calcolano dalla data, quindi non si duplicano
+ *    al cambio settimana, alla riapertura o dopo un'importazione. Una modifica della «serie futura» è una versione con
+ *    data di inizio: le date precedenti (settimane consuntivate) non cambiano.
+ *  - Senza attività configurate nessun risultato cambia (tutte le funzioni restituiscono «nessuna attività»).
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
+const pt=t=>{if(t==='24:00')return 1440;const m=String(t||'').trim().match(/^([01]?\d|2[0-3])[:.]([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):-1;};
+const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const up=s=>String(s||'').trim().toUpperCase();
+const clone=x=>JSON.parse(JSON.stringify(x));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(iso,n)=>{const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d);};
+const dayCode=iso=>DAYS[(new Date(iso+'T00:00:00').getDay()+6)%7];
+const mondayOf=iso=>{const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d);};
+const weeksBetween=(a,b)=>Math.round((new Date(mondayOf(b)+'T00:00:00')-new Date(mondayOf(a)+'T00:00:00'))/(7*864e5));
+
+const MODALITA=['fissa','fascia','monte_giorno','monte_settimana'];
+const RICORRENZE=['una_tantum','giornaliera','giorni','settimanale','ogni_n_settimane','mensile','date','periodo'];
+// Modelli proposti (il direttore li può cambiare, duplicare, eliminare): nessuna regola aziendale imposta.
+const ESEMPI=['Scarico merce','Ricevimento merce','Sistemazione magazzino','Riassortimento','Visual merchandising','Preparazione promozioni',
+ 'Preparazione Fuori Tutto','Cambi prezzo','Inventario','Preparazione ordini web','Gestione resi','Formazione','Riunioni',
+ 'Attività amministrative','Pulizia e manutenzione','Attività di direzione'];
+
+function blank(over){return Object.assign({
+  id:'',nome:'',descrizione:'',colore:'#7c5cbf',icona:'',reparto:'',priorita:3,obbligatoria:true,dal:'',al:'',stato:'attiva',
+  persone_min:1,persone_desiderate:1,persone_max:1,
+  modalita:'fissa',ora_da:'',ora_a:'',durata_min:0,monte_min:0,monte_per:'complessive',
+  blocco_min_min:0,blocco_max_min:0,divisibile_persone:true,divisibile_tempo:false,continuita:true,
+  giorni_consentiti:[],fasce_consentite:[],scadenza:'',persone_diverse:true,
+  competenze:[],responsabili_min:0,
+  persone:{obbligatorie:[],preferenziali:[],abilitate:[],escluse:[],responsabili:[]},
+  sostituibile:true,presenza_fisica:true,presidio_vendita:false,presidio_reparto:false,cassa:false,apertura_chiusura:true,
+  fuori_orario:true,giorno_chiuso:false,
+  ricorrenza:{tipo:'giorni',giorni:[],ogni_n:1,inizio:'',date:[],giorno_mese:1},
+  eccezioni:[],versioni:[],note:''},over||{});}
+
+function store(D){return D?.attivita_v100&&Array.isArray(D.attivita_v100.catalogo)?D.attivita_v100:null;}
+function catalog(D){return store(D)?.catalogo||[];}
+function hasActivities(D){return catalog(D).some(a=>a&&a.stato!=='archiviata');}
+function ensure(D){D.attivita_v100=store(D)||{catalogo:[],rev:0};return D.attivita_v100;}
+function newId(D){const used=new Set(catalog(D).map(a=>a.id));let i=catalog(D).length+1,id;do{id='att-'+String(i++).padStart(3,'0');}while(used.has(id));return id;}
+function byId(D,id){return catalog(D).find(a=>a&&a.id===id)||null;}
+
+// ---------- anagrafica: crea, modifica, duplica, sospendi, archivia, elimina ----------
+function validate(a){const e=[];
+  if(!String(a.nome||'').trim())e.push('Nome mancante.');
+  if(!MODALITA.includes(a.modalita))e.push('Modalità non valida: '+a.modalita);
+  const mn=num(a.persone_min,0),de=num(a.persone_desiderate,mn),mx=num(a.persone_max,de);
+  if(mn<0||de<mn||mx<de)e.push('Persone: serve minimo ≤ desiderato ≤ massimo.');
+  if(a.modalita==='fissa'||a.modalita==='fascia'){const x=pt(a.ora_da),y=pt(a.ora_a);if(x<0||y<=x)e.push('Orario non valido ('+(a.ora_da||'—')+'–'+(a.ora_a||'—')+').');
+    if(a.modalita==='fascia'&&!(num(a.durata_min,0)>0&&num(a.durata_min,0)<=y-x))e.push('Durata della fascia flessibile mancante o più lunga della fascia.');}
+  if((a.modalita==='monte_giorno'||a.modalita==='monte_settimana')&&!(num(a.monte_min,0)>0))e.push('Monte ore mancante.');
+  if(!RICORRENZE.includes(a.ricorrenza?.tipo))e.push('Ricorrenza non valida.');
+  if(a.dal&&a.al&&a.al<a.dal)e.push('Validità: la fine è prima dell’inizio.');
+  const P=a.persone||{},esc=new Set((P.escluse||[]).map(up));
+  for(const n of [...(P.obbligatorie||[]),...(P.responsabili||[])])if(esc.has(up(n)))e.push(n+' è sia obbligatoria/responsabile sia esclusa.');
+  if((P.obbligatorie||[]).length>num(a.persone_max,1))e.push('Più persone obbligatorie del massimo.');
+  return e;}
+function upsert(D,a){const S=ensure(D),x=blank(clone(a));if(!x.id)x.id=newId(D);const errs=validate(x);if(errs.length)return {ok:false,errors:errs};
+  const i=S.catalogo.findIndex(y=>y.id===x.id);if(i>=0)S.catalogo[i]=x;else S.catalogo.push(x);S.rev=(S.rev||0)+1;return {ok:true,id:x.id,item:x};}
+function duplicate(D,id){const a=byId(D,id);if(!a)return {ok:false,errors:['Attività non trovata.']};const c=clone(a);c.id='';c.nome=a.nome+' (copia)';c.versioni=[];c.eccezioni=[];return upsert(D,c);}
+function setState(D,id,stato){const a=byId(D,id);if(!a||!['attiva','sospesa','archiviata'].includes(stato))return false;a.stato=stato;ensure(D).rev++;return true;}
+/** Elimina solo se mai usata in un turno (settimana aperta o archivio): altrimenti va archiviata (lo storico resta leggibile). */
+function usage(D,id){let n=0;const scan=E=>{for(const g of DAYS)for(const r of E?.[g]||[])for(const x of r?.attivita||[])if(x?.id===id)n++;};
+  scan(D.entries);for(const w of Object.values(D.week_archive||{}))scan(w?.entries);return n;}
+function remove(D,id){const n=usage(D,id);if(n)return {ok:false,used:n,msg:`Attività usata in ${n} turni: archiviala invece di eliminarla, così lo storico resta leggibile.`};
+  const S=ensure(D),i=S.catalogo.findIndex(a=>a.id===id);if(i<0)return {ok:false,msg:'Attività non trovata.'};S.catalogo.splice(i,1);S.rev++;return {ok:true};}
+
+// ---------- ricorrenze, versioni della serie, eccezioni ----------
+/** Definizione valida in una data: base + versioni della serie con «dal» ≤ data (in ordine). */
+function defAt(a,iso){let x=a;for(const v of (a.versioni||[]).slice().sort((p,q)=>String(p.dal).localeCompare(String(q.dal))))if(v&&v.dal&&v.dal<=iso)x=Object.assign(clone(x),clone(v.campi||{}));return x;}
+/** Modifica della serie da una data in poi: le date prima restano come erano. */
+function changeSeriesFrom(D,id,dal,campi){const a=byId(D,id);if(!a||!dal)return {ok:false};const test=blank(Object.assign(clone(defAt(a,dal)),clone(campi)));const errs=validate(test);if(errs.length)return {ok:false,errors:errs};
+  a.versioni=(a.versioni||[]).filter(v=>v.dal!==dal);a.versioni.push({dal,campi:clone(campi)});ensure(D).rev++;return {ok:true};}
+function setException(D,id,ex){const a=byId(D,id);if(!a||!ex?.data||!['annulla','sposta','modifica'].includes(ex.tipo))return {ok:false};
+  a.eccezioni=(a.eccezioni||[]).filter(e=>e.data!==ex.data);a.eccezioni.push(clone(ex));ensure(D).rev++;return {ok:true};}
+function clearException(D,id,data){const a=byId(D,id);if(!a)return false;a.eccezioni=(a.eccezioni||[]).filter(e=>e.data!==data);ensure(D).rev++;return true;}
+function recurs(x,iso){const r=x.ricorrenza||{},g=dayCode(iso),G=(r.giorni||[]).map(up);
+  if(x.stato!=='attiva')return false;
+  if(x.dal&&iso<x.dal)return false;if(x.al&&iso>x.al)return false;
+  switch(r.tipo){
+    case 'una_tantum':case 'date':return (r.date||[]).includes(iso);
+    case 'giornaliera':return true;
+    case 'giorni':case 'settimanale':return G.includes(g);
+    case 'ogni_n_settimane':{const n=Math.max(1,Math.round(num(r.ogni_n,1))),start=r.inizio||x.dal||iso;return G.includes(g)&&iso>=mondayOf(start)&&weeksBetween(start,iso)%n===0;}
+    case 'mensile':return Number(iso.slice(8,10))===Math.round(num(r.giorno_mese,1));
+    case 'periodo':return (!G.length||G.includes(g));
+    default:return false;}}
+/** Occorrenze di una settimana (lunedì ISO). openDay(g) → {a,b} o null (chiuso). Una per giorno; il monte settimanale è
+ *  una sola occorrenza con giorno null. Ritorna anche le ore-persona richieste: durata × persone (o monte). */
+function occurrences(D,week,openDay){const out=[];if(!week)return out;openDay=openDay||(()=>({a:0,b:1440}));
+  const dates=DAYS.map((g,i)=>addDays(week,i));
+  for(const a of catalog(D)){if(!a||a.stato==='archiviata')continue;
+    const moved=new Map(),cancelled=new Set(),mods=new Map();
+    for(const e of a.eccezioni||[]){if(e.tipo==='annulla')cancelled.add(e.data);if(e.tipo==='sposta'){cancelled.add(e.data);if(e.nuova_data)moved.set(e.nuova_data,e);}if(e.tipo==='modifica')mods.set(e.data,e);}
+    const weekly=defAt(a,week);
+    if(weekly.modalita==='monte_settimana'){
+      if(dates.some(iso=>recurs(defAt(a,iso),iso)&&!cancelled.has(iso))||dates.some(iso=>moved.has(iso))){const x=weekly,per=x.monte_per==='persona'?Math.max(1,num(x.persone_min,1)):1;
+        out.push(occ(a.id,x,null,null,{ore_persona_min:Math.round(num(x.monte_min,0))*per,durata_min:Math.round(num(x.monte_min,0)),giorni:(x.giorni_consentiti?.length?x.giorni_consentiti:DAYS).filter(g=>openDay(g)||x.giorno_chiuso)}));}
+      continue;}
+    dates.forEach((iso,i)=>{const g=DAYS[i];let x=defAt(a,iso),hit=recurs(x,iso)&&!cancelled.has(iso),ex=null;
+      if(moved.has(iso)){hit=true;ex=moved.get(iso);x=defAt(a,ex.data);}
+      if(!hit)return;
+      if(mods.has(iso))x=Object.assign(clone(x),clone(mods.get(iso).campi||{}));
+      if(ex&&(ex.ora_da||ex.ora_a))x=Object.assign(clone(x),{ora_da:ex.ora_da||x.ora_da,ora_a:ex.ora_a||x.ora_a});
+      const op=openDay(g);if(!op&&!x.giorno_chiuso)return; // giorno chiuso non autorizzato: l'attività non si genera
+      if(x.giorni_consentiti?.length&&!x.giorni_consentiti.map(up).includes(g)&&!ex)return;
+      out.push(occ(a.id,x,g,iso,{}));});}
+  return out;}
+function occ(id,x,g,iso,extra){const a=pt(x.ora_da),b=pt(x.ora_a),pm=Math.max(0,Math.round(num(x.persone_min,1)));
+  let durata=0,op=0;
+  if(x.modalita==='fissa'){durata=Math.max(0,b-a);op=durata*pm;}
+  else if(x.modalita==='fascia'){durata=Math.round(num(x.durata_min,0));op=durata*pm;}
+  else if(x.modalita==='monte_giorno'){durata=Math.round(num(x.monte_min,0));op=durata*(x.monte_per==='persona'?Math.max(1,pm):1);}
+  return Object.assign({id,nome:x.nome,colore:x.colore,giorno:g,data:iso,modalita:x.modalita,da:a,a:b,durata_min:durata,ore_persona_min:op,
+    persone_min:pm,persone_desiderate:Math.max(pm,Math.round(num(x.persone_desiderate,pm))),persone_max:Math.max(pm,Math.round(num(x.persone_max,pm))),
+    obbligatoria:x.obbligatoria!==false,def:x},extra);}
+
+// ---------- tempo della persona: un solo impiego per fascia ----------
+function rowActivities(row){return (Array.isArray(row?.attivita)?row.attivita:[]).map(x=>({id:String(x?.id||''),a:pt(x?.da),b:pt(x?.a)})).filter(x=>x.id&&x.a>=0&&x.b>x.a);}
+function activityAt(D,row,sl){if(!row?.attivita?.length)return null;const x=rowActivities(row).find(r=>r.a<=sl&&sl<r.b);if(!x)return null;
+  const a=byId(D,x.id);return a?{...x,def:a}:{...x,def:null};}
+/** Ruolo di una fascia per una persona che lavora in quella fascia. vendita/reparto/cassa = può contare in quel presidio. */
+function slotRole(D,row,sl){const act=activityAt(D,row,sl);if(!act)return {attivita:null,vendita:true,reparto:true,cassa:true,apertura:true};
+  const d=act.def||{};return {attivita:act.id,nome:d.nome||act.id,vendita:d.presidio_vendita===true,reparto:d.presidio_reparto===true,cassa:d.cassa===true,apertura:d.apertura_chiusura!==false};}
+/** Riepilogo minuti della persona in un giorno: lavorate, in attività, in vendita, per attività. segs = fasce valide [{a,b}]. */
+function personDay(D,row,segs,gran){gran=gran||15;const out={lavorate:0,operative:0,vendita:0,per_attivita:{}};
+  for(const s of segs||[])for(let sl=s.a;sl<s.b;sl+=gran){const st=Math.min(gran,s.b-sl);out.lavorate+=st;const r=slotRole(D,row,sl);
+    if(r.attivita){out.operative+=st;out.per_attivita[r.attivita]=(out.per_attivita[r.attivita]||0)+st;if(r.vendita)out.vendita+=st;}else out.vendita+=st;}
+  return out;}
+
+// ---------- bilancio delle ore (EV-11) ----------
+/** contratto/assenze per persona dal controllo finale (week-audit83 due[]), attività dalle occorrenze (richieste) e dai turni
+ *  (assegnate). Nessuna doppia sottrazione: un'assenza registrata (anche formazione come causale) esce dalle lavorabili;
+ *  un'attività sottrae ore solo dalle lavorabili, una volta, e solo se non è «vendita». */
+function balance(D,{due,occ,assigned}={}){const P=Object.values(due||{});
+  const contr=P.reduce((z,p)=>z+num(p.contratto_h,0),0),ass=P.reduce((z,p)=>z+num(p.assenze_h,0),0),perm=P.reduce((z,p)=>z+num(p.permessi_h,0),0),
+    form=P.reduce((z,p)=>z+num(p.formazione_h,0),0),chius=P.reduce((z,p)=>z+num(p.chiusure_h,0),0);
+  const lav=contr-ass-perm-form-chius;
+  const req=(occ||[]).filter(o=>!(o.def?.presidio_vendita===true)).reduce((z,o)=>z+o.ore_persona_min,0)/60;
+  const asg=assigned==null?null:num(assigned,0)/60;
+  const oper=asg!=null&&asg>0?asg:req;
+  return {contrattuali:contr,assenze:ass,permessi:perm,formazione_registrata:form,chiusure:chius,lavorabili:lav,
+    operative_richieste:req,operative_assegnate:asg,operative:oper,commerciali:Math.max(0,lav-oper),
+    per_attivita:Object.values((occ||[]).reduce((m,o)=>{(m[o.id]=m[o.id]||{id:o.id,nome:o.nome,ore_persona:0,vendita:o.def?.presidio_vendita===true}).ore_persona+=o.ore_persona_min/60;return m;},{}))};}
+
+// ---------- controllo delle attività (usato da week-audit83: stesso verdetto su client e server) ----------
+/** h = funzioni del controllo finale: {rowFor, validSegments, isAbsRow, opening, dbFor, canCover, absentOn(name,g), gran, people}.
+ *  Ritorna {errors, warnings} come oggetti {code,key,message,impact,extra}. */
+function audit(D,week,h){const errs=[],warns=[];if(!hasActivities(D)&&!anyAssigned(D))return {errors:errs,warnings:warns};
+  const add=(L,code,key,message,impact,extra)=>L.push({code,key,message,impact:impact??1,extra:extra||{}});
+  const gran=h.gran||15,people=h.people||[];
+  // 1) assegnazioni nei turni: attività esistente, dentro il turno, nessuna sovrapposizione, persona ammessa
+  for(const g of DAYS)for(const row of D.entries?.[g]||[]){if(!row?.dipendente||!row.attivita?.length)continue;const n=row.dipendente,segs=h.validSegments(row),acts=rowActivities(row);
+    acts.forEach((x,i)=>{const a=byId(D,x.id);
+      if(!a){add(errs,'ATTIVITA_SCONOSCIUTA',`${n}|${g}|${i}`,`${g} ${n}: attività ${x.id} non più in anagrafica.`);return;}
+      if(h.isAbsRow(row)||!segs.some(s=>s.a<=x.a&&x.b<=s.b))add(errs,'ATTIVITA_FUORI_TURNO',`${n}|${g}|${i}`,`${g} ${n}: ${a.nome} ${hh(x.a)}–${hh(x.b)} fuori dal turno.`);
+      const P=a.persone||{};if((P.escluse||[]).map(up).includes(up(n)))add(errs,'ATTIVITA_PERSONA_ESCLUSA',`${n}|${g}|${a.id}`,`${g} ${n}: esclusa da ${a.nome}.`);
+      else if(!enabledFor(a,n,h))add(errs,'ATTIVITA_NON_ABILITATO',`${n}|${g}|${a.id}`,`${g} ${n}: non abilitata a ${a.nome}.`);
+      for(let j=0;j<i;j++){const y=acts[j];if(Math.min(x.b,y.b)>Math.max(x.a,y.a))add(errs,'ATTIVITA_SOVRAPPOSTE',`${n}|${g}|${j}|${i}`,`${g} ${n}: due attività nello stesso momento (${hh(Math.max(x.a,y.a))}).`);}});}
+  // 2) occorrenze della settimana: persone, obbligatori, responsabili, ore-persona
+  for(const o of occurrences(D,week,h.opening)){const a=byId(D,o.id),x=o.def,P=x.persone||{},L=o.obbligatoria?errs:warns,tag=o.obbligatoria?'':' (facoltativa)';
+    const days=o.giorno?[o.giorno]:(o.giorni||DAYS);
+    const rowsIn=days.flatMap(g=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&!h.isAbsRow(r)).map(r=>({g,r,acts:rowActivities(r).filter(z=>z.id===o.id)})).filter(z=>z.acts.length));
+    const lbl=(o.giorno?o.giorno+' ':'Settimana ')+x.nome+(o.modalita==='fissa'?` ${hh(o.da)}–${hh(o.a)}`:'');
+    if(o.modalita==='fissa'){
+      for(let sl=o.da;sl<o.a;sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).map(z=>z.r.dipendente);
+        if(who.length<o.persone_min){add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length}/${o.persone_min} persone alle ${hh(sl)}.${tag}`,o.persone_min-who.length,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who.length,required:o.persone_min});break;}
+        if(who.length>o.persone_max){add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length} persone, massimo ${o.persone_max}.`,who.length-o.persone_max);break;}}}
+    else{const have=rowsIn.reduce((z,q)=>z+q.acts.reduce((t,y)=>t+Math.max(0,inWindow(y,o)),0),0);
+      if(have<o.ore_persona_min)add(L,'ATTIVITA_ORE_MANCANTI',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${fmt(have)} assegnate su ${fmt(o.ore_persona_min)} richieste.${tag}`,(o.ore_persona_min-have)/60,{attivita:o.id,giorno:o.giorno,have_min:have,required_min:o.ore_persona_min});
+      const bmin=num(x.blocco_min_min,0);if(bmin>0)rowsIn.forEach(z=>z.acts.forEach(y=>{if(y.b-y.a<bmin)add(warns,'ATTIVITA_BLOCCO_CORTO',`${o.id}|${z.g}|${z.r.dipendente}|${y.a}`,`${z.g} ${z.r.dipendente}: ${x.nome} ${fmt(y.b-y.a)}, blocco minimo ${fmt(bmin)}.`);}));}
+    const names=new Set(rowsIn.map(z=>up(z.r.dipendente)));
+    for(const n of P.obbligatorie||[])if(!names.has(up(n))){const why=days.map(g=>h.absentOn?.(n,g)).find(Boolean);
+      add(errs,'ATTIVITA_OBBLIGATORIO_ASSENTE',`${o.id}|${o.giorno||'W'}|${n}`,`${lbl}: ${n} è obbligatoria${why?` ma è assente (${why})`:' ma non è assegnata'}. Il programma non la sostituisce da solo: scegli tu.`,1,{attivita:o.id,persona:n,motivo:why||'non assegnata',sostituti:substitutes(D,a,o,h)});}
+    const rmin=Math.round(num(x.responsabili_min,0));if(rmin>0){const R=new Set((P.responsabili||[]).map(up)),c=[...names].filter(n=>R.has(n)).length;
+      if(c<rmin)add(errs,'ATTIVITA_RESPONSABILE_MANCANTE',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${c}/${rmin} responsabili presenti.`,rmin-c,{attivita:o.id});}}
+  // 3) chi è in attività a livello di persona: nessun controllo di presidio qui (lo fa week-audit83 con slotRole)
+  return {errors:errs,warnings:warns};}
+function inWindow(y,o){if(o.modalita!=='fascia')return y.b-y.a;return Math.max(0,Math.min(y.b,o.a)-Math.max(y.a,o.da));}
+function fmt(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,'0')} min`:`${h} h`;}
+function anyAssigned(D){return DAYS.some(g=>(D.entries?.[g]||[]).some(r=>r?.attivita?.length));}
+/** Abilitato: in elenco abilitati/obbligatori/preferenziali/responsabili, oppure (se l'elenco abilitati è vuoto) chiunque non
+ *  escluso con le competenze richieste (campo competenze della persona) e, se c'è un reparto, abilitato a quel reparto. */
+function enabledFor(a,n,h){const P=a.persone||{},N=up(n),list=[...(P.abilitate||[]),...(P.obbligatorie||[]),...(P.preferenziali||[]),...(P.responsabili||[])].map(up);
+  if((P.escluse||[]).map(up).includes(N))return false;if(list.includes(N))return true;if((P.abilitate||[]).length)return false;
+  const db=h.dbFor?h.dbFor(n):{},comp=(db.competenze||[]).map(up);if((a.competenze||[]).some(c=>!comp.includes(up(c))))return false;
+  return true;}
+function substitutes(D,a,o,h){if(a.sostituibile===false)return [];const P=a.persone||{},ob=new Set((P.obbligatorie||[]).map(up));
+  return (h.people||[]).filter(n=>!ob.has(up(n))&&enabledFor(a,n,h)&&!(o.giorno&&h.absentOn?.(n,o.giorno))).slice(0,8);}
+
+/** EV-09: la parte di una fascia di lavoro fuori dall'orario commerciale (o in giorno chiuso) è ammessa solo se coperta da
+ *  attività autorizzate a stare fuori orario (o nel giorno di chiusura). op = {a,b} o null (chiuso). */
+function outsideCovered(D,row,s,op){const acts=rowActivities(row);if(!acts.length)return false;
+  for(let sl=s.a;sl<s.b;sl++){const inOpen=op&&sl>=op.a&&sl<op.b;if(inOpen)continue;
+    const x=acts.find(r=>r.a<=sl&&sl<r.b),d=x&&byId(D,x.id);if(!d)return false;if(op?d.fuori_orario===false:d.giorno_chiuso!==true)return false;}
+  return true;}
+
+const api={DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+  defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
+  enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
+root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

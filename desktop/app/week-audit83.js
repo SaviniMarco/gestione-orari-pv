@@ -13,6 +13,8 @@ const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/;
 // v330: calendario annuale (periodi, settimana, festività, giorno) prima degli eventi del giorno
 const CAL=()=>root.GOPVCal||(typeof require==='function'?(()=>{try{return require('./calendario330.js');}catch(_){return null;}})():null);
 const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
+// EV-03/EV-10 (mandato 12/12): attività operative e modello unico del tempo. Senza attività nessun conteggio cambia.
+const RS=()=>root.GOPVRisorse||(typeof require==='function'?(()=>{try{return require('./risorse100.js');}catch(_){return null;}})():null);
 
 function _normStatoPermesso(stato){
   const s=String(stato||'da_approvare').trim().toLowerCase();
@@ -157,6 +159,7 @@ function sundayLedger(d,name,w=d.week_start){
 function forState(D){
 const currentCfg=effectiveConfig(D);
 function cfg(){return currentCfg;}
+function role(row,sl){const R=row?.attivita?.length?RS():null;return R?R.slotRole(D,row,sl):null;}
 function rules(){return cfg().rules_v61||{};}
 function mode(name,fallback='hard'){return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
 function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
@@ -229,12 +232,13 @@ function forcedAt(row,sl){const seg=(Array.isArray(row?.reparti_assegnati)?row.r
 function minOverride(g,sl,group){const L=(D.minimi_fascia_v92||{})[D.week_start]||[];const it=L.find(x=>x&&x.giorno===g&&x.ora===hourKey(sl)&&String(x.reparto||'').trim().toUpperCase()===String(group||'').trim().toUpperCase());return it?Math.max(0,Math.round(num(it.minimo,0))):null;}
 function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));}
 // T-280: chi conta in un reparto in una fascia (una persona conta in un solo reparto per fascia). groupHas = quanti.
-function countsIn(r,sl,gn,g){if(!covers(r,sl))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}
+function countsIn(r,sl,gn,g){if(!covers(r,sl))return false;const ro=role(r,sl);if(ro?.attivita&&!((gn==='CASSA'||groupDef(gn)?.solo_cassa)?ro.cassa:ro.reparto))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}
 function groupHas(rows,sl,gn,g){return rows.filter(r=>countsIn(r,sl,gn,g)).length;}
 function groupDef(group){return (D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===String(group||'').trim().toUpperCase())||null;}
 function forcedValid(row,f,sl,g){return (!(f==='CASSA'||groupDef(f)?.solo_cassa)||canCover(row.dipendente,f))&&(!isExcluded(row.dipendente)||decided(row.dipendente,g,{group:f,a:sl,b:sl+1}));}
 function countsGeneral(row,sl,giorno){
   if(!covers(row,sl))return false;
+  const ro=role(row,sl);if(ro?.attivita&&!ro.vendita)return false;
   const forced=forcedAt(row,sl);
   if(forced&&!forcedValid(row,forced,sl,giorno))return false;
   if(!forced&&isExcluded(row.dipendente))return false;
@@ -314,9 +318,9 @@ function auditSchedule(){
       const op=opening(g),total=segs.reduce((z,s)=>z+s.b-s.a,0);
       perPerson[name]=perPerson[name]||{hours:0,days:0,splits:0,day:{}};
       perPerson[name].hours+=total/60;perPerson[name].days++;perPerson[name].day[g]={start:segs[0].a,end:segs.at(-1).b,total,segs};
-      if(!op)pushUnique(errors,makeIssue('TURNO_GIORNO_CHIUSO',`${name}|${g}`,`${g} ${name}: turno inserito in un giorno chiuso.`));
-      else segs.forEach((s,si)=>{
-        if(s.a<op.a||s.b>op.b)pushUnique(errors,makeIssue('FUORI_APERTURA',`${name}|${g}|${si}`,`${g} ${name}: turno fuori dall’orario di apertura.`));
+      if(!op&&!(row.attivita?.length&&segs.every(s=>RS()?.outsideCovered(D,row,s,null))))pushUnique(errors,makeIssue('TURNO_GIORNO_CHIUSO',`${name}|${g}`,`${g} ${name}: turno inserito in un giorno chiuso.`));
+      else if(op)segs.forEach((s,si)=>{
+        if((s.a<op.a||s.b>op.b)&&!(row.attivita?.length&&RS()?.outsideCovered(D,row,s,op)))pushUnique(errors,makeIssue('FUORI_APERTURA',`${name}|${g}|${si}`,`${g} ${name}: turno fuori dall’orario di apertura.`));
         if(s.b-s.a>360)pushUnique(errors,makeIssue('SEGMENTO_OLTRE_6H',`${name}|${g}|${si}`,`${g} ${name}: segmento continuo oltre 6 ore.`,s.b-s.a-360));
       });
       for(let i=1;i<segs.length;i++)if(segs[i].a<segs[i-1].b)pushUnique(errors,makeIssue('FASCE_SOVRAPPOSTE',`${name}|${g}|${i}`,`${g} ${name}: fasce sovrapposte.`));
@@ -425,7 +429,7 @@ function auditSchedule(){
       if(best>maxCon)pushUnique(errors,makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
     }
     if(hard('cassa_max_ore_persona','soft')){
-      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
+      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran){const ro=role(row,sl);if(groupAt(row,name,sl)==='CASSA'&&(!ro?.attivita||ro.cassa))cash+=gran/60;}});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
     }
     const ocMode=mode('ore_contrattuali');// RC-02: in modalità preferenziale lo scostamento resta visibile come avviso
     if(ocMode!=='off'){
@@ -453,7 +457,7 @@ function auditSchedule(){
       let target=Math.max(0,num(db.fte,0)-absDays*daily-absPub-partialAbs-outside-closureScale);
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
-      due[name]={planned:p.hours,target};
+      due[name]={planned:p.hours,target,contratto_h:num(db.fte,0),assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
       // RC-02: prima una tolleranza fissa di 0,26 h accettava in silenzio fino a 15 minuti di differenza.
       // Ora il confronto è in minuti interi. Il dovuto viene portato al passo degli slot con la stessa regola del motore
       // (round di Python, metà al pari): solo questo resto, dovuto alla granularità, è ammesso ed è mostrato come avviso.
@@ -504,6 +508,11 @@ function auditSchedule(){
         const add=t=>{cnt[t]++;if(isMan)man[t]++;};if(k.chiusura)add('chiusure');if(k.apertura)add('aperture');if(k.tipo==='mattina')add('mattine');if(k.tipo==='pomeriggio')add('pomeriggi');});
       for(const t of Object.keys(cnt)){const own=dbFor(name)[`max_${t}_sett`],mx=Math.round(num(own!=null&&own!==""?own:lim[`max_${t}_sett`],0));
         if(mx>0&&cnt[t]>mx)pushUnique(tyMode==='hard'&&man[t]<cnt[t]?errors:warnings,makeIssue('TIPOLOGIA_OLTRE_MASSIMO',`${name}|${t}`,`${name}: ${cnt[t]} ${LAB[t]} nella settimana, massimo ${mx}${man[t]>=cnt[t]?' (turni inseriti a mano: tua decisione)':''}.`,cnt[t]-mx,{persona:name,tipo:t,max:mx}));}});}
+  // EV-05…EV-10: attività operative (assegnazioni nei turni, persone, obbligatori, responsabili, ore-persona). Stesso verdetto sul server.
+  {const R=RS();if(R&&(R.hasActivities(D)||DAYS70.some(g=>(D.entries?.[g]||[]).some(r=>r?.attivita?.length)))){
+    const absentOn=(n,g)=>{const r=rowFor(g,n),ev=calendarEvent(n,DAYS70.indexOf(g));if(r&&isAbsRow(r))return String(r.causale||r.turno||'assenza').toLowerCase();if(ev&&fullUnavailable(ev))return eventType(ev);return '';};
+    const A=R.audit(D,D.week_start,{validSegments,isAbsRow,opening,dbFor,canCover,absentOn,gran,people});
+    A.errors.forEach(x=>pushUnique(errors,makeIssue(x.code,x.key,x.message,x.impact,x.extra)));A.warnings.forEach(x=>pushUnique(warnings,makeIssue(x.code,x.key,x.message,x.impact,x.extra)));}}
   return {ok:errors.length===0,errors,warnings,due,checked_at:new Date().toISOString(),week_start:D.week_start||'',version:V};
 }
 
