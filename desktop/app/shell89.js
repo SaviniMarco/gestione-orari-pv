@@ -13,7 +13,7 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // database senza dirlo: ora si chiama «Apri archivio dati…» e chiede conferma (gopvImportArchive).
 const NAV=[
  ['',[['home','Settimana in corso','⌂','v68ShowHome',[],['dashboard']]]],
- ['Configurazione',[['master','Excel unico del negozio','⇅','gopvShowMaster',[],['master98']],['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['att','Attività operative','⚒','gopvShowAttivita',[],['att100']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']],['cal330','Calendario annuale','▤','gopvShowCalendar',[],['cal330']]]],
+ ['Configurazione',[['master','Excel unico del negozio','⇅','gopvShowMaster',[],['master98']],['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['att','Attività operative','⊞','gopvShowAttivita',[],['att100']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']],['cal330','Calendario annuale','▤','gopvShowCalendar',[],['cal330']]]],
  ['Pianificazione periodica',[['prod','Budget e produttività','€','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e assenze','◷','v68ShowPeople',['ferie'],['ferie']]]],
  ['Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','↯','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
  ['Controllo di gestione',[['res99','Resoconto settimane','☷','gopvShowResoconto',[],['res99']],['report','Report e storico','↗','v68ShowFinal',['report'],['report','pda','note','riep']]]],

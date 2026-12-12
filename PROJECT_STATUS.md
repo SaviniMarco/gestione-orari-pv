@@ -1,6 +1,10 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.0.0 (`desktop/app/version.js`, motore v98.0, notebook NB-98.0) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.1.0 (`desktop/app/version.js`, motore v98.1, notebook NB-98.1) · **Linea attiva:** `desktop/`
+
+## 98.1.0 — attività operative e controllo preventivo (12/12/2026, PR #26, installer intermedio)
+Blocchi A–C del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md` (EV-01…EV-17, EV-22). Da riprendere: run-ci (Marco) per
+l'installer intermedio, collaudo su Windows e Colab reale; poi blocchi D–H e installer finale.
 
 ## 98.0.0 — consolidamento release candidate (12/12/2026, branch `claude/consolidamento-rc`, PR verso `claude/project-thread-z54xd1`)
 Nessuna funzione nuova. Corrette le 5 anomalie dell'audit (RC-01…RC-05) e quelle trovate durante il lavoro (RC-06…RC-09,

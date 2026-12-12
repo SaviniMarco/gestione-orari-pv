@@ -84,3 +84,21 @@ Componenti:
 | M-12 | turni_manual_locked non è nel controllo finale | per costruzione | nessuna azione: chi modifica a mano un turno bloccato lo sta modificando di proposito |
 
 Test: `tests/test_rc_anomalie.js`, `tests/test_rc_chiavi.py`, `tests/test_rc_matrice.js`, `tests/test_rc_matrice.py`.
+
+## Attività operative (98.1.0, EV-04)
+Configurazione = schermata Attività operative (`ui100-attivita.js`); DB = `D.attivita_v100` + `row.attivita`; Preliminare =
+Prepara la settimana (`feasibility92.js`/`prepare94.js`); Export/Import = file per Colab (`attivita_v100` = `GOPVRisorse.solverBlock`)
+e righe di uscita con `attivita`; Motore A e B = stesso modello (gruppi `ATT:`); Server = stesso controllo finale; Report = mappa
+coperture e bilancio ore. Motore locale JS: non esiste ancora (blocco E).
+
+| Regola | Config. | DB | Preliminare | Export | Motore A/B | Import | Finale | Server | Report | Test |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Persone minime per fascia (orario fisso) | sì | sì | sì (flusso condiviso, obbligatorie per prime) | sì (`slot_min`, al netto dei turni bloccati) | sì, morbido, peso ×50 se obbligatoria | sì | ATTIVITA_PERSONE_MANCANTI | sì | sì (15') | test_ev_risorse, test_ev_controllo, test_ev_motore |
+| Massimo persone | sì | sì | — | sì | sì | sì | ATTIVITA_PERSONE_ECCEDENTI | sì | eccedenti | test_ev_motore |
+| Ore-persona (fascia flessibile, monte giorno/settimana) | sì | sì | sì (settimana) | sì (`totali`) | sì, morbido + penalità eccesso | sì | ATTIVITA_ORE_MANCANTI | sì | sì | test_ev_risorse, test_ev_controllo, test_ev_motore |
+| Persona obbligatoria | sì | sì | assente = segnalata | sì (`obbligatori`, assenti a parte) | sì, morbido | sì | ATTIVITA_OBBLIGATORIO_ASSENTE (sostituti proposti, nessuna sostituzione automatica) | sì | — | test_ev_risorse, test_ev_motore |
+| Abilitate / escluse | sì | sì | sì | sì (`abilitati`) | sì | sì | ATTIVITA_NON_ABILITATO / PERSONA_ESCLUSA | sì | — | test_ev_risorse, test_ev_motore |
+| Responsabili minimi | sì | sì | — | sì | sì, morbido | sì | ATTIVITA_RESPONSABILE_MANCANTE | sì | — | test_ev_risorse |
+| Conta nel presidio vendita | sì | sì | sì | sì (`vendita`) | sì (non sottratto dal presidio) | sì | presidio e reparti | sì | sì | test_ev_controllo, test_ev_attivita_ui |
+| Fuori orario / giorno chiuso | sì | sì | — | `fuori_apertura_min` | non modellato (a mano) | sì | TURNO_GIORNO_CHIUSO/FUORI_APERTURA coperti dall'attività | sì | — | test_ev_risorse |
+| Eccezioni settimana (annulla/sposta) | sì | sì | sì (Risolvi) | sì | sì | — | sì | sì | — | test_ev_risorse, test_ev_controllo |

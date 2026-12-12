@@ -82,8 +82,21 @@ Legenda stato: ✓ completato · ✱ in corso · ○ da fare · ⛔ bloccato (de
 | ID | Stato | Commit | Test | Note |
 |---|---|---|---|---|
 | EV-02 | ✓ | f205805 | test_rc_anomalie, test_rc_chiavi, test_resoconto99 | consolidamento RC |
-| EV-01 | ✱ | | | |
-| EV-03…EV-32 | ○ | | | |
+| EV-01 | ✓ | f36a3ac | — | `docs/MATRICE_FUNZIONI.md` |
+| EV-03 | ✓ | 09ea6eb | test_ev_risorse | `app/risorse100.js` |
+| EV-04 | ✓ | (documenti 98.1.0) | — | `docs/MATRICE_REGOLE.md` § Attività operative |
+| EV-05…EV-08 | ✓ | ab879f7 | test_ev_risorse, test_ev_attivita_ui | schermata Attività operative (Configurazione) |
+| EV-09 | ✓ | 09ea6eb | test_ev_risorse | prima/dopo l'apertura e giorno chiuso autorizzato; nel motore le parti fuori apertura sono a mano (D-291) |
+| EV-10 | ✓ | 09ea6eb, ab879f7 | test_ev_risorse, test_ev_attivita_ui | vale anche per attività aggiunte a mano dopo il calcolo |
+| EV-11 | ✓ | f36a3ac | test_ev_risorse, test_curva100_ui | 600 → 552 → 468; produttività aziendale invariata (D-292) |
+| EV-12 | ✓ | 350a06a | test_ev_excel | fogli Attività / Attività persone; eccezioni solo da schermata (D-294) |
+| EV-13 | ✓ | f81a16d | test_ev_attivita_ui | Orario / Organizzazione / Copertura |
+| EV-14 | ✓ | ab940dd | test_ev_controllo (A–I) | teorica/effettiva/impegnata/residua; esiti rosso/arancione/giallo/verde |
+| EV-15 | ✓ | 52553a9 | test_ev_controllo (J) | annulla/sposta attività con prima/dopo; restano le soluzioni esistenti (assegna, minimo, presa d'atto) |
+| EV-16 | ✓ | c0383f9 | test_ev_controllo (K) | solo informativi (D-293) |
+| EV-17 | ✓ | dec3392 | test_ev_controllo (L), test_ev_attivita_ui | righe attività nella matrice reparti, controllo a 15' |
+| EV-22 | ✓ (attività) | 2c1cac4 | test_ev_motore | resto di EV-22 (proposte riposo, soluzione iniziale) con i blocchi D–E |
+| EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo l'installer intermedio |
 
 ## 4. Decisioni necessarie (aperte)
 - Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.

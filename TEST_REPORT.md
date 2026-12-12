@@ -1,5 +1,17 @@
 # TEST_REPORT.md
 
+## 98.1.0 · Attività operative e controllo preventivo, blocchi A–C (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver)
+- **Suite completa** (`tests/run_all.js`, sequenziale, esclusi i 4 test di prestazione come nello step bloccante CircleCI): **121 PASS, 1 FAIL, 0 SKIP**. Il FAIL era `test_reparti180_ui.js`: l'icona del nuovo menu «Attività operative» (⚒) è un simbolo che il sistema può mostrare come emoji a colori, contro la regola delle icone monocromatiche. Icona cambiata in ⊞; `test_reparti180_ui.js` e `test_shell89.js` rieseguiti: PASS. Nessun altro test toccato.
+- **Prestazioni** (step non bloccante): test_curva100, test_copertura180, test_stabilita91 PASS. **test_equita96 intermittente**: prima esecuzione FAIL («escluso dal presidio pianificato con le sue 40 h»: 28,25 h, esito A_CON_MANCANZE entro il tempo concesso), seconda esecuzione PASS (24 controlli, 381,7 s). Senza attività il modello del motore è identico al 98.0 (nessuna variabile o vincolo in più), quindi la causa è la variabilità del solver a 2 thread, già nota su questo test; soglie non toccate.
+- Regressione motore dopo le attività (prima del cambio di versione): test_motore91, test_rc_chiavi, test_solver79, test_notebook84, test_pilota91, test_manuali310, test_manuali260, test_reparti320, test_presidi95, test_coperture92: 10 PASS.
+- Nuovi test:
+  - `test_ev_risorse.js` (7): esempio Mario 07–15, esclusione dal presidio, 3 h × 3 = 9 ore-persona e 600 → 552 → 468, obbligatorio assente con sostituti, responsabile contato una volta, ricorrenze/eccezioni/serie, giorno chiuso e fuori orario, nessuna attività = risultato identico.
+  - `test_ev_attivita_ui.js` (5): menu, creazione, campi, ruoli, SQLite, errori nel controllo finale, assegnazione nella vista giorno (presidio 4 → 3, presenti invariati), griglia Orario/Organizzazione/Copertura, riga nella mappa coperture, togli/rimetti, riapertura, nessun errore JavaScript.
+  - `test_ev_motore.py` (16): motore reale con scarico obbligatorio e monte ore; minimi rispettati, persona obbligatoria sempre presente, nessun gruppo «ATT:» nei reparti, verificatore senza violazioni, presidio senza chi scarica, ATTIVITA_SCOPERTA se tolta, senza attività nessuna differenza.
+  - `test_ev_excel.js` (4): fogli Attività / Attività persone, andata e ritorno, nuova attività, ruoli per matricola, 8 errori senza salvataggio, file vecchi, due file insieme.
+  - `test_ev_controllo.js` (12): esempi A–I del controllo preventivo, Risolvi con prima/dopo (J), incastri obbligati con propagazione (K), mappa a 15' (L).
+- Non verificato in questo ciclo: Windows (installer: serve run-ci), Colab reale con le attività, DB reale di un negozio.
+
 ## 98.0.0 · Consolidamento release candidate (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver)
 - **Suite completa** (`tests/run_all.js`, sequenziale, esclusi i 4 test di prestazione come nello step bloccante CircleCI): **117 PASS, 0 FAIL, 0 SKIP** su 94e4bab + documenti.
 - Prima esecuzione della suite (durante lo sviluppo): 107 PASS, 5 FAIL. 2 erano test da adeguare (spiegazioni dei nuovi codici in test_messaggi323; test_reparti280 con «ripiego» ora preferibile per predefinito: reso esplicito). 3 erano dovuti a un mio server di prova rimasto sulla porta 43178 (test_fase2_dati, test_v78, test_salvataggio300_ui): rieseguiti, PASS.
