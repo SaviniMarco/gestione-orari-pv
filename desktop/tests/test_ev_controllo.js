@@ -72,3 +72,11 @@ console.log('PASS I: Prepara la settimana mostra margine −1 alle 10:00 nella r
   a.equal(PR.analyze(global.GOPV92Coverage.dryRunPayload().payload,{}).mancanze,0,'dopo lo spostamento nessuna mancanza');
   console.log('PASS J: Risolvi → annulla o sposta l’attività solo questa settimana, prima/dopo (mancanze 1 → 0), serie invariata');
  }finally{if(old===undefined)delete global.D;else global.D=old;if(oldC===undefined)delete global.GOPV92Coverage;else global.GOPV92Coverage=oldC;}}
+// K) Incastri obbligati con propagazione: solo P1 sa fare lo scarico → P1 obbligato; la CASSA (P1 o P2) resta a P2
+{const cassa=[{nome:'CASSA',solo_cassa:true,fasce_v95:Object.fromEntries(DAYS.slice(0,5).map(d=>[d,[{dal:'09:00',al:'19:00',min:1,des:1}]])),festivi_v95:[],modalita_v95:'hard',vincolo_min_attivo:true,segue_curva_ingressi:false}];
+ const pK=pay([{nome:'P1',indennita_cassa:true},{nome:'P2',indennita_cassa:true},{nome:'P3'},{nome:'P4'}],[act({abilitati:['P1'],slot_min:slots('LUN',600,720,1)})],{gruppi:cassa});
+ const before=JSON.stringify(pK),fK=F.forcedAssignments(pK);
+ const p1=fK.find(x=>x.persona==='P1'&&x.giorno==='LUN'&&x.tipo==='attivita');a.ok(p1,JSON.stringify(fK));a.deepEqual([p1.dal,p1.al,p1.dove],['10:00','12:00','Scarico merce']);
+ const p2=fK.find(x=>x.persona==='P2'&&x.giorno==='LUN'&&x.tipo==='reparto'&&x.dal==='10:00');a.ok(p2,JSON.stringify(fK));a.equal(p2.al,'12:00');a.equal(p2.dove,'CASSA');
+ a.ok(!fK.some(x=>x.giorno==='MAR'),'martedì nessun incastro: due persone per la cassa');a.equal(JSON.stringify(pK),before,'nessuna modifica al file per Colab');
+ console.log('PASS K: incastri obbligati — P1 allo scarico LUN 10-12 ⇒ P2 in cassa 10-12 (propagazione), nessun vincolo aggiunto');}

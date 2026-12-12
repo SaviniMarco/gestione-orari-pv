@@ -202,6 +202,12 @@ function repartiCheck(payload){
   return{...r,esito,alternative:alt};});
 }
 const ESITO={coperto:['ok','✓ Coperto'],soglia:['ok','✓ Entro la soglia'],mancanza:['bad','✗ Mancanza certa'],rischio:['warn','⚠ A rischio (preferibile)']};
+/** EV-16: incastri obbligati (deduzioni certe, solo informative: non sono vincoli per Colab). */
+function forcedHtml(payload){const f=F();if(!payload||!f?.forcedAssignments)return'';let L;try{L=f.forcedAssignments(payload);}catch(_){return'';}if(!L.length)return'';
+ return `<details class="p94-obj" data-forced><summary class="p94-h">Incastri obbligati (${L.length})</summary>
+ <p class="p94-note">Dove le persone abilitate e disponibili sono esattamente quelle che servono, l’assegnazione è già decisa dalle regole. È un’informazione: il programma non la impone a Colab e non cambia nulla da solo.</p>
+ <table class="p94-rep"><thead><tr><th>Persona</th><th>Giorno</th><th>Fascia</th><th>Dove</th><th>Perché</th></tr></thead><tbody>
+ ${L.slice(0,60).map(x=>`<tr><td>${esc(x.persona)}</td><td>${esc(DAY_NAME[x.giorno]||x.giorno)}</td><td>${esc(range(x.dal,x.al))}</td><td>${esc(x.tipo==='attivita'?'attività «'+x.dove+'»':repName(x.dove))}</td><td>${esc(x.motivo)}</td></tr>`).join('')}</tbody></table>${L.length>60?`<p class="p94-note">e altri ${L.length-60}.</p>`:''}</details>`;}
 function repartiHtml(list){if(!list.length)return'';const bad=list.filter(r=>r.esito==='mancanza'||r.esito==='rischio');
  return`<details class="p94-obj" data-reparti-check ${bad.length?'open':''}><summary class="p94-h">Reparti: le ore bastano per i minimi? ${bad.length?`(${bad.length} da decidere)`:'(tutti coperti)'}</summary>
  <table class="p94-rep"><thead><tr><th>Reparto</th><th>Minimo</th><th class="n">Richieste</th><th class="n">Coperte al massimo</th><th class="n">Mancano</th><th class="n">Copertura max</th><th class="n">Soglia accettata</th><th>Esito</th></tr></thead><tbody>
@@ -363,7 +369,7 @@ function decisionsHtml(){
   +k.map((x,i)=>`<div class="p94-dec" data-dec="ack"><span><b>Mancanza presa in carico:</b> ${esc(x.testo||'')} · il minimo non cambia</span><button class="ds-btn sec" ${dis} data-undo="prese_atto_v94:${i}">Annulla</button></div>`).join('')+eq;
 }
 function render(force){
- const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload));
+ const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);
  const s=JSON.stringify([week(),notice,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,

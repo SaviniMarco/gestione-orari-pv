@@ -353,6 +353,31 @@ function analyze(payload,opt={}){
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
 }
 
+/** EV-16: incastri obbligati. Per ogni fascia: se per un'attività obbligatoria o un reparto con minimo obbligatorio le
+ *  persone abilitate e disponibili sono esattamente quante ne servono, quelle persone sono «obbligate» lì; vengono tolte
+ *  dalle altre richieste della stessa fascia e si ripete fino a stabilità (propagazione). Sono deduzioni certe dalle
+ *  regole, mostrate al direttore: NON diventano vincoli nel file per Colab. Restituisce [{persona, giorno, dal, al,
+ *  dove, tipo:'attivita'|'reparto', motivo}] con fasce consecutive unite. */
+function forcedAssignments(payload){const M=model(payload),groups=Object.keys(M.gdefs),A=actModel(M,payload,groups,{}),gran=M.gran;
+ const deptMode=M.mode('presidio_min_rep','presidio_min_reparto'),hardDept=g=>(P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode)==='hard';
+ const raw=[];
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;
+  for(let sl=op[0];sl<op[1];sl+=gran){const fx=fixedAt(M,payload,d,sl),fxN=new Set(fx.map(x=>x.nome));
+   const free=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,sl));
+   const req=[];const an=A.actNeed(d,sl);
+   for(const g of A.actG)if(an[g])req.push({k:g,n:an[g],tipo:'attivita',lab:A.actBy[g].nome,ok:e=>A.actOk(e,g)});
+   for(const g of groups)if(!M.curve.has(g)&&hardDept(g)){const n=Math.max(0,M.groupMin(g,d,sl)-fx.filter(x=>x.group===g).length);if(n)req.push({k:g,n,tipo:'reparto',lab:g,ok:e=>M.canCover(e,g)});}
+   const taken=new Map();let changed=true;
+   while(changed){changed=false;
+    for(const r of req){if(r.done)continue;const pool=free.filter(e=>!taken.has(e.nome)&&r.ok(e));
+     if(pool.length===r.n){for(const e of pool)taken.set(e.nome,r);r.done=true;changed=true;}}}
+   for(const [n,r] of taken)raw.push({persona:n,giorno:d,sl,dove:r.lab,tipo:r.tipo,k:r.k,disp:r.n});}}
+ raw.sort((x,y)=>x.persona.localeCompare(y.persona)||DAYS.indexOf(x.giorno)-DAYS.indexOf(y.giorno)||x.k.localeCompare(y.k)||x.sl-y.sl);
+ const out=[];for(const r of raw){const l=out[out.length-1];
+  if(l&&l.persona===r.persona&&l.giorno===r.giorno&&l._k===r.k&&l._end===r.sl){l._end+=gran;continue;}
+  out.push({persona:r.persona,giorno:r.giorno,_a:r.sl,_end:r.sl+gran,_k:r.k,dove:r.dove,tipo:r.tipo,motivo:`servono ${r.disp} ${r.disp===1?'persona':'persone'} e solo ${r.disp===1?'questa è disponibile':'queste sono disponibili'}`});}
+ return out.map(({_a,_end,_k,...x})=>({...x,dal:hm(_a),al:hm(_end)}));}
+
 /** EV-14: disponibilità a una fascia (giorno d, minuto sl) con le stesse regole del controllo.
  *  teorica = persone pianificabili (non escluse); effettiva = senza assenze/indisponibilità a quell'ora;
  *  impegnata = già fissate (turni bloccati, fissi rigidi, coperture forzate) o necessarie alle attività obbligatorie;
@@ -451,7 +476,7 @@ function analyzeLevels(payload){
  return{avvisi_manuali,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);
