@@ -168,7 +168,8 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | EV-20 | ✗ fermato al prototipo | (questo commit) | bench_ev20_generatore (fuori suite) | `app/generatore100.js` disattivato (ATTIVO:false, nessun menu). Benchmark sul negozio sintetico: locale 0,1 s ma 55 regole obbligatorie violate (cassa, chiavi); Colab 0 errori (COMPLETO). Regola di Marco: non batte Colab → si ferma. Dettagli `docs/BENCHMARK_EV20.md` |
 | EV-28 | ✓ | (questo commit) | test_ev_flusso_ui | `app/flusso100.js`: barra unica Configura → Prepara → Genera → Correggi → Verifica → Pubblica → Consuntiva in Pianificazione, Genera con Colab, Verifica e pubblica; passo corrente dalla fase A–G (nessuno stato nuovo); clic = schermata; «Genera» resta un solo punto (Colab). Viewport 1366×768, 1536×864, 1920×1080, 1024×768, 390×844 senza scorrimento orizzontale |
 | EV-29 | ✓ | (questo commit) | test_stampe98_ui | «Stampa e PDF» con 11 documenti: + Organizzazione delle attività, + Copertura per fascia; orario del personale e riepilogo ore già presenti; CSV Zucchetti invariato, nessun codice attività nei flussi aziendali |
-| EV-30…EV-32 | ○ | | | blocco H |
+| EV-31 | ✓ | (questo commit) | test_ev_migrazione_ui, test_fase2_dati | già presenti: backup PROTETTO a ogni cambio di versione con integrity_check (aggiornamento sospeso se il DB non è integro), smoke install/update/uninstall su CircleCI, programma offline (Colab solo via file). Aggiunto: prova da un DB 97.0.0 (dati sintetici senza attività/storico) → backup con i dati originali intatti (ritorno indietro), schermate e file per Colab come prima, nuove funzioni attive sui vecchi dati |
+| EV-30, EV-32 | ○ | | | blocco H |
 
 ## 4. Decisioni necessarie (aperte)
 - Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.
