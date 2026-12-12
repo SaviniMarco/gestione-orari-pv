@@ -3,6 +3,9 @@ root=pathlib.Path(__file__).resolve().parents[1]
 p=next((root/'solver').glob('*.py')); sp=importlib.util.spec_from_file_location('engine',p);e=importlib.util.module_from_spec(sp);sp.loader.exec_module(e)
 base=json.loads((root/'tests/fixtures/base_3_sintetico.json').read_text())
 cfg=base['config'];cfg.update(freeze_mode='nessuno',tempo_max_a_s=10,tempo_max_b_s=10,n_workers=1,presidio_min_default=0)
+# RC-01: il caso ha una sola persona che non può aprire la domenica; le chiavi non sono l'oggetto del test.
+# Prima passava solo perché nessuno aveva le chiavi e il controllo veniva saltato.
+cfg.update(apertura_min_chiavi=0,chiusura_min_chiavi=0)
 cfg['chiuso_gg']={d:True for d in e.DAYS if d not in ('LUN','DOM')}
 base['gruppi_presidio'][0]['min_persone']=0
 emp=base['dipendenti'][0];base['dipendenti']=[emp];emp.update(fte=4,giorni_lav_contratto=1)

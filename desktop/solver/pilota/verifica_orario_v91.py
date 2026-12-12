@@ -214,8 +214,14 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             run = best = 0
             for d in DAYS:
                 run = run + 1 if d in p['span'] else 0; best = max(best, run)
-            if best > int(lim.get('max_giorni_consecutivi', 6)):
+            if best > int(lim.get('max_giorni_consecutivi', 5)):
                 v('GIORNI_CONSECUTIVI', n)
+        # RC-2 (matrice regole): il limite spezzati obbligatorio era controllato
+        # dal programma e dal motore ma non dal verificatore.
+        if str(modes.get('max_spezzati_sett', 'soft')).lower() == 'hard':
+            _ms = int(lim.get('max_spezzati_sett', cfg.get('max_spezzati_lunghi_sett', 3)) or 0)
+            if p['splits'] > _ms:
+                v('TROPPI_SPEZZATI', f'{n} {p["splits"]} spezzati, massimo {_ms}')
 
     # coperture
     cov_min_tot = cov_min_gap = 0

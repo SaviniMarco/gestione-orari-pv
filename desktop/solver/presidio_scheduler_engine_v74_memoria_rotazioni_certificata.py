@@ -2854,7 +2854,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         }
 
     # v63 — massimo giorni consecutivi e riposi consecutivi configurabili.
-    max_consec_v63 = max(1, min(7, _to_int(rule_limits_v63.get('max_giorni_consecutivi', 6), 6)))
+    max_consec_v63 = max(1, min(7, _to_int(rule_limits_v63.get('max_giorni_consecutivi', 5), 5)))
     for emp in active:
         name = emp['nome']
         if max_giorni_consecutivi_mode_v63 != 'off' and max_consec_v63 < 7:

@@ -15160,13 +15160,13 @@ function renderScheduler(){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:400px">
         <div class="sch-field">
           <label>Min. persone con chiavi apertura</label>
-          <input type="number" min="0" max="5" value="${cfg.apertura_min_chiavi??1}"
-            onchange="D.scheduler_cfg.apertura_min_chiavi=+this.value;setMod()">
+          <input type="number" min="0" max="5" value="${cfg.rules_v61?.limiti?.apertura_min_chiavi??cfg.apertura_min_chiavi??1}"
+            onchange="D.scheduler_cfg.apertura_min_chiavi=+this.value;((D.scheduler_cfg.rules_v61||={}).limiti||={}).apertura_min_chiavi=+this.value;setMod()">
         </div>
         <div class="sch-field">
           <label>Min. persone con chiavi chiusura</label>
-          <input type="number" min="0" max="5" value="${cfg.chiusura_min_chiavi??1}"
-            onchange="D.scheduler_cfg.chiusura_min_chiavi=+this.value;setMod()">
+          <input type="number" min="0" max="5" value="${cfg.rules_v61?.limiti?.chiusura_min_chiavi??cfg.chiusura_min_chiavi??1}"
+            onchange="D.scheduler_cfg.chiusura_min_chiavi=+this.value;((D.scheduler_cfg.rules_v61||={}).limiti||={}).chiusura_min_chiavi=+this.value;setMod()">
         </div>
       </div>
       <div style="font-size:10px;color:#888;margin-top:8px">

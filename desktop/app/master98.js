@@ -38,7 +38,7 @@ const MODES=[['hard','Obbligatoria'],['soft','Preferibile'],['off','Disattivata'
 const RULES=[
  ['Presidio','Persone minime in negozio in ogni fascia','presidio_min_default','num',0,30],
  ['Presidio','Presidio minimo generale',V+'presidio_min_generale','mode'],
- ['Presidio','Obiettivo persone nelle fasce di punta',L+'presidio_target_default','num',0,30],
+ ['Presidio','Obiettivo persone nelle fasce di punta (non usato nei calcoli: l’obiettivo viene dagli ingressi)',L+'presidio_target_default','num',0,30],
  ['Presidio','Più persone quando entrano più clienti',V+'presidio_target_curva','mode'],
  ['Presidio','Copertura minima dei reparti (regola generale)',V+'presidio_min_reparto','mode'],
  ['Money Time','Modalità Money Time','money_time_v100.mode','sel',[['auto','Automatica'],['misto','Mista'],['manuale','Manuale']]],

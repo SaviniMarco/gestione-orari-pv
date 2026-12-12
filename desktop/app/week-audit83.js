@@ -343,7 +343,7 @@ function auditSchedule(){
         if(a.forzata&&decided(name,g,a)&&(!(a.group==='CASSA'||groupDef(a.group)?.solo_cassa)||canCover(name,a.group)))return checkInside(a,ai);
         if(a.forzata&&isExcluded(name)&&!decided(name,g,a))pushUnique(errors,makeIssue('COPERTURA_NON_CONFERMATA',`${name}|${g}|${a.group}`,`${g} ${name}: copertura in ${a.group} non confermata.`));
         if(!canCover(name,a.group))pushUnique(errors,makeIssue('COMPETENZA_REPARTO',`${name}|${g}|${a.group}`,`${g} ${name}: non abilitato a ${a.group}.`));
-        if(hard('fallback_reparto')&&a.group!==nativeGroup(name,row)){
+        if(hard('fallback_reparto','soft')&&a.group!==nativeGroup(name,row)){
           const nativeAvailable=people.some(n=>n!==name&&nativeGroup(n,rowFor(g,n))===a.group&&validSegments(rowFor(g,n)).length);
           if(nativeAvailable)pushUnique(errors,makeIssue('FALLBACK_REPARTO_HARD',`${name}|${g}|${a.group}`,`${g} ${name}: fallback su ${a.group} non ammesso in modalità HARD mentre è presente personale nativo.`));
         }
@@ -415,9 +415,9 @@ function auditSchedule(){
     const ftH=num(D.ore_full_time,40)>=10?num(D.ore_full_time,40):40,ruleKey=num(db.fte,0)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
     const ruleRest=lim[ruleKey]==null?0:clamp(Math.round(num(lim[ruleKey],0)),0,6),maxDays=Math.min(baseDays,7-ruleRest);
     if(hard('riposi_minimi')&&p.days>maxDays)pushUnique(errors,makeIssue('RIPOSI_MINIMI',name,maxDays<baseDays?`${name}: ${p.days} giorni lavorati, massimo ${maxDays} (almeno ${ruleRest} riposi ${ruleKey==='min_riposi_ft'?'full time':'part time'} da Regole).`:`${name}: ${p.days} giorni lavorati, massimo contrattuale ${baseDays}.`,p.days-maxDays));
-    if(hard('max_spezzati_sett')&&p.splits>maxSplits)pushUnique(errors,makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplits}.`,p.splits-maxSplits));
+    if(hard('max_spezzati_sett','soft')&&p.splits>maxSplits)pushUnique(errors,makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplits}.`,p.splits-maxSplits));
     if(hard('max_giorni_consecutivi','soft')){
-      const maxCon=clamp(Math.round(num(lim.max_giorni_consecutivi,6)),1,7);let run=0,best=0;
+      const maxCon=clamp(Math.round(num(lim.max_giorni_consecutivi,5)),1,7);let run=0,best=0;
       DAYS70.forEach(g=>{if(p.day[g]){run++;best=Math.max(best,run);}else run=0;});
       if(best>maxCon)pushUnique(errors,makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
     }
@@ -567,7 +567,7 @@ function deptCoverage(g){
   return {day:g,open:op.a,close:op.b,gran,groups,people};
 }
 /** Lo spostamento di name in group nel giorno g violerebbe la regola «ripiego su altro reparto» obbligatoria? */
-function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase();if(!hard('fallback_reparto')||group===nativeGroup(name,rowFor(g,name)))return false;
+function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase();if(!hard('fallback_reparto','soft')||group===nativeGroup(name,rowFor(g,name)))return false;
   return Object.keys(D.turni_db||{}).some(n=>n!==name&&nativeGroup(n,rowFor(g,n))===group&&validSegments(rowFor(g,n)).length);}
 function enabledFor(name,group){return !isExcluded(name)&&canCover(name,group);}
 return {auditSchedule,coverage,deptCoverage,contractDays,rowFor,canCover:enabledFor,fallbackBlocks,nativeGroup:n=>nativeGroup(n,null),isExcluded};
