@@ -86,7 +86,9 @@ function run(fn,args){if(fn==='focusWeek'){if(root.GOPVWeeks?.open){root.GOPVWee
 const go=(fn,args=[])=>`data-u="go" data-args="${esc(JSON.stringify([fn,args]))}"`;
 
 // ---------- Modifica dei dati: una sola via (storico annulla/ripeti, salvataggio, stato settimana) ----------
-function commit(mutator){const D=state();const r=mutator(D);
+// EV-26: ogni modifica dalle schermate entra nello storico delle operazioni (GOPVStorico), extra = {origine, nota}.
+function commit(mutator,extra){const D=state();let p=null;try{p=root.GOPVStorico?.pre(D)||null;}catch(_){}const r=mutator(D);
+ try{if(p)root.GOPVStorico.post(D,p,extra||{});}catch(e){console.error('storico',e);}
  if(typeof root.setMod==='function')root.setMod();
  rerender();root.GOPVShell?.badges?.();return r;}
 

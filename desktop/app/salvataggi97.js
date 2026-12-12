@@ -130,7 +130,18 @@ function render(c,D){if(!c.loaded&&!c.loading)setTimeout(()=>load(c),0);const st
   <div class="u-rule"><div><b>Importa da una versione precedente del programma</b><small>Solo per il primo passaggio dai vecchi file (.orario, .json, .pvdb): sostituisce tutti i dati.</small></div><div class="ctl"><button class="ds-btn sec" ${U.go('gopvImportArchive')}>Importa…</button></div></div>
   <div class="u-rule"><div><b>Excel annuale (budget, consuntivo, ingressi)</b><small>Si scarica e si importa in Budget e produttività › Archivio annuale ed Excel.</small></div><div class="ctl"><button class="ds-btn link" ${U.go('gopvOpenProd',['archive'])}>Apri →</button></div></div>
   <div class="row"><button class="ds-btn link" ${U.go('v64OpenPath',['exports'])}>Apri la cartella Export</button></div></section>
- ${dangerHtml(c,D)}</div>`;}
+ ${storicoHtml(c,D)}${dangerHtml(c,D)}</div>`;}
+/** EV-26: storico delle modifiche (operazioni logiche), filtri e ripristino di un turno com'era. */
+const STT=[['','tutte'],['turno','turni'],['persone','persone e contratti'],['assenze','ferie e assenze'],['regole','regole e orari'],['reparti','reparti e presidi'],['attivita','attività operative'],['calendario','calendario']];
+function storicoHtml(c,D){const S=root.GOPVStorico;if(!S)return '';const f={settimana:c.stw==='tutte'?'':(D.week_start||''),tipo:c.stt||'',persona:c.stp||''};
+ const all=S.list(D,f),L=all.slice(0,c.stn||50);const fmtTs=t=>{try{return new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}catch(_){return t;}};
+ return `<section class="u-card" data-ev26="storico"><h2>Storico delle modifiche</h2>
+  <p class="u-note" style="margin-top:0">Ogni modifica fatta nelle schermate, come operazione leggibile (chi, giorno, prima → dopo). «Ripristina com'era» rimette un turno della settimana aperta come prima di quella modifica e registra un nuovo passaggio: lo storico non si cancella. Per persone, regole e calendario usa i punti di ripristino qui sopra. Si tengono le ultime ${S.MAX} operazioni.</p>
+  <div class="row"><label>Settimana <select data-b97="stw"><option value="">quella aperta</option><option value="tutte" ${c.stw==='tutte'?'selected':''}>tutte</option></select></label>
+   <label>Tipo <select data-b97="stt">${STT.map(([k,l])=>`<option value="${k}" ${k===(c.stt||'')?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+   <label>Persona <input type="search" data-b97="stp" value="${esc(c.stp||'')}" placeholder="nome"></label></div>
+  ${L.length?`<table class="u-tab" data-ev26="tab"><thead><tr><th>Quando</th><th>Settimana</th><th>Modifica</th><th></th></tr></thead><tbody>${L.map(o=>`<tr data-op="${o.id}"><td>${esc(fmtTs(o.ts))}</td><td>${esc(o.settimana?o.settimana.slice(8)+'/'+o.settimana.slice(5,7):'')}</td><td>${esc(o.testo)}${o.origine?` <small class="u-muted">(ripristino della modifica n. ${o.origine})</small>`:''}</td><td>${S.restorable(D,o)?`<button class="ds-btn link" data-u="b97strest" data-k="${o.id}">Ripristina com'era</button>`:''}</td></tr>`).join('')}</tbody></table>${all.length>L.length?`<div class="row"><button class="ds-btn link" data-u="b97stmore">Mostra altre (${all.length-L.length})</button></div>`:''}`
+   :'<p class="u-muted">Nessuna modifica registrata con questi filtri.</p>'}</section>`;}
 
 const typed=(a,b)=>String(a||'').trim().toUpperCase()===String(b||'').trim().toUpperCase();
 async function before(reason){const d=DK();if(!d?.createBackup)throw new Error('Disponibile solo nel programma installato sul PC.');await root.gopvSaveNow?.('manual');return d.createBackup(reason,false);}
@@ -138,6 +149,8 @@ async function saveAndReload(reason,msg){const r=await root.gopvSaveNow?.(reason
 async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))return;c.ok='';
  try{
   if(a==='b97all'){c.all=!c.all;return U.rerender();}
+  if(a==='b97stmore'){c.stn=(c.stn||50)+100;return U.rerender();}
+  if(a==='b97strest'){const id=+b.dataset.k;const o=U.commit(D=>root.GOPVStorico.restore(D,id),{origine:id});c.ok=`Ripristinato: ${o.persona} · ${o.giorno} com'era prima della modifica n. ${id}.`;return U.rerender();}
   if(a==='b97sel'){c.sel=b.dataset.k||null;c.rerr='';c.scope=c.scope||'settimana';c.week='';U.rerender();if(c.sel){await payloadOf(c,c.sel);const ws=weeks(c.cache[c.sel]);c.week=ws.includes(D.week_start)?D.week_start:ws[0]||'';U.rerender();}return;}
   if(a==='b97new'){b.disabled=true;await before('manuale');c.ok='Punto di ripristino creato.';c.loaded=false;return U.rerender();}
   if(a==='b97copy'){b.disabled=true;await root.gopvSaveNow?.('manual');const p=await DK().exportFullCopy();c.ok='Copia completa salvata: '+p;return U.rerender();}
@@ -158,11 +171,11 @@ async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))ret
  }catch(e){if(a==='b97do'||a==='b97sel')c.rerr=e.message;else if(a==='b97clear'||a==='b97reset')c.derr=e.message;else c.err=e.message;b.disabled=false;U.rerender();}}
 function bind(box){if(box.__b97)return;box.__b97=true;
  box.addEventListener('change',e=>{const t=e.target,c=ctx(),k=t.dataset?.b97;if(!k)return;
-  if(k==='scope'){c.scope=t.value;c.rerr='';}else if(k==='week')c.week=t.value;else if(k==='cw'){c.cw=t.value;c.cwtxt='';c.derr='';}else if(k==='rkeep')c.rkeep=t.value==='1';else return;U.rerender();});
+  if(k==='scope'){c.scope=t.value;c.rerr='';}else if(k==='week')c.week=t.value;else if(k==='cw'){c.cw=t.value;c.cwtxt='';c.derr='';}else if(k==='rkeep')c.rkeep=t.value==='1';else if(k==='stw')c.stw=t.value;else if(k==='stt')c.stt=t.value;else if(k==='stp'){c.stp=t.value;}else return;U.rerender();});
  box.addEventListener('input',e=>{const t=e.target,c=ctx(),k=t.dataset?.b97;if(k==='cwtxt')c.cwtxt=t.value;else if(k==='rtxt')c.rtxt=t.value;});
  box.addEventListener('toggle',e=>{if(e.target?.dataset?.ux04==='zona')ctx().dangerOpen=e.target.open;},true);}
 U.screen({id:'backup97',title:'Backup e ripristino',panels:['backup97'],render,bind,action:(a,b)=>{action(a,b);},
- sig:(D,c)=>JSON.stringify([c.loaded,c.loading,c.err,c.ok,c.sel,c.scope,c.week,c.all,c.rerr,c.derr,c.cw,c.rkeep,c.dangerOpen,!!(c.sel&&c.cache?.[c.sel]),c.points?.length,c.st?.lastStateSave,D.week_start,D.week_status_by_week,Object.keys(D.week_archive||{})])});
+ sig:(D,c)=>JSON.stringify([D.storico_v100?.next,c.stw,c.stt,c.stp,c.stn,c.loaded,c.loading,c.err,c.ok,c.sel,c.scope,c.week,c.all,c.rerr,c.derr,c.cw,c.rkeep,c.dangerOpen,!!(c.sel&&c.cache?.[c.sel]),c.points?.length,c.st?.lastStateSave,D.week_start,D.week_status_by_week,Object.keys(D.week_archive||{})])});
 function show(){let p=document.getElementById('p-backup97');const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-backup97';p.className='panel';(host||document.body).append(p);}
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');
