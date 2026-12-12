@@ -9,11 +9,11 @@ nb = json.loads((ROOT / 'solver' / '1_APRI_QUESTO_SU_COLAB.ipynb').read_text(enc
 src = next(''.join(c['source']) for c in nb['cells'] if c['cell_type'] == 'code' and '_gopv_upload' in ''.join(c['source']))
 block = src[src.index('# --- T-200'):src.index('# --- fine T-200 ---')]
 assert 'uploaded = _gopv_upload()' in src and 'files.upload()' not in src.replace(block, ''), 'il caricamento passa da _gopv_upload'
-assert "NOTEBOOK_VERSION = 'NB-97.0'" in src
+assert "NOTEBOOK_VERSION = 'NB-98.0'" in src
 version_js = (ROOT / 'app' / 'version.js').read_text(encoding='utf-8')
-assert "notebook:'NB-97.0'" in version_js, 'version.js allineato al notebook'
+assert "notebook:'NB-98.0'" in version_js, 'version.js allineato al notebook'
 assert "f'risultato_{week}_{input_id[-12:]}.zip'" in src, 'nome dello ZIP con settimana e identificativo (contratto con il programma, D-204)'
-print('PASS cella di caricamento: usa _gopv_upload, notebook NB-97.0 allineato a version.js')
+print('PASS cella di caricamento: usa _gopv_upload, notebook NB-98.0 allineato a version.js')
 
 content = json.dumps({'week_start': '2026-12-07', 'pad': 'è' * 700000}).encode('utf-8')
 b64 = base64.b64encode(content).decode()

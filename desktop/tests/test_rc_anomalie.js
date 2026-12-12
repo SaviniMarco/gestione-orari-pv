@@ -57,3 +57,19 @@ const run=s=>audit.forState(s).auditSchedule();
  S.week_archive['2026-11-02'].contratti={};S.week_archive['2026-11-09'].contratti={};S.turni_db.X.off_days_fissi=[];
  a.deepEqual(audit.sundayLedger(S,'X').dates,['2026-11-08','2026-11-15'],'persona senza riga nella fotografia: si leggono i turni archiviati');
  console.log('PASS RC-05: domeniche confermate lette con il contratto dell’epoca; archivi vecchi segnalati (STORICO_DOMENICHE_INCERTO)');}
+// ---------- RC-09 assenza dopo la pubblicazione (decisione Marco 12/12: vale le ore del turno pubblicato) ----------
+{const K={chiavi_apertura:true,chiavi_chiusura:true};
+ const mk=()=>{const s=state({keys:K,fte:20,to:'13:00'});s.scheduler_cfg.chiusura_gg=Object.fromEntries(DAYS.map(g=>[g,'21:00']));s.scheduler_cfg.presidio_min_default=0;
+  s.entries.LUN=[{dipendente:'X',e1:'09:00',u1:'13:30'}];s.entries.MAR=[{dipendente:'X',e1:'09:00',u1:'12:30'}];return s;};
+ const s=mk();a.equal(run(s).errors.filter(e=>e.code==='ORE_CONTRATTUALI').length,0,'20 h pianificate (4,5 + 3,5 + 3×4)');
+ s.versioni_settimana_v271={[s.week_start]:{preventivo:{at:'x',entries:JSON.parse(JSON.stringify(s.entries))}}};
+ s.entries.LUN=[{dipendente:'X',causale:'MALATTIA'}];
+ const r=run(s);a.equal(r.errors.filter(e=>e.code==='ORE_CONTRATTUALI').length,0,'malattia sul turno pubblicato da 4,5 h: dovute 15,5 h = pianificate');
+ // senza preventivo pubblicato resta la quota giornaliera del contratto (20/5 = 4 h): 15,5 contro 16
+ const s2=mk();s2.entries.LUN=[{dipendente:'X',causale:'MALATTIA'}];
+ a.match(run(s2).errors.find(e=>e.code==='ORE_CONTRATTUALI')?.message||'',/mancano 30 min/,'senza preventivo: quota giornaliera');
+ // giorno già assente nel preventivo (ferie decise prima): quota giornaliera, come prima
+ const s3=mk();s3.entries.LUN=[{dipendente:'X',causale:'FERIE'}];s3.entries.MAR=[{dipendente:'X',e1:'09:00',u1:'13:00'}];
+ s3.versioni_settimana_v271={[s3.week_start]:{preventivo:{at:'x',entries:JSON.parse(JSON.stringify(s3.entries))}}};
+ a.equal(run(s3).errors.filter(e=>e.code==='ORE_CONTRATTUALI').length,0,'ferie nel preventivo: 4 h di quota, 16 h pianificate');
+ console.log('PASS RC-09: assenza dopo la pubblicazione = ore del turno pubblicato; senza preventivo o con assenza già pubblicata = quota del contratto');}

@@ -112,7 +112,11 @@ wb.save(sys.argv[2])`,f0,f1]);
  await until(()=>stored().week_status==='pubblicata','pubblicata in SQLite');
  const pub=stored().versioni_settimana_v271?.['2026-12-07'];a.ok(pub?.preventivo,'preventivo registrato alla pubblicazione');
  // modifica manuale come dalla griglia (setMod): la settimana pubblicata diventa «modificata» e si salva
- const sickName=await p.evaluate(()=>{const keys=new Set(Object.entries(D.turni_db).filter(([,x])=>x.chiavi_apertura||x.chiavi_chiusura).map(([n])=>n));const r=D.entries.LUN.find(x=>x.e1&&!keys.has(x.dipendente))||D.entries.LUN.find(x=>x.e1);r.e1='';r.u1='';r.e2='';r.u2='';r.causale='MALATTIA';setMod();return r.dipendente;});
+ const sickName=await p.evaluate(()=>{const keys=new Set(Object.entries(D.turni_db).filter(([,x])=>x.chiavi_apertura||x.chiavi_chiusura).map(([n])=>n));const sick=(S,n)=>{const r=S.entries.LUN.find(x=>x.dipendente===n);r.e1='';r.u1='';r.e2='';r.u2='';r.causale='MALATTIA';return S;};
+  // persona la cui assenza non scopre minimi obbligatori (altrimenti la ripubblicazione va respinta per altri motivi, giustamente)
+  const cand=D.entries.LUN.filter(x=>x.e1&&!keys.has(x.dipendente)).map(x=>x.dipendente);
+  const okName=cand.find(n=>GOPVWeekAudit.forState(sick(JSON.parse(JSON.stringify(D)),n)).auditSchedule().errors.every(e=>e.code==='ORE_CONTRATTUALI'))||cand[0];
+  const r=D.entries.LUN.find(x=>x.dipendente===okName);r.e1='';r.u1='';r.e2='';r.u2='';r.causale='MALATTIA';setMod();return r.dipendente;});
  await until(()=>stored().entries.LUN.some(x=>x.dipendente===sickName&&x.causale==='MALATTIA'),'malattia salvata');
  const st2=await p.evaluate(()=>D.week_status);
  await p.evaluate(()=>{window.__GOPV_TODAY__='2026-12-14';});
@@ -124,16 +128,24 @@ wb.save(sys.argv[2])`,f0,f1]);
  const wk=await p.evaluate(()=>GOPVResoconto.week(D,'2026-12-07'));a.ok(wk.min_preventivo>wk.min_attuali,'la malattia riduce le ore del consuntivo');
  console.log(`PASS 10 pubblicata (preventivo conservato), malattia dopo la pubblicazione (stato «${st2}»), consuntivo confermato: preventivo ${wk.min_preventivo} min, consuntivo ${wk.min_attuali} min`);
  // 11) CSV Zucchetti: la settimana è «modificata» dopo la pubblicazione → va ripubblicata (regola D-66: CSV solo da settimana validata o pubblicata)
- const zuc=async()=>{const n=dialogs.length;const dl=p.waitForEvent('download',{timeout:10000}).catch(()=>null);await p.evaluate(()=>{try{esportaZucchetti();}catch(e){window.__zerr=e.message;}});const d=await dl;
-  return d?{csv:fs.readFileSync(await d.path(),'utf8')}:{msg:dialogs.slice(n).join(' | ')||await p.evaluate(()=>window.__zerr||document.querySelector('.toast,.notify,#notify')?.innerText||'')};};
+ // Il programma desktop scrive il CSV nella cartella Export\Zucchetti (non è un download del browser) e mostra i messaggi a schermo.
+ const zfind=d=>{try{return fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?zfind(path.join(d,e.name)):/^zucchetti_presenze_.*\.csv$/.test(e.name)?[path.join(d,e.name)]:[]);}catch{return [];}};
+ const zuc=async()=>{const prev=new Set(zfind(root));await p.evaluate(()=>{window.__zmsg=[];const o=window.alert;window.alert=m=>{__zmsg.push(String(m));return o(m);};try{esportaZucchetti(true);}catch(e){__zmsg.push('ERR '+e.message);}});
+  let f;for(let i=0;i<100&&!f;i++){await delay(100);f=zfind(root).find(x=>!prev.has(x));}
+  return f?{csv:fs.readFileSync(f,'utf8'),file:f}:{msg:(await p.evaluate(()=>window.__zmsg.join(' | ')))};};
  const z1=await zuc();
- if(z1.csv)console.log('NOTE 11 CSV Zucchetti prodotto anche con settimana «modificata»');else console.log('PASS 11a CSV Zucchetti bloccato con settimana «modificata»: '+String(z1.msg).slice(0,140));
+ a.ok(!z1.csv,'CSV Zucchetti NON deve uscire con settimana «modificata»');a.match(z1.msg,/bloccata/);console.log('PASS 11a CSV Zucchetti bloccato con settimana «modificata»: '+String(z1.msg).slice(0,140));
+ // codice Zucchetti della causale: si imposta a mano nel profilo (fuori dall'Excel unico); senza, il tracciato blocca giustamente
+ await p.evaluate(()=>{D.scheduler_cfg.zucchetti_profile.causali_map={...(D.scheduler_cfg.zucchetti_profile.causali_map||{}),MALATTIA:'MAL'};setMod();});
  await p.evaluate(()=>v68ShowFinal('controls'));const pb2=save('pubblicata');await p.getByRole('button',{name:'Pubblica',exact:true}).click();await pb2;
  const st3=await p.evaluate(()=>D.week_status);
  if(st3!=='pubblicata'){const codes=await p.evaluate(()=>[...new Set(GOPVWeekAudit.forState(D).auditSchedule().errors.map(e=>e.code+': '+e.message))].slice(0,6));
-  console.log('NOTE 11b ripubblicazione respinta dopo la malattia (corretto: regole obbligatorie violate): '+codes.join(' | '));return;}
+  // RC-09 (decisione Marco 12/12): la malattia vale le ore del turno pubblicato, quindi le ore contrattuali di chi è malato tornano
+  a.ok(!codes.some(x=>x.startsWith('ORE_CONTRATTUALI: '+sickName)),'RC-09: ore contrattuali del malato non devono bloccare: '+codes.join(' | '));
+  console.log('NOTE 11b ripubblicazione respinta dopo la malattia (regole obbligatorie violate, non le ore del malato): '+codes.join(' | '));return;}
+ const zw=await p.evaluate(()=>{const a=v63AnalyzeZucchetti();return [...new Set(a.issues.map(x=>x.level+': '+x.msg))].slice(0,4);});if(zw.length)console.log('NOTE 11b avvisi del tracciato mostrati in anteprima (non bloccanti): '+zw.join(' | '));
  const z2=await zuc();a.ok(z2.csv,'CSV dopo la ripubblicazione: '+(z2.msg||'')+' · stato '+(await p.evaluate(()=>D.week_status)));const lines=z2.csv.trim().split(/\r?\n/);
- a.match(lines[0],/MATRICOLA;COGNOME;NOME;DATA/);a.ok(lines.some(l=>/MALATTIA/i.test(l)),'la malattia è nel CSV');a.ok(!z2.csv.includes('P0000'),'nessuno pseudonimo nel CSV');
+ a.match(lines[0],/MATRICOLA;COGNOME;NOME;DATA/);a.ok(lines.some(l=>l.split(';').includes('MAL')),'la malattia è nel CSV con il suo codice Zucchetti: '+lines.slice(0,3).join(' / '));a.ok(!z2.csv.includes('P0000'),'nessuno pseudonimo nel CSV');
  console.log('PASS 11b ripubblicata e CSV Zucchetti: '+(lines.length-1)+' righe, malattia inclusa, nomi reali');
  // 12) riapertura: server e pagina nuovi
  const before=stored();await p.close();srv.kill();await new Promise(r=>srv.once('exit',r));

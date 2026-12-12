@@ -290,6 +290,9 @@ function auditSchedule(){
 
   for(const name of people){const m=sundayLedger(D,name);if(m.incerto)pushUnique(warnings,makeIssue('STORICO_DOMENICHE_INCERTO',name,`${name}: domeniche del mese nelle settimane ${m.senza_fotografia.join(', ')} lette con il contratto attuale (riposo fisso/weekend): quelle settimane sono state confermate prima che il programma salvasse le condizioni dell'epoca.`));}
   for(const name of people){const m=sundayLedger(D,name);if(m.dates.length>=2&&m.atApproval==='rest')pushUnique(errors,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo 2 domeniche di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
+  // RC-09: righe del preventivo pubblicato (resoconto settimane, D.versioni_settimana_v271) della settimana aperta.
+  const pubEntries=D.versioni_settimana_v271?.[D.week_start]?.preventivo?.entries||null;
+  const pubRow=(g,name)=>(pubEntries?.[g]||[]).find(r=>r?.dipendente===name)||null;
   const perPerson=Object.create(null);
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
   people.forEach(name=>perPerson[name]={hours:0,days:0,splits:0,day:{}});
@@ -426,11 +429,16 @@ function auditSchedule(){
     }
     const ocMode=mode('ore_contrattuali');// RC-02: in modalità preferenziale lo scostamento resta visibile come avviso
     if(ocMode!=='off'){
-      const daily=num(db.fte,0)/Math.max(1,baseDays);let absDays=0,partialAbs=0,outside=0,closureScale=0;
+      const daily=num(db.fte,0)/Math.max(1,baseDays);let absPub=0,absDays=0,partialAbs=0,outside=0,closureScale=0;
       DAYS70.forEach((g,di)=>{
         const row=rowFor(g,name),ev=calendarEvent(name,di),cause=String(row?.causale||row?.turno||'').toUpperCase(),et=eventType(ev);
         const activeEvent=ev&&!eventRejected(ev)&&!eventPending(ev);const paidPartial=activeEvent&&(['permesso_ore','permesso_parziale'].includes(et)||(['permesso','perm.richies.'].includes(et)&&eventRanges(ev).length>0));
-        if(!paidPartial&&(ABS.test(cause)||(activeEvent&&['ferie','malattia','assenza','permesso','festivita'].includes(et))))absDays++;
+        if(!paidPartial&&(ABS.test(cause)||(activeEvent&&['ferie','malattia','assenza','permesso','festivita'].includes(et)))){
+          // RC-09 (decisione Marco 12/12): assenza su un giorno che nel preventivo pubblicato era un turno di lavoro =
+          // vale le ore di quel turno, non la quota giornaliera del contratto. Negli altri casi resta la quota.
+          const pr=pubRow(g,name),pm=pr&&!isAbsRow(pr)?validSegments(pr).reduce((z,s)=>z+s.b-s.a,0):0;
+          if(pm>0)absPub+=pm/60;else absDays++;
+        }
         if(paidPartial)partialAbs+=Math.max(0,num(ev.ore,eventRanges(ev).reduce((z,r)=>z+(r.b-r.a)/60,0)));else if(activeEvent&&et==='perm.richies.'&&String(ev.tipo_richiesta||'giorno').toLowerCase()!=='giorno')partialAbs+=Math.max(0,num(ev.ore,0));
         const rowTraining=String(cause).includes('FORMAZIONE');if(rowTraining||activeEvent&&et==='formazione'){const timed=rowTraining?validSegments(row).reduce((z,s)=>z+s.b-s.a,0)/60:0;outside+=Math.max(0,timed||num(ev?.ore,0));}
         if(c.chiuso_gg?.[g]){
@@ -442,7 +450,7 @@ function auditSchedule(){
         }
       });
       absDays=Math.min(baseDays,absDays);
-      let target=Math.max(0,num(db.fte,0)-absDays*daily-partialAbs-outside-closureScale);
+      let target=Math.max(0,num(db.fte,0)-absDays*daily-absPub-partialAbs-outside-closureScale);
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
       due[name]={planned:p.hours,target};

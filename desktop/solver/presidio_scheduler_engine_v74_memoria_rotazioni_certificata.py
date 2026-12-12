@@ -6901,7 +6901,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v97.0'  # v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.0'  # v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -7148,9 +7148,9 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 
 # ═══════════════════════════════════════════════════════════════════════
 # v97 (T-263, secondo collaudo punto 21): VERSIONI DISTINTE E PROTOCOLLO DATI NUMERATO
-#   programma (Desktop)  GOPVVersion.version          es. 97.0.0
-#   notebook             NOTEBOOK_VERSION             es. NB-97.0
-#   motore               _V93_ENGINE_BUILD            es. v97.0
+#   programma (Desktop)  GOPVVersion.version          es. 98.0.0
+#   notebook             NOTEBOOK_VERSION             es. NB-98.0
+#   motore               _V93_ENGINE_BUILD            es. v98.0
 #   protocollo           _V63_SOLVER_VERSION          nome storico del formato (v80_COPERTURA_REPARTI, invariato)
 #   protocollo dati      _V97_PROTOCOLLO_DATI         numero intero, cresce quando cambia la struttura del file
 #                        PD-2 = file v96 (obiettivi dalla curva, pianificazione, versioni_v96); PD-3 = file che dichiara

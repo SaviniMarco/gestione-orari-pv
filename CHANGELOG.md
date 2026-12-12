@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## 98.0.0 — Consolidamento release candidate (12/12/2026, T-282, branch `claude/consolidamento-rc`)
+Nessuna funzione nuova: correzioni verificate con un test che fallisce sul codice 97.0.0 e passa ora. Motore v98.0, notebook NB-98.0 (cambia solo il numero e i controlli chiavi/limiti indicati sotto). Report completo in `docs/CONSOLIDAMENTO_RC.md`.
+- **Chiavi**: la regola obbligatoria vale anche se nessuno ha le chiavi in anagrafica (prima veniva saltata). Prima di Colab si controllano anche le chiavi sull'intera settimana, non solo giorno per giorno (RC-01, RC-07).
+- **Ore al minuto**: ore contrattuali, resoconto settimane e riepiloghi sommano minuti interi e arrotondano solo alla fine. Spariscono la tolleranza nascosta di 0,26 h e gli scarti di un centesimo nei totali (RC-02, RC-03, RC-08).
+- **Consuntivo** confermabile solo dal lunedì successivo alla settimana (RC-04).
+- **Storico domeniche**: ogni settimana archiviata conserva i contratti del momento. Le settimane vecchie senza questo dato sono segnalate come «storico incerto», senza inventare nulla (RC-05).
+- **Excel unico**: ricaricare lo stesso file scaricato non dà più «nome cambiato» sulle schede vecchie (RC-06).
+- **Regole allineate** tra programma, controllo finale, motore e verificatore Colab: predefiniti di spezzati, ripiego reparto e giorni consecutivi (5); il verificatore controlla il limite spezzati obbligatorio; tolto da Regole il campo «obiettivo nelle fasce di punta», che nessun calcolo usava (`docs/MATRICE_REGOLE.md`).
+- **Nuovi test**: test_rc_anomalie, test_rc_chiavi, test_rc_matrice (js/py), test_rc_fattibilita (esempi A–H), test_rc_domeniche, test_rc_numeri, test_rc_riepilogo, test_rc_ciclo_ui (ciclo completo con motore reale).
+
 ## Collaudo 11/12: pannelli coperti, Colab, presidio per reparto, stampe, resoconto settimane (T-270, T-271, PR #26)
 - **Resoconto settimane** (Controllo di gestione, nuova voce): per ogni settimana dell'anno lo stato è «da fare», «in preparazione», «preventivo pubblicato», «modificata dopo la pubblicazione» o «consuntivata». Mostra le ore pubblicate e quelle attuali, la differenza e i cambi per persona e giorno. Ci sono filtri e la scelta dell'anno. Alla pubblicazione il programma conserva la versione pubblicata (preventivo), che non cambia più. Dopo si modifica e si salva come sempre. «Conferma consuntivo» registra l'orario reale e consolida lo storico (rotazioni, produttività) senza cambiare lo stato. Le settimane pubblicate prima di questa versione ricostruiscono il preventivo dall'archivio (`app/resoconto99.js`, `D.versioni_settimana_v271`).
 - **Stampe**: una sola finestra «Stampa e PDF», con una riga per documento e un solo pulsante «Apri anteprima» (prima Stampa + PDF in 9 colori). L'anagrafica stampata è una tabella pulita, senza i pulsanti della schermata. Il calendario ferie ha i colori del programma. Inventario in `docs/STAMPE.md`.
