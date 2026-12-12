@@ -81,3 +81,18 @@ assert not only(ph, 'Ore della settimana'), 'le ore della settimana bastano: il 
 d['config']['presidio_min_fasce']['LUN'] = {'12:00': 2}
 assert check(d) == []
 print('PASS H: ore sufficienti ma persone insufficienti alle 12:00 (3 richieste, 2 utilizzabili); con 2 nessun problema')
+
+# G2) chiavi sulla settimana (trovato nel ciclo completo, test_rc_ciclo_ui.js): ogni giorno qualcuno con le chiavi c'e',
+#     ma 7 giorni 09-21 (12 h, piu' del turno massimo di 8 h) chiedono 14 turni con le chiavi; due persone da 5 giorni ne
+#     danno 10. Prima: nessuna impossibilita' e motore INFEASIBLE.
+d = store(open_days=tuple(DAYS), c='21:00', people=[('K1', 40, ['VENDITA']), ('K2', 40, ['VENDITA']), ('N1', 40, ['VENDITA']), ('N2', 40, ['VENDITA'])], groups=[('VENDITA', 0)])
+r = d['config']['rules_v61']; r['vincoli'].update(chiavi_apertura='hard', chiavi_chiusura='hard'); d['apertura_min_chiavi'] = d['chiusura_min_chiavi'] = 1
+for e in d['dipendenti'][:2]:
+    e.update(chiavi_apertura=True, chiavi_chiusura=True)
+pk = [p for p in check(d) if p['tipo'].startswith('Chiavi')]
+both = [p for p in pk if p['tipo'].endswith('apertura e chiusura')]
+assert len(both) == 1 and (both[0]['turni_richiesti'], both[0]['turni_possibili']) == (14, 10), pk
+assert not [p for p in pk if 'impossibili' in p['tipo']], 'ogni singolo giorno e coperto: il problema e solo sulla settimana'
+d['dipendenti'][2].update(chiavi_apertura=True, chiavi_chiusura=True)
+assert not [p for p in check(d) if p['tipo'].startswith('Chiavi')], '3 persone x 5 giorni = 15 >= 14: nessun falso allarme'
+print('PASS G2: chiavi della settimana, 14 turni con le chiavi contro 10 giorni lavorabili delle 2 persone abilitate; con 3 persone nessun problema')

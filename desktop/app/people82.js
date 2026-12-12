@@ -53,7 +53,10 @@ function inspect(state,data){
     const surname=text(v[1],'Cognome')||old?.cognome||'',given=text(v[2],'Nome')||old?.nome_dip||'';
     const newName=surname+' '+given;
     if(!old&&(!surname||!given))throw Error('Nome e cognome sono obbligatori per un nuovo dipendente.');
-    if(old&&((!unset(v[1])&&key(surname)!==key(old.cognome))||(!unset(v[2])&&key(given)!==key(old.nome_dip))))throw Error('Nome o cognome diverso dalla scheda con questa matricola. Correggi la riga o modifica il nominativo dalla scheda del dipendente.');
+    // RC (Fase 7, ciclo completo): schede senza cognome/nome separati (database vecchi) = stesso ripiego dell'esportazione
+    // (prima parola = cognome): prima il file appena scaricato e ricaricato senza modifiche dava «nome diverso» su tutte le righe.
+    const oldSp=clean(oldName).split(' '),oldSur=old?.cognome||oldSp[0]||'',oldGiv=old?.nome_dip||oldSp.slice(1).join(' ')||'';
+    if(old&&((!unset(v[1])&&key(surname)!==key(oldSur))||(!unset(v[2])&&key(given)!==key(oldGiv))))throw Error('Nome o cognome diverso dalla scheda con questa matricola. Correggi la riga o modifica il nominativo dalla scheda del dipendente.');
     const name=oldName||newName;
     if(!old&&byName.has(key(name)))throw Error('Nominativo già presente con una matricola diversa o mancante. Controlla la scheda in Persone.');
     const p=old?structuredClone(old):{nome:name,cognome:surname,nome_dip:given,matricola:id,

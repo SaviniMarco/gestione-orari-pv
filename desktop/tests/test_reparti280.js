@@ -26,7 +26,8 @@ D.entries.LUN.find(r=>r.dipendente==='C').u1='09:15';D.entries.LUN.find(r=>r.dip
 a.equal(G('ACTIVE').slots[1].status,'pref','minimo preferibile non rispettato: arancione a righe, non rosso');
 console.log('PASS esiti: rosso solo per minimo obbligatorio, preferibile «pref», desiderato «warn», disattivata grigia (mai verde), non richiesto; ore-persona e %');
 
-D=mk();dc=R.day(D,'LUN');
+D=mk();D.scheduler_cfg.rules_v61={vincoli:{fallback_reparto:'hard'}};// RC Fase 2 (M-03): senza modalità salvata il ripiego è «preferibile» come nel programma; qui il caso obbligatorio
+dc=R.day(D,'LUN');
 const c=R.candidates(D,dc,'CASSA',600,720);
 a.deepEqual(c.move.map(m=>m.name),['C'],'solo abilitati in turno altrove (E non abilitato, G in ferie)');
 a.equal(c.move[0].from,'ACTIVE');a.equal(c.move[0].impact,'warn','ACTIVE resta con E (minimo 1 ok) ma sotto il desiderato 2');a.equal(c.move[0].fromHaveAfter,1);

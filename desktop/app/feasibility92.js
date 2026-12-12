@@ -291,6 +291,25 @@ function analyze(payload,opt={}){
     add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'}`,`servono ${need} persone con le chiavi, disponibili ${ok.length}`+(away.length?`; non disponibili: ${names(away)}`:holders.length?'':'; nessuno ha le chiavi'),
      `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}}};
  key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
+ // RC (Fase 7, ciclo completo): chiavi sulla SETTIMANA. Ogni giorno può avere abbastanza persone con le chiavi, ma le
+ // stesse persone non bastano per tutti i giorni (giorni lavorabili dopo riposi e assenze; un turno più corto
+ // dell'apertura non copre insieme apertura e chiusura). Prima: «nessuna impossibilità» e motore INFEASIBLE.
+ {const need={ap:0,ch:0,both:0},minAp=on(M.mode('chiavi_apertura'))?int(payload.apertura_min_chiavi??M.cfg.apertura_min_chiavi,1):0,minCh=on(M.mode('chiavi_chiusura'))?int(payload.chiusura_min_chiavi??M.cfg.chiusura_min_chiavi,1):0;
+  if(minAp>0||minCh>0){const failedDays=new Set(probs.filter(p=>/^Chiavi (apertura|chiusura) impossibili/.test(p.tipo)).map(p=>p.giorno));
+   const hasF=(e,f,d,sl)=>{const fx=M.fixed[e.nome]?.[d];return !!(e[f]&&fx&&segments(fx).some(([a,b])=>a<=sl&&sl<b));};
+   const days=[];
+   for(const d of DAYS){const op=M.open[d];if(!op||failedDays.has(d))continue;
+    const ra=Math.max(0,minAp-M.emps.filter(e=>hasF(e,'chiavi_apertura',d,op[0])).length),rc=Math.max(0,minCh-M.emps.filter(e=>hasF(e,'chiavi_chiusura',d,op[1]-gran)).length);
+    const long=op[1]-op[0]>M.maxDay;need.ap+=ra;need.ch+=rc;need.both+=long?ra+rc:Math.max(ra,rc);if(ra||rc)days.push(d);}
+   const daysOf=e=>{const r=reachOf(e);const free=days.filter(d=>!M.fixed[e.nome]?.[d]&&!forcedNames(d).has(e.nome)&&!M.absence(e,d,null)).length;return Math.min(r.giorni,free);};
+   const cap=f=>M.emps.filter(e=>!M.excluded(e)&&(f?e[f]:(e.chiavi_apertura||e.chiavi_chiusura))).reduce((t,e)=>t+daysOf(e),0);
+   const capAp=cap('chiavi_apertura'),capCh=cap('chiavi_chiusura'),capAll=cap(null);
+   const who=f=>names(M.emps.filter(e=>!M.excluded(e)&&(f?e[f]:(e.chiavi_apertura||e.chiavi_chiusura))).map(e=>`${e.nome} ${daysOf(e)} gg`));
+   const chk=(n,c,lab,f)=>{if(n>c)add(`Chiavi della settimana insufficienti · ${lab}`,`settimana · ${lab}`,
+     `servono ${n} turni con le chiavi (${lab}) nei giorni aperti; le persone abilitate possono lavorare al massimo ${c} giorni in tutto`+
+     (lab==='apertura e chiusura'?` (un turno di massimo ${h1(M.maxDay/60)} h non copre insieme apertura e chiusura)`:'')+`. Abilitate: ${who(f)||'nessuna'}`,
+     `${P_PERSONE} -> «Chiavi apertura» / «Chiavi chiusura» per altre persone; ${P_REGOLE} -> Chiavi (minimo); ${P_FERIE}: assenze`,{settimana:true,turni_richiesti:n,turni_possibili:c});};
+   chk(need.ap,capAp,'apertura','chiavi_apertura');chk(need.ch,capCh,'chiusura','chiavi_chiusura');if(need.ap>0&&need.ch>0)chk(need.both,capAll,'apertura e chiusura',null);}}
  // D-64/D-65: chi ha già 2 domeniche di riposo nel mese deve lavorare la domenica (vincolo del motore). Se non può,
  // il motore non trova nessun orario: lo si dice qui, con persona e causa.
  const lim=M.lim||{},minTurno='min_ore_turno' in lim?Math.round(num(lim.min_ore_turno)*60):int(M.cfg.min_turno_min,180);
