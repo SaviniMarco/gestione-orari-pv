@@ -304,3 +304,7 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-grid td.c .org-p{font-size:11px;line-height:1.25;white-space:nowrap;padding:0 4px;border-radius:3px;background:var(--surface-2,#f1f1f4)}
 .u-grid td.c .org-act,.u-grid td.c .org-actv{background:color-mix(in srgb,var(--c,#7c5cbf) 18%,transparent);border-left:3px solid var(--c,#7c5cbf)}
 .u-grid td.c .cop-p{display:block;font-size:11px;color:var(--muted,#555);margin-top:2px}
+
+/* EV-19 ferie predittive */
+.u-sim .u-tab{width:100%;font-size:12.5px}.u-sim{margin-top:10px;border-top:1px solid #d6e2ec;padding-top:8px}.u-sim h3{margin:0 0 6px;font-size:14px}.u-sim .u-list{margin:6px 0 6px 18px;padding:0;font-size:13px}
+.u-sus{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px;font-size:13px}
