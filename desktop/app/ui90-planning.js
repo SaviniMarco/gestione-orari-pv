@@ -41,7 +41,7 @@ function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.earl
  return U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
   actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${mode==='week'?U.seg([['ora','Orario'],['org','Organizzazione'],['cop','Copertura']],ui().lay||'ora','data-u="lay"'):''}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
 
-   <button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
+<button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
  `<div class="u-kpis">${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
   ${U.kpi('Produttività pianificata',p.prod?fmt(p.prod,1)+' €/h':'—',p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target?' · <b class="bad">sotto</b>':''):'target non impostato',p.prod?'':'na')}
   ${U.kpi('Presidio minimo',m.presidioH>0?`<span class="bad">${fmt(m.presidioH,1)} h scoperte</span>`:'<span class="ok">coperto</span>',m.dayTotals.filter(x=>x.presidioH>0).map(x=>x.g).join(' · ')||'in tutti i giorni aperti')}
@@ -63,7 +63,7 @@ function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown
   return `<tr class="grp"><th colspan="10">${esc(gr)} <small>${ps.length} ${ps.length===1?'persona':'persone'} · ${fmt(ps.reduce((a,p)=>a+p.planned,0),1)} h</small></th></tr>`+
   ps.map(p=>`<tr data-person="${esc(p.name)}" data-key="${esc('r|'+p.name)}"><th class="nm" scope="row"><button class="u-name" ${U.go('gopvOpenPerson',[p.name])} title="Apri la scheda di ${esc(p.name)}">${esc(p.name)}</button><small>${fmt(p.contract,Number.isInteger(p.contract)?0:2)} h contratto${p.matricola?'':' · <b class="bad">senza matricola</b>'}</small></th>
    ${DAYS.map((g,i)=>cellHtml(D,p,g,i,edit)).join('')}<td class="n">${fmt(p.planned,1)}</td><td class="n ${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}" title="Ore pianificate meno ore dovute (${fmt(p.due,1)} h, al netto di assenze)">${sgn(p.delta)}</td></tr>`).join('');}).join('');
- return `${ui().cov==='rep'&&RW&&RU()?RU().weekMatrix(D,RW):''}${RU()?RU().filterBar(D,ui()):''}<div class="u-card u-gridwrap"><table class="u-grid" id="u-week"><colgroup><col class="nm">${DAYS.map(()=>"<col>").join("")}<col class="t"><col class="d"></colgroup><thead><tr><th class="nm">Persona</th>${DAYS.map((g,i)=>{const d=U.dayDate(D,i),t=tot[i];
+ return `${ui().cov==='rep'&&RW&&RU()?RU().weekMatrix(D,RW):''}<div class="u-cp-row">${RU()?RU().filterBar(D,ui()):''}${root.GOPVCopia&&!ctx.cp?'<button class="ds-btn sec" data-u="cp-open" title="Copia gli orari da un\'altra settimana nelle celle vuote, con anteprima">Copia orari da un\'altra settimana…</button>':''}</div><div class="u-card u-gridwrap"><table class="u-grid" id="u-week"><colgroup><col class="nm">${DAYS.map(()=>"<col>").join("")}<col class="t"><col class="d"></colgroup><thead><tr><th class="nm">Persona</th>${DAYS.map((g,i)=>{const d=U.dayDate(D,i),t=tot[i];
    return `<th class="${t.closed?'closed':''}"><button class="u-dayh" data-u="day" data-k="${g}" title="Apri la vista giorno di ${DAY_LONG[i]}: presidi e copertura per fascia">${DS[i]} ${d?d.getDate():''}</button><small>${t.closed?'chiuso':`${t.open}–${t.close}`}</small>${t.closed?'':`<span class="tot">${fmt(t.hours,0)} h · ${t.people} p. ${t.presidioH>0?`<button class="u-flag" data-u="day" data-k="${g}" title="Ore sotto il presidio minimo: apri il giorno">⚠ ${fmt(t.presidioH,1)} h</button>`:'<span class="ok" title="Presidio minimo coperto">✓</span>'}</span>`}</th>`;}).join('')}<th class="n">Ore</th><th class="n" title="Ore pianificate meno ore dovute">Δ</th></tr></thead>
   <tbody>${rows||(m.people.length?'<tr><td colspan="10" class="u-empty">Nessun dipendente con questo filtro.</td></tr>':'')||'<tr><td colspan="10" class="u-empty">Nessun dipendente. <button class="ds-btn link" '+U.go('v68ShowPeople',['db'])+'>Inserisci i dipendenti →</button></td></tr>'}</tbody>
   <tfoot><tr><th class="nm">Totale settimana</th>${tot.map(t=>`<td class="n">${fmt(t.hours,1)}${t.abs?` <small title="assenze">· ${t.abs} ass.</small>`:''}</td>`).join('')}<td class="n"><b>${fmt(m.planned,1)}</b></td><td class="n">${sgn(m.planned-m.due)}</td></tr></tfoot></table></div>
@@ -139,13 +139,31 @@ function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';co
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  try{RW=RP()?RP().week(D):null;}catch(e){console.error('T-280 copertura reparti',e);RW=null;}
  if(c.panel&&DAYS.includes(c.panel)&&u.mode==='day')u.day=c.panel;
- return `<div class="u-page u-plan">${header(D,m,u.mode)}${subCard(D)}${optCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
+ return `<div class="u-page u-plan">${header(D,m,u.mode)}${cpCard(D)}${subCard(D)}${optCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
 
 /** EV-23: sostituzione di un'assenza. Si apre da sola quando nella griglia un turno diventa malattia/ferie/permesso,
  * oppure dalla scheda del giorno di una persona assente («Cerca un sostituto»). Proposte simulate (GOPVSostituzioni,
  * stesse regole del controllo finale); nulla cambia finché il direttore non sceglie «Applica»; Annulla con Ctrl+Z. */
 const SB=()=>root.GOPVSostituzioni;
 const fmtH=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,'0')}`:`${h} h`;};
+/** EV-27: copia intelligente da un'altra settimana (solo orari, rivalutati sulla settimana aperta), con anteprima. */
+const CP=()=>root.GOPVCopia;
+function cpCard(D){const c=ctx.cp;if(!c||!CP())return '';let src;try{src=CP().sources(D);}catch(e){src={settimane:[]};}
+ const lab=w=>w?`${w.slice(8)}/${w.slice(5,7)}/${w.slice(0,4)}`:'';
+ const opts=[src.precedente&&['prec',src.precedente,'Settimana precedente ('+lab(src.precedente)+')'],src.anno_prima&&['anno',src.anno_prima,'Stessa settimana dell\'anno prima ('+lab(src.anno_prima)+')'],...src.settimane.map(w=>['w',w,'Settimana del '+lab(w)])].filter(Boolean);
+ const head=`<h2>Copia orari da un'altra settimana <button type="button" class="ds-btn link" data-u="cp-close" style="margin-left:auto">Chiudi</button></h2>`;
+ if(!opts.length)return `<div class="u-card u-sub" data-key="cp">${head}<p>Nessuna settimana salvata con turni da copiare.</p></div>`;
+ if(!c.from)c.from=opts[0][1];
+ if(c.done)return `<div class="u-card u-sub" data-key="cp">${head}<p class="u-ok" data-cp-done>${esc(c.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p></div>`;
+ let pl=null,err='';try{pl=CP().plan(D,c.from,{sostituisci:!!c.sost});}catch(e){err=e.message;}
+ const why={};for(const x of pl?.righe||[])if(x.azione==='salta')why[x.motivo.replace(/:.*/,'')]=(why[x.motivo.replace(/:.*/,'')]||0)+1;
+ return `<div class="u-card u-sub" data-key="cp">${head}
+  <div class="u-opt-f"><label>Da <select data-cp="from">${[...new Map(opts.map(o=>[o[1],o])).values()].map(([k,w,l])=>`<option value="${w}" ${w===c.from?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+  <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-cp="sost" ${c.sost?'checked':''}> sostituisci anche i turni già scritti</label></div>
+  ${err?`<p class="u-err">${esc(err)}</p>`:`<p data-cp-prev>Si copiano <b>${pl.copie}</b> turni (${String(pl.ore).replace('.',',')} h) nelle celle ${c.sost?'senza assenze né «R»':'vuote'}; <b>${pl.saltate}</b> non si copiano${Object.keys(why).length?': '+Object.entries(why).map(([k,v])=>`${v} ${esc(k)}`).join(', '):''}.</p>
+  <p class="u-hint">Solo gli orari: mai malattie, ferie, «R», deroghe, note o stato della settimana. Assenze, chiusure e persone non più in organico sono rivalutate su questa settimana.</p>
+  ${pl.saltate?`<details><summary>Non copiati (${pl.saltate})</summary><ul>${pl.righe.filter(x=>x.azione==='salta').slice(0,40).map(x=>`<li>${esc(x.persona)} · ${esc(x.giorno)} ${esc(x.testo)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}
+  <p><button type="button" class="ds-btn" data-u="cp-apply" ${pl.copie?'':'disabled'}>Copia ${pl.copie} turni</button></p>`}</div>`;}
 function optCard(D){const o=ctx.opt;if(!o||!SB())return '';const i=DAYS.indexOf(o.g);
  const reps=[...new Set(Object.values(D.turni_db||{}).map(x=>String(x.gruppo_presidio||'').trim()).filter(Boolean))];
  const head=`<h2>Migliora la copertura · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="opt-close" style="margin-left:auto">Chiudi</button></h2>
@@ -207,6 +225,12 @@ function action(a,b){const u=ui();
  if(a==='sub-close'){ctx.sub=null;U.rerender();return;}
  if(a==='opt-open'){const [g,o1,c1]=String(b.dataset.k||'').split('|');ctx.opt={g,a:+o1,b:+c1,rep:''};U.rerender();return;}
  if(a==='opt-close'){ctx.opt=null;U.rerender();return;}
+ if(a==='cp-open'){ctx.cp={from:'',sost:false};U.rerender();return;}
+ if(a==='cp-close'){ctx.cp=null;U.rerender();return;}
+ if(a==='cp-apply'){const c=ctx.cp;if(!c)return;const D0=U.state();let pl;try{pl=CP().plan(D0,c.from,{sostituisci:!!c.sost});}catch(e){root.alert?.(e.message);return;}
+  const audit=d=>{try{return root.GOPVWeekAudit.forState(d).auditSchedule().errors.length;}catch(_){return null;}};const e0=audit(D0);
+  const n=U.commit(D=>CP().apply(D,pl));const e1=audit(U.state());
+  c.done=`Copiati ${n} turni dalla settimana del ${c.from.slice(8)}/${c.from.slice(5,7)}.`+(e0!=null&&e1!=null?` Controllo finale: criticità bloccanti da ${e0} a ${e1}.`:'');U.rerender();return;}
  if(a==='opt-run'||a==='opt-widen'){const o=ctx.opt;if(!o)return;const card=b.closest('[data-key="opt"]'),tm=v=>{const m=/^(\d{2}):(\d{2})/.exec(v||'');return m?+m[1]*60+ +m[2]:null;};
   if(a==='opt-run'){const x=tm(card?.querySelector('[data-opt="a"]')?.value),y=tm(card?.querySelector('[data-opt="b"]')?.value);if(x!=null&&y!=null&&y>x){o.a=x;o.b=y;}o.rep=card?.querySelector('[data-opt="rep"]')?.value||'';}
   else if(o.res?.ampliamento==='tutta la giornata'){const c=W.dayCoverage(U.state(),o.g,null);o.a=c?.open??0;o.b=c?.close??1440;}else o.rep='';
@@ -240,6 +264,7 @@ function bind(box){
   U.commit(D=>{const r=W.rowFor(D,g,n);if(!r)return;if(f==='note')r.note=v;else if(f==='dept'){r.dept=v;RP()?.moveDay(D,g,n,v);}});});
  box.addEventListener('change',e=>{const t=e.target;if(t.dataset?.pact!=='id')return;const o=t.selectedOptions?.[0],card=t.closest('[data-key="info"]');if(!o||!card)return;
   const a=card.querySelector('[data-pact="da"]'),b=card.querySelector('[data-pact="a"]');if(a&&o.dataset.da)a.value=o.dataset.da;if(b&&o.dataset.a)b.value=o.dataset.a;});
+ box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.cp||!ctx.cp)return;if(t.dataset.cp==='from')ctx.cp.from=t.value;else if(t.dataset.cp==='sost')ctx.cp.sost=t.checked;ctx.cp.done='';U.rerender();});
  // T-280: filtri della griglia
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.pfilt)return;const u=ui();u.filt={...(u.filt||{kind:'all'}),[t.dataset.pfilt]:t.value};if(t.dataset.pfilt==='kind'&&!u.filt.group)u.filt.group=(U.state().gruppi_presidio||[])[0]?.nome||'';U.rerender();});
  box.addEventListener('click',e=>{if(e.target.closest('input,button,a,summary,select,label'))return;const c=e.target.closest('[data-cell]');if(!c)return;const [n,g]=c.dataset.cell.split('|');startEdit(n,g);});

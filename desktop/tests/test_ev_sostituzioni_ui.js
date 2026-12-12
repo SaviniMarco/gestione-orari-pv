@@ -53,5 +53,17 @@ const SHOTS=process.env.GOPV_SHOTS||'';
   await p.waitForFunction(s=>JSON.stringify(D.entries.MAR)===s,snapO);
   console.log('PASS EV-24 «Migliora la copertura» 9–21:',txt.replace(/\s+/g,' '),'· applicato e annullato con Ctrl+Z');}
  else{a.match(txt,/Nessun miglioramento|già coperto/);console.log('PASS EV-24 «Migliora la copertura»: nessun miglioramento possibile, orario invariato:',txt.slice(0,90));}
+ // EV-27: «Copia da…» la settimana precedente (salvata) nelle celle vuote, con anteprima; Ctrl+Z annulla
+ await p.evaluate(()=>{const prev=JSON.parse(JSON.stringify(D.entries));D.week_archive=D.week_archive||{};D.week_archive['2026-11-30']={week_start:'2026-11-30',entries:prev};
+  for(const g of ['GIO','VEN'])for(const r of D.entries[g])if(r.dipendente&&!r.causale){for(const i of [1,2,3,4]){r['e'+i]='';r['u'+i]='';}}setMod();});
+ await p.locator('[data-u="mode"][data-k="week"]').click().catch(()=>{});await p.waitForSelector('[data-u="cp-open"]');await p.click('[data-u="cp-open"]');await p.waitForSelector('[data-cp-prev]');
+ const prevTxt=await p.locator('[data-cp-prev]').innerText();a.match(prevTxt,/Si copiano \d+ turni/);
+ const nCp=+prevTxt.match(/Si copiano (\d+)/)[1];a.ok(nCp>0,prevTxt);
+ const snapC=await p.evaluate(()=>JSON.stringify(D.entries));
+ if(SHOTS)await p.screenshot({path:path.join(SHOTS,'copia.png'),fullPage:false});
+ await p.click('[data-u="cp-apply"]');await p.waitForSelector('[data-cp-done]');a.match(await p.locator('[data-cp-done]').innerText(),new RegExp('Copiati '+nCp+' turni.*Controllo finale'));
+ a.ok(await p.evaluate(()=>D.entries.GIO.some(r=>r.copiato_da_v100==='2026-11-30')));
+ await p.locator('body').click({position:{x:5,y:5}}).catch(()=>{});await p.keyboard.press('Control+z');await p.waitForFunction(s=>JSON.stringify(D.entries)===s,snapC);
+ console.log('PASS EV-27 «Copia da…»:',prevTxt.split('\n')[0].slice(0,120),'· applicato e annullato');
  void before;a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();})().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});
