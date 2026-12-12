@@ -53,6 +53,41 @@ Legenda stato: ✓ completato · ✱ in corso · ○ da fare · ⛔ bloccato (de
 - **EV-16 Incastri obbligati** (6): propagazione fino a stabilità; obbligata / consigliata / preferenza / decisione manuale distinte; mai una deduzione euristica come vincolo rigido.
 - **EV-17 Mappa coperture** (14): nella griglia principale; giorno/settimana/reparto/fascia/attività; presenti, in attività, in vendita, minimo, desiderato, stimato, pianificato, mancanti, eccedenti; colori + valori + simboli; controllo a 15' (nessuna media che nasconde una scopertura); clic = dettaglio e «Risolvi». Si estende la matrice reparti esistente (`reparti280`, D-280), non se ne fa un'altra.
 
+### Blocco B2 — Matrice temporale delle attività (richiesta Marco 12/12 14:13, registrata, NON avviata)
+Estensione della gestione attività 98.1.0 (stesso catalogo `D.attivita_v100`, stesso modulo `risorse100.js`, stesso blocco per
+Colab): nessuna seconda gestione. Si fa dopo il collaudo dell'installer 98.1.0 e prima dei blocchi D–H, solo col via di Marco.
+Verifica di cosa c'è già (codice 98.1.0):
+- già presente: catalogo, ricorrenze ed eccezioni, ruoli persona (obbligatoria/preferenziale/abilitata/esclusa/responsabile),
+  «conta nel presidio vendita», ore-persona, monte ore giorno/settimana, controllo finale e preventivo, export **già per fascia
+  di 15'** (`slot_min` = una riga per fascia: nessuna aggregazione), motore con minimi per fascia e monte ore in finestra;
+- campi già salvati ma non applicati dal motore: blocco minimo/massimo, continuità, persone diverse, fasce consentite;
+- mancante: matrice per giorno × fascia con persone diverse per fascia (oggi una sola fascia dalle/alle con un numero),
+  editor tipo Excel, orari relativi all'apertura, attività **fuori dall'orario commerciale nel motore** (oggi a mano),
+  continuità nel motore, sezione «Attività abilitate» nella scheda dipendente, esito «parziale» del calcolo se un'attività
+  obbligatoria resta scoperta (oggi lo blocca solo il controllo finale), foglio matrice nell'Excel unico.
+- **EV-33 Matrice temporale** (punti 1, 3): nuova modalità «matrice» accanto alle 4 esistenti; per giorno e fascia minimo /
+  desiderato / massimo (A), celle consentite per il monte ore (B, C); fasce multiple e non consecutive senza limiti; celle vuote =
+  nessuna richiesta (il motore non le riempie); granularità configurata. Le occorrenze e le eccezioni restano quelle attuali.
+- **EV-34 Editor tipo Excel** (punto 2): si riusa la griglia a 15' del presidio reparti (`ui280-copertura`/presidi95): selezione,
+  trascinamento, rettangolo, Ctrl, inserimento massivo, Canc, copia/incolla anche da Excel, copia giorno/settimana, annulla/ripeti
+  (`U.commit`), riempimento; totali ore-persona giorno/settimana, persone, incompatibilità, impatto sulle ore di vendita.
+- **EV-35 Attività abilitate nella scheda dipendente** (punto 4): stessa fonte (`persone` dell'attività), modificabile dai due
+  lati; attività per reparto (es. Riassortimento Calzature/Tessile) = attività distinte con reparto, abilitazione ≠ reparto.
+- **EV-36 Preapertura e postchiusura** (punto 5): orari assoluti o relativi («60' prima dell'apertura», «30' dopo la chiusura»)
+  ricalcolati sulle aperture speciali e sul calendario; nel motore le fasce fuori apertura diventano lavorabili **solo** per chi
+  fa l'attività, con turno continuo (entra prima per il riassortimento e prosegue in vendita, nessuno spezzato artificiale).
+  È la modifica più delicata del motore: misurare i tempi (test_curva100, test_copertura180, bench 5–40 persone) prima e dopo.
+- **EV-37 Continuità** (punto 6): blocco minimo/massimo, continuità obbligatoria/preferibile, sostituzione, persone diverse
+  tra fasce separate; un'attività di 15' dentro un turno non è un turno di 15'.
+- **EV-38 Esito del calcolo** (punti 7, 8): un'attività obbligatoria scoperta rende il risultato «parziale / non approvabile»
+  con spiegazione (esito_v93 e verificatore), mai «completo»; ore contate una volta sola.
+- **EV-39 Excel unico** : foglio «Attività fasce» (attività, giorno, dalle, alle, min, desiderato, max) con le regole del file.
+- **EV-40 Test** (punto 9): i 17 casi elencati da Marco, con motore reale e ciclo export → Colab → import → controllo finale.
+Collaudabile: nell'installer successivo al 98.1.0 (98.2.0), se il collaudo 98.1.0 non porta correzioni importanti. Ordine
+interno: EV-33 + EV-39 (dati) → EV-34 (editor) → EV-36/EV-37 (motore, con misura dei tempi) → EV-38 → EV-35 → EV-40.
+Rischio principale: tempi del motore con le fasce fuori apertura (EV-36); se peggiorano oltre la soglia di test_curva100 si
+porta a Marco una decisione prima di consegnare.
+
 ### Blocco D
 - **EV-18 Proposta riposi locale** (7) con indice di priorità domeniche (max 2 libere/mese civile, ferie escluse, nessun obbligo, copertura prima dell'equità); equità mattine/pomeriggi/aperture/chiusure/spezzati/sabati/festività/attività gravose; accetta/rifiuta/sostituisci/blocca/annulla; proposta = preferenza, riposo confermato = vincolo. Non contraddice D-73 (domeniche decise dal calcolo): la proposta locale è un suggerimento al calcolo, da confermare a Marco se cambia il flusso.
 - **EV-19 Ferie predittive** (8): simulazione prima dell'approvazione senza toccare il DB; calendario di sostenibilità per settimana (anche future senza orario); periodi alternativi; stati richiesta distinti; mai approvazioni automatiche.
@@ -96,7 +131,8 @@ Legenda stato: ✓ completato · ✱ in corso · ○ da fare · ⛔ bloccato (de
 | EV-16 | ✓ | c0383f9 | test_ev_controllo (K) | solo informativi (D-293) |
 | EV-17 | ✓ | dec3392 | test_ev_controllo (L), test_ev_attivita_ui | righe attività nella matrice reparti, controllo a 15' |
 | EV-22 | ✓ (attività) | 2c1cac4 | test_ev_motore | resto di EV-22 (proposte riposo, soluzione iniziale) con i blocchi D–E |
-| EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo l'installer intermedio |
+| EV-33…EV-40 | ○ | | | blocco B2 matrice temporale: registrato 12/12, in attesa del via di Marco, dopo il collaudo 98.1.0 |
+| EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo il blocco B2 |
 
 ## 4. Decisioni necessarie (aperte)
 - Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.
