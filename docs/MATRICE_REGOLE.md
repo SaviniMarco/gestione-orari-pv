@@ -106,3 +106,10 @@ coperture e bilancio ore. Motore locale JS: non esiste ancora (blocco E).
 | Continuità / blocco minimo e massimo | sì | sì | — | sì | sì (preferita morbida sulle fasce, obbligatoria e blocchi come vincoli) | sì | — | sì | — | test_ev_motore_fuori |
 | Attività obbligatoria scoperta nell'esito | — | — | — | — | esito PARZIALE, `attivita_mancanti` | sì | ATTIVITA_PERSONE_MANCANTI | sì | — | test_ev_motore_fuori, test_ev_ciclo_colab_ui |
 | Eccezioni settimana (annulla/sposta) | sì | sì | sì (Risolvi) | sì | sì | — | sì | sì | — | test_ev_risorse, test_ev_controllo |
+
+## Esito di qualità della soluzione (EV-25, 98.3)
+Nessun voto unico (D-340 invariata). Nella scelta A/B ogni soluzione ha un esito con regola fissa (`app/indicatori340.js`, `verdict`):
+- **NON APPROVABILE**: regole obbligatorie < 100% nei turni generati, presidio minimo < 100%, minimi di reparto < 100%, attività obbligatorie scoperte (`esito_v93.attivita_mancanti`), oppure esito del calcolo non approvabile.
+- **DA MIGLIORARE**: approvabile, ma almeno un indicatore misurato (commerciale, Money Time, ore, equità, preferenze, continuità) è sotto il 95%.
+- **BUONO**: nessuno dei casi sopra. Gli indicatori non disponibili non contano.
+- Un valore sotto il 100% non si mostra mai come 100% (99,96 → 99,9). Ogni motivo ha un suggerimento con la schermata dove intervenire.
