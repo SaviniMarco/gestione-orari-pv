@@ -43,6 +43,17 @@ function field(D,n,k){const [l,t,min,max,help,def]=FIELDS[k],db=D.turni_db[n],v=
 // UX-11: scheda in sezioni richiudibili; lo stato aperto/chiuso resta mentre si lavora (ctx.secOpen).
 function sec(p,k,title,body,def=false){const o=ctx?.secOpen?.[k];const open=o===undefined?def:o;
  return `<details class="u-adv u-sec" data-sec="${k}" data-key="${esc('sec|'+k+'|'+p.name)}" ${open?'open':''}><summary><b>${esc(title)}</b></summary><div style="margin-top:6px">${body}</div></details>`;}
+// EV-35 (B2): attività operative della persona. Fonte unica = le liste persone di ogni attività (D.attivita_v100), le stesse
+// della schermata Attività operative: qui si vedono e si cambiano dal lato della persona. Abilitazione ≠ appartenenza al reparto.
+const AROLES=[['','—'],['abilitate','abilitata'],['preferenziali','preferenziale'],['obbligatorie','obbligatoria'],['escluse','esclusa']];
+function attSec(D,p){const R=root.GOPVRisorse;if(!R||!R.hasActivities(D))return '';const L=R.catalog(D).filter(a=>a.stato!=='archiviata');
+ const role=a=>{for(const [k] of AROLES.slice(1))if((a.persone?.[k]||[]).includes(p.name))return k;return '';};
+ const can=a=>{const P=a.persone||{},any=['abilitate','preferenziali','obbligatorie','responsabili'].some(k=>(P[k]||[]).length);return !(P.escluse||[]).includes(p.name)&&(!any||role(a)!==''||(P.responsabili||[]).includes(p.name));};
+ const n=L.filter(can).length;
+ return sec(p,'att',`Attività abilitate (${n} su ${L.length})`,`<table class="u-tab"><tr><th>Attività</th><th>Reparto</th><th>Ruolo</th><th>Responsabile</th><th>Può farla</th></tr>${L.map(a=>`<tr><td>${esc(a.nome)}</td><td>${esc(a.reparto||'—')}</td>
+  <td><select data-attrole="${esc(a.id)}" aria-label="Ruolo in ${esc(a.nome)}">${AROLES.map(([k,l])=>`<option value="${k}" ${role(a)===k?'selected':''}>${l}</option>`).join('')}</select></td>
+  <td><input type="checkbox" data-attresp="${esc(a.id)}" aria-label="Responsabile di ${esc(a.nome)}" ${(a.persone?.responsabili||[]).includes(p.name)?'checked':''}></td><td>${can(a)?'sì':'<span class="u-muted">no</span>'}</td></tr>`).join('')}</table>
+  <p class="u-note">Se un’attività non ha nessuno indicato, può farla chiunque non sia escluso. Essere abilitati a un’attività non sposta la persona nel reparto dell’attività. Le stesse scelte si vedono in Attività operative.</p>`,false);}
 function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Seleziona una persona dall’elenco per vederne e modificarne la scheda.</p></div>`;
  const db=D.turni_db[p.name],a=absYear(D,p.name),groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(g=>g!==db.gruppo_presidio);
  return `<div class="u-card" data-key="${esc('det|'+p.name)}"><h2>${esc(p.name)} <span class="u-actions"><button class="ds-btn sec" data-u="full" title="Turni standard A/B/C, note, nome e opzioni avanzate">Turni standard e altre opzioni</button><button class="ds-btn sec" data-u="del" title="Elimina il dipendente">Elimina</button></span></h2>
@@ -53,6 +64,7 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
   <p class="u-muted" style="margin:6px 0 2px">Giorni liberi fissi</p><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>`)}
  ${sec(p,'comp','Competenze e chiavi',`<div class="u-form">${['indennita_cassa','ore_cassa_max_sett','chiavi_apertura','chiavi_chiusura'].map(k=>field(D,p.name,k)).join('')}</div>
   ${groups.length?`<p class="u-muted" style="margin:6px 0 2px">Può coprire anche</p><div class="u-chips">${groups.map(g=>`<label class="u-switch"><input type="checkbox" data-rep="${esc(g)}" ${(db.reparti_abilitati||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`:''}`)}
+ ${attSec(D,p)}
  ${sec(p,'presidio','Pianificazione e presidio',`<div class="u-form">${['pianificazione','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>`,!!db.escluso_presidio||(db.pianificazione&&db.pianificazione!=='auto'))}
  ${sec(p,'limiti','Limiti personali',`<div class="u-form">${['max_chiusure_sett','max_aperture_sett','max_mattine_sett','max_pomeriggi_sett'].map(k=>field(D,p.name,k)).join('')}</div>`)}
  <h3>Turni della settimana</h3><table class="u-tab"><tr>${DAYS.map(g=>`<th>${g}</th>`).join('')}</tr><tr>${DAYS.map(g=>`<td>${esc(p.days[g].text)||dayEmpty(p.days[g].row)}</td>`).join('')}</tr></table>
@@ -77,6 +89,9 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');U.commit(D=>{D[k]=v;});return;}
  if(!n||!D.turni_db?.[n])return;
  if(t.dataset.off){const g=t.dataset.off,on=t.checked;U.commit(D=>{const s=new Set(D.turni_db[n].off_days_fissi||[]);on?s.add(g):s.delete(g);D.turni_db[n].off_days_fissi=DAYS.filter(x=>s.has(x));});return;}
+ if(t.dataset.attrole!=null||t.dataset.attresp!=null){const R=root.GOPVRisorse,id=t.dataset.attrole??t.dataset.attresp;U.commit(D=>{const a=R?.byId(D,id);if(!a)return;const P=a.persone=a.persone||{};
+  if(t.dataset.attrole!=null){for(const [k] of AROLES.slice(1))P[k]=(P[k]||[]).filter(x=>x!==n);if(t.value)(P[t.value]=P[t.value]||[]).push(n);}
+  else{P.responsabili=(P.responsabili||[]).filter(x=>x!==n);if(t.checked)P.responsabili.push(n);}R.ensure(D).rev++;});return;}
  if(t.dataset.rep){const g=t.dataset.rep,on=t.checked;U.commit(D=>{const s=new Set(D.turni_db[n].reparti_abilitati||[]);on?s.add(g):s.delete(g);D.turni_db[n].reparti_abilitati=[...s];});return;}
  const k=t.dataset.f;if(!k)return;const [,type,min,max]=FIELDS[k];let v;
  if(type==='bool')v=t.checked;
@@ -107,6 +122,6 @@ function bind(box){if(box.__u90people)return;box.__u90people=true;
  box.addEventListener('toggle',e=>{const k=e.target?.dataset?.sec;if(k&&ctx){(ctx.secOpen=ctx.secOpen||{})[k]=e.target.open;}},true);}
 
 U.screen({id:'people',title:'Dipendenti e contratti',panels:['db'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.turni_db,D._dipOrdine,D.entries,D.gruppi_presidio,D.week_start,D.ferie_annuali,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,c.sel,c.q,c.secOpen])});
+ sig:(D,c)=>JSON.stringify([D.turni_db,D._dipOrdine,D.entries,D.gruppi_presidio,D.week_start,D.ferie_annuali,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.attivita_v100,c.sel,c.q,c.secOpen])});
 root.gopvOpenPerson=function(n){const c=U.ctxFor({id:'people'});c.sel=n;c.q='';root.v68ShowPeople?.('db');U.rerender();};
 })(typeof window!=='undefined'?window:globalThis);

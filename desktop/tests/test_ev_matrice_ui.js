@@ -71,5 +71,17 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  a.equal(await p.evaluate(()=>JSON.stringify(D.attivita_v100.catalogo[0].matrice)),exp);
  await p.click('#gopv-nav [data-nav="att"]');await p.waitForSelector('#p-att100.on .att-wrap');await p.click('#p-att100 .att-row');await p.waitForSelector('#p-att100 table.mx');
  a.equal(await p.locator('#p-att100 .mx-c.v').count()>=40,true);console.log('PASS salvata in SQLite e identica dopo la riapertura');
+ // 9) EV-35: scheda dipendente › Attività abilitate (stessa fonte della schermata Attività operative)
+ const rep0=await p.evaluate(()=>JSON.stringify([D.turni_db['ROSSI ANNA'].gruppo_presidio,D.turni_db['ROSSI ANNA'].reparti_abilitati]));
+ await p.evaluate(()=>gopvOpenPerson('ROSSI ANNA'));await p.waitForSelector('[data-sec="att"]');await p.locator('[data-sec="att"] summary').click();
+ a.match(await p.locator('[data-sec="att"] summary').innerText(),/Attività abilitate \(1 su 1\)/);
+ await p.selectOption('[data-sec="att"] select[data-attrole]','obbligatorie');await p.waitForFunction(()=>D.attivita_v100.catalogo[0].persone.obbligatorie?.includes('ROSSI ANNA'));
+ await p.check('[data-sec="att"] input[data-attresp]');await p.waitForFunction(()=>D.attivita_v100.catalogo[0].persone.responsabili?.includes('ROSSI ANNA'));
+ await p.evaluate(()=>gopvOpenPerson('BIANCHI LUCA'));await p.waitForSelector('[data-sec="att"]');
+ a.match(await p.locator('[data-sec="att"] summary').innerText(),/Attività abilitate \(0 su 1\)/,'con un obbligatorio indicato gli altri non possono più farla');
+ await p.click('#gopv-nav [data-nav="att"]');await p.waitForSelector('#p-att100.on .att-wrap');await p.click('#p-att100 .att-row');
+ a.equal(await p.locator('#p-att100 select[data-role="ROSSI ANNA"]').inputValue(),'obbligatorie');a.equal(await p.locator('#p-att100 input[data-resp="ROSSI ANNA"]').isChecked(),true);
+ a.equal(await p.evaluate(()=>JSON.stringify([D.turni_db['ROSSI ANNA'].gruppo_presidio,D.turni_db['ROSSI ANNA'].reparti_abilitati])),rep0,'abilitazione ≠ appartenenza: reparto e reparti abilitati invariati');
+ console.log('PASS scheda dipendente: attività abilitate, ruolo e responsabile scritti nella stessa fonte della schermata Attività operative');
  a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();})().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

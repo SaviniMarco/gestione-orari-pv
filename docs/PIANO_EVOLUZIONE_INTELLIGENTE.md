@@ -136,7 +136,8 @@ porta a Marco una decisione prima di consegnare.
 | EV-34 | ✓ | (questo commit) | test_ev_matrice_editor, test_ev_matrice_ui | editor stile Excel in Attività operative (app/matrice100.js): selezione/trascina/Ctrl/Maiusc, scrivi in massa, Canc, copia/incolla anche da Excel, copia giorno/settimana/da altra attività, riempi in basso/destra, Annulla/Ripeti, totali e incompatibilità; fasce relative conservate |
 | EV-36/EV-37 | ✓ | (questo commit) | test_ev_motore_fuori, test_ev_motore, test_ev_matrice | motore: intervalli fuori orario aperti solo a chi fa l'attività (turno continuo, ore contate una volta), continuità preferita/obbligatoria, blocco min/max; verificatore e diagnosi accettano il fuori orario solo se in attività; Excel colonne Continuità/Blocco. Tempi: nessun costo senza attività (stesso modello) |
 | EV-38 | ✓ | (questo commit) | test_ev_motore_fuori | esito motore: attività obbligatoria scoperta → PARZIALE, approvabile=false, attivita_mancanti con giorno/fascia/quante, spiegazione nel messaggio |
-| EV-35, EV-40 | ○ | | | B2 avviato 12/12 14:15 (Marco: «partire con tutti i nuovi aggiornamenti» mentre collauda la 98.1.0) |
+| EV-35 | ✓ | (questo commit) | test_ev_matrice_ui §9 | scheda dipendente › «Attività abilitate»: ruolo (abilitata/preferenziale/obbligatoria/esclusa) e responsabile, stessa fonte D.attivita_v100; abilitazione ≠ reparto; sezione assente se il negozio non usa attività |
+| EV-40 | ○ | | | B2 avviato 12/12 14:15 (Marco: «partire con tutti i nuovi aggiornamenti» mentre collauda la 98.1.0) |
 | EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo il blocco B2 |
 
 ## 4. Decisioni necessarie (aperte)
