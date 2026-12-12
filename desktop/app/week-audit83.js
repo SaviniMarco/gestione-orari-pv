@@ -530,13 +530,13 @@ function coverage(g){
   const minOn=hard('presidio_min_generale');
   const slots=[];
   for(let sl=op.a;sl<op.b;sl+=gran){
-    const have=activeRows.filter(r=>countsGeneral(r,sl,g)).length,present=activeRows.filter(r=>covers(r,sl)).length;
+    const have=activeRows.filter(r=>countsGeneral(r,sl,g)).length,present=activeRows.filter(r=>covers(r,sl)).length,inAct=activeRows.filter(r=>covers(r,sl)&&role(r,sl)?.attivita).length;
     const required=minOn?storeMin(c,g,sl,def):0;
     const tr=c.presidio_bdg?.[g]?.[hourKey(sl)],mr=c.presidio_max_fasce?.[g]?.[hourKey(sl)];
     const groups={};
     (D.gruppi_presidio||[]).forEach(gd=>{const gn=String(gd.nome||'').trim().toUpperCase(),req=reqGroup(gd,g,sl,op);if(req<=0)return;
       groups[gn]={required:req,have:groupHas(activeRows,sl,gn,g)};});
-    slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,required,
+    slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,in_attivita:inAct,required,
       target:tr===undefined||tr===null||tr===''?null:Math.max(0,Math.round(num(tr,0))),
       max:mr===undefined||mr===null||mr===''?null:Math.max(0,Math.round(num(mr))),groups});
   }

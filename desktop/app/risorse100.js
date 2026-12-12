@@ -211,7 +211,15 @@ function outsideCovered(D,row,s,op){const acts=rowActivities(row);if(!acts.lengt
     const x=acts.find(r=>r.a<=sl&&sl<r.b),d=x&&byId(D,x.id);if(!d)return false;if(op?d.fuori_orario===false:d.giorno_chiuso!==true)return false;}
   return true;}
 
-const api={DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+/** Orario commerciale dalla configurazione (stessa lettura del controllo finale): g → {a,b} o null se chiuso. */
+function openFromCfg(D){const c=D?.scheduler_cfg||{};return g=>{if(c.chiuso_gg?.[g])return null;const a=pt(c.apertura_gg?.[g]||c.apertura||'09:00'),b=pt(c.chiusura_gg?.[g]||c.chiusura||'21:00');return a>=0&&b>a?{a,b}:null;};}
+/** Minuti-persona di attività che NON sono vendita richiesti nella settimana (per lo stimato del presidio, EV-11). */
+function operativeMin(D,week){if(!hasActivities(D))return 0;return occurrences(D,week||D.week_start,openFromCfg(D)).filter(o=>o.def?.presidio_vendita!==true).reduce((z,o)=>z+o.ore_persona_min,0);}
+/** Intervalli [a,b] di una riga in cui la persona è in vendita (fasce di lavoro meno le attività escluse dalla vendita). */
+function sellingIntervals(D,row,segs){const acts=rowActivities(row).filter(x=>byId(D,x.id)?.presidio_vendita!==true);if(!acts.length)return segs.map(s=>[s.a,s.b]);
+  const out=[];for(const s of segs){let cur=s.a;for(const x of acts.filter(x=>x.b>s.a&&x.a<s.b).sort((p,q)=>p.a-q.a)){if(x.a>cur)out.push([cur,Math.min(x.a,s.b)]);cur=Math.max(cur,x.b);}if(cur<s.b)out.push([cur,s.b]);}
+  return out;}
+const api={openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;

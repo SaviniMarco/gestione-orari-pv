@@ -117,7 +117,10 @@ const time=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v||'').trim());return m
 /** Presenza media nella fascia [a,b) delle sole persone indicate (pause escluse, una persona conta una volta). */
 function plannedAt(D,g,a,b,ok){if(b<=a)return 0;const byId=new Map();
  for(const r of D.entries?.[g]||[]){if(!r?.dipendente||!ok(r.dipendente))continue;if(typeof root.tipoOre==='function'&&root.tipoOre(r)!=='effettive')continue;
-  for(let i=1;i<=4;i++){const s=time(r['e'+i]),e=time(r['u'+i]);if(s==null||e==null||e<=s)continue;const f=Math.max(a,s),t=Math.min(b,e);if(t>f){if(!byId.has(r.dipendente))byId.set(r.dipendente,[]);byId.get(r.dipendente).push([f,t]);}}}
+  // EV-10: il tempo in attività esclusa dalla vendita (es. scarico) non è presidio pianificato
+  let iv=[];for(let i=1;i<=4;i++){const s=time(r['e'+i]),e=time(r['u'+i]);if(s==null||e==null||e<=s)continue;iv.push({a:s,b:e});}
+  if(r.attivita?.length&&root.GOPVRisorse)iv=root.GOPVRisorse.sellingIntervals(D,r,iv).map(([x,y])=>({a:x,b:y}));
+  for(const {a:s,b:e} of iv){const f=Math.max(a,s),t=Math.min(b,e);if(t>f){if(!byId.has(r.dipendente))byId.set(r.dipendente,[]);byId.get(r.dipendente).push([f,t]);}}}
  let sum=0;for(const xs of byId.values()){let last=a;for(const [f,t] of xs.sort((x,y)=>x[0]-y[0])){sum+=Math.max(0,t-Math.max(f,last));last=Math.max(last,t);}}
  return sum/(b-a);}
 function rowHours(r){try{return root.GOPVHours?root.GOPVHours.rowMinutes(r)/60:0;}catch(_){return 0;}}
@@ -151,6 +154,9 @@ function build(D){
  const P=root.GOPV86UI,A=root.GOPV86,R=root.GOPV85;
  const risk=P.riskSummary(),minOf=risk.minimum,curve=curvePeople(D),open=g=>P.open(g);
  const budgetsAll=root._prod86Budgets(),budgets=Object.fromEntries(Object.entries(budgetsAll).filter(([n])=>curve(n)));
+ // EV-11: lo stimato usa la disponibilità commerciale (ore meno attività escluse dalla vendita), in proporzione per persona.
+ // La produttività aziendale (ricavi / ore lavorate, confronto Power BI) NON cambia: qui cambia solo la curva dello stimato.
+ {const opH=(root.GOPVRisorse?.operativeMin(D)||0)/60,tot=Object.values(budgets).reduce((a,b)=>a+b,0);if(opH>0&&tot>0){const k=Math.max(0,(tot-opH)/tot);for(const n of Object.keys(budgets))budgets[n]*=k;}}
  const lockedOk=fixedFilter(D);
  const slots=root._prod85Slots().map(s=>{const [d0,h0]=s.key.split('|');const people=s.people.filter(n=>curve(n)&&lockedOk(n,d0,h0,s.duration));const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
  const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
