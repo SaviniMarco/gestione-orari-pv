@@ -30,6 +30,7 @@ Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano
 | Dipendenti altro | Chi pianifica, solo weekend, limiti per tipologia | Scheda persona |
 | Ferie e assenze | Periodi per matricola, tipo, fascia oraria, ore, stato | Ferie e assenze |
 | Attività (EV-12, 98.1) | Catalogo attività operative: modalità, orari, durata/monte ore, ricorrenza, validità, persone min/desiderate/max, obbligatoria, presidio, stato. Codice vuoto = nuova; nessuna eliminazione (Stato = Archiviata) | Attività operative |
+| Attività fasce (EV-39, B2) | Fasce della matrice per attività e giorno (orari HH:MM o relativi A-60 / C+30; persone min/desiderate/max per «persone per fascia»). Un giorno presente nel file sostituisce le sue fasce; «-» in Dalle lo svuota | Attività operative › matrice |
 | Attività persone (EV-12, 98.1) | Ruolo per matricola (Obbligatoria, Preferenziale, Abilitata, Esclusa) e responsabile; persone non elencate invariate | Attività operative › Chi |
 | Giorni, Settimane, Ingressi, Periodi, Festività | Dati dell'anno | Calendario annuale, Budget e produttività (T-268) |
 

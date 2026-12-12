@@ -24,7 +24,7 @@ const G=()=>root.GOPVCal||req('./calendario330.js');
 const RS=()=>root.GOPVRisorse||req('./risorse100.js');
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],DAY_LONG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const MODEL='GOPV98-MASTER-1';
-const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone'};
+const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce'};
 const HEAD={
  negozio:['Campo','Valore','Note'],
  orari:['Giorno','Aperto','Apertura','Chiusura'],
@@ -35,9 +35,13 @@ const HEAD={
  att:['Codice','Nome','Reparto','Modalità','Dalle','Alle','Durata (h)','Monte ore (h)','Ricorrenza','Giorni','Ogni N settimane','Giorno del mese','Date',
   'Valida dal','Valida al','Persone minime','Persone desiderate','Persone massime','Responsabili minimi','Obbligatoria','Conta nel presidio vendita',
   'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione'],
- attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile']};
+ attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
+ attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime']};
 // Attività operative (EV-12): stesse scelte della schermata Attività operative (ui100-attivita.js).
-const AMOD=[['fissa','Orario fisso'],['fascia','Fascia flessibile'],['monte_giorno','Monte ore al giorno'],['monte_settimana','Monte ore nella settimana']];
+const AMOD=[['fissa','Orario fisso'],['fascia','Fascia flessibile'],['monte_giorno','Monte ore al giorno'],['monte_settimana','Monte ore nella settimana'],
+ ['matrice:fabbisogno','Matrice: persone per fascia'],['matrice:finestre:giorno','Matrice: monte ore al giorno nelle fasce'],['matrice:finestre:settimana','Matrice: monte ore nella settimana nelle fasce']];
+// EV-39: chiave della modalità come nel file (la matrice porta anche il tipo e, per le finestre, giorno/settimana)
+const modeKey=a=>a.modalita!=='matrice'?a.modalita:a.matrice?.tipo==='finestre'?'matrice:finestre:'+(a.matrice.monte_per==='giorno'?'giorno':'settimana'):'matrice:fabbisogno';
 const ARIC=[['una_tantum','Una volta'],['giornaliera','Ogni giorno'],['giorni','Giorni scelti'],['settimanale','Ogni settimana'],['ogni_n_settimane','Ogni N settimane'],['mensile','Ogni mese'],['date','Date specifiche'],['periodo','Periodo']];
 const ASTATI=[['attiva','Attiva'],['sospesa','Sospesa'],['archiviata','Archiviata']];
 const AROLE=[['obbligatorie','Obbligatoria'],['preferenziali','Preferenziale'],['abilitate','Abilitata'],['escluse','Esclusa']];
@@ -115,7 +119,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ['REGOLE GENERALI: cella vuota = il dato del programma resta com’è. «-» (trattino) = cancella quel valore. Persone e reparti che non compaiono nel file NON vengono eliminati. Si salva tutto insieme o niente, dopo un punto di ripristino.'],
  ['ANNO: il foglio «Anno» dice a quale anno appartengono i fogli Giorni, Settimane, Ingressi, Periodi, Festività. Gli altri anni non cambiano: il 2026 e il 2027 si caricano con due file e restano entrambi. Una settimana a cavallo di due anni usa per ogni giorno i dati del suo anno.'],
  ['FORMATI: date GG/MM/AAAA; orari HH:MM (09:30); numeri senza formule, decimali con la virgola o il punto; Sì/No; i valori con elenco a tendina vanno scelti dall’elenco (colonna «Valori ammessi» nel foglio Regole).'],
- ['FOGLI: Negozio (dati del punto vendita) · Orari negozio (regola generale per giorno) · Regole (tutte le regole di Regole e presidi, Money Time, calcolo Colab, Zucchetti) · Presidio per fascia (eccezioni orarie al presidio minimo) · Reparti, Fasce reparto, Regole reparto · Dipendenti, Turni ABC, Dipendenti altro · Ferie e assenze · Attività, Attività persone · Anno, Giorni, Settimane, Ingressi, Periodi, Festività.'],
+ ['FOGLI: Negozio (dati del punto vendita) · Orari negozio (regola generale per giorno) · Regole (tutte le regole di Regole e presidi, Money Time, calcolo Colab, Zucchetti) · Presidio per fascia (eccezioni orarie al presidio minimo) · Reparti, Fasce reparto, Regole reparto · Dipendenti, Turni ABC, Dipendenti altro · Ferie e assenze · Attività, Attività persone, Attività fasce · Anno, Giorni, Settimane, Ingressi, Periodi, Festività.'],
  ['Regole: cambia solo la colonna «Valore». Non cambiare «Codice». Obbligatoria = blocca la validazione; Preferibile = il motore ci prova; Disattivata = non controllata.'],
  ['Presidio per fascia: persone minime per ora e giorno, solo dove diverse dal valore generale (Regole › Persone minime in negozio). «-» toglie l’eccezione.'],
  ...AN().ISTR.slice(1).map(r=>['Anagrafica · '+r[0]]),
@@ -124,6 +128,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ...YR().tables({},y).Istruzioni.slice(3).map(r=>['Anno · '+r[0]]),
  ['PER UN’AI CHE COMPILA IL FILE: non rinominare fogli né intestazioni, non aggiungere colonne, non cambiare «Codice», «Anno» e le date del foglio Giorni. Lascia vuote le celle che non conosci: il programma conserva i dati esistenti. Matricole come testo (es. 00123). Non inventare persone: usa le matricole del foglio Dipendenti.'],
  ['Attività: una riga per attività operativa (scarico, inventario, riunioni…). Codice vuoto = nuova attività (il codice lo assegna il programma). Modalità e Ricorrenza dall’elenco; Giorni come LUN,MER; Date GG/MM/AAAA separate da virgola; ore in ore decimali (1,5 = 1 h 30). Per toglierla: Stato = Archiviata (lo storico resta).'],
+ ['Attività fasce: solo per le attività con modalità «Matrice». Una riga per fascia (Giorno, Dalle, Alle; per «persone per fascia» anche minime/desiderate/massime). Orari HH:MM oppure relativi all’orario del negozio: A-60 = 60 minuti prima dell’apertura, A = apertura, C+30 = 30 minuti dopo la chiusura. Per un giorno presente nel file le sue righe sostituiscono le fasce del programma; «-» in Dalle svuota il giorno; i giorni non presenti restano com’erano.'],
  ['Attività persone: una riga per persona e attività. Ruolo: Obbligatoria, Preferenziale, Abilitata, Esclusa («-» toglie il ruolo). Le persone non elencate mantengono il ruolo che hanno. Per un’attività nuova scrivi il suo nome nella colonna Attività e lascia vuoto il codice.'],
  ['NON SONO NEL FILE (si fanno nelle schermate): eccezioni delle singole settimane delle attività (annulla/sposta),  turni della settimana in griglia, causali di assenza e codici Zucchetti delle causali, scelte manuali delle singole fasce Money Time, richieste e approvazioni, storico e archivio delle settimane.']];}
 function assenzeRows(D,y){const out=[],fa=D?.ferie_annuali?.[y]||{},db=D?.turni_db||{};
@@ -152,22 +157,26 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out[S.altro]=[HEAD.altro,...ppl.map(([n,p])=>[clean(p.matricola),n,(PIAN.find(x=>x[0]===(p.pianificazione||'auto'))||PIAN[0])[1],p.contratto_weekend?'Sì':'No',...LIMITS.map(([k])=>p[k]??'')])];
  out[S.assenze]=[HEAD.assenze,...assenzeRows(D,y)];
  const cat=RS()?.catalog(D)||[],hh=m=>m?Math.round(Number(m)/60*100)/100:'',lab=(L,v)=>(L.find(x=>x[0]===v)||[null,''])[1],yes=v=>v?'Sì':'No';
- out[S.att]=[HEAD.att,...cat.map(a=>{const r=a.ricorrenza||{};return [a.id,a.nome,a.reparto||'',lab(AMOD,a.modalita),a.ora_da||'',a.ora_a||'',a.modalita==='fascia'?hh(a.durata_min):'',
-  a.modalita?.startsWith('monte')?hh(a.monte_min):'',lab(ARIC,r.tipo),(r.giorni||[]).join(','),r.tipo==='ogni_n_settimane'?r.ogni_n||2:'',r.tipo==='mensile'?r.giorno_mese||1:'',
+ out[S.att]=[HEAD.att,...cat.map(a=>{const r=a.ricorrenza||{};return [a.id,a.nome,a.reparto||'',lab(AMOD,modeKey(a)),a.ora_da||'',a.ora_a||'',a.modalita==='fascia'?hh(a.durata_min):'',
+  a.modalita?.startsWith('monte')?hh(a.monte_min):a.modalita==='matrice'&&a.matrice?.tipo==='finestre'?hh(a.matrice.monte_min):'',lab(ARIC,r.tipo),(r.giorni||[]).join(','),r.tipo==='ogni_n_settimane'?r.ogni_n||2:'',r.tipo==='mensile'?r.giorno_mese||1:'',
   (r.date||[]).map(it).join(', '),it(a.dal),it(a.al),a.persone_min??'',a.persone_desiderate??'',a.persone_max??'',a.responsabili_min||0,yes(a.obbligatoria!==false),yes(a.presidio_vendita===true),
   yes(a.fuori_orario!==false),yes(!!a.giorno_chiuso),a.priorita??3,lab(ASTATI,a.stato||'attiva'),a.descrizione||''];})];
  const pr=[];for(const a of cat){const P=a.persone||{},resp=new Set(P.responsabili||[]),seen=new Set();
   for(const [k,l] of AROLE)for(const n of P[k]||[]){seen.add(n);const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,l,yes(resp.has(n))]);}
   for(const n of resp)if(!seen.has(n)){const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,'',  'Sì']);}}
  out[S.attp]=[HEAD.attp,...pr];
+ const fr=[];for(const a of cat){if(a.modalita!=='matrice')continue;const fab=a.matrice?.tipo!=='finestre';
+  for(const g of DAYS)for(const f of (a.matrice?.giorni||{})[g]||[])fr.push([a.id,a.nome,g,f.da,f.a,fab?f.min??'':'',fab?f.des??'':'',fab?f.max??'':'']);}
+ out[S.attf]=[HEAD.attf,...fr];
  for(const n of ANNUAL)out[n]=an[n];
  return out;}
 const yn='"Sì,No"',q=a=>'"'+a.map(x=>String(x).replace(/"/g,'')).join(',')+'"';
 function lists(n){const a=YR().lists(n);if(Object.keys(a).length)return a;const b=AN().lists(n);if(Object.keys(b).length)return b;
  if(n===S.att)return {4:q(AMOD.map(x=>x[1])),9:q(ARIC.map(x=>x[1])),20:yn,21:yn,22:yn,23:yn,25:q(ASTATI.map(x=>x[1]))};
  if(n===S.attp)return {5:q(AROLE.map(x=>x[1])),6:yn};
+ if(n===S.attf)return {3:q(DAYS)};
  if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q(TYPES.map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
-const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3]};
+const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5]};
 function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',{lists,text:TEXT});}
 
 // ---------- lettura dei singoli fogli ----------
@@ -301,7 +310,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
  if(na)ch('Ferie e assenze',na+' giorni di assenza inseriti o aggiornati');if(nd)ch('Ferie e assenze',nd+' giorni di assenza eliminati');
  // 7b) Attività operative (EV-12): catalogo e persone. Codice vuoto = nuova attività; nessuna attività viene eliminata
  // (per toglierla: Stato = Archiviata). Le persone non elencate mantengono il ruolo che hanno.
- if(RS()&&(filled(tab(tables,S.att))||filled(tab(tables,S.attp)))){const R=RS(),hm=(x,l)=>Math.round(numIn(x,l,0,168)*60),seenA=new Set(),byName=new Map();
+ if(RS()&&(filled(tab(tables,S.att))||filled(tab(tables,S.attp))||filled(tab(tables,S.attf)))){const mtx=new Set();const R=RS(),hm=(x,l)=>Math.round(numIn(x,l,0,168)*60),seenA=new Set(),byName=new Map();
   for(const {row,v} of rowsOf(tables,S.att,HEAD.att,errors)||[])try{
    const code=clean(v.Codice);let a=code?R.byId(next,code):null;
    if(code&&!a)throw Error('Codice «'+code+'» sconosciuto: lascia vuoto il codice per una nuova attività.');
@@ -311,11 +320,12 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    const x=R.blank(clone(a||{})),did=[];const setF=(k,val,txt)=>{if(same(get(x,k),val))return;put(x,k,val);did.push(txt);};
    if(!unset(v.Nome)&&!del(v.Nome))setF('nome',clean(v.Nome).slice(0,80),'nome');
    if(!unset(v.Reparto))setF('reparto',del(v.Reparto)?'':clean(v.Reparto).slice(0,60),'reparto');
-   if(!unset(v['Modalità']))setF('modalita',X.pick(v['Modalità'],AMOD,'Modalità'),'modalità');
+   if(!unset(v['Modalità'])){const k=X.pick(v['Modalità'],AMOD,'Modalità'),[m,t,per]=k.split(':');setF('modalita',m,'modalità');
+    if(m==='matrice'){if(!x.matrice||typeof x.matrice!=='object')x.matrice=R.blankMatrix();setF('matrice.tipo',t,'modalità');if(per)setF('matrice.monte_per',per,'modalità');}}
    if(!unset(v.Dalle))setF('ora_da',del(v.Dalle)?'':X.time(v.Dalle,'Dalle'),'orario');
    if(!unset(v.Alle))setF('ora_a',del(v.Alle)?'':X.time(v.Alle,'Alle'),'orario');
    if(!unset(v['Durata (h)']))setF('durata_min',del(v['Durata (h)'])?0:hm(v['Durata (h)'],'Durata (h)'),'durata');
-   if(!unset(v['Monte ore (h)']))setF('monte_min',del(v['Monte ore (h)'])?0:hm(v['Monte ore (h)'],'Monte ore (h)'),'monte ore');
+   if(!unset(v['Monte ore (h)']))setF(x.modalita==='matrice'?'matrice.monte_min':'monte_min',del(v['Monte ore (h)'])?0:hm(v['Monte ore (h)'],'Monte ore (h)'),'monte ore');
    if(!unset(v.Ricorrenza))setF('ricorrenza.tipo',X.pick(v.Ricorrenza,ARIC,'Ricorrenza'),'ricorrenza');
    if(!unset(v.Giorni)){const g=del(v.Giorni)?[]:clean(v.Giorni).split(/[,;\s]+/).filter(Boolean).map(t=>{const i=DAYS.findIndex(d=>d===key(t).slice(0,3));if(i<0)throw Error('Giorni: «'+t+'» non riconosciuto (LUN, MAR, MER, GIO, VEN, SAB, DOM).');return DAYS[i];});
     setF('ricorrenza.giorni',DAYS.filter(d=>g.includes(d)),'giorni');}
@@ -332,8 +342,10 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v.Stato))setF('stato',X.pick(v.Stato,ASTATI,'Stato'),'stato');
    if(!unset(v.Descrizione))setF('descrizione',del(v.Descrizione)?'':clean(v.Descrizione).slice(0,300),'descrizione');
    if(a&&!did.length){byName.set(key(x.nome),x.id);continue;}
-   const ve=R.validate(x);if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));
-   const r=R.upsert(next,x);if(!r.ok)throw Error(r.errors.join(' '));byName.set(key(x.nome),r.id);seenA.add(r.id);
+   // matrice: le fasce arrivano dal foglio «Attività fasce», controllato dopo (la matrice vuota qui non è ancora un errore)
+   const ve=R.validate(x).filter(m=>!(x.modalita==='matrice'&&/^Matrice vuota/.test(m)));if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));
+   const ok0=x.modalita==='matrice'?(()=>{const S0=R.ensure(next),i=S0.catalogo.findIndex(y=>y.id===x.id);if(!x.id)x.id=R.newId(next);if(i>=0)S0.catalogo[i]=x;else S0.catalogo.push(x);S0.rev++;return {ok:true,id:x.id};})():null;
+   const r=ok0||R.upsert(next,x);if(!r.ok)throw Error(r.errors.join(' '));byName.set(key(x.nome),r.id);seenA.add(r.id);if(x.modalita==='matrice')mtx.add(r.id);
    ch('Attività',(a?'Aggiorna: ':'Nuova: ')+x.nome+(a?' · '+[...new Set(did)].join(', '):' ('+r.id+')'));
   }catch(e){err(S.att,row,e);}
   const touched=new Map();
@@ -348,7 +360,27 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    const ve=R.validate(a);if(ve.length)throw Error(a.nome+': '+ve.join(' '));
    touched.set(a.id,(touched.get(a.id)||[]).concat(n));
   }catch(e){err(S.attp,row,e);}
-  for(const [id,ns] of touched){const a=R.byId(next,id);R.ensure(next).rev++;ch('Attività persone',a.nome+': '+ns.join(', '));}}
+  for(const [id,ns] of touched){const a=R.byId(next,id);R.ensure(next).rev++;ch('Attività persone',a.nome+': '+ns.join(', '));}
+  // EV-39: fasce della matrice. Per ogni attività e giorno presenti nel file le fasce del file sostituiscono quelle del
+  // programma (una riga per fascia, anche relativa: «A-60», «C+30»); «-» in Dalle svuota il giorno; giorni assenti invariati.
+  const grp=new Map();
+  for(const {row,v} of rowsOf(tables,S.attf,HEAD.attf,errors)||[])try{
+   const code=clean(v['Codice attività']);const id=code||byName.get(key(v['Attività']))||R.catalog(next).find(y=>key(y.nome)===key(v['Attività']))?.id;
+   const a=id?R.byId(next,id):null;if(!a)throw Error('Attività «'+(code||clean(v['Attività']))+'» non trovata: usa il codice del foglio Attività.');
+   if(a.modalita!=='matrice')throw Error('«'+a.nome+'» non è a matrice: nel foglio Attività scegli una modalità «Matrice: …».');
+   const g=DAYS.find(d=>d===key(v.Giorno).slice(0,3));if(!g)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto (LUN … DOM).');
+   const k=a.id+'|'+g;if(!grp.has(k))grp.set(k,{a,g,rows:[],clear:false,row});const G=grp.get(k);
+   if(del(v.Dalle)){G.clear=true;continue;}
+   const T=(t,l)=>{if(R.isRel(t))return clean(t).toUpperCase().replace(/\s+/g,'');return X.time(t,l);};
+   const da=T(v.Dalle,'Dalle'),al=T(v.Alle,'Alle'),fab=a.matrice?.tipo!=='finestre';
+   const mn=fab?numIn(unset(v['Persone minime'])?0:v['Persone minime'],'Persone minime',0,50,true):0;
+   const de=fab&&!unset(v['Persone desiderate'])?numIn(v['Persone desiderate'],'Persone desiderate',0,50,true):mn,mx=fab&&!unset(v['Persone massime'])?numIn(v['Persone massime'],'Persone massime',0,50,true):de;
+   G.rows.push(fab?{da,a:al,min:mn,des:de,max:mx}:{da,a:al});
+  }catch(e){err(S.attf,row,e);}
+  for(const G of grp.values()){const a=G.a,m=a.matrice=a.matrice&&typeof a.matrice==='object'?a.matrice:R.blankMatrix(),gi=m.giorni=m.giorni||{};
+   const now=G.clear&&!G.rows.length?[]:G.rows;if(same(gi[G.g]||[],now))continue;if(now.length)gi[G.g]=now;else delete gi[G.g];mtx.add(a.id);R.ensure(next).rev++;
+   ch('Attività fasce',a.nome+' · '+G.g+': '+(now.length?now.map(f=>f.da+'–'+f.a+(f.min!=null?' ('+f.min+')':'')).join(', '):'nessuna fascia'));}
+  for(const id of mtx){const a=R.byId(next,id),ve=R.validate(a);if(ve.length)errors.push({tab:S.attf,row:0,message:a.nome+': '+ve.join(' ')});}}
  // 8) Dati annuali (anno del foglio «Anno»)
  if(ANNUAL.some(n=>filled(tab(tables,n)))){
   if(!yt)errors.push({tab:'Anno',row:0,message:'Manca il foglio «Anno»: serve a sapere a quale anno appartengono Giorni, Settimane, Ingressi, Periodi e Festività.'});
@@ -362,7 +394,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
  * (base = tables(stato iniziale, anno del file)). Così un secondo file scaricato insieme al primo non riporta indietro
  * le modifiche fatte nel primo con i valori che aveva già precompilati. Fogli annuali esclusi: ogni anno ha i suoi dati. */
 const KEYED={[S.att]:0,[S.negozio]:0,[S.orari]:0,[S.regole]:4,[S.fasce]:0,'Reparti':0,'Regole reparto':0,'Dipendenti':0,[S.altro]:0};
-const GROUPED={[S.attp]:0,'Fasce reparto':0,'Turni ABC':0,[S.assenze]:null};
+const GROUPED={[S.attp]:0,[S.attf]:0,'Fasce reparto':0,'Turni ABC':0,[S.assenze]:null};
 function onlyEdits(tables,base){const out={};const norm=v=>key(typeof v==='number'?String(v):v);
  for(const [name,rows] of Object.entries(tables)){const n=Object.keys(KEYED).find(k=>key(k)===key(name))??Object.keys(GROUPED).find(k=>key(k)===key(name));
   const bt=n?tab(base,n):null;if(!n||!bt||!rows?.length){out[name]=rows;continue;}
