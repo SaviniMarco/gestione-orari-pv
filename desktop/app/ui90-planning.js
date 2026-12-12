@@ -10,7 +10,10 @@ const {DAYS,DAY_LONG,esc,fmt,sgn}=U;
 const DS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 let ctx=null; // contesto della schermata (modalità, giorno, cella in modifica, errore)
 const ui=()=>ctx.ui=ctx.ui||{mode:'week',day:'LUN'};
-const RU=()=>root.GOPVRepartiUI,RP=()=>root.GOPVReparti;
+const RU=()=>root.GOPVRepartiUI,RP=()=>root.GOPVReparti,RS=()=>root.GOPVRisorse;
+// EV-13: modalità «Organizzazione» — attività operative nella stessa griglia (tag nella cella, barre nella vista giorno)
+function actTags(D,row){const R=RS();if(!R||!row?.attivita?.length)return '';return R.rowActivities(row).map(x=>{const d=R.byId(D,x.id);
+ return `<span class="att-tag" style="--c:${esc(d?.colore||'#888')}" title="${esc((d?.nome||x.id)+' '+R.hh(x.a)+'–'+R.hh(x.b)+(d&&d.presidio_vendita!==true?' · non conta nel presidio vendita':''))}">${esc(d?.nome||x.id)} ${R.hh(x.a)}–${R.hh(x.b)}</span>`;}).join('');}
 let RW=null; // T-280: copertura per reparto della settimana (ricalcolata a ogni disegno: dati, minimi, obiettivi, settimana)
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):null;};
 const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -38,7 +41,7 @@ function cellHtml(D,p,g,i,edit){const c=p.days[g],key=p.name+'|'+g;
  if(edit&&edit.name===p.name&&edit.g===g)return `<td class="c ed" data-key="${esc(key)}"><input class="u-cell-in" data-key="ed" aria-label="Turno di ${esc(p.name)} ${DAY_LONG[i]}" value="${esc(edit.value??W.editText(c.row))}" autocomplete="off" spellcheck="false">${ctx.err?`<div class="u-cell-err" role="alert" id="u-err">${esc(ctx.err)}</div>`:''}</td>`;
  const iss=p.issues.filter(x=>String(x.key||'').includes('|'+g)&&(!early||early.has(x.code)));
  const mv=RW&&RU()?RU().movedTags(RW.days[g]?.people?.[p.name]):'';
- return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+ return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${actTags(D,c.row)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
 function shown(D,m,days){const u=ui();if(!RW||!RU())return m.people;const f=RU().effFilter(D,u);if(!f.kind||f.kind==='all')return m.people;
  const keep=new Set(RP().filterPeople(m.people.map(p=>p.name),f,RW.days,RW.audit,D,days));return m.people.filter(p=>keep.has(p.name));}
 function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown(D,m);
@@ -69,7 +72,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
   return `<div class="u-tl" data-key="${esc('tl|'+p.name)}"><div class="nm"><b>${esc(p.name)}</b><small title="${esc(p.group)}">${fmt(c.hours,1)} h${dp?` · <span class="warn" title="Reparto effettivo diverso dal principale in una parte del turno">→ ${esc(dp)}</span>`:''}${nt?` · <span title="${esc(nt)}">nota</span>`:''}</small>${c.row?`<button type="button" class="ds-btn link u-info" data-u="info" data-k="${esc(p.name+'|'+g)}" title="Nota e reparto del giorno di ${esc(p.name)}" aria-label="Nota e reparto del giorno di ${esc(p.name)}">✎</button>`:''}</div>
   <div class="tr" data-cell="${esc(p.name+'|'+g)}" tabindex="-1" title="Clicca per modificare">${openBand}${hours.map(h=>`<i class="tick" style="left:${pct(h)}"></i>`).join('')}
   ${ed?`<div class="u-tl-ed" data-key="ed-wrap"><input class="u-cell-in" data-key="ed" aria-label="Turno di ${esc(p.name)} ${DAY_LONG[i]}" value="${esc(edit.value??W.editText(c.row))}" autocomplete="off" spellcheck="false">${ctx.err?`<span class="u-cell-err" role="alert" id="u-err">${esc(ctx.err)}</span>`:''}</div>`:
-   c.kind==='abs'?`<span class="u-absbar">${esc(c.text)}</span>`:segs.map(s=>`<span class="u-bar" style="left:${pct(s.from)};width:${w(s.from,s.to)}">${hhmm(s.from)}–${hhmm(s.to)}</span>`).join('')+mvs.map(x=>`<span class="u-bar r280-mvbar" style="left:${pct(x.a)};width:${w(x.a,x.b)}" title="${esc(p.name)} ${hhmm(x.a)}–${hhmm(x.b)} in ${esc(x.group)} (reparto principale ${esc(pd.native||'—')})">${esc(x.group)}</span>`).join('')}</div></div>`;};
+   c.kind==='abs'?`<span class="u-absbar">${esc(c.text)}</span>`:segs.map(s=>`<span class="u-bar" style="left:${pct(s.from)};width:${w(s.from,s.to)}">${hhmm(s.from)}–${hhmm(s.to)}</span>`).join('')+mvs.map(x=>`<span class="u-bar r280-mvbar" style="left:${pct(x.a)};width:${w(x.a,x.b)}" title="${esc(p.name)} ${hhmm(x.a)}–${hhmm(x.b)} in ${esc(x.group)} (reparto principale ${esc(pd.native||'—')})">${esc(x.group)}</span>`).join('')+(RS()?RS().rowActivities(c.row).map(x=>{const d=RS().byId(D,x.id);return `<span class="u-bar att-bar" style="left:${pct(x.a)};width:${w(x.a,x.b)};--c:${esc(d?.colore||'#888')}" title="${esc((d?.nome||x.id)+' '+hhmm(x.a)+'–'+hhmm(x.b)+(d&&d.presidio_vendita!==true?': non conta nel presidio vendita':''))}">${esc(d?.nome||x.id)}</span>`;}).join(''):'')}</div></div>`;};
  const maxV=Math.max(1,...cov.slots.map(s=>Math.max(s.have,s.required,s.need||0,s.target||0)));
  const bars=cov.slots.map(s=>{const hgt=v=>(v/maxV*100).toFixed(1)+'%';const cls=s.short?'bad':s.shortage>.05?'warn':'ok';
   return `<div class="u-cs ${cls}" style="left:${pct(s.t)};width:${w(s.t,s.t+cov.gran)}" title="${s.time}–${s.until}: presenti ${s.have}, minimo ${s.required}${s.need!=null?', obiettivo '+fmt(s.need,1):''}${s.target!=null?', target '+s.target:''}"><span class="hv" style="height:${hgt(s.have)}"></span><span class="rq" style="bottom:${hgt(s.required)}"></span>${s.need!=null?`<span class="nd" style="bottom:${hgt(s.need)}"></span>`:''}</div>`;}).join('');
@@ -106,7 +109,15 @@ function infoCard(D,m,g){const k=ctx.info;if(!k)return '';const [n,day]=k.split(
  if(!p||!row)return '';const gs=(D.gruppi_presidio||[]).map(x=>x.nome),segs=RW?.days?.[g]?.people?.[n]?.segs||[],eff=[...new Set(segs.map(x=>x.group))],cur=eff.length===1?eff[0]:(row.dept||row._grp||p.group||'');
  return `<div class="u-card" data-key="info"><h2>${esc(n)} · ${DAY_LONG[DAYS.indexOf(g)]} <button type="button" class="ds-btn link" data-u="info" data-k="" style="margin-left:auto" aria-label="Chiudi">Chiudi</button></h2>
   <label class="u-field"><span>Reparto del giorno</span><select data-pinfo="dept" aria-label="Reparto del giorno">${(gs.includes(cur)?gs:[cur,...gs]).map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}${x===p.group?' (principale)':''}</option>`).join('')}</select><small>Solo per questo giorno, per tutto il turno: conta nel presidio di quel reparto. Per una sola fascia usa «Presidio per reparto». Il reparto principale si cambia nella scheda della persona.</small></label>
-  <label class="u-field"><span>Nota del turno</span><input type="text" data-pinfo="note" value="${esc(row.note||'')}" maxlength="120" autocomplete="off" aria-label="Nota del turno"><small>Visibile in stampa e nel riepilogo.</small></label></div>`;}
+  <label class="u-field"><span>Nota del turno</span><input type="text" data-pinfo="note" value="${esc(row.note||'')}" maxlength="120" autocomplete="off" aria-label="Nota del turno"><small>Visibile in stampa e nel riepilogo.</small></label>${actEditor(D,row,g)}</div>`;}
+function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';const occ=D.week_start?R.occurrences(D,D.week_start,R.openFromCfg(D)).filter(o=>o.giorno===g||!o.giorno):[];
+ const cur=R.rowActivities(row),cat=R.catalog(D).filter(a=>a.stato==='attiva');const segs=GOPVHours.segments(row||{});const s0=segs[0]?.from??540;
+ const opt=cat.map(a=>{const o=occ.find(x=>x.id===a.id);const da=o&&o.modalita==='fissa'?hhmm(o.da):hhmm(s0),aa=o&&o.modalita==='fissa'?hhmm(o.a):hhmm(Math.min(s0+120,segs[segs.length-1]?.to??s0+120));
+  return `<option value="${esc(a.id)}" data-da="${da}" data-a="${aa}">${esc(a.nome)}${o?' · prevista oggi':''}</option>`;}).join('');
+ const first=cat[0]&&occ.find(x=>x.id===cat[0].id),d0=first&&first.modalita==='fissa'?hhmm(first.da):hhmm(s0),a0=first&&first.modalita==='fissa'?hhmm(first.a):hhmm(Math.min(s0+120,segs[segs.length-1]?.to??s0+120));
+ return `<div class="u-field att-ed"><span>Attività operative del giorno</span>${cur.length?cur.map((x,i)=>{const d=R.byId(D,x.id);return `<div class="att-cur"><span class="att-tag" style="--c:${esc(d?.colore||'#888')}">${esc(d?.nome||x.id)}</span> ${hhmm(x.a)}–${hhmm(x.b)} <button type="button" class="ds-btn link" data-u="att-rm" data-i="${i}">togli</button></div>`;}).join(''):'<small>nessuna: tutto il turno è vendita</small>'}
+  ${segs.length?`<div class="att-add"><select data-pact="id" aria-label="Attività">${opt}</select><input type="time" data-pact="da" value="${d0}" aria-label="dalle"><input type="time" data-pact="a" value="${a0}" aria-label="alle"><button type="button" class="ds-btn sec" data-u="att-add">Aggiungi</button></div>
+  <small>In quel tempo la persona lavora ma non conta nel presidio vendita (salvo attività configurate «in vendita»). Le ore del turno non cambiano.</small>`:'<small>Serve un turno per assegnare un’attività.</small>'}</div>`;}
 
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  try{RW=RP()?RP().week(D):null;}catch(e){console.error('T-280 copertura reparti',e);RW=null;}
@@ -134,6 +145,12 @@ function action(a,b){const u=ui();
  if(a==='day'){u.mode='day';u.day=b.dataset.k;ctx.edit=null;if(U.activeId()!==u.day)open(u.day);else U.rerender();return;}
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
+ // EV-13: assegna / togli un'attività operativa nella riga della persona (stesse ore, cambia solo l'impiego)
+ if(a==='att-add'||a==='att-rm'){if(!ctx.info)return;const [n,g]=ctx.info.split('|'),card=b.closest('[data-key="info"]');
+  if(a==='att-rm'){const i=+b.dataset.i;U.commit(D=>{const r=W.rowFor(D,g,n);if(r?.attivita){r.attivita.splice(i,1);if(!r.attivita.length)delete r.attivita;}});return;}
+  const id=card?.querySelector('[data-pact="id"]')?.value,da=card?.querySelector('[data-pact="da"]')?.value,al=card?.querySelector('[data-pact="a"]')?.value;
+  if(!id||!da||!al||al<=da){root.alert?.('Scegli l’attività e un orario valido (dalle … alle …).');return;}
+  U.commit(D=>{const r=W.rowFor(D,g,n);if(!r)return;(r.attivita=r.attivita||[]).push({id,da,a:al});r.attivita.sort((x,y)=>x.da.localeCompare(y.da));});return;}
  // T-280: presidio per reparto
  if(a==='cov'){u.cov=b.dataset.k;U.rerender();return;}
  // Collaudo 11/12: con la griglia grande il dettaglio sta sotto la giornata; dopo il clic lo si porta in vista.
@@ -150,6 +167,8 @@ function bind(box){
  if(box.__u90plan)return;box.__u90plan=true;
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.pinfo||!ctx.info)return;const [n,g]=ctx.info.split('|'),f=t.dataset.pinfo,v=String(t.value||'').trim();
   U.commit(D=>{const r=W.rowFor(D,g,n);if(!r)return;if(f==='note')r.note=v;else if(f==='dept'){r.dept=v;RP()?.moveDay(D,g,n,v);}});});
+ box.addEventListener('change',e=>{const t=e.target;if(t.dataset?.pact!=='id')return;const o=t.selectedOptions?.[0],card=t.closest('[data-key="info"]');if(!o||!card)return;
+  const a=card.querySelector('[data-pact="da"]'),b=card.querySelector('[data-pact="a"]');if(a&&o.dataset.da)a.value=o.dataset.da;if(b&&o.dataset.a)b.value=o.dataset.a;});
  // T-280: filtri della griglia
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.pfilt)return;const u=ui();u.filt={...(u.filt||{kind:'all'}),[t.dataset.pfilt]:t.value};if(t.dataset.pfilt==='kind'&&!u.filt.group)u.filt.group=(U.state().gruppi_presidio||[])[0]?.nome||'';U.rerender();});
  box.addEventListener('click',e=>{if(e.target.closest('input,button,a,summary,select,label'))return;const c=e.target.closest('[data-cell]');if(!c)return;const [n,g]=c.dataset.cell.split('|');startEdit(n,g);});
