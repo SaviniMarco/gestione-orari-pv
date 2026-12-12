@@ -14,11 +14,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // da Verifica e pubblica
  await p.locator('#gopv-nav [data-nav="controls"]').click();await p.getByRole('button',{name:'Stampa / PDF'}).first().click();
  const dlg=p.locator('#p98-dialog');await dlg.waitFor();
- a.equal(await dlg.locator('.p98-row').count(),9,'9 documenti');
- a.equal(await dlg.locator('[data-p98go]').count(),9,'un solo pulsante per documento');
+ a.equal(await dlg.locator('.p98-row').count(),11,'11 documenti (EV-29: + attività e copertura)');
+ a.equal(await dlg.locator('[data-p98go]').count(),11,'un solo pulsante per documento');
  a.equal(await dlg.getByText(/^PDF$/).count(),0,'niente più pulsanti PDF doppi');
  const colors=await dlg.locator('[data-p98go]').evaluateAll(bs=>[...new Set(bs.map(b=>getComputedStyle(b).backgroundColor))]);a.equal(colors.length,1,'un solo colore');
- console.log('PASS finestra «Stampa e PDF»: 9 documenti, un pulsante «Apri anteprima» per riga, un solo colore');
+ console.log('PASS finestra «Stampa e PDF»: 11 documenti, un pulsante «Apri anteprima» per riga, un solo colore');
  const preview=async(id,re,pick)=>{if(!await dlg.isVisible())await p.evaluate(()=>apriMenuStampa());const row=p.locator(`#p98-dialog [data-p98="${id}"]`);
   if(pick)await row.locator('select').selectOption(pick);
   const [w]=await Promise.all([ctx.waitForEvent('page'),row.locator('[data-p98go]').click()]);await w.waitForLoadState();
@@ -28,7 +28,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await preview('riepilogo',/ROSSI ANNA/);
  await preview('db',/Anagrafica dipendenti[\s\S]*ROSSI/);
  await preview('caldip',/BIANCHI LUCA/,'BIANCHI LUCA');
- console.log('PASS anteprime: settimana, giorno scelto, riepilogo, anagrafica, assenze di una persona');
+ await preview('copertura',/Copertura per fascia[\s\S]*Lunedì[\s\S]*Minimo[\s\S]*Presenti in vendita/);
+ await p.evaluate(()=>{const r=D.entries.LUN.find(x=>x.dipendente&&x.e1);const R=GOPVRisorse;const x=R.upsert(D,R.blank({nome:'Scarico merce',modalita:'fissa',ora_da:'09:00',ora_a:'10:00',ricorrenza:{tipo:'giorni',giorni:['LUN']}}));
+  if(!x.ok)throw Error(x.errors.join('; '));r.attivita=[{id:x.id,da:r.e1,a:String(+r.e1.slice(0,2)+1).padStart(2,'0')+r.e1.slice(2)}];setMod();});
+ await preview('attivita',/Organizzazione delle attività[\s\S]*Lunedì[\s\S]*Scarico merce/);
+ console.log('PASS anteprime: settimana, giorno scelto, riepilogo, anagrafica, assenze di una persona, copertura per fascia, organizzazione attività');
  // calendario ferie: apre la finestra dedicata (periodo e filtri) con i colori del programma
  await p.evaluate(()=>apriMenuStampa());await p.locator('#p98-dialog [data-p98="cal"] [data-p98go]').click();
  await p.locator('#cal-print-overlay').waitFor();

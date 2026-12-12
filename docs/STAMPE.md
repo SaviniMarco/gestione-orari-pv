@@ -11,6 +11,8 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 | Orario della settimana | Tutti i giorni (un foglio per giorno) | — | `stampaSettimana` |
 | | Un giorno | giorno | `stampaSingoloGiorno(g)` |
 | | Riepilogo della settimana (ore per persona e giorno) | — | `stampaRiepilogo` |
+| | Organizzazione delle attività (per giorno: attività, chi, orario) — EV-29 | — | `stampaAttivita98` (stampe98.js) |
+| | Copertura per fascia (minimo, presenti in vendita, in attività, obiettivo, reparti sotto il minimo) — EV-29 | — | `stampaCopertura98` (stampe98.js) |
 | | Note dei turni | — | `stampaNoteTab` |
 | | Produttività | — | `stampaProd` |
 | Persone | Calendario ferie e assenze (periodo, negozio o persona, tipi) | nella sua finestra | `apriStampaCalendarioAvanzata` |
