@@ -122,6 +122,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
 function infoCard(D,m,g){const k=ctx.info;if(!k)return '';const [n,day]=k.split('|');if(day!==g)return '';const p=m.people.find(x=>x.name===n),row=W.rowFor(D,g,n);
  if(!p||!row)return '';const gs=(D.gruppi_presidio||[]).map(x=>x.nome),segs=RW?.days?.[g]?.people?.[n]?.segs||[],eff=[...new Set(segs.map(x=>x.group))],cur=eff.length===1?eff[0]:(row.dept||row._grp||p.group||'');
  return `<div class="u-card" data-key="info"><h2>${esc(n)} · ${DAY_LONG[DAYS.indexOf(g)]} <button type="button" class="ds-btn link" data-u="info" data-k="" style="margin-left:auto" aria-label="Chiudi">Chiudi</button></h2>
+  ${p.days[g].kind==='abs'&&SB()?`<p><button type="button" class="ds-btn sec" data-u="sub-open" data-k="${esc(n+'|'+g)}">Cerca un sostituto</button></p>`:''}
   <label class="u-field"><span>Reparto del giorno</span><select data-pinfo="dept" aria-label="Reparto del giorno">${(gs.includes(cur)?gs:[cur,...gs]).map(x=>`<option value="${esc(x)}" ${x===cur?'selected':''}>${esc(x)}${x===p.group?' (principale)':''}</option>`).join('')}</select><small>Solo per questo giorno, per tutto il turno: conta nel presidio di quel reparto. Per una sola fascia usa «Presidio per reparto». Il reparto principale si cambia nella scheda della persona.</small></label>
   <label class="u-field"><span>Nota del turno</span><input type="text" data-pinfo="note" value="${esc(row.note||'')}" maxlength="120" autocomplete="off" aria-label="Nota del turno"><small>Visibile in stampa e nel riepilogo.</small></label>${actEditor(D,row,g)}</div>`;}
 function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';const occ=D.week_start?R.occurrences(D,D.week_start,R.openFromCfg(D)).filter(o=>o.giorno===g||!o.giorno):[];
@@ -138,7 +139,29 @@ function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';co
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  try{RW=RP()?RP().week(D):null;}catch(e){console.error('T-280 copertura reparti',e);RW=null;}
  if(c.panel&&DAYS.includes(c.panel)&&u.mode==='day')u.day=c.panel;
- return `<div class="u-page u-plan">${header(D,m,u.mode)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
+ return `<div class="u-page u-plan">${header(D,m,u.mode)}${subCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
+
+/** EV-23: sostituzione di un'assenza. Si apre da sola quando nella griglia un turno diventa malattia/ferie/permesso,
+ * oppure dalla scheda del giorno di una persona assente («Cerca un sostituto»). Proposte simulate (GOPVSostituzioni,
+ * stesse regole del controllo finale); nulla cambia finché il direttore non sceglie «Applica»; Annulla con Ctrl+Z. */
+const SB=()=>root.GOPVSostituzioni;
+const fmtH=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,'0')}`:`${h} h`;};
+function subCard(D){const s=ctx.sub;if(!s||!SB())return '';const g=s.g,i=DAYS.indexOf(g);
+ const sig=JSON.stringify([s.name,g,D.entries?.[g]||[],D.scheduler_cfg?.rules_v61||null]);
+ if(!s.res||s.sig!==sig){try{s.res=SB().propose(D,s.name,g,s.lost);s.err='';}catch(e){s.res=null;s.err=e.message;}s.sig=sig;}
+ const r=s.res,pub=/pubblicata|validata/i.test(String(D.week_status||''));
+ const head=`<h2>Sostituzione · ${esc(s.name)} · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="sub-close" style="margin-left:auto">Chiudi</button></h2>`;
+ if(s.done)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-ok" data-sub-done>${esc(s.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (Annulla).${pub?' La settimana era pubblicata: dopo la modifica va validata e ripubblicata.':''}</p></div>`;
+ if(!r)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-err">Proposte non disponibili: ${esc(s.err||'')}</p></div>`;
+ const lostTxt=r.turno_perso?r.turno_perso.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' '):'non noto: considero le fasce scoperte del giorno';
+ const rows=r.proposte.slice(0,6).map((p,k)=>`<tr data-sub="${esc(p.nome)}"><td><button type="button" class="ds-btn sec" data-u="sub-apply" data-k="${k}">Applica ${esc(p.lettera)}</button></td><td>${esc(p.nome)}</td><td>${p.tipo==='estendi'?'allunga il turno':'chiamata nel giorno libero'}</td><td>${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')}</td><td>+${String(p.ore_aggiuntive).replace('.',',')} h</td><td>${p.scoperto_dopo?fmtH(p.scoperto_dopo):'nessuno'}</td><td class="u-sub-c"><small>${p.conseguenze.slice(1).map(esc).join('<br>')}</small></td></tr>`).join('');
+ return `<div class="u-card u-sub" data-key="sub">${head}
+  <p>Turno perso: <b>${esc(lostTxt)}</b>${r.turno_perso?.attivita?.length?` · attività: ${r.turno_perso.attivita.map(x=>esc((RS()?.byId(D,x.id)||{}).nome||x.id)).join(', ')}`:''}. Presidio minimo mancante nel giorno: <b data-sub-before>${r.scoperto.tot?fmtH(r.scoperto.tot):'nessuno'}</b> (ore × persone).</p>
+  ${r.proposte.length?`<table class="u-tab u-sub-t"><thead><tr><th></th><th>Chi</th><th>Come</th><th>Nuovo turno</th><th>Ore in più</th><th>Presidio mancante dopo</th><th>Conseguenze</th></tr></thead><tbody>${rows}</tbody></table>`
+   :`<p data-sub-none>Nessuna sostituzione possibile senza violare una regola obbligatoria. Puoi lasciare la mancanza (resta segnalata nel controllo finale) o scrivere un turno a mano.</p>`}
+  <p class="u-hint">Simulate con le regole del controllo finale: «R» e assenti esclusi; nessuna modifica finché non scegli «Applica».${pub?' <b>Settimana pubblicata</b>: applicando, torna da validare e ripubblicare.':''}</p>
+  ${r.scartate.length?`<details><summary>Non proposte (${r.scartate.length})</summary><ul>${r.scartate.slice(0,20).map(x=>`<li>${esc(x.nome)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}</div>`;}
+
 
 // ---------- Modifica ----------
 function startEdit(name,g,value){ctx.edit={name,g,value};ctx.err='';U.rerender();}
@@ -148,6 +171,8 @@ function save(input,move){const e=ctx.edit;if(!e)return;const D=U.state();
  if(parsed.error){ctx.err=parsed.error;e.value=input.value;U.rerender();input.setAttribute('aria-invalid','true');return false;}
  ctx.edit=null;ctx.err='';
  const old=W.rowFor(D,e.g,e.name);const before=old?JSON.stringify([W.editText(old),old.causale||'']):'';
+ const lost=parsed.kind==='abs'&&old&&SB()?SB().lostShift(JSON.parse(JSON.stringify(old))):null;
+ if(lost)ctx.sub={name:e.name,g:e.g,lost};
  U.commit(D=>{const row=W.writeCell(D,e.name,e.g,parsed);if(row&&parsed.kind==='abs')root._syncEntryToCalendario?.(e.name,e.g,row);});
  void before;
  const next=move&&neighbour(e.name,e.g,move);focusCell(next?.[0]??e.name,next?.[1]??e.g);return true;}
@@ -161,6 +186,10 @@ function action(a,b){const u=ui();
  if(a==='day'){u.mode='day';u.day=b.dataset.k;ctx.edit=null;if(U.activeId()!==u.day)open(u.day);else U.rerender();return;}
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
+ if(a==='sub-close'){ctx.sub=null;U.rerender();return;}
+ if(a==='sub-open'){const [n,g]=String(b.dataset.k||'').split('|');ctx.sub={name:n,g,lost:null};U.rerender();return;}
+ if(a==='sub-apply'){const s=ctx.sub,p=s?.res?.proposte?.[+b.dataset.k];if(!p)return;
+  U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (+${String(p.ore_aggiuntive).replace('.',',')} h).`;U.rerender();return;}
  // EV-13: assegna / togli un'attività operativa nella riga della persona (stesse ore, cambia solo l'impiego)
  if(a==='att-add'||a==='att-rm'){if(!ctx.info)return;const [n,g]=ctx.info.split('|'),card=b.closest('[data-key="info"]');
   if(a==='att-rm'){const i=+b.dataset.i;U.commit(D=>{const r=W.rowFor(D,g,n);if(r?.attivita){r.attivita.splice(i,1);if(!r.attivita.length)delete r.attivita;}});return;}

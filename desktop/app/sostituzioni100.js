@@ -1,0 +1,128 @@
+/* EV-23 — Sostituzione di un'assenza (malattia, permesso, ferie inserite all'ultimo momento).
+ * Dal turno perso calcola cosa resta scoperto (presidio di negozio, reparti, attività operative) e propone le sostituzioni
+ * possibili, ordinate: A/B/C = estendere il turno di chi lavora già quel giorno oppure chiamare chi è libero (cella vuota).
+ * Mai chi ha «R» (riposo deciso, vincolante) o un'assenza. Ogni proposta è SIMULATA su una copia della settimana con le
+ * stesse regole del controllo finale (GOPVWeekAudit: ore massime, riposo tra giorni, contratto, presidio): una proposta che
+ * aggiunge un errore bloccante alla persona non viene proposta. Nessuna scrittura senza conferma del direttore: applica()
+ * scrive solo la riga scelta, dentro GOPVUI.commit (Annulla/Ripeti). Nessun algoritmo nuovo di copertura: si riusano
+ * coverage() e auditSchedule() del controllo finale.
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const H=()=>root.GOPVHours||(typeof require==='function'?require('./hours.js'):null);
+const A=()=>root.GOPVWeekAudit||(typeof require==='function'?require('./week-audit83.js'):null);
+const RS=()=>root.GOPVRisorse||null;
+const pad=n=>String(n).padStart(2,'0');
+const hh=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/i;
+const rowFor=(D,g,n)=>(D.entries?.[g]||[]).find(r=>r?.dipendente===n)||null;
+const segsOf=row=>row?H().segments(row).map(s=>({a:s.from,b:s.to})):[];
+const isAbs=row=>!!row&&(ABS.test(String(row.causale||''))||ABS.test(String(row.turno||'')));
+
+/** Turno perso: le fasce e le attività della riga PRIMA dell'assenza. */
+function lostShift(row){if(!row)return null;const segs=segsOf(row);if(!segs.length)return null;
+ return {segs,attivita:(row.attivita||[]).map(x=>({...x})),reparto:row.dept||row._grp||''};}
+
+/** Copia della settimana su cui simulare: solo le righe sono copiate in profondità (il resto è in sola lettura). */
+function clone(D){return {...D,entries:JSON.parse(JSON.stringify(D.entries||{}))};}
+
+/** Minuti-persona sotto il minimo (negozio + reparti) in una giornata, dal controllo finale. */
+function shortage(D,g){const c=A().forState(D).coverage(g);if(!c)return {tot:0,store:0,dept:0,slots:[]};let store=0,dept=0;const slots=[];
+ for(const s of c.slots){const st=Math.max(0,s.required-s.have);let dp=0;for(const v of Object.values(s.groups||{}))dp+=Math.max(0,v.required-v.have);
+  store+=st*c.gran;dept+=dp*c.gran;if(st||dp)slots.push({t:s.t,store:st,dept:dp});}
+ return {tot:store+dept,store,dept,slots,gran:c.gran};}
+
+function personIssues(D,n,r){r=r||A().forState(D).auditSchedule();const mine=x=>x.employee===n||String(x.key||'').split('|').includes(n);
+ return {errors:r.errors.filter(mine),warnings:r.warnings.filter(mine)};}
+
+/** Attività del turno perso che la persona può fare (abilitata) e che stanno dentro le sue nuove fasce. */
+function actsFor(D,n,lost,segs){const R=RS();if(!R||!lost?.attivita?.length)return [];
+ return lost.attivita.filter(x=>{const d=R.byId(D,x.id);if(!d)return false;const a=R.pt?R.pt(x.da):null,b=R.pt?R.pt(x.a):null;
+  const ok=a==null||b==null||segs.some(s=>s.a<=a&&b<=s.b);return ok&&R.enabledFor(d,n,{people:Object.keys(D.turni_db||{})});});}
+
+/** Fasce nuove per chi lavora già: unisce il turno attuale con la parte del turno perso che lo tocca o gli è vicina
+ * (al massimo `gap` minuti). Ritorna null se non c'è nulla da aggiungere. */
+function extendSegs(cur,lost,gap=0){const out=cur.map(s=>({...s}));let added=0;
+ for(const l of lost){let best=null;
+  for(const s of out){const d=l.b<s.a?s.a-l.b:l.a>s.b?l.a-s.b:0;if(d<=gap&&(!best||d<best.d))best={s,d};}
+  if(!best)continue;const s=best.s,na=Math.min(s.a,l.a),nb=Math.max(s.b,l.b);added+=(nb-na)-(s.b-s.a);s.a=na;s.b=nb;}
+ if(!added)return null;
+ out.sort((x,y)=>x.a-y.a);const m=[];for(const s of out){const p=m[m.length-1];if(p&&s.a<=p.b)p.b=Math.max(p.b,s.b);else m.push({...s});}
+ return {segs:m,added};}
+
+/** Varianti di estensione per chi lavora già: copre tutto il turno perso vicino, poi parti più corte (passi di 60'). */
+function variants(cur,lost,gap){const full=extendSegs(cur,lost,gap);if(!full)return [];const out=[{segs:full.segs,aggiunti:full.added}];
+ for(const l of lost)for(const s of cur){const after=l.a>=s.b-0&&l.a-s.b<=gap,before=l.b<=s.a&&s.a-l.b<=gap;if(!after&&!before)continue;
+  const len=l.b-l.a;for(let L=Math.floor((len-1)/60)*60;L>=60;L-=60){const part=after?{a:l.a,b:l.a+L}:{a:l.b-L,b:l.b};const e=extendSegs(cur,[part],gap);if(e)out.push({segs:e.segs,aggiunti:e.added,parziale:true});}
+  return out;}
+ return out;}
+function writeSegs(row,segs){for(const i of [1,2,3,4]){row['e'+i]='';row['u'+i]='';}
+ segs.slice(0,4).forEach((s,i)=>{row['e'+(i+1)]=hh(s.a);row['u'+(i+1)]=hh(s.b);});row.generated_by_solver=false;row.manuale_v97=true;row.turno='';row.causale='';delete row.riposo_esplicito;row.solver_mode='auto';}
+function ensureRow(D,g,n){D.entries[g]=D.entries[g]||[];let row=rowFor(D,g,n);
+ if(!row){const grp=String(D.turni_db?.[n]?.gruppo_presidio||'').trim();row={_grp:grp,_slot:D.entries[g].filter(r=>r._grp===grp).length,dipendente:n,turno:'',dept:grp,note:'',pda:'',causale:'',solver_mode:'auto',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:''};D.entries[g].push(row);}
+ return row;}
+
+/** Applica una proposta a uno stato (copia o stato vero). */
+function applyTo(D,p){const row=ensureRow(D,p.giorno,p.nome);writeSegs(row,p.segs);
+ if(p.attivita?.length){row.attivita=[...(row.attivita||[]).filter(x=>!p.attivita.some(y=>y.id===x.id&&y.da===x.da)),...p.attivita.map(x=>({...x}))];}
+ if(p.nota)row.note=String(row.note?row.note+' · ':'')+p.nota;return row;}
+
+/** Proposte di sostituzione per l'assenza di `assente` il giorno g. lost = turno perso (lostShift della riga prima
+ * dell'assenza); se manca, si usano le fasce scoperte del giorno. D = stato DOPO l'inserimento dell'assenza. */
+function propose(D,assente,g,lost,opt={}){
+ const before=shortage(D,g);
+ const window=lost?.segs?.length?lost.segs:mergeSlots(before.slots,before.gran||15);
+ const out={assente,giorno:g,turno_perso:lost||null,finestra:window,scoperto:before,proposte:[],scartate:[]};
+ if(!window.length)return out;
+ const names=Object.keys(D.turni_db||{}).filter(n=>n!==assente);
+ const cands=[],baseAudit=A().forState(D).auditSchedule();
+ for(const n of names){const db=D.turni_db[n]||{};if(db.escluso_pianificazione||db.attivo===false||db.cessato)continue;
+  const row=rowFor(D,g,n);
+  if(row&&row.riposo_esplicito&&!H().rowMinutes(row)){out.scartate.push({nome:n,motivo:'riposo deciso («R»)'});continue;}
+  if(isAbs(row)){out.scartate.push({nome:n,motivo:'assente'});continue;}
+  const cur=segsOf(row);
+  if(cur.length){const vs=variants(cur,window,opt.gap??60);if(vs.length)cands.push({nome:n,tipo:'estendi',varianti:vs});}
+  else cands.push({nome:n,tipo:'chiama',segs:window.map(s=>({...s})),aggiunti:window.reduce((a,s)=>a+s.b-s.a,0)});}
+ for(const c0 of cands){
+  const base=personIssues(D,c0.nome,baseAudit);let c=c0,sim,p,after,iss,why='';
+  // estensione: dalla più lunga alla più corta, la prima che non aggiunge errori bloccanti alla persona
+  for(const v of (c0.varianti||[c0])){c={...c0,...v};delete c.varianti;sim=clone(D);p={...c,giorno:g,attivita:actsFor(D,c.nome,lost,c.segs)};applyTo(sim,p);
+   after=shortage(sim,g);iss=personIssues(sim,c.nome);
+   const bad=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
+   if(!bad.length)break;why=why||bad.map(x=>x.message||x.code).join('; ');}
+  // Ore oltre il contratto: conseguenza attesa di una sostituzione (ore aggiuntive), non un motivo per scartarla.
+  // La regola non cambia: finché restano, il controllo finale le segnala e il direttore le compensa in un altro giorno.
+  const isHours=x=>x.code==='ORE_CONTRATTUALI'&&x.direction==='eccedenti',isOC=x=>x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA';
+  const newErr=iss.errors.filter(x=>!isOC(x)&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
+  const hoursErr=iss.errors.some(isHours)||iss.warnings.some(isHours);
+  const newWarn=iss.warnings.filter(x=>!isOC(x)&&!base.warnings.some(y=>y.code===x.code&&y.key===x.key));
+  const recovered=before.tot-after.tot;
+  if(newErr.length){out.scartate.push({nome:c.nome,motivo:why||newErr.map(x=>x.message||x.code).join('; ')});continue;}
+  if(recovered<=0&&!p.attivita.length){out.scartate.push({nome:c.nome,motivo:'non migliora la copertura'});continue;}
+  const due=dueOf(D,c.nome,baseAudit),planned=plannedOf(sim,c.nome);
+  out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round(c.aggiunti/6)/10,
+   oltre_contratto:Math.max(0,Math.round((planned-due)*10)/10),avvisi:newWarn.map(x=>x.message||x.code),
+   attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length});}
+ out.proposte.sort((x,y)=>(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
+ out.proposte.forEach((p,i)=>{p.lettera=i<26?String.fromCharCode(65+i):String(i+1);p.conseguenze=consequences(p,before);});
+ return out;}
+
+function mergeSlots(slots,gran){const r=[];for(const s of slots){const p=r[r.length-1];if(p&&p.b===s.t)p.b=s.t+gran;else r.push({a:s.t,b:s.t+gran});}return r;}
+function dueOf(D,n,r){try{const d=(r||A().forState(D).auditSchedule()).due?.[n];if(d&&Number.isFinite(+d.target))return +d.target;}catch(_){}const db=D.turni_db?.[n]||{};return Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;}
+function plannedOf(D,n){let h=0;for(const g of DAYS){const r=rowFor(D,g,n);if(r&&!isAbs(r))h+=H().rowHours(r);}return h;}
+const fmtMin=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${pad(r)}`:`${h} h`;};
+function consequences(p,before){const c=[];
+ c.push(p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)})`);
+ c.push(p.scoperto_dopo?`presidio mancante: da ${fmtMin(before.tot)} a ${fmtMin(p.scoperto_dopo)}`:'presidio minimo coperto');
+ if(p.oltre_contratto>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
+ if(p.attivita_perse>0)c.push(`${p.attivita_perse} attività del turno perso restano da riassegnare`);
+ return c.concat(p.avvisi);}
+
+/** Applica la proposta scelta allo stato vero (da chiamare dentro GOPVUI.commit). */
+function apply(D,p){if(!p||!p.nome||!p.giorno||!p.segs?.length)throw Error('Proposta non valida');return applyTo(D,{...p,nota:p.nota??'sostituzione'});}
+
+const api={lostShift,propose,apply,shortage,extendSegs,mergeSlots};
+root.GOPVSostituzioni=api;
+if(typeof module==='object'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

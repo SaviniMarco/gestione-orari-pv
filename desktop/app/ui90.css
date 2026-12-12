@@ -311,3 +311,6 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 
 /* EV-18 precedenza domenica libera (solo informativa) */
 .p94-prio{margin:6px 0}.p94-prio-l{margin:4px 0 0 20px;padding:0}.p94-prio-l li{margin:2px 0}.p94-prio-l .p94-note{display:block;font-size:12px}
+
+/* EV-23 sostituzione assenze */
+.u-sub .u-sub-t{width:100%;font-size:12.5px}.u-sub .u-sub-t td{vertical-align:top;white-space:normal}.u-sub .u-sub-c{min-width:260px}.u-sub .u-ok{color:#2e7d32;font-weight:600}
