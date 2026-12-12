@@ -2469,8 +2469,9 @@ function oreGG(entry){
     return _orePerGiornoFerie(nome);
   }
 
-  // Turno effettivo: conta gli orari e1-u1, e2-u2, ecc.
-  return r2([1,2,3,4].reduce((t,i)=>t+mb(entry['e'+i],entry['u'+i]),0));
+  // Turno effettivo: conta gli orari e1-u1, e2-u2, ecc. RC-03 (Fase 5): minuti interi sommati e divisi una volta,
+  // senza arrotondare a 2 decimali giorno per giorno (09:00-13:10 = 4,1667 h, prima 4,17: i totali derivavano).
+  return [1,2,3,4].reduce((t,i)=>t+GOPVHours.slotMinutes(entry['e'+i],entry['u'+i]),0)/60;
 }
 // Ore festività// Ore festività (pagate ma non presidio)
 
@@ -2685,8 +2686,11 @@ function wkTotali(nome){
   const oreAssenzeRiducenti=r2(ferie+assenza); // MALATTIA non riduce FTE nel riepilogo madre
   const fteRidotto=Math.max(0,r2(fte-oreAssenzeRiducenti));
   strao=eff>fteRidotto?Math.max(0,r2(eff-fteRidotto)):0;
+  // RC-03 (Fase 5): valori non arrotondati per i totali (il totale = somma dei dettagli non arrotondati)
+  const fteRidRaw=Math.max(0,fte-ferie-assenza);
   return{eff:r2(eff),malat:r2(malat),ferie:r2(ferie),perm:r2(perm),
-         fest:r2(fest),assenza:r2(assenza),strao,fte,fteRidotto:r2(fteRidotto)};
+         fest:r2(fest),assenza:r2(assenza),strao,fte,fteRidotto:r2(fteRidotto),
+         raw:{eff,malat,ferie,perm,fest,assenza,strao:eff>fteRidRaw?eff-fteRidRaw:0}};
 }
 
 function nomi(){
@@ -6938,7 +6942,7 @@ function renderRiep(){
     const wk=wkTotali(nome);
     const ferPerm=r2(wk.ferie+wk.perm);
     const assNR=r2(wk.malat+wk.assenza);
-    totEff+=wk.eff; totMal+=wk.malat; totFerPerm+=ferPerm; totStrao+=wk.strao; totAssNR+=assNR;
+    const rw=wk.raw||wk;totEff+=rw.eff; totMal+=rw.malat; totFerPerm+=rw.ferie+rw.perm; totStrao+=rw.strao; totAssNR+=rw.malat+rw.assenza;
 
     const cells=GG.map((g,gi)=>{
       const ents=(D.entries[g]||[]).filter(e=>e.dipendente===nome);
