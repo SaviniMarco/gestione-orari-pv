@@ -29,7 +29,19 @@ const dayCode=iso=>DAYS[(new Date(iso+'T00:00:00').getDay()+6)%7];
 const mondayOf=iso=>{const d=new Date(iso+'T00:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d);};
 const weeksBetween=(a,b)=>Math.round((new Date(mondayOf(b)+'T00:00:00')-new Date(mondayOf(a)+'T00:00:00'))/(7*864e5));
 
-const MODALITA=['fissa','fascia','monte_giorno','monte_settimana'];
+const MODALITA=['fissa','fascia','monte_giorno','monte_settimana','matrice'];
+// EV-33 (B2): matrice temporale. tipo «fabbisogno» = persone contemporanee per fascia (minimo/desiderato/massimo);
+// «finestre» = celle in cui il motore può collocare il monte ore (al giorno o nella settimana), non un obbligo per cella.
+// Orari assoluti «HH:MM» o relativi all'orario del giorno: «A-60» (60' prima dell'apertura), «A», «C+30» (30' dopo la chiusura).
+const MTIPI=['fabbisogno','finestre'];
+function blankMatrix(){return {tipo:'fabbisogno',monte_min:0,monte_per:'settimana',giorni:{}};}
+/** Orario assoluto o relativo → minuti, con op={a,b} apertura/chiusura del giorno (null = chiuso: valgono solo gli assoluti). */
+function resolveT(t,op){const s=String(t??'').trim().toUpperCase().replace(/\s+/g,'');const m=s.match(/^([AC])([+-]\d{1,3})?$/);
+  if(m){if(!op)return -1;const base=m[1]==='A'?op.a:op.b;return base+(m[2]?Number(m[2]):0);}return pt(s);}
+function isRel(t){return /^\s*[AaCc]\s*([+-]\s*\d{1,3})?\s*$/.test(String(t??''));}
+/** Fasce della matrice in un giorno, risolte in minuti e ordinate: [{a,b,min,des,max}]. */
+function bandsOf(x,g,op){const L=(x.matrice?.giorni||{})[g]||[];return L.map(f=>{const a=resolveT(f.da,op),b=resolveT(f.a,op),mn=Math.max(0,Math.round(num(f.min,0))),de=Math.max(mn,Math.round(num(f.des,mn))),mx=Math.max(de,Math.round(num(f.max,de)));
+  return {a,b,min:mn,des:de,max:mx};}).filter(f=>f.a>=0&&f.b>f.a&&f.b<=1440).sort((p,q)=>p.a-q.a);}
 const RICORRENZE=['una_tantum','giornaliera','giorni','settimanale','ogni_n_settimane','mensile','date','periodo'];
 // Modelli proposti (il direttore li può cambiare, duplicare, eliminare): nessuna regola aziendale imposta.
 const ESEMPI=['Scarico merce','Ricevimento merce','Sistemazione magazzino','Riassortimento','Visual merchandising','Preparazione promozioni',
@@ -47,6 +59,7 @@ function blank(over){return Object.assign({
   sostituibile:true,presenza_fisica:true,presidio_vendita:false,presidio_reparto:false,cassa:false,apertura_chiusura:true,
   fuori_orario:true,giorno_chiuso:false,
   ricorrenza:{tipo:'giorni',giorni:[],ogni_n:1,inizio:'',date:[],giorno_mese:1},
+  matrice:blankMatrix(),
   eccezioni:[],versioni:[],note:''},over||{});}
 
 function store(D){return D?.attivita_v100&&Array.isArray(D.attivita_v100.catalogo)?D.attivita_v100:null;}
@@ -65,6 +78,15 @@ function validate(a){const e=[];
   if(a.modalita==='fissa'||a.modalita==='fascia'){const x=pt(a.ora_da),y=pt(a.ora_a);if(x<0||y<=x)e.push('Orario non valido ('+(a.ora_da||'—')+'–'+(a.ora_a||'—')+').');
     if(a.modalita==='fascia'&&!(num(a.durata_min,0)>0&&num(a.durata_min,0)<=y-x))e.push('Durata della fascia flessibile mancante o più lunga della fascia.');}
   if((a.modalita==='monte_giorno'||a.modalita==='monte_settimana')&&!(num(a.monte_min,0)>0))e.push('Monte ore mancante.');
+  if(a.modalita==='matrice'){const M=a.matrice||{},G=M.giorni||{};if(!MTIPI.includes(M.tipo))e.push('Tipo di matrice non valido.');
+    let any=false;for(const g of Object.keys(G)){if(!DAYS.includes(g)){e.push('Giorno non valido nella matrice: '+g);continue;}
+      const op={a:540,b:1200};// per la validazione i relativi si provano su un orario tipo
+      const L=(G[g]||[]).map((f,i)=>({f,i,a:resolveT(f.da,op),b:resolveT(f.a,op)}));
+      for(const z of L){if(z.a<0||z.b<=z.a)e.push(`${g}: fascia ${z.f.da||'—'}–${z.f.a||'—'} non valida.`);
+        const mn=num(z.f.min,0),de=num(z.f.des,mn),mx=num(z.f.max,de);if(M.tipo==='fabbisogno'&&(mn<0||de<mn||mx<de))e.push(`${g} ${z.f.da}–${z.f.a}: serve minimo ≤ desiderato ≤ massimo.`);any=true;}
+      const S=L.filter(z=>z.a>=0&&z.b>z.a).sort((p,q)=>p.a-q.a);for(let i=1;i<S.length;i++)if(S[i].a<S[i-1].b)e.push(`${g}: fasce sovrapposte (${S[i-1].f.da}–${S[i-1].f.a} e ${S[i].f.da}–${S[i].f.a}).`);}
+    if(!any)e.push('Matrice vuota: indica almeno una fascia.');
+    if(M.tipo==='finestre'&&!(num(M.monte_min,0)>0))e.push('Monte ore mancante (ore-persona da collocare nelle fasce consentite).');}
   if(!RICORRENZE.includes(a.ricorrenza?.tipo))e.push('Ricorrenza non valida.');
   if(a.dal&&a.al&&a.al<a.dal)e.push('Validità: la fine è prima dell’inizio.');
   const P=a.persone||{},esc=new Set((P.escluse||[]).map(up));
@@ -90,7 +112,8 @@ function changeSeriesFrom(D,id,dal,campi){const a=byId(D,id);if(!a||!dal)return 
 function setException(D,id,ex){const a=byId(D,id);if(!a||!ex?.data||!['annulla','sposta','modifica'].includes(ex.tipo))return {ok:false};
   a.eccezioni=(a.eccezioni||[]).filter(e=>e.data!==ex.data);a.eccezioni.push(clone(ex));ensure(D).rev++;return {ok:true};}
 function clearException(D,id,data){const a=byId(D,id);if(!a)return false;a.eccezioni=(a.eccezioni||[]).filter(e=>e.data!==data);ensure(D).rev++;return true;}
-function recurs(x,iso){const r=x.ricorrenza||{},g=dayCode(iso),G=(r.giorni||[]).map(up);
+function recurs(x,iso){const r=x.ricorrenza||{},g=dayCode(iso);let G=(r.giorni||[]).map(up);
+  if(x.modalita==='matrice'){const mg=Object.keys(x.matrice?.giorni||{}).filter(k=>(x.matrice.giorni[k]||[]).length);if(!mg.includes(g))return false;if(!G.length)G=mg;}
   if(x.stato!=='attiva')return false;
   if(x.dal&&iso<x.dal)return false;if(x.al&&iso>x.al)return false;
   switch(r.tipo){
@@ -113,15 +136,35 @@ function occurrences(D,week,openDay){const out=[];if(!week)return out;openDay=op
       if(dates.some(iso=>recurs(defAt(a,iso),iso)&&!cancelled.has(iso))||dates.some(iso=>moved.has(iso))){const x=weekly,per=x.monte_per==='persona'?Math.max(1,num(x.persone_min,1)):1;
         out.push(occ(a.id,x,null,null,{ore_persona_min:Math.round(num(x.monte_min,0))*per,durata_min:Math.round(num(x.monte_min,0)),giorni:(x.giorni_consentiti?.length?x.giorni_consentiti:DAYS).filter(g=>openDay(g)||x.giorno_chiuso)}));}
       continue;}
+    const win={};let winX=null;// matrice «finestre» con monte settimanale: una sola occorrenza a fine settimana
     dates.forEach((iso,i)=>{const g=DAYS[i];let x=defAt(a,iso),hit=recurs(x,iso)&&!cancelled.has(iso),ex=null;
       if(moved.has(iso)){hit=true;ex=moved.get(iso);x=defAt(a,ex.data);}
       if(!hit)return;
+      if(x.modalita==='matrice'){if(mods.has(iso))x=Object.assign(clone(x),clone(mods.get(iso).campi||{}));const op=openDay(g);if(!op&&!x.giorno_chiuso)return;
+        const src=ex?dayCode(ex.data):g,fasce=bandsOf(x,src,op);if(!fasce.length)return;const M=x.matrice||{};
+        if(M.tipo==='finestre'&&M.monte_per!=='giorno'){win[g]=fasce;winX=x;return;}
+        out.push(occM(a.id,x,g,iso,fasce));return;}
       if(mods.has(iso))x=Object.assign(clone(x),clone(mods.get(iso).campi||{}));
       if(ex&&(ex.ora_da||ex.ora_a))x=Object.assign(clone(x),{ora_da:ex.ora_da||x.ora_da,ora_a:ex.ora_a||x.ora_a});
       const op=openDay(g);if(!op&&!x.giorno_chiuso)return; // giorno chiuso non autorizzato: l'attività non si genera
       if(x.giorni_consentiti?.length&&!x.giorni_consentiti.map(up).includes(g)&&!ex)return;
-      out.push(occ(a.id,x,g,iso,{}));});}
+      out.push(occ(a.id,x,g,iso,{}));});
+    if(winX)out.push(occM(a.id,winX,null,null,null,win));}
   return out;}
+/** Occorrenza di una matrice: fasce [{a,b,min,des,max}] del giorno (fabbisogno o finestre al giorno) oppure, con giorno null,
+ *  finestre della settimana {g:[{a,b}]} per il monte settimanale. */
+function occM(id,x,g,iso,fasce,win){const M=x.matrice||{},fab=M.tipo==='fabbisogno';
+  const all=fasce||Object.values(win||{}).flat(),da=all.length?Math.min(...all.map(f=>f.a)):0,a=all.length?Math.max(...all.map(f=>f.b)):0;
+  const pm=fab?Math.max(0,...all.map(f=>f.min)):Math.max(0,Math.round(num(x.persone_min,1)));
+  const op=fab?all.reduce((t,f)=>t+(f.b-f.a)*f.min,0):Math.round(num(M.monte_min,0));
+  return {id,nome:x.nome,colore:x.colore,giorno:g,data:iso,modalita:'matrice',tipo:fab?'fabbisogno':'finestre',da,a,fasce:fasce||null,finestre:win||null,
+    giorni:win?Object.keys(win):undefined,durata_min:fab?all.reduce((t,f)=>t+f.b-f.a,0):op,ore_persona_min:op,
+    persone_min:pm,persone_desiderate:fab?Math.max(0,...all.map(f=>f.des)):Math.max(pm,Math.round(num(x.persone_desiderate,pm))),
+    persone_max:fab?Math.max(0,...all.map(f=>f.max)):Math.max(pm,Math.round(num(x.persone_max,pm))),obbligatoria:x.obbligatoria!==false,def:x};}
+/** Fascia della matrice (fabbisogno) che contiene il minuto sl, oppure null. */
+function bandAt(o,sl){return (o.fasce||[]).find(f=>f.a<=sl&&sl<f.b)||null;}
+/** Celle consentite di un'occorrenza «finestre» nel giorno g. */
+function windowsOf(o,g){return o.finestre?(o.finestre[g]||[]):o.giorno===g?(o.fasce||[]):[];}
 function occ(id,x,g,iso,extra){const a=pt(x.ora_da),b=pt(x.ora_a),pm=Math.max(0,Math.round(num(x.persone_min,1)));
   let durata=0,op=0;
   if(x.modalita==='fissa'){durata=Math.max(0,b-a);op=durata*pm;}
@@ -175,14 +218,23 @@ function audit(D,week,h){const errs=[],warns=[];if(!hasActivities(D)&&!anyAssign
       for(let j=0;j<i;j++){const y=acts[j];if(Math.min(x.b,y.b)>Math.max(x.a,y.a))add(errs,'ATTIVITA_SOVRAPPOSTE',`${n}|${g}|${j}|${i}`,`${g} ${n}: due attività nello stesso momento (${hh(Math.max(x.a,y.a))}).`);}});}
   // 2) occorrenze della settimana: persone, obbligatori, responsabili, ore-persona
   for(const o of occurrences(D,week,h.opening)){const a=byId(D,o.id),x=o.def,P=x.persone||{},L=o.obbligatoria?errs:warns,tag=o.obbligatoria?'':' (facoltativa)';
-    const days=o.giorno?[o.giorno]:(o.giorni||DAYS);
+    const days=o.giorno?[o.giorno]:(o.modalita==='matrice'?DAYS:(o.giorni||DAYS));
     const rowsIn=days.flatMap(g=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&!h.isAbsRow(r)).map(r=>({g,r,acts:rowActivities(r).filter(z=>z.id===o.id)})).filter(z=>z.acts.length));
     const lbl=(o.giorno?o.giorno+' ':'Settimana ')+x.nome+(o.modalita==='fissa'?` ${hh(o.da)}–${hh(o.a)}`:'');
-    if(o.modalita==='fissa'){
+    if(o.modalita==='matrice'){// EV-33: le celle non indicate non si usano; fabbisogno controllato fascia per fascia
+      for(const z of rowsIn)for(const q of z.acts){const W=o.tipo==='fabbisogno'?(o.giorno===z.g?o.fasce:[]):windowsOf(o,z.g);let out=0;
+        for(let sl=q.a;sl<q.b;sl+=gran)if(!W.some(f=>f.a<=sl&&sl<f.b))out+=Math.min(gran,q.b-sl);
+        if(out>0)add(errs,'ATTIVITA_FUORI_FASCIA',`${o.id}|${z.g}|${z.r.dipendente}|${q.a}`,`${z.g} ${z.r.dipendente}: ${x.nome} ${hh(q.a)}–${hh(q.b)} esce dalle fasce indicate per ${fmt(out)}.`,out/60,{attivita:o.id});}
+      if(o.tipo==='fabbisogno'){for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).length;
+          if(who<f.min){add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who}/${f.min} persone alle ${hh(sl)}.${tag}`,f.min-who,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who,required:f.min});break;}
+          if(who>f.max){add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who} persone, massimo ${f.max}.`,who-f.max);break;}}}
+      else{const have=rowsIn.reduce((t,z)=>t+z.acts.reduce((u,q)=>u+inWindow(q,o,z.g),0),0);
+        if(have<o.ore_persona_min)add(L,'ATTIVITA_ORE_MANCANTI',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${fmt(have)} assegnate nelle fasce consentite su ${fmt(o.ore_persona_min)} richieste.${tag}`,(o.ore_persona_min-have)/60,{attivita:o.id,giorno:o.giorno,have_min:have,required_min:o.ore_persona_min});}}
+    else if(o.modalita==='fissa'){
       for(let sl=o.da;sl<o.a;sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).map(z=>z.r.dipendente);
         if(who.length<o.persone_min){add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length}/${o.persone_min} persone alle ${hh(sl)}.${tag}`,o.persone_min-who.length,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who.length,required:o.persone_min});break;}
         if(who.length>o.persone_max){add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length} persone, massimo ${o.persone_max}.`,who.length-o.persone_max);break;}}}
-    else{const have=rowsIn.reduce((z,q)=>z+q.acts.reduce((t,y)=>t+Math.max(0,inWindow(y,o)),0),0);
+    else{const have=rowsIn.reduce((z,q)=>z+q.acts.reduce((t,y)=>t+Math.max(0,inWindow(y,o,q.g)),0),0);
       if(have<o.ore_persona_min)add(L,'ATTIVITA_ORE_MANCANTI',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${fmt(have)} assegnate su ${fmt(o.ore_persona_min)} richieste.${tag}`,(o.ore_persona_min-have)/60,{attivita:o.id,giorno:o.giorno,have_min:have,required_min:o.ore_persona_min});
       const bmin=num(x.blocco_min_min,0);if(bmin>0)rowsIn.forEach(z=>z.acts.forEach(y=>{if(y.b-y.a<bmin)add(warns,'ATTIVITA_BLOCCO_CORTO',`${o.id}|${z.g}|${z.r.dipendente}|${y.a}`,`${z.g} ${z.r.dipendente}: ${x.nome} ${fmt(y.b-y.a)}, blocco minimo ${fmt(bmin)}.`);}));}
     const names=new Set(rowsIn.map(z=>up(z.r.dipendente)));
@@ -192,7 +244,8 @@ function audit(D,week,h){const errs=[],warns=[];if(!hasActivities(D)&&!anyAssign
       if(c<rmin)add(errs,'ATTIVITA_RESPONSABILE_MANCANTE',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${c}/${rmin} responsabili presenti.`,rmin-c,{attivita:o.id});}}
   // 3) chi è in attività a livello di persona: nessun controllo di presidio qui (lo fa week-audit83 con slotRole)
   return {errors:errs,warnings:warns};}
-function inWindow(y,o){if(o.modalita!=='fascia')return y.b-y.a;return Math.max(0,Math.min(y.b,o.a)-Math.max(y.a,o.da));}
+function inWindow(y,o,g){if(o.modalita==='matrice')return windowsOf(o,g).reduce((t,f)=>t+Math.max(0,Math.min(y.b,f.b)-Math.max(y.a,f.a)),0);
+  if(o.modalita!=='fascia')return y.b-y.a;return Math.max(0,Math.min(y.b,o.a)-Math.max(y.a,o.da));}
 function fmt(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,'0')} min`:`${h} h`;}
 function anyAssigned(D){return DAYS.some(g=>(D.entries?.[g]||[]).some(r=>r?.attivita?.length));}
 /** Abilitato: in elenco abilitati/obbligatori/preferenziali/responsabili, oppure (se l'elenco abilitati è vuoto) chiunque non
@@ -238,7 +291,13 @@ function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_sta
    abilitati:people.filter(n=>enabledFor(x,n,h)),obbligatori:[],responsabili:(P.responsabili||[]).filter(n=>people.includes(n)),responsabili_min:Math.round(num(x.responsabili_min,0)),slot_min:[],totali:[],fuori_apertura_min:0,obbligatori_assenti:[]};
   out.set(id,b);const days=o.giorno?[o.giorno]:(o.giorni||[]);
   for(const n of P.obbligatorie||[]){if(days.some(g=>absentDay(D,n,g))){if(!b.obbligatori_assenti.includes(n))b.obbligatori_assenti.push(n);}else if(!b.obbligatori.includes(n))b.obbligatori.push(n);}
-  if(o.modalita==='fissa'){const g=o.giorno,op=open(g);for(let sl=o.da;sl<o.a;sl+=gran){if(!op||sl<op.a||sl>=op.b){b.fuori_apertura_min+=gran*o.persone_min;continue;}
+  if(o.modalita==='matrice'&&o.tipo==='fabbisogno'){const g=o.giorno,op=open(g);
+   for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){if(!op||sl<op.a||sl>=op.b){b.fuori_apertura_min+=gran*f.min;continue;}
+    const done=(lk.get(id+'|'+g+'|'+sl)||[]).length;b.slot_min.push([g,sl,Math.max(0,f.min-done),Math.max(0,f.max-done)]);}}
+  else if(o.modalita==='matrice'){const slots=[];let done=0;for(const g of (o.giorno?[o.giorno]:o.giorni||[])){const op=open(g);if(!op)continue;
+    for(const f of windowsOf(o,g))for(let sl=Math.ceil(Math.max(f.a,op.a)/gran)*gran;sl+gran<=Math.min(f.b,op.b);sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}
+   b.totali.push({slots,need:Math.max(0,Math.ceil(o.ore_persona_min/gran)-done),max_per_slot:o.persone_max});}
+  else if(o.modalita==='fissa'){const g=o.giorno,op=open(g);for(let sl=o.da;sl<o.a;sl+=gran){if(!op||sl<op.a||sl>=op.b){b.fuori_apertura_min+=gran*o.persone_min;continue;}
     const done=(lk.get(id+'|'+g+'|'+sl)||[]).length;b.slot_min.push([g,sl,Math.max(0,o.persone_min-done),Math.max(0,o.persone_max-done)]);}}
   else{const slots=[];let done=0;for(const g of days){const op=open(g);if(!op)continue;const a=o.modalita==='fascia'?Math.max(op.a,o.da):op.a,z=o.modalita==='fascia'?Math.min(op.b,o.a):op.b;
     for(let sl=Math.ceil(a/gran)*gran;sl+gran<=z;sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}
@@ -255,7 +314,8 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
  for(const o of occ){const R=rows.get(o.id)||{id:o.id,nome:o.nome||o.def?.nome||o.id,colore:o.colore,obbligatoria:o.obbligatoria,cells:DAYS.map(()=>null),sett:null};rows.set(o.id,R);
   if(!o.giorno){const got=DAYS.reduce((t,g)=>t+mins(o.id,g),0),req=o.ore_persona_min;R.sett={req,have:got,miss:Math.max(0,req-got),over:Math.max(0,got-req)};continue;}
   const i=DAYS.indexOf(o.giorno);let req=0,got=0,miss=0,over=0;
-  if(o.modalita==='fissa'){for(let sl=o.da;sl<o.a;sl+=gran){const h=have(o.id,o.giorno,sl),st=Math.min(gran,o.a-sl);req+=o.persone_min*st;got+=Math.min(h,o.persone_max)*st;miss+=Math.max(0,o.persone_min-h)*st;over+=Math.max(0,h-o.persone_max)*st;}}
+  if(o.modalita==='matrice'&&o.tipo==='fabbisogno'){for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){const h=have(o.id,o.giorno,sl),st=Math.min(gran,f.b-sl);req+=f.min*st;got+=Math.min(h,f.max)*st;miss+=Math.max(0,f.min-h)*st;over+=Math.max(0,h-f.max)*st;}}
+  else if(o.modalita==='fissa'){for(let sl=o.da;sl<o.a;sl+=gran){const h=have(o.id,o.giorno,sl),st=Math.min(gran,o.a-sl);req+=o.persone_min*st;got+=Math.min(h,o.persone_max)*st;miss+=Math.max(0,o.persone_min-h)*st;over+=Math.max(0,h-o.persone_max)*st;}}
   else{req=o.ore_persona_min;got=mins(o.id,o.giorno);miss=Math.max(0,req-got);over=Math.max(0,got-req);}
   const c=R.cells[i]||{req:0,have:0,miss:0,over:0};c.req+=req;c.have+=got;c.miss+=miss;c.over+=over;R.cells[i]=c;}
  const st=(c,ob)=>!c||!c.req?'na':c.miss>0?(ob?'bad':'pref'):'ok';
@@ -263,7 +323,7 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
   const all=[...R.cells.filter(Boolean),...(R.sett?[R.sett]:[])],req=all.reduce((t,c)=>t+c.req,0),miss=all.reduce((t,c)=>t+c.miss,0);
   if(R.sett){R.sett.pct=R.sett.req?Math.round((R.sett.req-R.sett.miss)*100/R.sett.req):100;R.sett.worst=st(R.sett,R.obbligatoria);}
   R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
-const api={coverageWeek,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+const api={coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;
