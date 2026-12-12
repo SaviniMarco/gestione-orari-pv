@@ -24,11 +24,12 @@ console.log('PASS 1: quattro fasce separate con vuoti, persone diverse per fasci
 
 // 2) file per Colab: una riga per fascia di 15' solo dove indicato (nessun riempimento); fuori apertura contato a parte
 const sb=R.solverBlock(D,{gran:15})[0];const marSl=sb.slot_min.filter(x=>x[0]==='MAR');
-a.deepEqual(marSl.map(x=>[x[1],x[2]]),[[810,1],[825,1],[1020,1],[1035,1]],'dentro l\'apertura solo 13:30-14:00 e 17:00-17:30');
+a.deepEqual(marSl.map(x=>[x[1],x[2]]),[[450,2],[465,2],[480,3],[495,3],[510,3],[525,3],[810,1],[825,1],[1020,1],[1035,1]],'07:30-09:00 prima dell\'apertura (EV-36), 13:30-14:00 e 17:00-17:30');
 a.ok(!sb.slot_min.some(x=>x[0]==='MAR'&&x[1]>=540&&x[1]<810),'09:00-13:30 vuoto resta vuoto');
-const outMin=(30*2+60*3)+(60*2+30*1);a.equal(sb.fuori_apertura_min,outMin,'07:30-09:00 martedì e domenica fuori apertura');
+const outMin=(30*2+60*3)+(60*2+30*1);a.equal(sb.fuori_apertura_min,outMin,'07:30-09:00 martedì e domenica fuori apertura');a.equal(sb.fuori_chiuso_min,0,'nessuna parte persa: tutto va al motore');
+{const D3=JSON.parse(JSON.stringify(D));D3.attivita_v100.catalogo[0].fuori_orario=false;const s3=R.solverBlock(D3,{gran:15})[0];a.equal(s3.fuori_chiuso_min,outMin,'non ammessa fuori orario: non modellata');a.ok(!s3.slot_min.some(x=>x[1]<540));}
 a.deepEqual(sb.slot_min.filter(x=>x[0]==='GIO'),[['GIO',1185,1,1]]);
-console.log('PASS 2: file per Colab con le sole fasce indicate, fuori apertura '+outMin+' minuti-persona contati a parte');
+console.log('PASS 2: file per Colab con le sole fasce indicate, anche prima dell\'apertura e dopo la chiusura ('+outMin+' minuti-persona)');
 
 // 3) controllo finale: persone per fascia e celle non autorizzate
 const h={validSegments:r=>[{a:R.pt?0:0,b:0}].slice(0,0).concat([[r.e1,r.u1]].filter(x=>x[0]).map(([x,y])=>({a:+x.slice(0,2)*60+ +x.slice(3),b:+y.slice(0,2)*60+ +y.slice(3)}))),isAbsRow:()=>false,opening:open,gran:15,people:['P1','P2','P3','P4'],dbFor:()=>({}),absentOn:()=>null};
@@ -44,7 +45,7 @@ console.log('PASS 3: controllo finale — 30\' fuori dalle fasce indicate (P2 09
 // 4) monte ore con celle consentite: settimanale e giornaliero
 const E=base();R.upsert(E,mat('finestre',{LUN:[F('09:00','10:00')],MER:[F('A-30','A'),F('14:00','15:00')]},{monte_min:120,monte_per:'settimana'}));
 const oW=R.occurrences(E,W,open);a.equal(oW.length,1);a.equal(oW[0].giorno,null);a.equal(oW[0].ore_persona_min,120);
-const tW=R.solverBlock(E,{gran:15})[0].totali[0];a.deepEqual(tW.slots.map(x=>x.join(' ')),['LUN 540','LUN 555','LUN 570','LUN 585','MER 840','MER 855','MER 870','MER 885'],'solo le celle consentite dentro l\'apertura');a.equal(tW.need,8);
+const tW=R.solverBlock(E,{gran:15})[0].totali[0];a.deepEqual(tW.slots.map(x=>x.join(' ')),['LUN 540','LUN 555','LUN 570','LUN 585','MER 510','MER 525','MER 840','MER 855','MER 870','MER 885'],'solo le celle consentite, anche prima dell\'apertura (EV-36)');a.equal(tW.need,8);
 const E2=base();R.upsert(E2,mat('finestre',{LUN:[F('09:00','12:00')],VEN:[F('15:00','18:00')]},{monte_min:60,monte_per:'giorno'}));
 a.deepEqual(R.occurrences(E2,W,open).map(o=>[o.giorno,o.ore_persona_min]),[['LUN',60],['VEN',60]]);
 E.entries.MER=[{dipendente:'P1',e1:'08:30',u1:'16:00',attivita:[{id:'att-001',da:'08:30',a:'09:00'},{id:'att-001',da:'14:00',a:'15:00'}]}];

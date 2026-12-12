@@ -34,7 +34,7 @@ const HEAD={
  assenze:['Matricola','Persona','Tipo','Dal','Al','Dalle','Alle','Ore al giorno','Stato','Nota','Elimina'],
  att:['Codice','Nome','Reparto','Modalità','Dalle','Alle','Durata (h)','Monte ore (h)','Ricorrenza','Giorni','Ogni N settimane','Giorno del mese','Date',
   'Valida dal','Valida al','Persone minime','Persone desiderate','Persone massime','Responsabili minimi','Obbligatoria','Conta nel presidio vendita',
-  'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione'],
+  'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione','Continuità','Blocco minimo (min)','Blocco massimo (min)'],
  attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
  attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime']};
 // Attività operative (EV-12): stesse scelte della schermata Attività operative (ui100-attivita.js).
@@ -44,6 +44,7 @@ const AMOD=[['fissa','Orario fisso'],['fascia','Fascia flessibile'],['monte_gior
 const modeKey=a=>a.modalita!=='matrice'?a.modalita:a.matrice?.tipo==='finestre'?'matrice:finestre:'+(a.matrice.monte_per==='giorno'?'giorno':'settimana'):'matrice:fabbisogno';
 const ARIC=[['una_tantum','Una volta'],['giornaliera','Ogni giorno'],['giorni','Giorni scelti'],['settimanale','Ogni settimana'],['ogni_n_settimane','Ogni N settimane'],['mensile','Ogni mese'],['date','Date specifiche'],['periodo','Periodo']];
 const ASTATI=[['attiva','Attiva'],['sospesa','Sospesa'],['archiviata','Archiviata']];
+const ACONT=[['preferita','Preferita'],['obbligatoria','Obbligatoria'],['nessuna','Nessuna']];
 const AROLE=[['obbligatorie','Obbligatoria'],['preferenziali','Preferenziale'],['abilitate','Abilitata'],['escluse','Esclusa']];
 const R='rules_v61.',V=R+'vincoli.',L=R+'limiti.';
 const MODES=[['hard','Obbligatoria'],['soft','Preferibile'],['off','Disattivata']];
@@ -160,7 +161,8 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out[S.att]=[HEAD.att,...cat.map(a=>{const r=a.ricorrenza||{};return [a.id,a.nome,a.reparto||'',lab(AMOD,modeKey(a)),a.ora_da||'',a.ora_a||'',a.modalita==='fascia'?hh(a.durata_min):'',
   a.modalita?.startsWith('monte')?hh(a.monte_min):a.modalita==='matrice'&&a.matrice?.tipo==='finestre'?hh(a.matrice.monte_min):'',lab(ARIC,r.tipo),(r.giorni||[]).join(','),r.tipo==='ogni_n_settimane'?r.ogni_n||2:'',r.tipo==='mensile'?r.giorno_mese||1:'',
   (r.date||[]).map(it).join(', '),it(a.dal),it(a.al),a.persone_min??'',a.persone_desiderate??'',a.persone_max??'',a.responsabili_min||0,yes(a.obbligatoria!==false),yes(a.presidio_vendita===true),
-  yes(a.fuori_orario!==false),yes(!!a.giorno_chiuso),a.priorita??3,lab(ASTATI,a.stato||'attiva'),a.descrizione||''];})];
+  yes(a.fuori_orario!==false),yes(!!a.giorno_chiuso),a.priorita??3,lab(ASTATI,a.stato||'attiva'),a.descrizione||'',
+  lab(ACONT,a.continuita==='obbligatoria'?'obbligatoria':a.continuita===false||a.continuita==='nessuna'?'nessuna':'preferita'),a.blocco_min_min||0,a.blocco_max_min||0];})];
  const pr=[];for(const a of cat){const P=a.persone||{},resp=new Set(P.responsabili||[]),seen=new Set();
   for(const [k,l] of AROLE)for(const n of P[k]||[]){seen.add(n);const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,l,yes(resp.has(n))]);}
   for(const n of resp)if(!seen.has(n)){const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,'',  'Sì']);}}
@@ -172,7 +174,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  return out;}
 const yn='"Sì,No"',q=a=>'"'+a.map(x=>String(x).replace(/"/g,'')).join(',')+'"';
 function lists(n){const a=YR().lists(n);if(Object.keys(a).length)return a;const b=AN().lists(n);if(Object.keys(b).length)return b;
- if(n===S.att)return {4:q(AMOD.map(x=>x[1])),9:q(ARIC.map(x=>x[1])),20:yn,21:yn,22:yn,23:yn,25:q(ASTATI.map(x=>x[1]))};
+ if(n===S.att)return {4:q(AMOD.map(x=>x[1])),9:q(ARIC.map(x=>x[1])),20:yn,21:yn,22:yn,23:yn,25:q(ASTATI.map(x=>x[1])),27:q(ACONT.map(x=>x[1]))};
  if(n===S.attp)return {5:q(AROLE.map(x=>x[1])),6:yn};
  if(n===S.attf)return {3:q(DAYS)};
  if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q(TYPES.map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
@@ -341,6 +343,8 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v['Priorità']))setF('priorita',numIn(v['Priorità'],'Priorità',1,5,true),'priorità');
    if(!unset(v.Stato))setF('stato',X.pick(v.Stato,ASTATI,'Stato'),'stato');
    if(!unset(v.Descrizione))setF('descrizione',del(v.Descrizione)?'':clean(v.Descrizione).slice(0,300),'descrizione');
+   if(!unset(v['Continuità'])){const c=X.pick(v['Continuità'],ACONT,'Continuità'),cur=x.continuita==='obbligatoria'?'obbligatoria':x.continuita===false||x.continuita==='nessuna'?'nessuna':'preferita';if(c!==cur)setF('continuita',c,'continuità');}
+   for(const [col,k] of [['Blocco minimo (min)','blocco_min_min'],['Blocco massimo (min)','blocco_max_min']])if(!unset(v[col]))setF(k,numIn(v[col],col,0,1440,true),col.toLowerCase());
    if(a&&!did.length){byName.set(key(x.nome),x.id);continue;}
    // matrice: le fasce arrivano dal foglio «Attività fasce», controllato dopo (la matrice vuota qui non è ancora un errore)
    const ve=R.validate(x,R.openFromCfg(next)).filter(m=>!(x.modalita==='matrice'&&/^Matrice vuota/.test(m)));if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));

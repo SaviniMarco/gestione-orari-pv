@@ -168,7 +168,12 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             if not op:
                 v('TURNO_GIORNO_CHIUSO', f'{d} {n}')
             elif segs[0][0] < op[0] or segs[-1][1] > op[1]:
-                v('FUORI_APERTURA', f'{d} {n}')
+                # v98.2 (EV-36): fuori orario ammesso solo se in quei minuti la persona fa un'attività operativa
+                acts98 = [(tm(z.get('da')), tm(z.get('a'))) for z in (r.get('attivita') or []) if isinstance(z, dict)]
+                acts98 = [(x, y) for x, y in acts98 if x is not None and y is not None and y > x]
+                outside = [(s1, min(s2, op[0])) for s1, s2 in segs if s1 < op[0]] + [(max(s1, op[1]), s2) for s1, s2 in segs if s2 > op[1]]
+                if not all(all(any(x <= t < y for x, y in acts98) for t in range(o1, o2)) for o1, o2 in outside if o2 > o1):
+                    v('FUORI_APERTURA', f'{d} {n}')
             if (d, n) in locked:
                 if segments(locked[(d, n)]) != segs:
                     v('TURNO_BLOCCATO_MODIFICATO', f'{d} {n}')

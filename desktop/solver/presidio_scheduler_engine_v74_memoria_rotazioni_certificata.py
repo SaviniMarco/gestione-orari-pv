@@ -791,6 +791,27 @@ def _day_open_range(data, d):
         return None
     return open_min, close_min
 
+def _v98_act_extra_slots(data, gran=None):
+    """v98.2 (EV-36): intervalli prima dell'apertura / dopo la chiusura chiesti dalle attività operative (giorno aperto).
+    Restano fuori da day_slots (presidio, reparti, chiavi, cassa invariati): vi lavora solo chi fa un'attività."""
+    if gran is None:
+        gran = _to_int((data.get('config', {}) or {}).get('gran_slot', 15), 15)
+        if gran not in (15, 30):
+            gran = 15
+    out = {d: set() for d in DAYS}
+    for act in data.get('attivita_v100') or []:
+        pairs = [(r[0], r[1]) for r in (act.get('slot_min') or []) if isinstance(r, (list, tuple)) and len(r) >= 2]
+        for t in act.get('totali') or []:
+            pairs += [(r[0], r[1]) for r in (t.get('slots') or []) if isinstance(r, (list, tuple)) and len(r) >= 2]
+        for d, sl in pairs:
+            sl = _to_int(sl, -1)
+            rng = _day_open_range(data, d) if d in DAYS else None
+            if not rng or sl < 0 or sl >= 24 * 60 or sl % gran:
+                continue
+            if sl < rng[0] or sl >= rng[1]:
+                out[d].add(sl)
+    return out
+
 def _build_slot_grid(data):
     cfg = data.get('config', {}) or {}
     gran = _to_int(cfg.get('gran_slot', 15), 15)
@@ -805,6 +826,10 @@ def _build_slot_grid(data):
     else:
         open_min = _to_int(cfg.get('apertura_min'), 9 * 60)
         close_min = _to_int(cfg.get('chiusura_min'), 21 * 60)
+    _extra = [sl for v in _v98_act_extra_slots(data, gran).values() for sl in v]
+    if _extra:
+        open_min = min(open_min, min(_extra))
+        close_min = max(close_min, max(_extra) + gran)
     slots = list(range(open_min, close_min, gran))
 
     day_slots = {}
@@ -1923,6 +1948,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     v91_rules_used = {}  # v91 (T-50): valori delle regole realmente usati nel modello, riportati nell'output
     pausa_min = _effective_split_pause_min(cfg)
     gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(data)
+    act_extra_v98 = _v98_act_extra_slots(data, gran)  # EV-36: intervalli fuori orario solo per attività
     slot_max = _build_slot_max(data, slots, day_slots)
     week_start_date, today_date, frozen_days = _week_context(data)
     max_turno_min = max(60, min(1440, _to_int(cfg.get('max_turno_min', 480), 480)))
@@ -2195,7 +2221,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 day_vars = []
                 starts = []
                 for idx, sl in enumerate(slots):
-                    if full_unav or sl not in day_slots.get(d, set()) or sl in partial[name].get(d, set()):
+                    if full_unav or (sl not in day_slots.get(d, set()) and sl not in act_extra_v98.get(d, ())) or sl in partial[name].get(d, set()):
                         var = model.NewConstant(0)
                     else:
                         var = model.NewBoolVar(f'x_{name}_{d}_{sl}')
@@ -2507,7 +2533,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         aname = _safe_name_key(gname_u)
         for d, sl, mn, mx in act.get('slot_min') or []:
             sl = _to_int(sl, -1)
-            if d not in DAYS or sl not in day_slots.get(d, set()):
+            if d not in DAYS or (sl not in day_slots.get(d, set()) and sl not in act_extra_v98.get(d, ())):
                 continue
             ys = [(n, _yv(n, d, sl)) for n in allowed]
             ys = [(n, v) for n, v in ys if v is not None]
@@ -2534,7 +2560,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             ys_all, by_slot = [], defaultdict(list)
             for d, sl in tot_def.get('slots') or []:
                 sl = _to_int(sl, -1)
-                if d not in DAYS or sl not in day_slots.get(d, set()):
+                if d not in DAYS or (sl not in day_slots.get(d, set()) and sl not in act_extra_v98.get(d, ())):
                     continue
                 for n in allowed:
                     v = _yv(n, d, sl)
@@ -2560,6 +2586,82 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     ob = model.NewBoolVar(f'atob_{aname}_{_safe_name_key(n)}_{len(obj_t1)}')
                     model.Add(sum(vs) >= ob)
                     obj_t1.append(w_short * ob)
+        # v98.2 (EV-37): continuità. Ogni tratto continuo di intervalli dell'attività (una fascia) si considera a sé:
+        # «preferita» = ogni ripresa costa (meglio un blocco unico per persona), «obbligatoria» = al massimo un blocco per
+        # persona per fascia; blocco minimo/massimo in minuti. Un'attività di 15' resta un impiego di 15' dentro il turno.
+        cont_mode = str(act.get('continuita') or 'preferita').strip().lower()
+        bmin = max(0, _to_int(act.get('blocco_min_min', 0), 0)) // gran
+        bmax = max(0, _to_int(act.get('blocco_max_min', 0), 0)) // gran
+        act_slots = defaultdict(set)
+        for r in act.get('slot_min') or []:
+            if isinstance(r, (list, tuple)) and len(r) >= 2:
+                act_slots[r[0]].add(_to_int(r[1], -1))
+        # Monte ore in finestre (totali): solo se continuità obbligatoria o blocchi indicati; la «preferita» sulle finestre
+        # larghe peggiorava il risultato a parità di tempo (più ore assegnate del richiesto), quindi vale solo sulle fasce.
+        if cont_mode == 'obbligatoria' or bmin > 1 or bmax > 0:
+            for t in act.get('totali') or []:
+                for r in t.get('slots') or []:
+                    if isinstance(r, (list, tuple)) and len(r) >= 2:
+                        act_slots[r[0]].add(_to_int(r[1], -1))
+        if cont_mode != 'nessuna' or bmin > 1 or bmax > 0:
+            for d, sls in act_slots.items():
+                runs, cur = [], []
+                for sl in sorted(v for v in sls if v >= 0):
+                    if cur and sl != cur[-1] + gran:
+                        runs.append(cur); cur = []
+                    cur.append(sl)
+                if cur:
+                    runs.append(cur)
+                for n in allowed:
+                    for run in runs:
+                        ys = [group_assign.get((n, d, sl, gname_u)) for sl in run]
+                        if not any(v is not None for v in ys):
+                            continue
+                        ys = [v if v is not None else 0 for v in ys]
+                        starts = []
+                        for i, v in enumerate(ys):
+                            if isinstance(v, int):
+                                continue
+                            st = model.NewBoolVar(f'ast_{aname}_{_safe_name_key(n)}_{d}_{run[i]}')
+                            prev = ys[i - 1] if i > 0 else 0
+                            model.Add(st >= v - prev)
+                            model.Add(st <= v)
+                            if not isinstance(prev, int):
+                                model.Add(st <= 1 - prev)
+                            starts.append(st)
+                            if bmin > 1:
+                                k = min(bmin, len(ys))
+                                if i + k <= len(ys):
+                                    for j in range(i + 1, i + k):
+                                        model.Add(ys[j] >= st) if not isinstance(ys[j], int) else model.Add(st == 0)
+                                elif len(ys) >= bmin:
+                                    model.Add(st == 0)
+                                else:
+                                    for j in range(i + 1, len(ys)):
+                                        model.Add(ys[j] >= st) if not isinstance(ys[j], int) else model.Add(st == 0)
+                        if bmax > 0 and len(ys) > bmax:
+                            for i in range(0, len(ys) - bmax):
+                                win = [v for v in ys[i:i + bmax + 1] if not isinstance(v, int)]
+                                if len(win) > bmax:
+                                    model.Add(sum(win) <= bmax)
+                        if starts:
+                            if cont_mode == 'obbligatoria':
+                                model.Add(sum(starts) <= 1)
+                            elif cont_mode != 'nessuna':
+                                obj_t3.append(-2 * sum(starts))
+
+    # v98.2 (EV-36): negli intervalli fuori orario si è presenti solo per fare un'attività (stesso turno continuo).
+    for d, extra in act_extra_v98.items():
+        for sl in extra:
+            for e in active:
+                xv = x.get((e['nome'], d, sl))
+                if xv is None or _v91_is_const_zero(model, xv):
+                    continue
+                ys = [group_assign[(e['nome'], d, sl, g)] for g in act_groups_v100 if (e['nome'], d, sl, g) in group_assign]
+                if ys:
+                    model.Add(xv <= sum(ys))
+                else:
+                    model.Add(xv == 0)
 
     # v50 — dipendenti nativi di reparti "solo presidio reparto".
     # Se non sono abilitati ad alcun reparto che segue la curva ingressi, tutti i loro slot
@@ -4435,8 +4537,11 @@ def _diag_employee_audit(data, output, slots, day_slots, open_ranges):
             if segs and not rng:
                 hard_violations.append({'tipo':'TURNO_SU_GIORNO_CHIUSO','dipendente':name,'giorno':d})
             if rng:
+                _ex98 = _v98_act_extra_slots(data).get(d, set())
+                _g98 = _to_int((data.get('config', {}) or {}).get('gran_slot', 15), 15) or 15
                 for a,b in segs:
-                    if a < rng[0] or b > rng[1]:
+                    _out98 = [t for t in range(a, b, _g98) if t < rng[0] or t >= rng[1]]
+                    if (a < rng[0] or b > rng[1]) and not (_out98 and all(t in _ex98 for t in _out98)):
                         hard_violations.append({'tipo':'FUORI_ORARIO_APERTURA','dipendente':name,'giorno':d,'segmento':f'{_fmt_time(a)}-{_fmt_time(b)}'})
             if d in (e.get('off_days_fissi') or []) and segs:
                 hard_violations.append({'tipo':'OFF_FISSO_LAVORATO','dipendente':name,'giorno':d})
