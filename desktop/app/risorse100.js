@@ -219,7 +219,32 @@ function operativeMin(D,week){if(!hasActivities(D))return 0;return occurrences(D
 function sellingIntervals(D,row,segs){const acts=rowActivities(row).filter(x=>byId(D,x.id)?.presidio_vendita!==true);if(!acts.length)return segs.map(s=>[s.a,s.b]);
   const out=[];for(const s of segs){let cur=s.a;for(const x of acts.filter(x=>x.b>s.a&&x.a<s.b).sort((p,q)=>p.a-q.a)){if(x.a>cur)out.push([cur,Math.min(x.a,s.b)]);cur=Math.max(cur,x.b);}if(cur<s.b)out.push([cur,s.b]);}
   return out;}
-const api={openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+// ---------- file per Colab (EV-22) ----------
+/** Assente tutto il giorno (riga con causale o evento di calendario approvato di giornata intera). */
+function absentDay(D,n,g){const r=(D.entries?.[g]||[]).find(x=>x?.dipendente===n);if(r&&String(r.causale||'').trim())return true;
+ if(!D.week_start)return false;const iso=addDays(D.week_start,DAYS.indexOf(g)),ev=D.ferie_annuali?.[iso.slice(0,4)]?.[n]?.[iso];if(!ev)return false;
+ const st=String(ev.stato||'').toLowerCase();if(['respinta','respinto','rejected','in_attesa','attesa','pending','da_approvare'].includes(st))return false;
+ return ['ferie','malattia','assenza','permesso','festivita','formazione','indisp_giornata'].includes(String(ev.tipo||'').toLowerCase())&&!(ev.fasce||ev.ranges||[]).length;}
+/** Blocchi per il motore: un gruppo «ATT:ID» per attività; per occorrenza minimi/massimi per fascia (orario fisso dentro
+ *  l'apertura) o totali di fasce-persona in una finestra (fascia flessibile, monte ore), al netto dei turni bloccati.
+ *  Le parti fuori dall'orario commerciale non sono modellate dal motore (vanno assegnate a mano): contate in fuori_apertura_min. */
+function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_start)return null;const open=openFromCfg(D),occ=occurrences(D,D.week_start,open);if(!occ.length)return null;
+ const people=Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.cessato),h={dbFor:n=>D.turni_db?.[n]||{}};
+ const lk=new Map();// (id|g|sl) → persone già assegnate nei turni bloccati
+ for(const [g,rows] of Object.entries(locked||{}))for(const r of rows||[])for(const x of rowActivities(r))for(let sl=x.a;sl<x.b;sl+=gran){const k=x.id+'|'+g+'|'+sl;lk.set(k,(lk.get(k)||[]).concat(r.nome||r.dipendente));}
+ const out=new Map();
+ for(const o of occ){const x=o.def,P=x.persone||{},id=o.id;
+  const b=out.get(id)||{id,gruppo:'ATT:'+String(id).toUpperCase(),nome:x.nome,vendita:x.presidio_vendita===true,obbligatoria:o.obbligatoria,
+   abilitati:people.filter(n=>enabledFor(x,n,h)),obbligatori:[],responsabili:(P.responsabili||[]).filter(n=>people.includes(n)),responsabili_min:Math.round(num(x.responsabili_min,0)),slot_min:[],totali:[],fuori_apertura_min:0,obbligatori_assenti:[]};
+  out.set(id,b);const days=o.giorno?[o.giorno]:(o.giorni||[]);
+  for(const n of P.obbligatorie||[]){if(days.some(g=>absentDay(D,n,g))){if(!b.obbligatori_assenti.includes(n))b.obbligatori_assenti.push(n);}else if(!b.obbligatori.includes(n))b.obbligatori.push(n);}
+  if(o.modalita==='fissa'){const g=o.giorno,op=open(g);for(let sl=o.da;sl<o.a;sl+=gran){if(!op||sl<op.a||sl>=op.b){b.fuori_apertura_min+=gran*o.persone_min;continue;}
+    const done=(lk.get(id+'|'+g+'|'+sl)||[]).length;b.slot_min.push([g,sl,Math.max(0,o.persone_min-done),Math.max(0,o.persone_max-done)]);}}
+  else{const slots=[];let done=0;for(const g of days){const op=open(g);if(!op)continue;const a=o.modalita==='fascia'?Math.max(op.a,o.da):op.a,z=o.modalita==='fascia'?Math.min(op.b,o.a):op.b;
+    for(let sl=Math.ceil(a/gran)*gran;sl+gran<=z;sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}
+   b.totali.push({slots,need:Math.max(0,Math.ceil(o.ore_persona_min/gran)-done),max_per_slot:o.persone_max});}}
+ return [...out.values()];}
+const api={absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;

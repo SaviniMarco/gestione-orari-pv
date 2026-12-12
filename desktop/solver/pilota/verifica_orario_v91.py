@@ -124,6 +124,16 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     parti_pausa_hard = str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'hard'
     split_thr = int(cfg.get('soglia_conteggio_spezzato_min', 120) or 120)
     locked = {(d, r['nome']): r for d, rs in (inp.get('turni_manual_locked') or {}).items() for r in rs or []}
+    # v98.1 (EV-22): attività operative. Chi è in un'attività non «vendita» non conta nel presidio né nei reparti.
+    acts = inp.get('attivita_v100') or []
+    act_sale = {str(a.get('id')): bool(a.get('vendita')) for a in acts}
+
+    def act_at(row, sl):
+        for a in (row or {}).get('attivita') or []:
+            x, y = tm(a.get('da')), tm(a.get('a'))
+            if x is not None and y is not None and x <= sl < y:
+                return str(a.get('id'))
+        return None
 
     per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
     for d in DAYS:
@@ -255,6 +265,9 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             gcount = {}
             for n, r in present:
                 e = emps[n]
+                aid = act_at(r, sl)
+                if aid is not None and not act_sale.get(aid, False):
+                    continue
                 fg = forced_at(r, sl)
                 if fg:  # copertura assegnata dal direttore: conta anche se fuori presidio o non abilitato
                     gcount[fg] = gcount.get(fg, 0) + 1
@@ -379,6 +392,47 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         rest = [i for i, d in enumerate(DAYS) if d not in per[n]['span'] and d not in absent and opening(inp, d)]
         if len(rest) >= 2 and any(rest[i + 1] - rest[i] > 1 for i in range(len(rest) - 1)):
             nonconsec += 1
+    # v98.1 (EV-22): requisiti delle attività operative (al netto dei turni bloccati, come nel blocco del programma).
+    act_short_slots = 0
+    act_short_slots_hard = 0
+    if acts:
+        def act_people(d, aid, sl, src):
+            return [n for n, r in src.items() if str(r.get('causale') or '').strip().upper() not in ABS
+                    and any(str(a.get('id')) == aid and tm(a.get('da')) is not None and tm(a.get('da')) <= sl < (tm(a.get('a')) or 0)
+                            for a in r.get('attivita') or [])]
+        lk_rows = {d: {r.get('nome'): r for r in (inp.get('turni_manual_locked') or {}).get(d) or [] if r.get('nome')} for d in DAYS}
+        for a in acts:
+            aid, nome = str(a.get('id')), a.get('nome') or a.get('id')
+            hard = bool(a.get('obbligatoria'))
+            ab = set(a.get('abilitati') or [])
+            for d in DAYS:
+                for n, r in rows[d].items():
+                    if (d, n) in locked:
+                        continue
+                    if any(str(x.get('id')) == aid for x in r.get('attivita') or []) and n not in ab:
+                        v('ATTIVITA_NON_ABILITATO', f'{n} {d}: assegnato a «{nome}» senza abilitazione')
+            for d, sl, mn, mx in a.get('slot_min') or []:
+                if d not in DAYS:
+                    continue
+                net = len(act_people(d, aid, sl, rows[d])) - len(act_people(d, aid, sl, lk_rows[d]))
+                if net < int(mn or 0):
+                    act_short_slots += 1
+                    if hard:
+                        act_short_slots_hard += 1
+                if net > int(mx or 0) >= 0 and int(mx or 0) > 0:
+                    v('ATTIVITA_PERSONE_ECCEDENTI', f'«{nome}» {d} {sl // 60:02d}:{sl % 60:02d}: {net} persone oltre il massimo {mx}')
+            for t in a.get('totali') or []:
+                got = 0
+                for d, sl in t.get('slots') or []:
+                    if d in DAYS:
+                        got += len(act_people(d, aid, int(sl), rows[d])) - len(act_people(d, aid, int(sl), lk_rows[d]))
+                if got < int(t.get('need') or 0):
+                    act_short_slots += int(t.get('need') or 0) - got
+                    if hard:
+                        v('ATTIVITA_ORE_MANCANTI', f'«{nome}»: {round((int(t.get("need") or 0) - got) * gran / 60.0, 2)} ore-persona mancanti')
+            if hard and act_short_slots_hard:
+                v('ATTIVITA_SCOPERTA', f'«{nome}»: {act_short_slots_hard} fasce sotto il minimo di persone')
+                act_short_slots_hard = 0
     worked = [n for n in emps if per[n]['days']]
     op_rate = [per[n]['open'] / len(per[n]['days']) for n in worked]
     cl_rate = [per[n]['close'] / len(per[n]['days']) for n in worked]
@@ -414,6 +468,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         'aperture_quota_dev_std': sd(op_rate), 'chiusure_quota_dev_std': sd(cl_rate),
         'violazioni': len(viol), 'violazioni_dettaglio': viol[:40],
         'turni_cambiati_vs_piano_precedente': changed,
+        'attivita_fasce_persona_mancanti': act_short_slots,
     }
     # P2-6 (D-340): indicatore distinto, non un voto: persone senza violazioni di regole obbligatorie.
     import re as _re

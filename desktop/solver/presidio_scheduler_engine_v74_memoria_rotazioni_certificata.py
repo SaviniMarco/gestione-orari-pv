@@ -1444,6 +1444,9 @@ def _preserved_coverage_maps(data, preserved_rows, slots, countable_groups):
             for sl in _row_slots(row, slots):
                 if sl not in slot_names.get(d, {}):
                     continue
+                if _v100_activity_slot(data, row, sl):
+                    slot_names[d][sl].add(nome)  # presente e impegnato: non conta in vendita né nei reparti
+                    continue
                 fg = _v92_forced_group(row, sl)
                 if fg:
                     # v92: copertura assegnata dal direttore -> presenza fissa nel reparto indicato
@@ -2469,6 +2472,95 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             # v96.1: ore-persona mancanti nella settimana <= (100 - soglia)% di quelle richieste dal minimo
             model.Add(100 * sum(pct_shorts) <= (100 - group_pct) * pct_need)
 
+    # v98.1 (EV-22, mandato 12/12): attività operative come impiego della persona nella fascia (stesse y dei reparti:
+    # una persona fa una sola cosa per fascia). Un'attività che non è «vendita» viene tolta dal presidio generale come i
+    # reparti fuori curva. Il programma manda per ogni occorrenza: minimi/massimi per fascia (orario fisso) o un totale di
+    # fasce-persona in una finestra (fascia flessibile, monte ore), già al netto dei turni bloccati; persone abilitate,
+    # obbligatorie (solo se disponibili) e responsabili. Senza attività nel file nulla cambia.
+    act_groups_v100 = set()
+    act_nonsale_v100 = set()
+    by_name_v100 = {e['nome']: e for e in active}
+    for act in data.get('attivita_v100') or []:
+        gname_u = str(act.get('gruppo') or '').strip().upper()
+        if not gname_u:
+            continue
+        act_groups_v100.add(gname_u)
+        if not act.get('vendita'):
+            act_nonsale_v100.add(gname_u)
+        hard_act = bool(act.get('obbligatoria'))
+        allowed = [n for n in (act.get('abilitati') or []) if n in by_name_v100]
+        w_act = max(1, _to_int(rule_weights_v63.get('attivita', 12), 12))
+        def _yv(name, d, sl):
+            if (name, d, sl) not in x or _v91_is_const_zero(model, x[(name, d, sl)]):
+                return None
+            key = (name, d, sl, gname_u)
+            if key not in group_assign:
+                v = model.NewBoolVar(f'y_{_safe_name_key(name)}_{d}_{sl}_{_safe_name_key(gname_u)}')
+                model.Add(v <= x[(name, d, sl)])
+                group_assign[key] = v
+            return group_assign[key]
+        # Attività obbligatoria = peso molto alto ma vincolo morbido: una carenza di persone abilitate non deve
+        # rendere impossibile l'intera settimana (il controllo finale la segnala come errore bloccante).
+        w_short = w_act * (50 if hard_act else 1)
+        resp = set(act.get('responsabili') or [])
+        rmin = _to_int(act.get('responsabili_min', 0), 0)
+        aname = _safe_name_key(gname_u)
+        for d, sl, mn, mx in act.get('slot_min') or []:
+            sl = _to_int(sl, -1)
+            if d not in DAYS or sl not in day_slots.get(d, set()):
+                continue
+            ys = [(n, _yv(n, d, sl)) for n in allowed]
+            ys = [(n, v) for n, v in ys if v is not None]
+            tot = sum(v for _, v in ys) if ys else 0
+            mn, mx = _to_int(mn, 0), _to_int(mx, 0)
+            if ys:
+                model.Add(tot <= max(mx, 0))
+            if mn > 0:
+                sh = model.NewIntVar(0, mn, f'ashort_{aname}_{d}_{sl}')
+                model.Add(sh >= mn - tot)
+                obj_t1.append(-w_short * sh)
+            for n in act.get('obbligatori') or []:
+                v = dict(ys).get(n)
+                if v is not None:
+                    obj_t1.append(w_short * v)
+            if rmin > 0 and ys:
+                rs = [v for n, v in ys if n in resp]
+                rsh = model.NewIntVar(0, rmin, f'arsh_{aname}_{d}_{sl}')
+                model.Add(rsh >= rmin - (sum(rs) if rs else 0))
+                obj_t1.append(-w_short * rsh)
+        for tot_def in act.get('totali') or []:
+            need = _to_int(tot_def.get('need', 0), 0)
+            cap = _to_int(tot_def.get('max_per_slot', 0), 0)
+            ys_all, by_slot = [], defaultdict(list)
+            for d, sl in tot_def.get('slots') or []:
+                sl = _to_int(sl, -1)
+                if d not in DAYS or sl not in day_slots.get(d, set()):
+                    continue
+                for n in allowed:
+                    v = _yv(n, d, sl)
+                    if v is not None:
+                        ys_all.append((n, v))
+                        by_slot[(d, sl)].append(v)
+            if cap > 0:
+                for vs in by_slot.values():
+                    model.Add(sum(vs) <= cap)
+            expr = sum(v for _, v in ys_all) if ys_all else 0
+            if need > 0:
+                sh = model.NewIntVar(0, need, f'atshort_{aname}_{len(obj_t1)}')
+                model.Add(sh >= need - expr)
+                obj_t1.append(-w_short * sh)
+            if ys_all:
+                # non oltre il necessario: le fasce in più restano alla vendita
+                over = model.NewIntVar(0, len(ys_all), f'atover_{aname}_{len(obj_t3)}')
+                model.Add(over >= expr - need)
+                obj_t3.append(-20 * over)
+            for n in act.get('obbligatori') or []:
+                vs = [v for m, v in ys_all if m == n]
+                if vs:
+                    ob = model.NewBoolVar(f'atob_{aname}_{_safe_name_key(n)}_{len(obj_t1)}')
+                    model.Add(sum(vs) >= ob)
+                    obj_t1.append(w_short * ob)
+
     # v50 — dipendenti nativi di reparti "solo presidio reparto".
     # Se non sono abilitati ad alcun reparto che segue la curva ingressi, tutti i loro slot
     # vengono assegnati al loro reparto nativo non-curve e quindi NON contano nel presidio generale.
@@ -2570,8 +2662,12 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         for g in (data.get('gruppi_presidio') or [])
         if (g.get('nome') or '').strip() and not g.get('escludi') and not _group_counts_curve(g)
     }
+    non_curve_group_names |= act_nonsale_v100
+    counting_names_v100 = {e['nome'] for e in counting}
     non_curve_assigned = defaultdict(list)
     for (name, d, sl, gname_u), v in group_assign.items():
+        if gname_u in act_nonsale_v100 and name not in counting_names_v100:
+            continue  # chi non conta nel presidio (es. direttore) non va tolto dal conteggio
         if gname_u in non_curve_group_names:
             non_curve_assigned[(d, sl)].append(v)
 
@@ -3524,6 +3620,37 @@ def _group_assignment_ranges(solve_result, name, d, gran):
             ranges.append({'gruppo': gruppo, 'da': _fmt_time(a), 'a': _fmt_time(b)})
     return sorted(ranges, key=lambda r: (r['da'], r['gruppo']))
 
+def _v100_split_activities(data, ranges):
+    """v98.1 (EV-22): le fasce assegnate a un'attività (gruppo «ATT:…») diventano row['attivita'] con l'id del programma."""
+    ids = {str(a.get('gruppo') or '').strip().upper(): a.get('id') for a in (data.get('attivita_v100') or [])}
+    if not ids:
+        return ranges, []
+    rep, att = [], []
+    for r in ranges:
+        g = str(r.get('gruppo') or '').strip().upper()
+        if g in ids:
+            att.append({'id': ids[g], 'da': r['da'], 'a': r['a']})
+        else:
+            rep.append(r)
+    return rep, att
+
+
+def _v100_activity_slot(data, row, sl):
+    """True se nella fascia la persona del turno bloccato è in un'attività che non conta nella vendita."""
+    acts = row.get('attivita') or []
+    if not acts:
+        return False
+    sale = {str(a.get('id')): bool(a.get('vendita')) for a in (data.get('attivita_v100') or [])}
+    for a in acts:
+        try:
+            da, al = _parse_time(a.get('da')), _parse_time(a.get('a'))
+        except Exception:
+            continue
+        if da is not None and al is not None and da <= sl < al and not sale.get(str(a.get('id')), False):
+            return True
+    return False
+
+
 def _nota_reparto_da_ranges(emp, ranges):
     # v30: la pagina Note deve mostrare le fasce operative di reparto/cassa
     # anche quando il dipendente è già nativo di quel reparto.
@@ -3640,6 +3767,7 @@ def _build_output_v20_base(data, solve_result):
                     'indennita_cassa': bool(e.get('indennita_cassa', False)),
                     'escluso_presidio': bool(e.get('escluso_presidio', False)),
                     'reparti_assegnati': copy.deepcopy(preserved.get('reparti_assegnati') or []),
+                    **({'attivita': copy.deepcopy(preserved.get('attivita'))} if preserved.get('attivita') else {}),
                     'nota_reparto': preserved.get('nota_reparto'),
                     'causale': preserved.get('causale',''),
                     'turno': preserved.get('turno',''),
@@ -3658,6 +3786,7 @@ def _build_output_v20_base(data, solve_result):
                     mins = sum(b - a for a, b in segs)
                     total_hours += mins / 60.0
                     _ranges_rep = _group_assignment_ranges(solve_result, name, d, gran)
+                    _ranges_rep, _att_v100 = _v100_split_activities(data, _ranges_rep)
                     row = {
                         'nome': name,
                         'e1': _fmt_time(segs[0][0]) if len(segs) >= 1 else '',
@@ -3670,6 +3799,7 @@ def _build_output_v20_base(data, solve_result):
                         'indennita_cassa': bool(e.get('indennita_cassa', False)),
                         'escluso_presidio': bool(e.get('escluso_presidio', False)),
                         'reparti_assegnati': _ranges_rep,
+                        **({'attivita': _att_v100} if _att_v100 else {}),
                         'nota_reparto': _nota_reparto_da_ranges(e, _ranges_rep),
                         'manual_source': '',
                         'turno': ((((solve_result.get('solution') or {}).get('fixed_template') or {}).get(name) or {}).get(d) if e.get('fisso') else ''),
