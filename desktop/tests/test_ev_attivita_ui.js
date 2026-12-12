@@ -49,6 +49,13 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  await until(()=>stored().entries.MAR.find(r=>r.dipendente===who)?.attivita?.length===1,'assegnazione salvata');
  // tag nella griglia della settimana
  await p.locator('[data-u="mode"][data-k="week"]:visible').first().click();await p.waitForSelector('#u-week .att-tag:visible');a.match(await p.locator('#u-week .att-tag:visible').first().innerText(),/Scarico merce 09:00–10:00/);
+ // EV-13: modalità Organizzazione e Copertura nella stessa griglia
+ await p.locator('[data-u="lay"][data-k="org"]:visible').first().click();await p.waitForSelector('#u-week .org-p:visible');
+ const org=await p.locator(`#u-week tr[data-person="${who}"] td[data-key="${who}|MAR"] .org`).innerText();a.match(org,/09–10 Scarico merce/);a.match(org,/10–\S+ \S+/);
+ await p.locator('[data-u="lay"][data-k="cop"]:visible').first().click();await p.waitForSelector('#u-week .cop-p:visible');
+ a.match(await p.locator(`#u-week td[data-key="${who}|MAR"] .cop-p`).innerText(),/attività 1 h/);
+ await p.locator('[data-u="lay"][data-k="ora"]:visible').first().click();await p.waitForSelector('#u-week .att-tag:visible');
+ console.log('PASS griglia Orario / Organizzazione / Copertura: «09–10 Scarico merce, poi reparto» e ore in attività leggibili');
  console.log(`PASS vista giorno: ${who} allo scarico 09–10, barra dell'attività, presidio vendita ${before.have} → ${after.have} con presenti invariati (${after.present}), tag nella griglia, salvato`);
  // 5) togli e rimetti; riapertura del programma: dati identici
  await p.locator('[data-u="day"][data-k="MAR"]:visible').first().click();await p.click(`[data-u="info"][data-k="${who}|MAR"]`);await p.click('[data-key="info"] [data-u="att-rm"]');await delay(200);

@@ -14,6 +14,18 @@ const RU=()=>root.GOPVRepartiUI,RP=()=>root.GOPVReparti,RS=()=>root.GOPVRisorse;
 // EV-13: modalità «Organizzazione» — attività operative nella stessa griglia (tag nella cella, barre nella vista giorno)
 function actTags(D,row){const R=RS();if(!R||!row?.attivita?.length)return '';return R.rowActivities(row).map(x=>{const d=R.byId(D,x.id);
  return `<span class="att-tag" style="--c:${esc(d?.colore||'#888')}" title="${esc((d?.nome||x.id)+' '+R.hh(x.a)+'–'+R.hh(x.b)+(d&&d.presidio_vendita!==true?' · non conta nel presidio vendita':''))}">${esc(d?.nome||x.id)} ${R.hh(x.a)}–${R.hh(x.b)}</span>`;}).join('');}
+// EV-13: «Organizzazione» = la giornata scomposta per impiego (attività o reparto), «Copertura» = come conta nel presidio.
+function rowSegs(row){const out=[];for(let i=1;i<=4;i++){const a=toMin(row?.['e'+i]),b=toMin(row?.['u'+i]);if(a!=null&&b!=null&&b>a)out.push({a,b});}return out;}
+function orgParts(D,row,name,g){const R=RS(),segs=rowSegs(row);if(!segs.length)return [];const ps=RW?.days?.[g]?.people?.[name]?.segs||[],nat=String(row?.reparto||row?.gruppo||D.turni_db?.[name]?.gruppo_presidio||'').toUpperCase();
+ const out=[];for(const s of segs)for(let sl=s.a;sl<s.b;sl+=15){const ro=R?R.slotRole(D,row,sl):{attivita:null};const gp=ps.find(x=>x.a<=sl&&sl<x.b);
+  const lab=ro.attivita?ro.nome:(gp?.group||nat||'vendita'),kind=ro.attivita?(ro.vendita?'actv':'act'):'rep',end=Math.min(sl+15,s.b),last=out[out.length-1];
+  if(last&&last.b===sl&&last.lab===lab)last.b=end;else out.push({a:sl,b:end,lab,kind,id:ro.attivita});}
+ return out;}
+function orgHtml(D,row,name,g){const R=RS();return orgParts(D,row,name,g).map(x=>{const d=x.id&&R?R.byId(D,x.id):null;
+ return `<span class="org-p org-${x.kind}"${d?` style="--c:${esc(d.colore||'#888')}"`:''}>${hhmm(x.a).replace(':00','')}–${hhmm(x.b).replace(':00','')} ${esc(String(x.lab).toLowerCase().replace(/^./,c=>c.toUpperCase()))}</span>`;}).join('');}
+function copHtml(D,row){const R=RS(),segs=rowSegs(row);if(!segs.length)return '';const pd=R?R.personDay(D,row,segs,15):{lavorate:segs.reduce((t,s)=>t+s.b-s.a,0),operative:0,vendita:0};
+ if(!R)pd.vendita=pd.lavorate;const h=m=>fmt(m/60,Number.isInteger(m/60)?0:1);
+ return `<span class="cop-p" title="Ore che contano nel presidio vendita e ore in attività operative">vendita ${h(pd.vendita)} h${pd.operative?` · attività ${h(pd.operative)} h`:''}</span>`;}
 let RW=null; // T-280: copertura per reparto della settimana (ricalcolata a ogni disegno: dati, minimi, obiettivi, settimana)
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):null;};
 const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -27,7 +39,7 @@ function phaseInfo(D){try{const hm=root.GOPVHome?.current?.(D),ph=hm&&root.GOPVW
 function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.early?pi.codes:null;const blocking=pi?pi.blocking:m.audit.errors.length,p=prodInfo(D,m);
  const d=m.planned-m.due;
  return U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
-  actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
+  actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${mode==='week'?U.seg([['ora','Orario'],['org','Organizzazione'],['cop','Copertura']],ui().lay||'ora','data-u="lay"'):''}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
 
    <button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
  `<div class="u-kpis">${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
@@ -41,7 +53,9 @@ function cellHtml(D,p,g,i,edit){const c=p.days[g],key=p.name+'|'+g;
  if(edit&&edit.name===p.name&&edit.g===g)return `<td class="c ed" data-key="${esc(key)}"><input class="u-cell-in" data-key="ed" aria-label="Turno di ${esc(p.name)} ${DAY_LONG[i]}" value="${esc(edit.value??W.editText(c.row))}" autocomplete="off" spellcheck="false">${ctx.err?`<div class="u-cell-err" role="alert" id="u-err">${esc(ctx.err)}</div>`:''}</td>`;
  const iss=p.issues.filter(x=>String(x.key||'').includes('|'+g)&&(!early||early.has(x.code)));
  const mv=RW&&RU()?RU().movedTags(RW.days[g]?.people?.[p.name]):'';
- return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${actTags(D,c.row)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+ return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${cellExtra(D,p,g,c)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+function cellExtra(D,p,g,c){const l=ui().lay||'ora';if(c.kind==='off'||c.kind==='abs')return '';
+ if(l==='org')return `<span class="org">${orgHtml(D,c.row,p.name,g)}</span>`;if(l==='cop')return copHtml(D,c.row);return actTags(D,c.row);}
 function shown(D,m,days){const u=ui();if(!RW||!RU())return m.people;const f=RU().effFilter(D,u);if(!f.kind||f.kind==='all')return m.people;
  const keep=new Set(RP().filterPeople(m.people.map(p=>p.name),f,RW.days,RW.audit,D,days));return m.people.filter(p=>keep.has(p.name));}
 function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown(D,m);
@@ -153,6 +167,7 @@ function action(a,b){const u=ui();
   U.commit(D=>{const r=W.rowFor(D,g,n);if(!r)return;(r.attivita=r.attivita||[]).push({id,da,a:al});r.attivita.sort((x,y)=>x.da.localeCompare(y.da));});return;}
  // T-280: presidio per reparto
  if(a==='cov'){u.cov=b.dataset.k;U.rerender();return;}
+ if(a==='lay'){u.lay=b.dataset.k;if(u.lay==='cop'&&RU())u.cov='rep';ctx.edit=null;U.rerender();return;}
  // Collaudo 11/12: con la griglia grande il dettaglio sta sotto la giornata; dopo il clic lo si porta in vista.
  const showDet=()=>setTimeout(()=>{const el=document.querySelector('#panels>.panel.on [data-key="r280-det"]');if(el&&el.closest('.u-day.r280-big')){const r=el.getBoundingClientRect();if(r.top>innerHeight-80||r.bottom<0)el.scrollIntoView({block:'nearest',behavior:'smooth'});}},60);
  if(a==='rgrp'){u.rg=b.dataset.k||'';u.ri=null;U.rerender();if(u.rg)showDet();return;}
