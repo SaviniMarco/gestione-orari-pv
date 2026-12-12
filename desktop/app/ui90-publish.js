@@ -22,7 +22,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  const W=root.GOPVWeeks;let ph=null;try{ph=W?W.phase(D,m,{prep:true}):null;}catch(_){ph=null;}
  // UX-18: Valida disattivata finché la settimana non ha turni o è ancora nelle fasi A–C (i blocchi restano in v63SetWeekStatus).
  const valOff=!(m.rows>0);// UX-18: solo settimana senza turni (un orario scritto a mano si può validare: il server ripete i controlli)
- return `<div class="u-page">${U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`})}
+ return `<div class="u-page">${(root.GOPVFlusso?root.GOPVFlusso.bar(D,'verifica'):'')+U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`})}
  ${ph?W.bannerHtml(ph)+W.stepsHtml(ph.code):''}<div class="u-steps" style="${ph?'display:none;':''}grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
  <div class="u-cols">${ph?phaseCard(ph,c):`<div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} bloccanti</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>

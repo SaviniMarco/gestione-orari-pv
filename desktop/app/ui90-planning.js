@@ -38,7 +38,7 @@ let early=null;
 function phaseInfo(D){try{const hm=root.GOPVHome?.current?.(D),ph=hm&&root.GOPVWeeks?.phase?.(D,hm);if(ph)return {early:!!ph.early,blocking:ph.early?ph.blockingShown:hm.blocking,codes:new Set((ph.shown||[]).map(x=>x.code))};if(hm)return {early:false,blocking:hm.blocking,codes:null};}catch(_){}return null;}
 function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.early?pi.codes:null;const blocking=pi?pi.blocking:m.audit.errors.length,p=prodInfo(D,m);
  const d=m.planned-m.due;
- return U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
+ return (root.GOPVFlusso?root.GOPVFlusso.bar(D,'correggi'):'')+U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
   actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${mode==='week'?U.seg([['ora','Orario'],['org','Organizzazione'],['cop','Copertura']],ui().lay||'ora','data-u="lay"'):''}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
 
 <button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+

@@ -1,0 +1,32 @@
+'use strict';
+// EV-28 nel programma reale, dati sintetici: barra unica del flusso (Configura → … → Consuntiva) in Pianificazione,
+// Genera con Colab e Verifica e pubblica; passo corrente dalla fase della settimana; clic = schermata giusta; nessuno
+// scorrimento orizzontale a 1366×768, 1536×864, 1920×1080, 1024×768 e 390×844; nessun errore JavaScript.
+const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
+const seed=require('./fixtures/ui90_seed.js');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'flu-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));let b;
+const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root,GOPV_TEST_TODAY:'2026-12-08'},stdio:'ignore'});
+const SHOTS=process.env.GOPV_SHOTS||'';
+(async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
+ b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVFlusso);await p.waitForTimeout(4200);
+ await p.evaluate('('+seed.toString()+')()');await delay(300);
+ const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on .f100').waitFor();};
+ await nav('planning');
+ const steps=await p.locator('#panels>.panel.on .f100 li').allInnerTexts();a.deepEqual(steps.map(s=>s.replace(/^\d+\s*/,'').trim()),['Configura','Prepara','Genera','Correggi','Verifica','Pubblica','Consuntiva']);
+ const cur=await p.locator('#panels>.panel.on .f100').getAttribute('data-f100');const ph=await p.evaluate(()=>GOPVWeeks.phase(D).code);
+ a.equal(cur,await p.evaluate(c=>GOPVFlusso.current(D,c),ph),'passo dalla fase della settimana');
+ console.log(`PASS barra del flusso in Pianificazione: 7 passi, corrente «${cur}» (fase ${ph})`);
+ await p.locator('#panels>.panel.on .f100 button',{hasText:'Verifica'}).click();await p.waitForFunction(()=>/Verifica e pubblica/.test(document.querySelector('#panels>.panel.on .u-head h1')?.textContent||''));
+ await p.locator('#panels>.panel.on .f100 button',{hasText:'Genera'}).click();await p.waitForFunction(()=>/Colab/.test(document.querySelector('#panels>.panel.on .u-head h1')?.textContent||''));
+ await p.locator('#panels>.panel.on .f100 button',{hasText:'Correggi'}).click();await p.waitForFunction(()=>/Pianificazione turni/.test(document.querySelector('#panels>.panel.on .u-head h1')?.textContent||''));
+ console.log('PASS clic sui passi: Verifica → Verifica e pubblica, Genera → Colab, Correggi → Pianificazione');
+ a.equal(await p.evaluate(()=>GOPVFlusso.current({entries:{}},'G')==='pubblica'||GOPVFlusso.current({entries:{}},'G')==='consuntiva'),true);
+ a.equal(await p.evaluate(()=>GOPVFlusso.current({},'E')),'correggi');a.equal(await p.evaluate(()=>GOPVFlusso.current({},'D')),'verifica');a.equal(await p.evaluate(()=>GOPVFlusso.current({},'C')),'configura');
+ for(const [w,h] of [[1366,768],[1536,864],[1920,1080],[1024,768],[390,844]]){await p.setViewportSize({width:w,height:h});
+  for(const id of ['planning','colab','controls']){await nav(id);await delay(120);const over=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+   a.ok(over<=1,`${w}×${h} ${id}: ${over}px di scorrimento orizzontale`);}
+  if(SHOTS&&(w===1366||w===390))await p.screenshot({path:path.join(SHOTS,`flusso_${w}.png`)});
+  console.log(`PASS ${w}×${h}: barra visibile in Pianificazione, Colab, Verifica senza scorrimento orizzontale`);}
+ a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
+ await b.close();srv.kill();})().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

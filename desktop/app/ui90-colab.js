@@ -28,7 +28,7 @@ function render(c,D){const b=blockers(D),{exported,imported}=progress(D),R=root.
  let est={estimate:['?','?'],max:0};try{est=root.GOPV82.timing(root._v61SolverComplexity?.(),D.scheduler_cfg?.tempo_max_a_min);}catch(_){}
  const s1=exported?'done':b.length?'block':'cur',s2=imported?'done':exported?'cur':'',s3=imported?'done':exported?'cur':'';
  const rows=Object.values(D.entries||{}).flat().filter(r=>r?.dipendente&&root.GOPVHours?.rowMinutes(r)>0).length;
- return `<div class="u-page">${U.head({title:'Genera l’orario con Colab',sub:`${esc(U.weekLabel(D))} · ${imported?'risultato importato il '+when(imported):exported?'file creato il '+when(exported)+': continua su Colab':'prepara il file di calcolo'}${rows&&!imported?` · in griglia ci sono già ${rows} turni`:''}`,
+ return `<div class="u-page">${(root.GOPVFlusso?root.GOPVFlusso.bar(D,'genera'):'')+U.head({title:'Genera l’orario con Colab',sub:`${esc(U.weekLabel(D))} · ${imported?'risultato importato il '+when(imported):exported?'file creato il '+when(exported)+': continua su Colab':'prepara il file di calcolo'}${rows&&!imported?` · in griglia ci sono già ${rows} turni`:''}`,
   actions:''})}
  <div class="u-steps">
   <section class="u-step ${s1}"><h2>Prepara il file</h2><p>Persone, disponibilità, assenze, regole e minimi di copertura della settimana in un file per Colab.</p>
