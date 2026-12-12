@@ -343,7 +343,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v.Descrizione))setF('descrizione',del(v.Descrizione)?'':clean(v.Descrizione).slice(0,300),'descrizione');
    if(a&&!did.length){byName.set(key(x.nome),x.id);continue;}
    // matrice: le fasce arrivano dal foglio «Attività fasce», controllato dopo (la matrice vuota qui non è ancora un errore)
-   const ve=R.validate(x).filter(m=>!(x.modalita==='matrice'&&/^Matrice vuota/.test(m)));if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));
+   const ve=R.validate(x,R.openFromCfg(next)).filter(m=>!(x.modalita==='matrice'&&/^Matrice vuota/.test(m)));if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));
    const ok0=x.modalita==='matrice'?(()=>{const S0=R.ensure(next),i=S0.catalogo.findIndex(y=>y.id===x.id);if(!x.id)x.id=R.newId(next);if(i>=0)S0.catalogo[i]=x;else S0.catalogo.push(x);S0.rev++;return {ok:true,id:x.id};})():null;
    const r=ok0||R.upsert(next,x);if(!r.ok)throw Error(r.errors.join(' '));byName.set(key(x.nome),r.id);seenA.add(r.id);if(x.modalita==='matrice')mtx.add(r.id);
    ch('Attività',(a?'Aggiorna: ':'Nuova: ')+x.nome+(a?' · '+[...new Set(did)].join(', '):' ('+r.id+')'));
@@ -357,7 +357,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v.Ruolo)){for(const [k] of AROLE)P[k]=(P[k]||[]).filter(m=>m!==n);if(!del(v.Ruolo))P[X.pick(v.Ruolo,AROLE,'Ruolo')].push(n);}
    if(!unset(v.Responsabile)){const yv=!del(v.Responsabile)&&X.yesNo(v.Responsabile,'Responsabile');P.responsabili=(P.responsabili||[]).filter(m=>m!==n);if(yv)P.responsabili.push(n);}
    if(JSON.stringify(P)===before)continue;
-   const ve=R.validate(a);if(ve.length)throw Error(a.nome+': '+ve.join(' '));
+   const ve=R.validate(a,R.openFromCfg(next));if(ve.length)throw Error(a.nome+': '+ve.join(' '));
    touched.set(a.id,(touched.get(a.id)||[]).concat(n));
   }catch(e){err(S.attp,row,e);}
   for(const [id,ns] of touched){const a=R.byId(next,id);R.ensure(next).rev++;ch('Attività persone',a.nome+': '+ns.join(', '));}
@@ -380,7 +380,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   for(const G of grp.values()){const a=G.a,m=a.matrice=a.matrice&&typeof a.matrice==='object'?a.matrice:R.blankMatrix(),gi=m.giorni=m.giorni||{};
    const now=G.clear&&!G.rows.length?[]:G.rows;if(same(gi[G.g]||[],now))continue;if(now.length)gi[G.g]=now;else delete gi[G.g];mtx.add(a.id);R.ensure(next).rev++;
    ch('Attività fasce',a.nome+' · '+G.g+': '+(now.length?now.map(f=>f.da+'–'+f.a+(f.min!=null?' ('+f.min+')':'')).join(', '):'nessuna fascia'));}
-  for(const id of mtx){const a=R.byId(next,id),ve=R.validate(a);if(ve.length)errors.push({tab:S.attf,row:0,message:a.nome+': '+ve.join(' ')});}}
+  for(const id of mtx){const a=R.byId(next,id),ve=R.validate(a,R.openFromCfg(next));if(ve.length)errors.push({tab:S.attf,row:0,message:a.nome+': '+ve.join(' ')});}}
  // 8) Dati annuali (anno del foglio «Anno»)
  if(ANNUAL.some(n=>filled(tab(tables,n)))){
   if(!yt)errors.push({tab:'Anno',row:0,message:'Manca il foglio «Anno»: serve a sapere a quale anno appartengono Giorni, Settimane, Ingressi, Periodi e Festività.'});

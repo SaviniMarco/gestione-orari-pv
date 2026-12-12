@@ -70,7 +70,7 @@ function newId(D){const used=new Set(catalog(D).map(a=>a.id));let i=catalog(D).l
 function byId(D,id){return catalog(D).find(a=>a&&a.id===id)||null;}
 
 // ---------- anagrafica: crea, modifica, duplica, sospendi, archivia, elimina ----------
-function validate(a){const e=[];
+function validate(a,open){const e=[];
   if(!String(a.nome||'').trim())e.push('Nome mancante.');
   if(!MODALITA.includes(a.modalita))e.push('Modalità non valida: '+a.modalita);
   const mn=num(a.persone_min,0),de=num(a.persone_desiderate,mn),mx=num(a.persone_max,de);
@@ -80,7 +80,7 @@ function validate(a){const e=[];
   if((a.modalita==='monte_giorno'||a.modalita==='monte_settimana')&&!(num(a.monte_min,0)>0))e.push('Monte ore mancante.');
   if(a.modalita==='matrice'){const M=a.matrice||{},G=M.giorni||{};if(!MTIPI.includes(M.tipo))e.push('Tipo di matrice non valido.');
     let any=false;for(const g of Object.keys(G)){if(!DAYS.includes(g)){e.push('Giorno non valido nella matrice: '+g);continue;}
-      const op={a:540,b:1200};// per la validazione i relativi si provano su un orario tipo
+      const op=(typeof open==='function'&&open(g))||{a:540,b:1200};// orario del negozio se noto, altrimenti un orario tipo
       const L=(G[g]||[]).map((f,i)=>({f,i,a:resolveT(f.da,op),b:resolveT(f.a,op)}));
       for(const z of L){if(z.a<0||z.b<=z.a)e.push(`${g}: fascia ${z.f.da||'—'}–${z.f.a||'—'} non valida.`);
         const mn=num(z.f.min,0),de=num(z.f.des,mn),mx=num(z.f.max,de);if(M.tipo==='fabbisogno'&&(mn<0||de<mn||mx<de))e.push(`${g} ${z.f.da}–${z.f.a}: serve minimo ≤ desiderato ≤ massimo.`);any=true;}
@@ -93,7 +93,7 @@ function validate(a){const e=[];
   for(const n of [...(P.obbligatorie||[]),...(P.responsabili||[])])if(esc.has(up(n)))e.push(n+' è sia obbligatoria/responsabile sia esclusa.');
   if((P.obbligatorie||[]).length>num(a.persone_max,1))e.push('Più persone obbligatorie del massimo.');
   return e;}
-function upsert(D,a){const S=ensure(D),x=blank(clone(a));if(!x.id)x.id=newId(D);const errs=validate(x);if(errs.length)return {ok:false,errors:errs};
+function upsert(D,a){const S=ensure(D),x=blank(clone(a));if(!x.id)x.id=newId(D);const errs=validate(x,openFromCfg(D));if(errs.length)return {ok:false,errors:errs};
   const i=S.catalogo.findIndex(y=>y.id===x.id);if(i>=0)S.catalogo[i]=x;else S.catalogo.push(x);S.rev=(S.rev||0)+1;return {ok:true,id:x.id,item:x};}
 function duplicate(D,id){const a=byId(D,id);if(!a)return {ok:false,errors:['Attività non trovata.']};const c=clone(a);c.id='';c.nome=a.nome+' (copia)';c.versioni=[];c.eccezioni=[];return upsert(D,c);}
 function setState(D,id,stato){const a=byId(D,id);if(!a||!['attiva','sospesa','archiviata'].includes(stato))return false;a.stato=stato;ensure(D).rev++;return true;}

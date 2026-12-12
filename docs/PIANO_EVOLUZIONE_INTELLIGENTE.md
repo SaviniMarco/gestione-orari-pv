@@ -131,7 +131,10 @@ porta a Marco una decisione prima di consegnare.
 | EV-16 | ✓ | c0383f9 | test_ev_controllo (K) | solo informativi (D-293) |
 | EV-17 | ✓ | dec3392 | test_ev_controllo (L), test_ev_attivita_ui | righe attività nella matrice reparti, controllo a 15' |
 | EV-22 | ✓ (attività) | 2c1cac4 | test_ev_motore | resto di EV-22 (proposte riposo, soluzione iniziale) con i blocchi D–E |
-| EV-33…EV-40 | ○ | | | blocco B2 matrice temporale: registrato 12/12, in attesa del via di Marco, dopo il collaudo 98.1.0 |
+| EV-33 | ✓ | 8646852 | test_ev_matrice | modello matrice: fabbisogno per fascia min/desiderato/max, finestre con monte ore, orari relativi A±/C± |
+| EV-39 | ✓ | db4e4aa | test_ev_excel §6 | Excel unico: foglio «Attività fasce», modalità Matrice nel foglio Attività |
+| EV-34 | ✓ | (questo commit) | test_ev_matrice_editor, test_ev_matrice_ui | editor stile Excel in Attività operative (app/matrice100.js): selezione/trascina/Ctrl/Maiusc, scrivi in massa, Canc, copia/incolla anche da Excel, copia giorno/settimana/da altra attività, riempi in basso/destra, Annulla/Ripeti, totali e incompatibilità; fasce relative conservate |
+| EV-35…EV-38, EV-40 | ○ | | | B2 avviato 12/12 14:15 (Marco: «partire con tutti i nuovi aggiornamenti» mentre collauda la 98.1.0) |
 | EV-18…EV-21, EV-23…EV-32 | ○ | | | blocchi D–H, dopo il blocco B2 |
 
 ## 4. Decisioni necessarie (aperte)

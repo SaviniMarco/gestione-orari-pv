@@ -6,10 +6,10 @@
  */
 (function(root){
 'use strict';
-const U=root.GOPVUI,R=root.GOPVRisorse;if(!U||!R)return;
+const U=root.GOPVUI,R=root.GOPVRisorse,X=root.GOPVMatrice;if(!U||!R)return;
 const {esc}=U;const DAYS=R.DAYS;
 const DL={LUN:'lun',MAR:'mar',MER:'mer',GIO:'gio',VEN:'ven',SAB:'sab',DOM:'dom'};
-const MOD={fissa:'Orario fisso',fascia:'Fascia flessibile',monte_giorno:'Monte ore al giorno',monte_settimana:'Monte ore nella settimana'};
+const MOD={fissa:'Orario fisso',fascia:'Fascia flessibile',monte_giorno:'Monte ore al giorno',monte_settimana:'Monte ore nella settimana',matrice:'Matrice per fasce (giorno × intervallo)'};
 const RIC={una_tantum:'Una volta',giornaliera:'Ogni giorno',giorni:'Giorni scelti',settimanale:'Ogni settimana',ogni_n_settimane:'Ogni N settimane',mensile:'Ogni mese',date:'Date specifiche',periodo:'Periodo'};
 const ROLES=[['','—'],['abilitate','abilitata'],['preferenziali','preferenziale'],['obbligatorie','obbligatoria'],['escluse','esclusa']];
 const st=()=>U.state();
@@ -20,7 +20,7 @@ const people=D=>Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.cessato).s
 
 function freq(a){const r=a.ricorrenza||{},g=(r.giorni||[]).map(x=>DL[x]||x).join(' ');
  const base={una_tantum:'il '+(r.date||[])[0],date:(r.date||[]).length+' date',giornaliera:'ogni giorno',giorni:g,settimanale:'ogni '+g,ogni_n_settimane:`ogni ${r.ogni_n||1} settimane (${g})`,mensile:'il giorno '+(r.giorno_mese||1)+' del mese',periodo:'periodo'+(g?' · '+g:'')}[r.tipo]||'';
- const when=a.modalita==='fissa'?`${a.ora_da}–${a.ora_a}`:a.modalita==='fascia'?`${h(a.durata_min)} tra ${a.ora_da} e ${a.ora_a}`:a.modalita==='monte_giorno'?`${h(a.monte_min)} al giorno`:`${h(a.monte_min)} a settimana`;
+ const when=a.modalita==='fissa'?`${a.ora_da}–${a.ora_a}`:a.modalita==='fascia'?`${h(a.durata_min)} tra ${a.ora_da} e ${a.ora_a}`:a.modalita==='monte_giorno'?`${h(a.monte_min)} al giorno`:a.modalita==='matrice'?mxWhen(a):`${h(a.monte_min)} a settimana`;
  return `${when} · ${base}`;}
 function weekOcc(D){return D.week_start?R.occurrences(D,D.week_start,R.openFromCfg(D)):[];}
 
@@ -39,7 +39,7 @@ function field(label,inner,help){return `<label class="att-f"><span>${label}</sp
 function inp(k,v,type='text',extra=''){return `<input type="${type}" data-f="${k}" value="${esc(v??'')}" ${extra}>`;}
 function chk(k,v,label){return `<label class="att-c"><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${label}</label>`;}
 function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrences({attivita_v100:{catalogo:[a]}},D.week_start||R.mondayOf(new Date().toISOString().slice(0,10)),()=>({a:0,b:1440}))[0];
- const errs=R.validate(a),roleOf=n=>{for(const [k] of ROLES.slice(1))if((P[k]||[]).includes(n))return k;return '';};
+ const errs=R.validate(a,R.openFromCfg(D)),roleOf=n=>{for(const [k] of ROLES.slice(1))if((P[k]||[]).includes(n))return k;return '';};
  const dur=o?(a.modalita==='monte_settimana'?`${h(a.monte_min)} di lavoro nella settimana${a.monte_per==='persona'?' per ciascuna persona':' in totale'}`:`durata ${h(o.durata_min)} × ${o.persone_min} ${o.persone_min===1?'persona':'persone'} = <b>${op(o.ore_persona_min)}</b>`):'';
  const groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(Boolean);
  return `<div class="u-card att-card"><div class="att-acts"><button class="ds-btn sec" data-u="att-dup">Duplica</button>${a.stato==='attiva'?'<button class="ds-btn sec" data-u="att-state" data-s="sospesa">Sospendi</button>':'<button class="ds-btn sec" data-u="att-state" data-s="attiva">Riattiva</button>'}
@@ -52,16 +52,17 @@ function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrence
   <h3>Quando</h3><div class="att-grid">${field('Modalità',`<select data-f="modalita">${Object.entries(MOD).map(([k,l])=>`<option value="${k}" ${k===a.modalita?'selected':''}>${l}</option>`).join('')}</select>`)}
    ${a.modalita==='fissa'||a.modalita==='fascia'?field(a.modalita==='fissa'?'Dalle':'Fascia dalle',inp('ora_da',a.ora_da,'time'))+field('alle',inp('ora_a',a.ora_a,'time')):''}
    ${a.modalita==='fascia'?field('Durata da collocare (minuti)',inp('durata_min',a.durata_min,'number','min="15" step="15"'),'il programma sceglie il momento migliore nella fascia'):''}
+   ${a.modalita==='matrice'?mxTipoHtml(a):''}
    ${a.modalita.startsWith('monte')?field('Monte ore (minuti)',inp('monte_min',a.monte_min,'number','min="15" step="15"'))+field('Il monte ore è',`<select data-f="monte_per"><option value="complessive" ${a.monte_per!=='persona'?'selected':''}>ore di lavoro complessive</option><option value="persona" ${a.monte_per==='persona'?'selected':''}>ore per ciascuna persona</option></select>`):''}
    ${field('Ricorrenza',`<select data-f="ricorrenza.tipo">${Object.entries(RIC).map(([k,l])=>`<option value="${k}" ${k===r.tipo?'selected':''}>${l}</option>`).join('')}</select>`)}
-   ${['giorni','settimanale','ogni_n_settimane','periodo'].includes(r.tipo)?field('Giorni',`<span class="att-days">${DAYS.map(g=>`<label><input type="checkbox" data-day="${g}" ${(r.giorni||[]).includes(g)?'checked':''}>${DL[g]}</label>`).join('')}</span>`):''}
+   ${a.modalita==='matrice'?field('Giorni','<small>quelli in cui la matrice ha celle</small>'):['giorni','settimanale','ogni_n_settimane','periodo'].includes(r.tipo)?field('Giorni',`<span class="att-days">${DAYS.map(g=>`<label><input type="checkbox" data-day="${g}" ${(r.giorni||[]).includes(g)?'checked':''}>${DL[g]}</label>`).join('')}</span>`):''}
    ${r.tipo==='ogni_n_settimane'?field('Ogni quante settimane',inp('ricorrenza.ogni_n',r.ogni_n||2,'number','min="2" max="8"'))+field('A partire dal',inp('ricorrenza.inizio',r.inizio,'date')):''}
    ${r.tipo==='mensile'?field('Giorno del mese',inp('ricorrenza.giorno_mese',r.giorno_mese||1,'number','min="1" max="31"')):''}
    ${r.tipo==='una_tantum'||r.tipo==='date'?field('Date (separate da virgola)',inp('ricorrenza.date',(r.date||[]).join(', ')),'formato AAAA-MM-GG'):''}
    ${field('Valida dal',inp('dal',a.dal,'date'))}${field('al',inp('al',a.al,'date'))}
    ${chk('fuori_orario',a.fuori_orario!==false,'Ammessa prima dell’apertura o dopo la chiusura')}${chk('giorno_chiuso',!!a.giorno_chiuso,'Ammessa nei giorni di chiusura')}</div>
-  <p class="u-note">${dur}</p>
-  <h3>Chi</h3><div class="att-grid">${field('Persone minime',inp('persone_min',a.persone_min,'number','min="0"'))}${field('desiderate',inp('persone_desiderate',a.persone_desiderate,'number','min="0"'))}${field('massime',inp('persone_max',a.persone_max,'number','min="0"'))}
+  ${a.modalita==='matrice'?mxHtml(D,a,ctx):`<p class="u-note">${dur}</p>`}
+  <h3>Chi</h3><div class="att-grid">${a.modalita==='matrice'&&a.matrice?.tipo!=='finestre'?'<p class="u-note">Quante persone servono lo dice la matrice, intervallo per intervallo.</p>':a.modalita==='matrice'?field('Persone al massimo nello stesso intervallo',inp('persone_max',a.persone_max,'number','min="1"')):field('Persone minime',inp('persone_min',a.persone_min,'number','min="0"'))+field('desiderate',inp('persone_desiderate',a.persone_desiderate,'number','min="0"'))+field('massime',inp('persone_max',a.persone_max,'number','min="0"'))}
    ${field('Responsabili necessari',inp('responsabili_min',a.responsabili_min,'number','min="0"'),'almeno N persone segnate «responsabile» (una persona obbligatoria e responsabile conta una volta)')}
    ${chk('sostituibile',a.sostituibile!==false,'Il programma può proporre sostituti')}</div>
   <table class="u-table att-people"><thead><tr><th>Persona</th><th>Ruolo nell’attività</th><th>Responsabile</th></tr></thead><tbody>${people(D).map(n=>`<tr><td>${esc(n)}</td><td><select data-role="${esc(n)}">${ROLES.map(([k,l])=>`<option value="${k}" ${roleOf(n)===k?'selected':''}>${l}</option>`).join('')}</select></td><td><input type="checkbox" data-resp="${esc(n)}" ${(P.responsabili||[]).includes(n)?'checked':''}></td></tr>`).join('')}</tbody></table>
@@ -84,11 +85,109 @@ function balanceHtml(D,occ){const A=root.GOPVWeekAudit;if(!A||!D.week_start)retu
   <tr class="tot"><td>= Ore disponibili per la vendita</td><td class="n">${f(b.commerciali)}</td></tr></tbody></table>
   <p class="u-note">Ogni ora si toglie una volta sola. Le attività che contano nel presidio vendita non si tolgono. La produttività aziendale (ricavi / ore lavorate) non cambia.</p></div>`;}
 
+// ---------- EV-34: matrice per fasce, editor stile Excel (logica in matrice100.js, dato unico a.matrice) ----------
+const MXT={fabbisogno:'Persone per fascia (fabbisogno fisso)',finestre:'Monte ore nelle celle consentite'};
+function mxWhen(a){const G=a.matrice?.giorni||{},d=DAYS.filter(g=>(G[g]||[]).length),n=d.reduce((t,g)=>t+G[g].length,0);
+ return a.matrice?.tipo==='finestre'?`${h(a.matrice?.monte_min)} ${a.matrice?.monte_per==='giorno'?'al giorno':'a settimana'} in ${n} ${n===1?'fascia':'fasce'}`:`matrice: ${n} ${n===1?'fascia':'fasce'}`;}
+function mxTipoHtml(a){const M=a.matrice||{};return field('Tipo di matrice',`<select data-f="matrice.tipo">${Object.entries(MXT).map(([k,l])=>`<option value="${k}" ${k===(M.tipo||'fabbisogno')?'selected':''}>${l}</option>`).join('')}</select>`)
+ +(M.tipo==='finestre'?field('Monte ore (minuti)',inp('matrice.monte_min',M.monte_min,'number','min="15" step="15"'))+field('Il monte ore vale',`<select data-f="matrice.monte_per"><option value="settimana" ${M.monte_per!=='giorno'?'selected':''}>per la settimana</option><option value="giorno" ${M.monte_per==='giorno'?'selected':''}>per ciascun giorno con celle</option></select>`):'');}
+function mxCtx(ctx,a){if(!ctx.mx||ctx.mx.id!==a.id)ctx.mx={id:a.id,rects:[],anchor:null,scroll:0};return ctx.mx;}
+function mxGeo(D,a){const open=R.openFromCfg(D),gran=X.granOf(D);return {open,gran,slots:X.rows(a,open,gran)};}
+function mxSel(m,slots){const out=[],seen=new Set();for(const r of m.rects){const D0=DAYS.indexOf(r.g0),D1=DAYS.indexOf(r.g1),S0=slots.indexOf(r.s0),S1=slots.indexOf(r.s1);if(D0<0||D1<0||S0<0||S1<0)continue;
+ for(let i=Math.min(D0,D1);i<=Math.max(D0,D1);i++)for(let j=Math.min(S0,S1);j<=Math.max(S0,S1);j++){const k=DAYS[i]+'|'+slots[j];if(!seen.has(k)){seen.add(k);out.push([DAYS[i],slots[j]]);}}}return out;}
+function mxHtml(D,a,ctx){if(!X)return '';const M=a.matrice||R.blankMatrix(),tipo=M.tipo||'fabbisogno',{open,gran,slots}=mxGeo(D,a),{cells}=X.cellsOf(a,open,gran),m=mxCtx(ctx,a);
+ const T=X.totals(a,open,gran,people(D)),sel=new Set(mxSel(m,slots).map(([g,sl])=>g+'|'+sl)),bad=new Set(T.incompatibili.filter(x=>x.sl>=0).map(x=>x.g+'|'+x.sl));
+ const dd=i=>{if(!D.week_start)return '';const d=U.dayDate(D,i);return d?' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'):'';};
+ const head=DAYS.map((g,i)=>{const op=open(g);return `<th data-mxg="${g}">${DL[g]}${dd(i)}<small>${op?R.hh(op.a)+'–'+R.hh(op.b):'chiuso'}</small></th>`;}).join('');
+ const body=slots.map(sl=>`<tr><th class="mx-t ${sl%60?'':'hr'}">${R.hh(sl)}</th>${DAYS.map(g=>{const op=open(g),v=(cells[g]||{})[sl],k=g+'|'+sl,out=!op||sl<op.a||sl>=op.b;
+  return `<td class="mx-c${out?' out':''}${!op?' cl':''}${v?' v':''}${sel.has(k)?' on':''}${bad.has(k)?' bad':''}" data-g="${g}" data-s="${sl}"${v?` style="--c:${esc(a.colore||'#6a8caf')}"`:''}>${esc(X.fmtVal(v,tipo))}</td>`;}).join('')}</tr>`).join('');
+ const f1=k=>DAYS.map(g=>`<td>${T.days[g][k]?op(T.days[g][k]).replace(' ore-persona',''):''}</td>`).join('');
+ const foot=tipo==='fabbisogno'?`<tr><th>ore-persona</th>${f1('min')}</tr><tr><th>persone max</th>${DAYS.map(g=>`<td>${T.days[g].picco||''}</td>`).join('')}</tr><tr><th>tolte alla vendita</th>${f1('vendita')}</tr><tr><th>fuori orario</th>${f1('fuori')}</tr>`
+  :`<tr><th>celle consentite</th>${DAYS.map(g=>`<td>${T.days[g].celle?h(T.days[g].celle*gran):''}</td>`).join('')}</tr>`;
+ const W=T.week,sum=tipo==='fabbisogno'?`Settimana: <b>${op(W.min)}</b> al minimo${W.des>W.min?`, ${op(W.des)} al desiderato`:''} · fino a ${W.picco} ${W.picco===1?'persona':'persone'} insieme · ${a.presidio_vendita===true?'conta nel presidio vendita: non toglie ore alla vendita':`tolte alla vendita ${op(W.vendita)}`}${W.fuori?` · prima dell’apertura o dopo la chiusura ${op(W.fuori)}`:''} · possono farla ${T.abilitati} ${T.abilitati===1?'persona':'persone'}`
+  :`Monte da collocare: <b>${op(W.monte||0)}</b> · spazio nelle celle consentite: ${op(W.capienza||0)} · possono farla ${T.abilitati} ${T.abilitati===1?'persona':'persone'}`;
+ const legend=tipo==='fabbisogno'?'Ogni cella dice <b>quante persone servono insieme</b> in quell’intervallo: <b>2</b> = 2 persone; <b>1-3</b> = almeno 1, fino a 3; <b>1/2/3</b> = minimo / desiderato / massimo. Cella vuota = in quell’intervallo l’attività non si fa: il programma non la sposta e non riempie i buchi.'
+  :'Ogni cella con <b>✓</b> è un intervallo in cui il programma <b>può</b> collocare il monte ore: non è un obbligo cella per cella. Fuori dalle celle l’attività non si fa.';
+ const G=M.giorni||{},list=DAYS.filter(g=>(G[g]||[]).length).map(g=>`<div><b>${DL[g]}</b> ${(G[g]||[]).map((f,i)=>`<span class="mx-band${R.isRel(f.da)||R.isRel(f.a)?' rel':''}">${esc(f.da)}–${esc(f.a)}${tipo==='fabbisogno'?' · '+esc(X.fmtVal([+f.min||0,+(f.des??f.min)||0,+(f.max??f.des??f.min)||0],tipo)):''}<button type="button" data-u="mx-delband" data-g="${g}" data-i="${i}" title="Togli questa fascia" aria-label="Togli la fascia ${esc(f.da)}–${esc(f.a)}">×</button></span>`).join(' ')}</div>`).join('');
+ const others=R.catalog(D).filter(x=>x.id!==a.id&&x.modalita==='matrice'&&Object.keys(x.matrice?.giorni||{}).length);
+ return `<div class="mx-box"><p class="u-note mx-leg">${legend}</p>
+  <div class="mx-bar"><label>Valore <input data-mx="val" size="9" placeholder="${tipo==='fabbisogno'?'2 · 1-3 · 1/2/3':'✓ o 1'}" aria-label="Valore da scrivere nelle celle"></label>
+   <button type="button" class="ds-btn" data-u="mx-set">Scrivi nelle celle selezionate</button><button type="button" class="ds-btn sec" data-u="mx-clear">Cancella (Canc)</button>
+   <button type="button" class="ds-btn sec" data-u="mx-down" title="Ctrl+D">Riempi in basso</button><button type="button" class="ds-btn sec" data-u="mx-right" title="Ctrl+R">Riempi a destra</button>
+   <button type="button" class="ds-btn sec" data-u="undo" title="Ctrl+Z">Annulla</button><button type="button" class="ds-btn sec" data-u="redo" title="Ctrl+Y">Ripeti</button></div>
+  <div class="mx-bar"><label>Copia <select data-mx="src">${DAYS.map(g=>`<option value="${g}">${DL[g]}</option>`).join('')}</select> su</label><span class="att-days">${DAYS.map(g=>`<label><input type="checkbox" data-mxt="${g}">${DL[g]}</label>`).join('')}</span><button type="button" class="ds-btn sec" data-u="mx-copyday">Copia il giorno</button>
+   <button type="button" class="ds-btn sec" data-u="mx-copyweek" title="Copia tutta la settimana negli appunti (si incolla in Excel o in un’altra matrice)">Copia la settimana</button>
+   ${others.length?`<select data-mx="from" aria-label="Copia la matrice da un’altra attività"><option value="">Copia la matrice da…</option>${others.map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select>`:''}</div>
+  <p class="u-note mx-sel" aria-live="polite">${sel.size?`Selezionate ${sel.size} celle`:'Clic su una cella; trascina per un rettangolo; Ctrl+clic aggiunge; Maiusc+clic allarga. Scrivi un numero e Invio, Canc cancella, Ctrl+C / Ctrl+V anche da Excel.'}</p>
+  <div class="mx-wrap"><table class="mx" tabindex="0" aria-label="Matrice dell'attività: righe = orari, colonne = giorni"><thead><tr><th class="mx-t"></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+  <table class="mx-tot" aria-label="Totali per giorno"><tbody>${foot}</tbody></table>
+  <p class="u-note">${sum}</p>
+  ${T.incompatibili.length?`<div class="u-alert warn">${T.incompatibili.slice(0,8).map(x=>esc(x.msg)).join('<br>')}${T.incompatibili.length>8?`<br>… e altre ${T.incompatibili.length-8}`:''}</div>`:''}
+  ${Object.keys(T.hidden).length?`<p class="u-note">${Object.keys(T.hidden).map(g=>DL[g]).join(', ')}: negozio chiuso, le fasce con orario relativo all’apertura non si applicano.</p>`:''}
+  <details class="mx-rel"${list?' open':''}><summary>Fasce salvate e orari relativi all’apertura</summary>${list||'<p class="u-note">Nessuna fascia.</p>'}
+   <div class="mx-bar"><select data-mx="rg" aria-label="Giorno">${DAYS.map(g=>`<option value="${g}">${DL[g]}</option>`).join('')}</select><label>dalle <input data-mx="rda" size="6" placeholder="A-60"></label><label>alle <input data-mx="ra" size="6" placeholder="A"></label>${tipo==='fabbisogno'?'<label>persone <input data-mx="rv" size="6" placeholder="2 · 1-3"></label>':''}<button type="button" class="ds-btn sec" data-u="mx-addrel">Aggiungi la fascia</button></div>
+   <p class="u-note">Orari fissi (07:00) o relativi: <b>A</b> = apertura, <b>C</b> = chiusura; <b>A-60</b> = un’ora prima dell’apertura, <b>C+30</b> = mezz’ora dopo la chiusura. I relativi seguono da soli le aperture speciali e le domeniche.</p></details></div>`;}
+function mxCommit(ctx,box,changes){if(!changes||!Object.keys(changes).length)return;mutate(D=>{const a=R.byId(D,ctx.sel);if(!a)return;const {open,gran}=mxGeo(D,a);X.write(a,X.apply(a,open,gran,changes));});}
+function mxPaint(box,ctx){const D=st(),a=R.byId(D,ctx.sel);if(!a)return;const m=mxCtx(ctx,a),{slots,gran}=mxGeo(D,a),S=mxSel(m,slots),k=new Set(S.map(([g,sl])=>g+'|'+sl));
+ box.querySelectorAll('.mx-c').forEach(td=>td.classList.toggle('on',k.has(td.dataset.g+'|'+td.dataset.s)));
+ const n=box.querySelector('.mx-sel');if(n&&S.length)n.textContent=`Selezionate ${S.length} celle (${h(S.length*gran)} per persona)`;}
+function mxLast(m){return m.rects[m.rects.length-1];}
+function mxBounding(m){const r=mxLast(m);return r?{g0:r.g0,g1:r.g1,s0:r.s0,s1:r.s1}:null;}
+function mxTopLeft(m,slots){const r=mxLast(m);if(!r)return null;return {g:DAYS[Math.min(DAYS.indexOf(r.g0),DAYS.indexOf(r.g1))],sl:slots[Math.min(slots.indexOf(r.s0),slots.indexOf(r.s1))]};}
+function mxAction(act,b,ctx,box){const D=st(),a=R.byId(D,ctx.sel);if(!a)return;const m=mxCtx(ctx,a),{open,gran,slots}=mxGeo(D,a),{cells}=X.cellsOf(a,open,gran),tipo=a.matrice?.tipo||'fabbisogno';
+ if(act==='mx-set'){const raw=box.querySelector('[data-mx="val"]')?.value||'',v=X.parseVal(raw,tipo);if(v===undefined){root.alert?.(`«${raw}» non è un valore valido. Esempi: 2 · 1-3 · 1/2/3.`);return;}
+  const S=mxSel(m,slots);if(!S.length){root.alert?.('Seleziona prima le celle.');return;}return mxCommit(ctx,box,X.fill(S,v));}
+ if(act==='mx-clear')return mxCommit(ctx,box,X.fill(mxSel(m,slots),null));
+ if(act==='mx-down'||act==='mx-right'){const r=mxBounding(m);if(!r)return;return mxCommit(ctx,box,X.fillFrom(cells,DAYS,slots,r,act==='mx-right'?'destra':'basso'));}
+ if(act==='mx-copyday'){const src=box.querySelector('[data-mx="src"]')?.value,T=[...box.querySelectorAll('[data-mxt]:checked')].map(x=>x.dataset.mxt);if(!T.length){root.alert?.('Spunta i giorni su cui copiare.');return;}
+  return mutate(D=>{const x=R.byId(D,ctx.sel);if(x)X.write(x,X.copyDay(x,open,src,T));});}
+ if(act==='mx-copyweek'){const t=X.toTSV(cells,DAYS,slots,{g0:'LUN',g1:'DOM',s0:slots[0],s1:slots[slots.length-1]},tipo);ctx.mxClip=t;try{root.navigator?.clipboard?.writeText?.(t);}catch(_){}
+  const n=box.querySelector('.mx-sel');if(n)n.textContent='Settimana copiata: incollala in Excel o, selezionata la prima cella in alto a sinistra di un’altra matrice, con Ctrl+V.';return;}
+ if(act==='mx-delband'){const g=b.dataset.g,i=+b.dataset.i;return mutate(D=>{const x=R.byId(D,ctx.sel),L=x?.matrice?.giorni?.[g];if(!L)return;L.splice(i,1);if(!L.length)delete x.matrice.giorni[g];});}
+ if(act==='mx-addrel'){const q=s=>box.querySelector(`[data-mx="${s}"]`)?.value||'',g=q('rg'),da=q('rda').trim().toUpperCase(),al=q('ra').trim().toUpperCase(),v=tipo==='fabbisogno'?X.parseVal(q('rv'),tipo):[1,1,1];
+  if(!v){root.alert?.('Indica quante persone servono (es. 2 oppure 1-3).');return;}
+  const band=tipo==='fabbisogno'?{da,a:al,min:v[0],des:v[1],max:v[2]}:{da,a:al},test=JSON.parse(JSON.stringify(a));test.matrice=test.matrice||R.blankMatrix();(test.matrice.giorni[g]=test.matrice.giorni[g]||[]).push(band);
+  const errs=R.validate(test,open).filter(e=>e.startsWith(g+':')||e.startsWith(g+' '));if(errs.length){root.alert?.(errs.join('\n'));return;}
+  return mutate(D=>{const x=R.byId(D,ctx.sel);x.matrice=x.matrice||R.blankMatrix();(x.matrice.giorni[g]=x.matrice.giorni[g]||[]).push(band);});}}
+function mxRestore(box,ctx){const w=box.querySelector('.mx-wrap');if(w&&ctx.mx?.scroll)w.scrollTop=ctx.mx.scroll;if(ctx.mxFocus){const t=box.querySelector('.mx');if(t&&document.activeElement!==t)t.focus({preventScroll:true});}}
+function mxBind(box,ctx){let drag=false;const cellOf=e=>{const td=e.target.closest?.('.mx-c');return td&&box.contains(td)?{g:td.dataset.g,sl:+td.dataset.s}:null;};
+ const geo=()=>{const D=st(),a=R.byId(D,ctx.sel);return a?{D,a,m:mxCtx(ctx,a),...mxGeo(D,a)}:null;};
+ box.addEventListener('mousedown',e=>{const c=cellOf(e);if(!c)return;const G=geo();if(!G)return;e.preventDefault();box.querySelector('.mx')?.focus({preventScroll:true});ctx.mxFocus=true;const m=G.m;
+  if((e.ctrlKey||e.metaKey))m.rects.push({g0:c.g,s0:c.sl,g1:c.g,s1:c.sl});else if(e.shiftKey&&m.anchor)m.rects=[{g0:m.anchor.g,s0:m.anchor.sl,g1:c.g,s1:c.sl}];else m.rects=[{g0:c.g,s0:c.sl,g1:c.g,s1:c.sl}];
+  if(!e.shiftKey)m.anchor=c;drag=true;mxPaint(box,ctx);});
+ box.addEventListener('mouseover',e=>{if(!drag)return;const c=cellOf(e);if(!c)return;const G=geo();const r=G&&mxLast(G.m);if(!r)return;r.g1=c.g;r.s1=c.sl;mxPaint(box,ctx);});
+ document.addEventListener('mouseup',()=>{drag=false;});
+ box.addEventListener('dblclick',e=>{if(cellOf(e))box.querySelector('[data-mx="val"]')?.focus();});
+ box.addEventListener('scroll',e=>{if(e.target.classList?.contains('mx-wrap')&&ctx.mx)ctx.mx.scroll=e.target.scrollTop;},true);
+ box.addEventListener('focusout',e=>{if(e.target.classList?.contains('mx')&&!box.contains(e.relatedTarget))ctx.mxFocus=false;});
+ box.addEventListener('keydown',e=>{const t=e.target;
+  if(t.matches?.('[data-mx="val"]')&&e.key==='Enter'){e.preventDefault();ctx.mxFocus=true;mxAction('mx-set',t,ctx,box);return;}
+  if(!t.classList?.contains('mx'))return;const G=geo();if(!G)return;const {m,slots,open,gran}=G,k=e.key,ctrl=e.ctrlKey||e.metaKey;
+  if(k==='Delete'||k==='Backspace'){e.preventDefault();ctx.mxFocus=true;mxAction('mx-clear',t,ctx,box);return;}
+  if(ctrl&&(k==='d'||k==='D'||k==='r'||k==='R')){e.preventDefault();ctx.mxFocus=true;mxAction(k.toLowerCase()==='d'?'mx-down':'mx-right',t,ctx,box);return;}
+  if(ctrl&&(k==='a'||k==='A')){e.preventDefault();m.rects=[{g0:'LUN',s0:slots[0],g1:'DOM',s1:slots[slots.length-1]}];m.anchor={g:'LUN',sl:slots[0]};mxPaint(box,ctx);return;}
+  if(ctrl&&/^[zy]$/i.test(k)){setTimeout(()=>{ctx.mxFocus=true;U.rerender();},0);return;}
+  if(k.startsWith('Arrow')){e.preventDefault();const r=mxLast(m)||{g0:'LUN',s0:slots[0],g1:'LUN',s1:slots[0]},cur=e.shiftKey?{g:r.g1,sl:r.s1}:(m.anchor||{g:r.g0,sl:r.s0});
+   let i=DAYS.indexOf(cur.g),j=slots.indexOf(cur.sl);if(k==='ArrowLeft')i=Math.max(0,i-1);if(k==='ArrowRight')i=Math.min(6,i+1);if(k==='ArrowUp')j=Math.max(0,j-1);if(k==='ArrowDown')j=Math.min(slots.length-1,j+1);
+   const c={g:DAYS[i],sl:slots[j]};if(e.shiftKey){r.g1=c.g;r.s1=c.sl;m.rects=[r];}else{m.anchor=c;m.rects=[{g0:c.g,s0:c.sl,g1:c.g,s1:c.sl}];}mxPaint(box,ctx);
+   box.querySelector(`.mx-c[data-g="${c.g}"][data-s="${c.sl}"]`)?.scrollIntoView?.({block:'nearest'});return;}
+  if(k==='Enter'){e.preventDefault();box.querySelector('[data-mx="val"]')?.focus();return;}
+  if(!ctrl&&!e.altKey&&k.length===1&&/[0-9xX✓\-\/]/.test(k)){e.preventDefault();const v=box.querySelector('[data-mx="val"]');if(v){v.value=k;v.focus();}}});
+ box.addEventListener('copy',e=>{if(!e.target.classList?.contains('mx'))return;const G=geo();if(!G)return;const r=mxBounding(G.m);if(!r)return;const {cells}=X.cellsOf(G.a,G.open,G.gran);
+  const txt=X.toTSV(cells,DAYS,G.slots,r,G.a.matrice?.tipo||'fabbisogno');ctx.mxClip=txt;e.clipboardData?.setData('text/plain',txt);e.preventDefault();});
+ box.addEventListener('paste',e=>{if(!e.target.classList?.contains('mx'))return;const G=geo();if(!G)return;e.preventDefault();const at=mxTopLeft(G.m,G.slots);if(!at){root.alert?.('Seleziona la cella da cui incollare.');return;}
+  const txt=e.clipboardData?.getData('text/plain')||ctx.mxClip||'',r=X.pasteTSV(txt,DAYS,G.slots,at,G.a.matrice?.tipo||'fabbisogno');
+  if(r.errors.length){root.alert?.(r.errors.slice(0,6).join('\n')+(r.errors.length>6?`\n… e altri ${r.errors.length-6}`:'')+'\nNiente incollato: correggi i valori e riprova.');return;}
+  ctx.mxFocus=true;mxCommit(ctx,box,r.changes);if(r.skipped){const n=box.querySelector('.mx-sel');if(n)n.textContent=`${r.skipped} valori fuori dalla matrice non incollati.`;}});
+ box.addEventListener('change',e=>{const t=e.target;if(!t.matches?.('[data-mx="from"]'))return;const id=t.value;t.value='';if(!id)return;
+  mutate(D=>{const x=R.byId(D,ctx.sel),src=R.byId(D,id);if(x&&src){x.matrice=x.matrice||R.blankMatrix();x.matrice.giorni=JSON.parse(JSON.stringify(src.matrice?.giorni||{}));}});});}
+
 function mutate(fn){U.commit(D=>{fn(D);R.ensure(D);});}
 function setField(a,k,v){const p=k.split('.');let o=a;for(let i=0;i<p.length-1;i++){o[p[i]]=o[p[i]]||{};o=o[p[i]];}o[p[p.length-1]]=v;}
-function action(act,b,e,ctx){const D=st(),a=R.byId(D,ctx.sel);
+function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-sel'){ctx.sel=b.dataset.id;U.rerender();return;}
  if(!a)return;
+ if(act.startsWith('mx-'))return mxAction(act,b,ctx,box||b.closest("[data-screen]"));
  if(act==='att-dup')return mutate(D=>{const r=R.duplicate(D,a.id);if(r.ok)ctx.sel=r.id;});
  if(act==='att-state')return mutate(D=>R.setState(D,a.id,b.dataset.s));
  if(act==='att-del'){const n=R.usage(D,a.id);if(n){root.alert?.(`«${a.nome}» è usata in ${n} turni: archiviala invece di eliminarla, così lo storico resta leggibile.`);return;}
@@ -100,7 +199,7 @@ function action(act,b,e,ctx){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-series'){const t=root.prompt?.(a.modalita==='fissa'?'Nuovo orario da questa settimana in poi (es. 07:00-11:00):':'Nuovo monte/durata in minuti da questa settimana in poi:','');if(!t)return;
   const m=String(t).match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/),campi=m?{ora_da:hm(m[1]),ora_a:hm(m[2])}:a.modalita==='fascia'?{durata_min:+t}:{monte_min:+t};
   return mutate(D=>{const r=R.changeSeriesFrom(D,a.id,D.week_start,campi);if(!r.ok)root.alert?.((r.errors||['Valore non valido.']).join('\n'));});}}
-function bind(box,ctx){if(box.__att)return;box.__att=true;
+function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(X)mxBind(box,ctx);
  box.addEventListener('change',e=>{const t=e.target,D=st();
   if(t.matches('[data-u-tpl]')){const v=t.value;t.value='';if(!v)return;const nome=v==='__vuota'?(root.prompt?.('Nome dell’attività:','')||''):v;if(!nome)return;
    const base=R.blank({nome,ricorrenza:{tipo:'giorni',giorni:['LUN'],ogni_n:2,inizio:'',date:[],giorno_mese:1},modalita:'fissa',ora_da:'07:00',ora_a:'09:00'});
@@ -114,7 +213,7 @@ function bind(box,ctx){if(box.__att)return;box.__att=true;
   const k=t.dataset.f;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;
   if(t.type==='number'||['priorita'].includes(k))v=Number(v)||0;if(k==='ricorrenza.date')v=String(v).split(/[,;\s]+/).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x));
   if(t.type==='time')v=hm(v);
-  mutate(()=>setField(a,k,v));});}
+  mutate(()=>{setField(a,k,v);if(k==='modalita'&&v==='matrice'){a.matrice=a.matrice||R.blankMatrix();a.ricorrenza=Object.assign({},a.ricorrenza,{tipo:['giorni','settimanale','ogni_n_settimane','periodo','giornaliera'].includes(a.ricorrenza?.tipo)?(a.ricorrenza.tipo==='ogni_n_settimane'||a.ricorrenza.tipo==='periodo'?a.ricorrenza.tipo:'settimanale'):a.ricorrenza?.tipo,giorni:[]});}});});}
 
 if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const s=document.createElement('style');s.id='att100-css';s.textContent=`
 .att-wrap{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:14px;align-items:start}.att-list{display:flex;flex-direction:column;gap:4px}
@@ -123,6 +222,18 @@ if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const 
 .att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px;margin-bottom:6px}.att-f{display:flex;flex-direction:column;gap:3px;font-size:13px}.att-f small{color:#4a5866}
 .att-c{display:flex;gap:6px;align-items:center;font-size:13px}.att-days{display:flex;gap:6px;flex-wrap:wrap}.att-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .att-card h3{margin:12px 0 6px}.att-people select{min-width:140px}.att-bal td.n{text-align:right}.att-bal tr.tot td{font-weight:700;border-top:1px solid #c9d6e2}
+.mx-box{margin:6px 0 10px}.mx-bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0;font-size:13px}.mx-bar input,.mx-bar select{font-size:13px}
+.mx-wrap{max-height:520px;overflow:auto;border:1px solid #d6e2ec;border-radius:8px;background:#fff}
+.mx{border-collapse:separate;border-spacing:0;font-size:12px;user-select:none;outline:none;min-width:100%}.mx:focus{box-shadow:inset 0 0 0 2px #3F245D55}
+.mx th{position:sticky;top:0;background:#f4f7fa;z-index:2;font-weight:600;padding:3px 6px;border-bottom:1px solid #c9d6e2;text-align:center}.mx thead th small{display:block;font-weight:400;color:#4a5866}
+.mx tbody th.mx-t{position:sticky;left:0;top:auto;z-index:1;background:#f4f7fa;text-align:right;font-weight:400;color:#4a5866;padding:0 6px;white-space:nowrap}.mx tbody th.hr{color:#1f2b36;font-weight:600}
+.mx-c{min-width:56px;height:20px;text-align:center;border-right:1px solid #eef2f6;border-bottom:1px solid #eef2f6;cursor:cell}
+.mx-c.out{background:repeating-linear-gradient(135deg,#f6f8fa 0 4px,#eef2f6 4px 8px)}.mx-c.cl{background:#e6eaee}
+.mx-c.v{background:color-mix(in srgb,var(--c) 30%,#fff);font-weight:600}.mx-c.v.out{background:color-mix(in srgb,var(--c) 22%,#eef2f6)}
+.mx-c.on{box-shadow:inset 0 0 0 2px #3F245D;background-color:#e7defa}.mx-c.bad{color:#a01818;text-decoration:underline wavy #d33}
+.mx,.mx-tot{table-layout:fixed;min-width:100%;border-collapse:separate;border-spacing:0;font-size:12px}.mx th.mx-t,.mx-tot th{width:96px}.mx-tot{margin-top:2px;border:1px solid #d6e2ec;border-radius:8px}.mx-tot td{text-align:center;background:#f9fbfc;padding:2px 4px;font-size:11.5px;border-bottom:1px solid #eef2f6}.mx-tot th{position:static;background:#f4f7fa;text-align:right;font-weight:400;color:#4a5866;padding:2px 6px}
+.mx-band{display:inline-flex;gap:4px;align-items:center;border:1px solid #d6e2ec;border-radius:6px;padding:1px 4px;margin:2px;font-size:12px}.mx-band.rel{border-color:#3F245D88}.mx-band button{border:0;background:none;cursor:pointer;color:#a01818}
+.mx-rel summary{cursor:pointer;font-size:13px;margin:6px 0}
 @media (max-width:900px){.att-wrap{grid-template-columns:1fr}}`;document.head.append(s);}
 
 U.screen({id:'att100',title:'Attività operative',panels:['att100'],render,bind,action,
@@ -132,4 +243,8 @@ root.gopvShowAttivita=function(){let p=document.getElementById('p-att100');const
  if(!p){p=document.createElement('div');p.id='p-att100';p.className='panel';(host||document.body).append(p);}
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');
  document.querySelectorAll('#tabs>.tab').forEach(x=>x.classList.remove('on'));U.mount(true);root.GOPVShell?.sync?.();root.scrollTo?.(0,0);return p;};
+// Annulla/Ripeti ricostruiscono la pagina con switchTab(pannello attivo): i pannelli GOPVUI aggiunti dopo (attività, Excel unico,
+// resoconto) non erano conosciuti e la pagina tornava alla home. Qui si riaprono gli stessi pannelli.
+if(typeof root.switchTab==='function'&&!root.switchTab.__att100){const prev=root.switchTab,MAP={att100:'gopvShowAttivita',master98:'gopvShowMaster',res99:'gopvShowResoconto'};
+ root.switchTab=function(id){const f=MAP[id]&&root[MAP[id]];if(typeof f==='function')return f();return prev.apply(this,arguments);};root.switchTab.__att100=true;}
 })(typeof window!=='undefined'?window:globalThis);
