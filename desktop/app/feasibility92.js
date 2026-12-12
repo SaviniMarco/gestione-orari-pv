@@ -36,7 +36,7 @@ function Flow(n){const g=Array.from({length:n},()=>[]);return{g,add(u,v,c){const
 /** Assegna persone (con capacità) a reparti con domanda minima; i reparti «curva» contano anche nel minimo di negozio.
  * people: [{id, cap, groups:[g], cash?:cap}] · need: {g: n} · storeExtra: n (oltre i minimi dei reparti curva)
  * Restituisce {ok, mancanti:{g:n, NEGOZIO:n}, uso:{id:{g:n}}}. */
-function allocate(people,groups,curve,need,storeExtra,generalIds){
+function allocate(people,groups,curve,need,storeExtra,generalIds,first){
  const G=groups.length,P=people.length,S=0,T=1,gi=i=>2+i,GEN=2+G,pi=i=>3+G+i;
  const fl=Flow(3+G+P),gEdge={},pEdges=[];
  groups.forEach((g,i)=>{gEdge[g]=fl.add(gi(i),T,Math.max(0,need[g]||0));if(curve.has(g))fl.add(gi(i),GEN,1e12);});
@@ -45,7 +45,12 @@ function allocate(people,groups,curve,need,storeExtra,generalIds){
   const cap=g==='CASSA'&&p.cash!=null?Math.min(p.cash,p.cap):p.cap;es[g]=fl.add(pi(k),gi(i),cap);}
   if(generalIds?.has(p.id))es._GEN=fl.add(pi(k),GEN,p.cap);pEdges.push(es);});
  const req=groups.reduce((t,g)=>t+Math.max(0,need[g]||0),0)+Math.max(0,storeExtra||0);
- const got=fl.max(S,T);const mancanti={};
+ // EV-14: «first» = domande servite per prime (attività obbligatorie). Prima il flusso solo verso di loro, poi verso
+ // tutto il resto: continuando ad aumentare il flusso, quello già arrivato al pozzo dalle prime non diminuisce.
+ let got=0;
+ if(first&&first.size){const keep=[];for(const g of groups)if(!first.has(g)){keep.push([gEdge[g],gEdge[g].c]);gEdge[g].c=0;}keep.push([genEdge,genEdge.c]);genEdge.c=0;
+  got=fl.max(S,T);for(const [e,c] of keep)e.c=c;}
+ got+=fl.max(S,T);const mancanti={};
  for(const g of groups){const left=gEdge[g].c;if(left>0)mancanti[g]=left;}
  if(genEdge.c>0)mancanti.NEGOZIO=genEdge.c;
  const uso={};people.forEach((p,k)=>{const u={};for(const [g,e] of Object.entries(pEdges[k])){const used=e.r.c;if(used>0)u[g]=used;}uso[p.id]=u;});
@@ -189,6 +194,15 @@ function manualConflicts(payload){
  return out;
 }
 
+/** EV-14: attività operative come domanda aggiuntiva nel flusso persone -> reparti (stessa capacità condivisa). */
+function actModel(M,payload,groups,opt={}){
+ const ACT=(payload.attivita_v100||[]).filter(a=>a&&a.gruppo&&(opt.obiettivi||opt.tutte_attivita||a.obbligatoria));
+ const actG=ACT.map(a=>up(a.gruppo)),actBy=Object.fromEntries(ACT.map(a=>[up(a.gruppo),a]));
+ const curveX=new Set([...M.curve,...ACT.filter(a=>a.vendita).map(a=>up(a.gruppo))]),allG=groups.concat(actG);
+ const actOk=(e,g)=>(actBy[g]?.abilitati||[]).includes(e.nome);
+ const grpsOf=e=>groups.filter(g=>M.canCover(e,g)).concat(actG.filter(g=>actOk(e,g)));
+ const actNeed=(d,sl)=>{const o={};for(const a of ACT)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+x===sl&&+mn>0)o[up(a.gruppo)]=Math.max(o[up(a.gruppo)]||0,+mn);return o;};
+ return {ACT,actG,actBy,curveX,allG,actOk,grpsOf,actNeed};}
 function analyze(payload,opt={}){
  const M=model(payload),probs=[],gran=M.gran;
  if(opt.manuali!==false)for(const c of manualConflicts(payload).filter(c=>!c.avviso))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
@@ -196,6 +210,11 @@ function analyze(payload,opt={}){
   gravita:'impossibile',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,manuale:true});
  const add=(tipo,dove,perche,corr,extra={})=>probs.push({tipo,dove,perche,dove_correggere:corr,gravita:'impossibile',...extra});
  const groups=Object.keys(M.gdefs);
+ // EV-14 (98.1): attività operative obbligatorie (con opt.obiettivi anche le altre) = domanda di persone abilitate che
+ // condividono la stessa capacità dei reparti: chi scarica alle 10 non copre la cassa alle 10. Le attività che contano
+ // nel presidio vendita valgono anche nel minimo del negozio (come i reparti «curva»).
+ const {ACT,actG,actBy,curveX,allG,actOk,grpsOf,actNeed}=actModel(M,payload,groups,opt);
+ const actLab=g=>'attività «'+(actBy[g]?.nome||g)+'»';
  // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
  // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
  const on=m=>opt.obiettivi?m!=='off':m==='hard';
@@ -211,16 +230,24 @@ function analyze(payload,opt={}){
   for(let sl=op[0];sl<op[1];sl+=gran){
    const fx=fixedAt(M,payload,d,sl);const need={};let curveMin=0;
    for(const g of groups){const m=deptOn(g)?M.groupMin(g,d,sl):0;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];}
+   const an=actNeed(d,sl);for(const g of actG){need[g]=an[g]||0;if(curveX.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,fxGen=fx.filter(x=>x.general).length;const extra=Math.max(0,sm-fxGen-curveMin);
-   for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
-   const avail=pool(d,sl);const people=avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))}));
-   const res=allocate(people,groups,M.curve,need,extra,new Set(avail.filter(general).map(e=>e.nome)));
+   for(const g of allG)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   const avail=pool(d,sl);const people=avail.map(e=>({id:e.nome,cap:1,groups:grpsOf(e)}));
+   const res=allocate(people,allG,curveX,need,extra,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
    if(res.ok)continue;
    for(const [g,miss] of Object.entries(res.mancanti)){
     if(g==='NEGOZIO'){const away=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
      slotRows.push({d,sl,g,key:`NEGOZIO|${away.join(';')}`,tipo:'Minimo negozio impossibile',mm:`${sm-miss}/${sm}`,
       perche:`minimo negozio ${sm}; persone utilizzabili ${sm-miss}`+(away.length?`; non disponibili: ${names(away)}`:''),
       corr:`${P_REGOLE} -> Presidio minimo (questa fascia), oppure «Assegna copertura per questa fascia»; ${P_FERIE}: assenze`});continue;}
+    if(actBy[g]){const a=actBy[g],req=need[g],elig=M.emps.filter(e=>actOk(e,g));
+     const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
+     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').join('/')||'negozio'})`);
+     let perche=`servono ${req} persone; utilizzabili ${req-miss}; abilitate: ${elig.length}`;
+     if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; necessarie nel presidio alla stessa ora: ${names(busy)}`;
+     slotRows.push({d,sl,g,key:`${g}|${perche}`,tipo:`Attività «${a.nome}» impossibile`,mm:`${req-miss}/${req}`,perche,attivita:a.id,
+      corr:`Attività operative -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
     const req=M.groupMin(g,d,sl),elig=M.emps.filter(e=>!M.excluded(e)&&M.canCover(e,g));
     const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').join('/')||'negozio'})`);
@@ -233,36 +260,37 @@ function analyze(payload,opt={}){
  // raggruppa fasce consecutive con la stessa causa
  slotRows.sort((a,b)=>a.key.localeCompare(b.key)||DAYS.indexOf(a.d)-DAYS.indexOf(b.d)||a.sl-b.sl);
  for(let i=0;i<slotRows.length;){const r=slotRows[i];let j=i,end=r.sl+gran;while(j+1<slotRows.length&&slotRows[j+1].key===r.key&&slotRows[j+1].d===r.d&&slotRows[j+1].sl===end){j++;end+=gran;}
-  add(r.tipo,`${r.d} ${hm(r.sl)}-${hm(end)} · ${r.g==='NEGOZIO'?'negozio':r.g}`,`${r.perche} (manca ${r.mm.split('/').map(Number).reduce((a,b)=>b-a)} persona/e per ${h1((end-r.sl)/60)} h)`,r.corr,
-   {giorno:r.d,dal:hm(r.sl),al:hm(end),reparto:r.g==='NEGOZIO'?'':r.g,minimo:+r.mm.split('/')[1],utilizzabili:+r.mm.split('/')[0]});i=j+1;}
+  add(r.tipo,`${r.d} ${hm(r.sl)}-${hm(end)} · ${r.g==='NEGOZIO'?'negozio':actBy[r.g]?actLab(r.g):r.g}`,`${r.perche} (manca ${r.mm.split('/').map(Number).reduce((a,b)=>b-a)} persona/e per ${h1((end-r.sl)/60)} h)`,r.corr,
+   {giorno:r.d,dal:hm(r.sl),al:hm(end),reparto:r.g==='NEGOZIO'||actBy[r.g]?'':r.g,...(actBy[r.g]?{attivita:actBy[r.g].id}:{}),minimo:+r.mm.split('/')[1],utilizzabili:+r.mm.split('/')[0]});i=j+1;}
  const slotFail=new Set(probs.map(p=>p.giorno+'|'+p.reparto));
  // ore del giorno: ogni persona al massimo «Max ore al giorno» (fissati gia' tolti)
  for(const d of DAYS){if(!dayNeed[d])continue;const op=M.open[d],fxN=new Set([...fixedNames(d),...forcedNames(d)]);
   const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,null));
-  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:groups.filter(g=>M.canCover(e,g))};});
-  const res=allocate(people,groups,M.curve,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:grpsOf(e)};});
+  const res=allocate(people,allG,curveX,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
   if(res.ok)continue;
-  for(const [g,miss] of Object.entries(res.mancanti)){if(slotFail.has(d+'|'+(g==='NEGOZIO'?'':g)))continue;
-   const need=g==='NEGOZIO'?dayNeed[d].NEGOZIO:dayNeed[d][g];
-   add(`Ore del giorno insufficienti · ${g==='NEGOZIO'?'negozio':g}`,`${d} · ${g==='NEGOZIO'?'negozio':g}`,
+  for(const [g,miss] of Object.entries(res.mancanti)){if(slotFail.has(d+'|'+(g==='NEGOZIO'?'':g))||actBy[g]&&probs.some(p=>p.giorno===d&&p.attivita===actBy[g].id))continue;
+   const need=g==='NEGOZIO'?dayNeed[d].NEGOZIO:dayNeed[d][g],lab=g==='NEGOZIO'?'negozio':actBy[g]?actLab(g):g;
+   add(`Ore del giorno insufficienti · ${lab}`,`${d} · ${lab}`,
     `i minimi richiedono ${h1(need/60)} h di presenza ${g==='NEGOZIO'?'in negozio':'in '+g}; le persone disponibili quel giorno ne possono dare ${h1((need-miss)/60)} h `+
     `(massimo ${h1(M.maxDay/60)} h ciascuna, gia' tolte le ore che servono negli altri reparti)`,
     `${P_REGOLE} -> Presidio minimo / Reparti (${d}); ${P_FERIE}: assenze di ${d}; «Assegna copertura per questa fascia»`,{giorno:d,reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/6)/10,ore_utilizzabili:Math.round((need-miss)/6)/10,ore_mancanti:Math.round(miss/6)/10});}}
  // ore della settimana: ore nette di contratto condivise tra i reparti abilitati
  const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
+ for(const a of ACT)for(const t of a.totali||[])wNeed[up(a.gruppo)]=(wNeed[up(a.gruppo)]||0)+Math.max(0,int(t.need,0))*gran;
  const avail=M.emps.filter(e=>!M.excluded(e));
  const reachOf=e=>M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome));
  const ot=Math.max(0,Math.round(num(opt.straordinarioMin,0)));// Fase 11: soluzione B, straordinario autorizzato a persona
  const cap={};for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60)+ot,reachOf(e).minuti);
- const people=avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:groups.filter(g=>M.canCover(e,g))}));
- const wres=allocate(people,groups,M.curve,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+ const people=avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:grpsOf(e)}));
+ const wres=allocate(people,allG,curveX,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
  if(!wres.ok)for(const [g,miss] of Object.entries(wres.mancanti)){
   const need=g==='NEGOZIO'?wNeed.NEGOZIO:wNeed[g];
-  const elig=g==='NEGOZIO'?[]:avail.filter(e=>M.canCover(e,g));
+  const elig=g==='NEGOZIO'?[]:avail.filter(e=>actBy[g]?actOk(e,g):M.canCover(e,g));const lab=g==='NEGOZIO'?'negozio':actBy[g]?actLab(g):g;
   const detail=elig.map(e=>{const u=wres.uso[e.nome]||{},other=Object.entries(u).filter(([k])=>k!==g&&k!=='_GEN');
    const own=up(e.gruppo_presidio)===g?'':` (reparto principale ${up(e.gruppo_presidio)||'-'})`;
    return `${e.nome} ${h1(cap[e.nome]/60)} h${own}`+(other.length?`, di cui ${other.map(([k,v])=>`${h1(v/60)} h in ${k==='_GEN'?'negozio':k}`).join(', ')}`:'')+(g==='CASSA'&&e.ore_cassa_max_sett?`, tetto cassa ${e.ore_cassa_max_sett} h`:'');});
-  add(`Ore della settimana insufficienti · ${g==='NEGOZIO'?'negozio':g}`,`settimana · ${g==='NEGOZIO'?'negozio':g}`,
+  add(`Ore della settimana insufficienti · ${lab}`,`settimana · ${lab}`,
    `i minimi richiedono ${h1(need/60)} h ${g==='NEGOZIO'?'di presenza in negozio':'in '+g}; con le ore di contratto nette (gia' tolte assenze e turni fissati) e le ore che servono negli altri reparti `+
    `ne restano ${h1((need-miss)/60)} h: mancano almeno ${h1(miss/60)} h`+(detail.length?`. Persone abilitate: ${detail.slice(0,8).join('; ')}`:''),
    g==='CASSA'?`${P_PERSONE} -> «Abilitato alla cassa» / «Massimo ore in cassa a settimana»; ${P_REGOLE} -> Presidio minimo (cassa)`
@@ -325,6 +353,24 @@ function analyze(payload,opt={}){
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
 }
 
+/** EV-14: disponibilità a una fascia (giorno d, minuto sl) con le stesse regole del controllo.
+ *  teorica = persone pianificabili (non escluse); effettiva = senza assenze/indisponibilità a quell'ora;
+ *  impegnata = già fissate (turni bloccati, fissi rigidi, coperture forzate) o necessarie alle attività obbligatorie;
+ *  richiesta = minimo negozio + minimi netti dei reparti non curva; residua = effettiva − fissate fuori presidio − attività
+ *  fuori presidio − richiesta (negativa = mancanza certa a quell'ora; 0 = nessun margine). */
+function slotAvailability(payload,d,sl){const M=model(payload),groups=Object.keys(M.gdefs),A=actModel(M,payload,groups,{});
+ const op=M.open[d];if(!op||sl<op[0]||sl>=op[1])return null;
+ const fx=fixedAt(M,payload,d,sl),fxN=new Set(fx.map(x=>x.nome)),teo=M.emps.filter(e=>!M.excluded(e));
+ const eff=teo.filter(e=>fxN.has(e.nome)||!M.absence(e,d,sl)),an=A.actNeed(d,sl);
+ const actNs=Object.entries(an).filter(([g])=>!A.curveX.has(g)).reduce((t,[,n])=>t+n,0),actSale=Object.entries(an).filter(([g])=>A.curveX.has(g)).reduce((t,[,n])=>t+n,0);
+ const nonCurve=groups.filter(g=>!M.curve.has(g)).reduce((t,g)=>t+Math.max(0,M.groupMin(g,d,sl)-fx.filter(x=>x.group===g).length),0);
+ const req=M.storeMin(d,sl)+nonCurve;
+ const absent=teo.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>({nome:e.nome,motivo:M.absence(e,d,sl)}));
+ const fxNC=fx.filter(x=>!x.general).length,impegnata=fx.length+actNs+actSale,residua=eff.length-fxNC-actNs-req;
+ const esito=residua<0?'rosso':residua===0?'arancione':residua===1?'giallo':'verde';
+ return {giorno:d,fascia:hm(sl),teorica:teo.length,effettiva:eff.length,impegnata,fissate:fx.length,attivita:actNs+actSale,attivita_fuori_presidio:actNs,
+  richiesta:req,residua,esito,assenti:absent};}
+
 /** D-180 · Copertura dei reparti: per ogni reparto con minimo (obbligatorio, preferibile o con copertura ridotta)
  * ore-persona richieste dai minimi della settimana contro ore che le persone possono dare AL MASSIMO, con le stesse
  * regole del controllo (assenze, contratti netti, riposi, max ore al giorno, abilitazioni, ore condivise tra reparti,
@@ -335,6 +381,7 @@ function analyze(payload,opt={}){
 function groupCoverage(payload,opt={}){
  const M=model(payload),gran=M.gran,groups=Object.keys(M.gdefs);
  const deptMode=M.mode('presidio_min_rep','presidio_min_reparto');
+ const {ACT,actG,curveX,allG,grpsOf,actNeed}=actModel(M,payload,groups,opt);
  const modeG=g=>P95()?P95().modeOf(M.gdefs[g],deptMode):deptMode,pctG=g=>(P95()?.reducedPct(M.gdefs[g],deptMode))||100;
  const active=groups.filter(g=>modeG(g)!=='off'&&(!opt.only||opt.only.includes(g)));
  const hardStore=M.mode('presidio_min_gen','presidio_min_generale')==='hard';
@@ -346,22 +393,24 @@ function groupCoverage(payload,opt={}){
  for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d),frN=forcedNames(d);
   for(let sl=op[0];sl<op[1];sl+=gran){const fx=fixedAt(M,payload,d,sl),need={},req={};let curveMin=0;
    for(const g of groups){const m=active.includes(g)?M.groupMin(g,d,sl):0;req[g]=m;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];if(R[g])R[g].need+=m*gran;}
+   const an=actNeed(d,sl);for(const g of actG){need[g]=an[g]||0;if(curveX.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,extra=Math.max(0,sm-fx.filter(x=>x.general).length-curveMin);
-   for(const g of groups)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   for(const g of allG)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
    if(!active.some(g=>need[g]>0))continue;
    const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!frN.has(e.nome)&&!M.absence(e,d,sl));
-   const res=allocate(avail.map(e=>({id:e.nome,cap:1,groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,need,extra,new Set(avail.filter(general).map(e=>e.nome)));
+   const res=allocate(avail.map(e=>({id:e.nome,cap:1,groups:grpsOf(e)})),allG,curveX,need,extra,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
    for(const g of active){const miss=res.mancanti[g]||0;if(!miss)continue;R[g].slot+=miss*gran;const f=R[g].fasce,last=f[f.length-1],u=req[g]-miss;
     if(last&&last.giorno===d&&last._end===sl&&last.minimo===req[g]&&last.utilizzabili===u){last._end=sl+gran;}else f.push({giorno:d,_a:sl,_end:sl+gran,minimo:req[g],utilizzabili:u});}}}
  for(const d of Object.keys(dayNeed)){const op=M.open[d],fxN=new Set([...fixedNames(d),...forcedNames(d)]);
   const avail=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&!M.absence(e,d,null));
-  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:groups.filter(g=>M.canCover(e,g))};});
-  const res=allocate(people,groups,M.curve,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+  const people=avail.map(e=>{let m=0;for(let sl=op[0];sl<op[1];sl+=gran)if(!M.absence(e,d,sl))m+=gran;return{id:e.nome,cap:Math.min(M.maxDay,m),groups:grpsOf(e)};});
+  const res=allocate(people,allG,curveX,dayNeed[d],dayNeed[d].NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
   for(const g of active)R[g].day+=res.mancanti[g]||0;}
  const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
+ for(const a of ACT)for(const t of a.totali||[])wNeed[up(a.gruppo)]=(wNeed[up(a.gruppo)]||0)+Math.max(0,int(t.need,0))*gran;
  const avail=M.emps.filter(e=>!M.excluded(e)),cap={};
  for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60),M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).minuti);
- const wres=allocate(avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:groups.filter(g=>M.canCover(e,g))})),groups,M.curve,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)));
+ const wres=allocate(avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:grpsOf(e)})),allG,curveX,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
  for(const g of active)R[g].week=wres.mancanti[g]||0;
  const H=m=>Math.round(m/6)/10;
  const reparti=active.map(g=>{const r=R[g],miss=Math.min(r.need,Math.max(r.slot,r.day,r.week)),elig=avail.filter(e=>M.canCover(e,g));
@@ -402,7 +451,7 @@ function analyzeLevels(payload){
  return{avvisi_manuali,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);
