@@ -154,6 +154,8 @@ function analyze(payload,dry,opt={}){
  let withOt=null;if(otH>0&&lev.problemi.some(p=>p.ore_mancanti!=null))withOt=new Set(f.analyze(payload,{manuali:false,straordinarioMin:otH*60}).problemi.map(p=>p.tipo+'|'+p.dove));
  const ackSet=new Set((opt.acks||[]).map(ackKey));
  for(const p of lev.problemi){const r={...p,categoria:'mancanza',tipo_base:p.tipo,testo:rowText(p)};
+  // EV-14: alla prima fascia del problema, disponibilità teorica/effettiva/impegnata/residua (stesse regole del controllo)
+  if(p.giorno&&p.dal&&f.slotAvailability)try{r.disponibilita=f.slotAvailability(payload,p.giorno,tm(p.dal));}catch(_){}
   if(p.livello==='generale')r.nota_livello='Si presenta anche con tutte le persone presenti: dipende da regole o organico, non da questa settimana.';
   if(p.ore_mancanti!=null&&withOt)r.nota_b=withOt.has(p.tipo+'|'+p.dove)?`Resta anche nella soluzione B con lo straordinario autorizzato (fino a ${h1(otH)} h a persona).`
    :`Mancanza certa nella soluzione A (ore ordinarie). Nella soluzione B, con lo straordinario autorizzato fino a ${h1(otH)} h a persona, può essere coperta.`;
@@ -212,7 +214,7 @@ function repartiHtml(list){if(!list.length)return'';const bad=list.filter(r=>r.e
 // ---------- prova di una decisione (prima / dopo) ----------
 /** Crea in prova il file per Colab con una decisione in più (nessun salvataggio) e restituisce il confronto. */
 function whatIf(mutate){
- const d=S(),keys=['coperture_forzate_v92','minimi_fascia_v92','entries'],snap={};
+ const d=S(),keys=['coperture_forzate_v92','minimi_fascia_v92','entries','attivita_v100'],snap={};
  for(const k of keys)snap[k]=JSON.stringify(d[k]??null);
  let res;try{mutate(d);const dr=C().dryRunPayload();res={payload:dr.payload,dry:dr};}
  finally{for(const k of keys){const v=JSON.parse(snap[k]);if(v===null)delete d[k];else d[k]=v;}}
@@ -271,6 +273,20 @@ function preview(payload,p,c,o){
  return{decisione:dec,righe:lines,nuove:cons.nuove,risolte:cons.risolte,errore:cons.errore,ok:!cons.errore&&!cons.nuove.some(x=>x.manuale)};
 }
 
+// ---------- EV-15: attività operative nella fascia (annulla o sposta solo questa settimana, con prima/dopo) ----------
+/** Occorrenze ad orario fisso del giorno che si sovrappongono alla fascia del problema. */
+function actInSlot(p){const R=root.GOPVRisorse,D=S();if(!R||!D||!p?.giorno||!p.dal||!p.al||!R.hasActivities(D))return [];const a=tm(p.dal),b=tm(p.al);
+ return R.occurrences(D,D.week_start,R.openFromCfg(D)).filter(o=>o.giorno===p.giorno&&o.modalita==='fissa'&&o.da<b&&a<o.a);}
+function actException(o,k,da,a){return k==='annulla'?{data:o.data,tipo:'annulla'}:{data:o.data,tipo:'sposta',nuova_data:o.data,ora_da:da,ora_a:a};}
+function actPreview(payload,p,o,k,da,a){const R=root.GOPVRisorse,ex=actException(o,k,da,a);
+ if(k==='sposta'&&!(tm(da)!=null&&tm(a)>tm(da)))return{ok:false,righe:[],nuove:[],risolte:[],errore:'Scrivi il nuovo orario (es. 07:00 e 09:00).'};
+ const after=whatIf(d=>R.setException(d,o.id,ex)),cons=consequences(payload,after.payload),f=F();
+ const nb=f.analyzeLevels(payload).problemi.length,na=after.payload?f.analyzeLevels(after.payload).problemi.length:nb;
+ const nome=o.def?.nome||o.id,riga=k==='annulla'?`${nome} ${DAY_NAME[p.giorno].toLowerCase()} ${range(hm(o.da),hm(o.a))}: annullata solo questa settimana (la serie non cambia).`
+  :`${nome}: da ${range(hm(o.da),hm(o.a))} a ${range(da,a)} solo ${DAY_NAME[p.giorno].toLowerCase()} di questa settimana.`;
+ return{eccezione:ex,righe:[riga,`Mancanze certe della settimana: ${nb} prima → ${na} dopo.`],nuove:cons.nuove,risolte:cons.risolte,errore:cons.errore,ok:!cons.errore};}
+function actApply(o,ex){if(locked())return false;const R=root.GOPVRisorse;if(!R?.setException(S(),o.id,ex).ok)return false;saved();return true;}
+
 // ---------- azioni ----------
 function assign(p,c,o){if(locked())return false;list('coperture_forzate_v92').push(coverageDecision(p,c,o));saved();return true;}
 function acknowledge(r){if(locked())return false;const L=acks();if(!L.some(x=>ackKey(x)===ackKey(r)))L.push({giorno:r.giorno||'',dal:r.dal||'',al:r.al||'',reparto:up(r.reparto||''),tipo:r.tipo_base||r.tipo,testo:r.testo,creata:new Date().toISOString()});saved();return true;}
@@ -315,7 +331,7 @@ function rowHtml(r,i){
  if(r.gruppo)return checkHtml(r,i);
  const cls=r.categoria==='mancanza'?(r.presa_in_carico?'preso':''):r.categoria;
  const tag=r.categoria==='mancanza'?(r.presa_in_carico?'Mancanza certa · presa in carico':'Mancanza certa'):r.categoria==='obiettivo'?'Obiettivo a rischio':r.categoria==='avviso'?'Avviso · turno a mano':'Dati da completare';
- const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Regole e presidi › Reparti › «Se le ore non bastano».</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
+ const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Regole e presidi › Reparti › «Se le ore non bastano».</p>`,r.disponibilita&&`<p class="p94-disp"><b>Alle ${esc(r.disponibilita.fascia)}:</b> ${r.disponibilita.teorica} persone in organico, ${r.disponibilita.effettiva} disponibili, ${r.disponibilita.fissate} già fissate, ${r.disponibilita.attivita_fuori_presidio} in attività fuori dal presidio, richieste ${r.disponibilita.richiesta} → <b>margine ${r.disponibilita.residua}</b>${r.disponibilita.assenti.length?' · assenti: '+esc(r.disponibilita.assenti.slice(0,6).map(x=>x.nome+' ('+x.motivo+')').join(', ')):''}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
   r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
  const rep=r.reparto&&r.settimana?`<button class="ds-btn sec" data-reparto="${esc(r.reparto)}" title="Fasce di presidio del reparto o copertura ridotta accettata (es. 80%)">Apri il reparto</button>`:'';// D-180
  const act=(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
@@ -384,7 +400,7 @@ function render(force){
 
 function openResolve(r){
  ensureCss();const payload=last?.payload;if(!payload||!r)return;const slot=r.giorno&&r.dal&&r.al;
- const cands=slot?candidates(payload,r):[];
+ const cands=slot?candidates(payload,r):[],acts=slot?actInSlot(r):[];
  const box=document.createElement('dialog');box.className='gopv92-dlg p94-dlg';
  const opts=[];cands.forEach((c,ci)=>c.options.forEach((o,oi)=>opts.push({c,o,id:ci+'_'+oi})));
  const label=o=>({in_turno:'conta in questa fascia, ore invariate',nuovo:`turno nuovo ${range(o.turno?.e1,o.turno?.u1)} (+${h1(o.ore_aggiunte)} h)`,estendi:`estendi il turno a ${range(o.turno?.e1,o.turno?.u1)} (+${h1(o.ore_aggiunte)} h)`,sposta:`sposta il turno a ${range(o.turno?.e1,o.turno?.u1)} (ore invariate)`}[o.tipo]);
@@ -394,6 +410,11 @@ function openResolve(r){
  ${slot?`<h3>1. Assegna una persona a questa fascia</h3><p class="p94-note">Vale solo ${esc(DAY_NAME[r.giorno].toLowerCase())} ${esc(range(r.dal,r.al))} in ${esc(repName(r.reparto).toLowerCase())}. Abilitazioni, assenze e riposi decisi restano rispettati.</p>
  <div class="p94-cand">${cands.map((c,ci)=>`<div><b>${esc(c.nome)}</b> — ${esc(c.ruolo)} · <small style="display:inline;margin:0">${esc(c.stato)}</small>${c.ok?c.options.map((o,oi)=>`<label><input type="radio" name="p94who" value="${ci}_${oi}"> ${esc(label(o))}</label>`).join(''):''}</div>`).join('')}</div>
  <div class="p94-prev" data-preview hidden></div><div><button class="ds-btn" data-assign disabled>Conferma</button></div>`:''}
+ ${acts.length?`<h3>Attività operative in questa fascia</h3><p class="p94-note">Chi fa l’attività non è in vendita. Puoi annullarla o spostarla solo per questa settimana: la serie e le altre settimane non cambiano.</p>
+ <div class="p94-acts">${acts.map((o,i)=>`<div data-act="${i}"><b>${esc(o.def?.nome||o.id)}</b> ${esc(range(hm(o.da),hm(o.a)))} · ${o.persone_min} ${o.persone_min===1?'persona':'persone'}${o.obbligatoria?' · obbligatoria':''}
+  <label><input type="radio" name="p94act" value="${i}|annulla"> annulla questa settimana</label>
+  <label><input type="radio" name="p94act" value="${i}|sposta"> sposta a <input type="time" data-act-da="${i}" value="${esc(hm(Math.max(0,o.da-(o.a-o.da))))}"> – <input type="time" data-act-a="${i}" value="${esc(hm(o.da))}"></label></div>`).join('')}</div>
+ <div class="p94-prev" data-act-preview hidden></div><div><button class="ds-btn" data-act-ok disabled>Conferma</button></div>`:''}
  <h3>${slot?2:1}. Modifica la richiesta o il turno che genera il conflitto</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e assenze</button>${r.giorno&&DAYS.includes(r.giorno)?`<button class="ds-btn sec" data-day>Apri ${esc(DAY_NAME[r.giorno])} in Pianificazione turni</button>`:''}<button class="ds-btn sec" data-people>Apri Dipendenti e contratti</button></div>
  ${slot&&allowMin?`<h3>3. Cambia il minimo solo per questa fascia</h3><p class="p94-note">Solo questa settimana, ${esc(DAY_NAME[r.giorno].toLowerCase())} ${esc(range(r.dal,r.al))}, ${esc(repName(r.reparto).toLowerCase())}. La regola generale non cambia.</p>
  <div class="gopv92-row">Nuovo minimo <input type="number" min="0" max="${Math.max(0,(r.minimo||1)-1)}" value="${Math.max(0,r.utilizzabili||0)}" data-min style="width:70px"><button class="ds-btn sec" data-setmin>Applica il nuovo minimo</button></div>`:''}
@@ -411,6 +432,14 @@ function openResolve(r){
    +(v.risolte.length?`<p class="good">Risolve: ${v.risolte.map(x=>esc(x.testo)).join(' · ')}</p>`:'');
   btn.disabled=!v.ok;btn.textContent=v.ok?'Conferma':'Non confermabile: il turno violerebbe una regola';});
  btn?.addEventListener('click',()=>{if(!pick||!pick.v?.ok)return;assign(r,pick.c,pick.o);close();});
+ let apick=null;const apv=box.querySelector('[data-act-preview]'),abtn=box.querySelector('[data-act-ok]');
+ const actPrev=()=>{const el=box.querySelector('input[name=p94act]:checked');if(!el)return;const [i,k]=el.value.split('|'),o=acts[+i];
+  const v=actPreview(payload,r,o,k,box.querySelector(`[data-act-da="${i}"]`).value,box.querySelector(`[data-act-a="${i}"]`).value);apick={o,v};
+  apv.hidden=false;apv.innerHTML=`<b>Prima e dopo</b>${v.righe.map(x=>`<p>${esc(x)}</p>`).join('')}`+(v.errore?`<p class="bad">${esc(v.errore)}</p>`:'')
+   +(v.nuove.length?`<p class="bad"><b>Conseguenze:</b></p>${v.nuove.map(x=>`<p class="bad">• ${esc(x.testo)}</p>`).join('')}`:v.errore?'':'<p class="good">Nessuna nuova mancanza certa.</p>')
+   +(v.risolte.length?`<p class="good">Risolve: ${v.risolte.map(x=>esc(x.testo)).join(' · ')}</p>`:'');abtn.disabled=!v.ok;};
+ box.querySelectorAll('input[name=p94act],[data-act-da],[data-act-a]').forEach(x=>x.addEventListener('change',actPrev));
+ abtn?.addEventListener('click',()=>{if(!apick?.v?.ok)return;actApply(apick.o,apick.v.eccezione);close();});
  box.querySelector('[data-setmin]')?.addEventListener('click',()=>{const v=Math.max(0,parseInt(box.querySelector('[data-min]').value,10)||0);setMinimum(r,v);close();});
  box.querySelector('[data-ack]').onclick=()=>{acknowledge(r);close();};
  box.querySelector('[data-ferie]').onclick=()=>{box.close();root.v68ShowPeople?.('ferie');};
@@ -470,7 +499,7 @@ function install(){
 }
 let tmr;function schedule(){clearTimeout(tmr);tmr=setTimeout(()=>{if(visible())render(false);else homeCard();},200);}
 
-const api={repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,locked,ackKey,DAY_NAME};
+const api={actInSlot,actPreview,actApply,repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,locked,ackKey,DAY_NAME};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV94Prepare=api;
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0));else setTimeout(install,0);}
