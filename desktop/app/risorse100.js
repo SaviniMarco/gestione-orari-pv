@@ -244,7 +244,26 @@ function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_sta
     for(let sl=Math.ceil(a/gran)*gran;sl+gran<=z;sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}
    b.totali.push({slots,need:Math.max(0,Math.ceil(o.ore_persona_min/gran)-done),max_per_slot:o.persone_max});}}
  return [...out.values()];}
-const api={absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+/** EV-17: mappa coperture delle attività per la settimana aperta, controllata a 15' (nessuna media che nasconde una
+ *  fascia scoperta). Per attività e giorno: ore-persona richieste, assegnate (dai turni in griglia), mancanti al minimo,
+ *  eccedenti, % e stato (bad = obbligatoria scoperta, pref = non obbligatoria scoperta, ok). Monte ore della settimana
+ *  solo nella colonna «Settimana». Righe assenti senza attività. */
+function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)return [];const occ=occurrences(D,D.week_start,openFromCfg(D)),rows=new Map();
+ const absent=r=>{const c=String(r?.causale||r?.tipo||'').toLowerCase();return /ferie|malatt|permess|assenz|congedo|aspettat|festiv/.test(c);};
+ const have=(id,g,sl)=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&!absent(r)&&rowActivities(r).some(x=>x.id===id&&x.a<=sl&&sl<x.b)).length;
+ const mins=(id,g)=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&!absent(r)).reduce((t,r)=>t+rowActivities(r).filter(x=>x.id===id).reduce((u,x)=>u+x.b-x.a,0),0);
+ for(const o of occ){const R=rows.get(o.id)||{id:o.id,nome:o.nome||o.def?.nome||o.id,colore:o.colore,obbligatoria:o.obbligatoria,cells:DAYS.map(()=>null),sett:null};rows.set(o.id,R);
+  if(!o.giorno){const got=DAYS.reduce((t,g)=>t+mins(o.id,g),0),req=o.ore_persona_min;R.sett={req,have:got,miss:Math.max(0,req-got),over:Math.max(0,got-req)};continue;}
+  const i=DAYS.indexOf(o.giorno);let req=0,got=0,miss=0,over=0;
+  if(o.modalita==='fissa'){for(let sl=o.da;sl<o.a;sl+=gran){const h=have(o.id,o.giorno,sl),st=Math.min(gran,o.a-sl);req+=o.persone_min*st;got+=Math.min(h,o.persone_max)*st;miss+=Math.max(0,o.persone_min-h)*st;over+=Math.max(0,h-o.persone_max)*st;}}
+  else{req=o.ore_persona_min;got=mins(o.id,o.giorno);miss=Math.max(0,req-got);over=Math.max(0,got-req);}
+  const c=R.cells[i]||{req:0,have:0,miss:0,over:0};c.req+=req;c.have+=got;c.miss+=miss;c.over+=over;R.cells[i]=c;}
+ const st=(c,ob)=>!c||!c.req?'na':c.miss>0?(ob?'bad':'pref'):'ok';
+ return [...rows.values()].map(R=>{for(const c of R.cells)if(c){c.pct=c.req?Math.round((c.req-c.miss)*100/c.req):100;c.worst=st(c,R.obbligatoria);}
+  const all=[...R.cells.filter(Boolean),...(R.sett?[R.sett]:[])],req=all.reduce((t,c)=>t+c.req,0),miss=all.reduce((t,c)=>t+c.miss,0);
+  if(R.sett){R.sett.pct=R.sett.req?Math.round((R.sett.req-R.sett.miss)*100/R.sett.req):100;R.sett.worst=st(R.sett,R.obbligatoria);}
+  R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
+const api={coverageWeek,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;

@@ -80,3 +80,15 @@ console.log('PASS I: Prepara la settimana mostra margine −1 alle 10:00 nella r
  const p2=fK.find(x=>x.persona==='P2'&&x.giorno==='LUN'&&x.tipo==='reparto'&&x.dal==='10:00');a.ok(p2,JSON.stringify(fK));a.equal(p2.al,'12:00');a.equal(p2.dove,'CASSA');
  a.ok(!fK.some(x=>x.giorno==='MAR'),'martedì nessun incastro: due persone per la cassa');a.equal(JSON.stringify(pK),before,'nessuna modifica al file per Colab');
  console.log('PASS K: incastri obbligati — P1 allo scarico LUN 10-12 ⇒ P2 in cassa 10-12 (propagazione), nessun vincolo aggiunto');}
+// L) Mappa coperture delle attività: controllo a 15' (una fascia scoperta non si compensa con un'altra eccedente)
+{const R=require(app('risorse100.js'));const D={week_start:'2027-03-01',scheduler_cfg:{apertura:'09:00',chiusura:'19:00',chiuso_gg:{SAB:true,DOM:true}},turni_db:{P1:{},P2:{},P3:{}},entries:{}};
+ R.upsert(D,R.blank({nome:'Scarico merce',modalita:'fissa',ora_da:'10:00',ora_a:'12:00',persone_min:2,persone_desiderate:2,persone_max:2,ricorrenza:{tipo:'giorni',giorni:['LUN'],ogni_n:1,inizio:'',date:[],giorno_mese:1}}));
+ R.upsert(D,R.blank({nome:'Ordini web',modalita:'monte_settimana',monte_min:120,obbligatoria:false,persone_min:1,persone_desiderate:1,persone_max:1,ricorrenza:{tipo:'settimanale',giorni:['MAR'],ogni_n:1,inizio:'',date:[],giorno_mese:1}}));
+ // 10-11 tre persone (una oltre il massimo), 11-12 una sola: in media 2, ma 11-12 è scoperta
+ D.entries.LUN=[{dipendente:'P1',e1:'09:00',u1:'15:00',attivita:[{id:'att-001',da:'10:00',a:'12:00'}]},{dipendente:'P2',e1:'09:00',u1:'15:00',attivita:[{id:'att-001',da:'10:00',a:'11:00'}]},{dipendente:'P3',e1:'09:00',u1:'15:00',attivita:[{id:'att-001',da:'10:00',a:'11:00'}]}];
+ D.entries.MER=[{dipendente:'P3',e1:'09:00',u1:'15:00',attivita:[{id:'att-002',da:'09:00',a:'10:00'}]}];
+ const cw=R.coverageWeek(D),sc=cw.find(r=>r.id==='att-001'),wb=cw.find(r=>r.id==='att-002');
+ a.deepEqual([sc.cells[0].req,sc.cells[0].miss,sc.cells[0].over,sc.cells[0].worst],[240,60,60,'bad'],JSON.stringify(sc.cells[0]));a.equal(sc.cells[1],null);
+ a.deepEqual([wb.sett.req,wb.sett.have,wb.sett.miss,wb.sett.worst],[120,60,60,'pref']);a.equal(wb.tot.worst,'pref');
+ a.deepEqual(R.coverageWeek({week_start:'2027-03-01'}),[]);
+ console.log('PASS L: mappa attività — LUN 10-11 eccedente non compensa 11-12 scoperta (−1 h·p, ⛔); monte web 1/2 h');}
