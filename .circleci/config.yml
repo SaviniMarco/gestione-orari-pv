@@ -40,6 +40,11 @@ jobs:
       ripetizioni:
         type: integer
         default: 1
+      parte:
+        # «1/3», «2/3», «3/3»: un terzo della suite (bloccante); «prestazioni»: test di prestazione (non bloccanti); '' = tutto.
+        # Piano Free: un job dura al massimo 1 ora («context deadline exceeded» sulla 98.2.0 con la suite intera).
+        type: string
+        default: ''
     steps:
       - checkout
       - restore_cache:
@@ -62,40 +67,52 @@ jobs:
           name: Notebook Colab allineato al motore e al verificatore
           working_directory: desktop
           command: /tmp/venv/bin/python tools/sync_notebook.py --check
-      - run:
-          name: Suite (bloccante per l'installer)
-          working_directory: desktop
-          no_output_timeout: 30m
-          environment:
-            GOPV_TEST_PYTHON: /tmp/venv/bin/python
-            GOPV_REQUIRE_ALL: '1'
-            GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
-            GOPV_SOLVER_MAX_THREADS: '2'   # BUG-351: l'executor Docker mostra le CPU dell'host (nproc), la risorsa medium ne ha 2
-          command: |
-            # Decisione di Marco 09/12 (opzione A): i test di prestazione del motore, sensibili alla velocita' della CPU
-            # (CPU di CircleCI medium ~2,4 volte piu' lenta di GitHub Actions), girano nello step successivo, NON bloccante.
-            # Soglie invariate; in modalita' diagnostica (solo_test) il test richiesto gira qui, bloccante.
-            if [ -z '<< parameters.filtro >>' ]; then export GOPV_TEST_EXCLUDE="$GOPV_TEST_PRESTAZIONI"; fi
-            esito=0
-            for i in $(seq 1 << parameters.ripetizioni >>); do
-              echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · nproc $(nproc) · cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/d) · thread motore max $GOPV_SOLVER_MAX_THREADS · esclusi: ${GOPV_TEST_EXCLUDE:-nessuno}"
-              node tests/run_all.js '<< parameters.filtro >>' || esito=1
-            done
-            exit $esito
-      - run:
-          name: Test di prestazione del motore (NON bloccanti, esito negli Artifacts)
-          when: always
-          working_directory: desktop
-          no_output_timeout: 30m
-          environment:
-            GOPV_TEST_PYTHON: /tmp/venv/bin/python
-            GOPV_TEST_TIME_SCALE: '2'
-            GOPV_SOLVER_MAX_THREADS: '2'
-            GOPV_TEST_RESULTS_DIR: tests/results/prestazioni
-          command: |
-            if [ -n '<< parameters.filtro >>' ]; then echo "Modalita' diagnostica: gia' eseguiti nello step precedente"; exit 0; fi
-            GOPV_TEST_ONLY="$GOPV_TEST_PRESTAZIONI" node tests/run_all.js || echo "ATTENZIONE: test di prestazione del motore non superati su questa macchina (non bloccano l'installer, v. Artifacts risultati-test/prestazioni)"
-            exit 0
+      - when:
+          condition:
+            not:
+              equal: ['prestazioni', << parameters.parte >>]
+          steps:
+            - run:
+                name: Suite (bloccante per l'installer) · parte << parameters.parte >>
+                working_directory: desktop
+                no_output_timeout: 30m
+                environment:
+                  GOPV_TEST_PYTHON: /tmp/venv/bin/python
+                  GOPV_REQUIRE_ALL: '1'
+                  GOPV_TEST_TIME_SCALE: '2'   # CP-SAT su 2 core: tempi dei test del motore raddoppiati (come in GitHub Actions)
+                  GOPV_SOLVER_MAX_THREADS: '2'   # BUG-351: l'executor Docker mostra le CPU dell'host (nproc), la risorsa medium ne ha 2
+                  GOPV_TEST_PARTE: << parameters.parte >>
+                command: |
+                  # Decisione di Marco 09/12 (opzione A): i test di prestazione del motore, sensibili alla velocita' della CPU
+                  # (CPU di CircleCI medium ~2,4 volte piu' lenta di GitHub Actions), girano nello step successivo, NON bloccante.
+                  # Soglie invariate; in modalita' diagnostica (solo_test) il test richiesto gira qui, bloccante.
+                  if [ -z '<< parameters.filtro >>' ]; then export GOPV_TEST_EXCLUDE="$GOPV_TEST_PRESTAZIONI"; fi
+                  esito=0
+                  for i in $(seq 1 << parameters.ripetizioni >>); do
+                    echo "=== Esecuzione $i di << parameters.ripetizioni >> (filtro: '<< parameters.filtro >>') · nproc $(nproc) · cpu.max $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo n/d) · thread motore max $GOPV_SOLVER_MAX_THREADS · esclusi: ${GOPV_TEST_EXCLUDE:-nessuno}"
+                    node tests/run_all.js '<< parameters.filtro >>' || esito=1
+                  done
+                  exit $esito
+      - when:
+          condition:
+            or:
+              - equal: ['prestazioni', << parameters.parte >>]
+              - equal: ['', << parameters.parte >>]
+          steps:
+            - run:
+                name: Test di prestazione del motore (NON bloccanti, esito negli Artifacts)
+                when: always
+                working_directory: desktop
+                no_output_timeout: 30m
+                environment:
+                  GOPV_TEST_PYTHON: /tmp/venv/bin/python
+                  GOPV_TEST_TIME_SCALE: '2'
+                  GOPV_SOLVER_MAX_THREADS: '2'
+                  GOPV_TEST_RESULTS_DIR: tests/results/prestazioni
+                command: |
+                  if [ -n '<< parameters.filtro >>' ]; then echo "Modalita' diagnostica: gia' eseguiti nello step precedente"; exit 0; fi
+                  GOPV_TEST_ONLY="$GOPV_TEST_PRESTAZIONI" node tests/run_all.js || echo "ATTENZIONE: test di prestazione del motore non superati su questa macchina (non bloccano l'installer, v. Artifacts risultati-test/prestazioni)"
+                  exit 0
       - run:
           name: Riepilogo test (anche se la suite fallisce)
           when: always
@@ -163,10 +180,23 @@ workflows:
     when:
       equal: ['', << pipeline.parameters.solo_test >>]
     jobs:
-      - test
+      - test:
+          name: test-1
+          parte: 1/3
+      - test:
+          name: test-2
+          parte: 2/3
+      - test:
+          name: test-3
+          parte: 3/3
+      - test:
+          name: prestazioni
+          parte: prestazioni
       - windows-installer:
           requires:
-            - test
+            - test-1
+            - test-2
+            - test-3
   diagnosi-test:
     when:
       not:

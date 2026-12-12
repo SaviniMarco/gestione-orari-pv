@@ -7,7 +7,15 @@ const py=process.env.GOPV_TEST_PYTHON||'python3';
 const out=process.env.GOPV_TEST_RESULTS_DIR?path.resolve(process.env.GOPV_TEST_RESULTS_DIR):path.join(dir,'results');fs.mkdirSync(out,{recursive:true});
 // GOPV_TEST_ONLY / GOPV_TEST_EXCLUDE: elenchi di nomi esatti separati da virgola (CircleCI: test di prestazione del motore in uno step a parte)
 const list=v=>(process.env[v]||'').split(',').map(x=>x.trim()).filter(Boolean),only=list('GOPV_TEST_ONLY'),excl=list('GOPV_TEST_EXCLUDE');
-const files=fs.readdirSync(dir).filter(f=>/^test_.*\.(js|py)$/.test(f)&&f.includes(filter)&&(!only.length||only.includes(f))&&!excl.includes(f)).sort();
+const all=fs.readdirSync(dir).filter(f=>/^test_.*\.(js|py)$/.test(f)&&f.includes(filter)&&(!only.length||only.includes(f))&&!excl.includes(f)).sort();
+// GOPV_TEST_PARTE="i/n" (CircleCI, piano Free: un job dura al massimo 1 ora): la suite si divide in n parti
+// deterministiche e bilanciate per durata (tests/durate.json, secondi misurati; nuovi test = 60 s). Nessun test escluso:
+// ogni file sta in una e una sola parte.
+const part=/^(\d+)\/(\d+)$/.exec(process.env.GOPV_TEST_PARTE||'');
+let files=all;
+if(part){const i=+part[1],n=+part[2];let dur={};try{dur=JSON.parse(fs.readFileSync(path.join(dir,'durate.json'),'utf8'));}catch{}
+ const load=Array(n).fill(0),pick={};for(const f of [...all].sort((a,b)=>((dur[b]??60)-(dur[a]??60))||a.localeCompare(b))){let k=0;for(let j=1;j<n;j++)if(load[j]<load[k])k=j;load[k]+=dur[f]??60;pick[f]=k+1;}
+ files=all.filter(f=>pick[f]===i);console.log(`Parte ${i} di ${n}: ${files.length} file su ${all.length}, durata stimata ${Math.round(load[i-1]/60)} min`);}
 function hasPythonDeps(){const r=spawnSync(py,['-c','import ortools,reportlab,openpyxl'],{encoding:'utf8'});return r.status===0;}
 const pyOk=files.some(f=>f.endsWith('.py'))&&hasPythonDeps();
 const results=[];
