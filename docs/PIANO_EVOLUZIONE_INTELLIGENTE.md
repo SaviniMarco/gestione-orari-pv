@@ -1,0 +1,92 @@
+# Piano di evoluzione intelligente (mandato Marco 12/12/2026)
+
+Documento permanente: è il punto di ripartenza. Ogni ripresa parte da §0 e dalla tabella dello stato (§3).
+Base: versione 98.0.0 (consolidamento RC, `docs/CONSOLIDAMENTO_RC.md`), branch `claude/project-thread-z54xd1`, PR #26.
+
+## 0. Punto di ripartenza
+- **Ultimo stato:** consolidamento RC chiuso (fasi 1–8). Blocco A in corso.
+- **Prossimo passo:** vedi la prima riga «in corso» o «da fare» in §3.
+- **Installer:** uno intermedio dopo i blocchi A–C (decisione Marco 12/12, «ok fai come dici tu»), uno finale dopo D–H.
+  Run CircleCI solo quando il blocco è finito: «run-ci» lo scrive Marco.
+- **Regole che restano:** niente selettore negozi, niente Python/OR-Tools sul PC, Colab resta il motore, niente cloud
+  obbligatorio né servizi a pagamento, nessuna nuova importazione dei dipendenti, nessuna perdita di DB/storico/impostazioni,
+  nessuna regola aziendale cambiata in autonomia, niente costo del lavoro, niente simulatore assunzioni né suggerimenti di
+  contratti, niente nuove schermate se la funzione entra in una esistente, nessun merge su main senza autorizzazione.
+- **Senza attività configurate i risultati attuali non cambiano** (test di non regressione obbligatorio per ogni blocco).
+
+## 1. Blocchi e ordine
+| Blocco | Contenuto | Fasi del mandato | Dipende da |
+|---|---|---|---|
+| A | Audit, anomalie matematiche, modello unico del tempo e delle risorse | 1, 2, 20 (parte) | — |
+| B | Attività operative, ricorrenze, competenze, integrazione nella pianificazione | 3, 19 (Excel attività) | A |
+| C | Presidi, controllo preventivo, risoluzione guidata, mappa delle coperture | 4, 5, 6, 14 | A, B |
+| — | **Installer intermedio di collaudo** (run-ci di Marco) | | A–C |
+| D | Pre-pianificazione, riposi, domeniche, equità, ferie | 7, 8 | C |
+| E | Prototipo generatore locale JS (separabile, disattivabile) e integrazione Colab | 9, 10, 11 | C |
+| F | Sostituzione delle assenze, ottimizzazione parziale | 12, 13 | C (E opzionale) |
+| G | Qualità dell'orario, storico modifiche e ripristino, copia settimana | 15, 16, 17 | C |
+| H | Collaudo completo, benchmark, interfaccia, stampe, installazione | 18, 19, 21, 22 | tutti |
+
+## 2. Richieste numerate e criteri di accettazione
+Legenda stato: ✓ completato · ✱ in corso · ○ da fare · ⛔ bloccato (decisione necessaria) · ⊘ non realizzato per scelta motivata.
+
+### Blocco A
+- **EV-01 Matrice funzioni** (Fase 1): Funzione | Stato | Dove | Limiti | Intervento | Rischio per le 26 aree elencate. *Accettazione:* documento `docs/MATRICE_FUNZIONI.md` verificato sul codice, non sui soli documenti.
+- **EV-02 Anomalie audit 97.0.0 A–E** (Fase 1). *Accettazione:* riprodotte e corrette. **Già fatte** nel consolidamento (RC-01…RC-05, test che falliscono su 746652e). Non si rifanno.
+- **EV-03 Modello unico del tempo** (Fase 2): per persona e per fascia di 15' distinguere ore contrattuali, retribuite, lavorate, presenza, attività operative, vendita, reparto, cassa, presidio minimo, fabbisogno, straordinario, non distribuibili, residue. Una persona in un solo impiego per fascia. *Accettazione:* modulo unico (`app/risorse100.js`) usato da produttività, presidi, controllo preventivo, controllo finale, report; esempio Mario 07–15 (3 h scarico, 5 h Calzature, 0 cassa) in test; pause e riposi sull'orario effettivo anche fuori dall'apertura.
+- **EV-04 Matrice regole estesa** (Fase 20): colonne Configurazione | DB | Preliminare | Motore locale | Export | Motore A | Motore B | Import | Finale | Server | Report | Test. *Accettazione:* `docs/MATRICE_REGOLE.md` esteso; ogni regola nuova (attività) presente in tutte le colonne che la riguardano.
+
+### Blocco B
+- **EV-05 Anagrafica attività** (3.1): crea/modifica/duplica/sospendi/archivia/elimina; campi del mandato (ID stabile, nome, colore, icona, reparto, priorità, obbligatoria, validità, min/desiderato/max persone, durata, competenze, responsabili, persone obbligatorie/preferenziali/abilitate/escluse, sostituibile, divisibile tra persone e nel tempo, presenza fisica, presidio vendita/reparto, cassa, note). Durata ≠ persone ≠ ore-persona (3 h × 3 = 9 h-p). *Accettazione:* dentro una schermata esistente (Configurazione), salvataggio in DB con migrazione, test 2.
+- **EV-06 Ricorrenze** (3.2): una tantum, giornaliera, giorni scelti, settimanale, ogni N settimane, mensile, date, periodo; eccezioni (annulla/sposta singola, modifica settimana, modifica serie futura, sospensione). *Accettazione:* nessuna duplicazione al cambio settimana, riapertura o import; modifica della serie futura non tocca settimane consuntivate (test 11, 12).
+- **EV-07 Modalità temporali** (3.3): orario fisso, fascia flessibile, monte ore giornaliero, monte ore settimanale; blocco min/max, divisibilità, continuità, giorni/fasce consentiti, scadenza, persone contemporanee, persone diverse; ore complessive vs per persona sempre esplicito.
+- **EV-08 Chi può / chi deve** (3.4): obbligatorio, preferenziale, abilitato, escluso, responsabile; un responsabile obbligatorio conta una volta sola; persona obbligatoria assente = incompatibilità con proposte, mai sostituzione automatica (test 3, 4).
+- **EV-09 Orario operativo ≠ commerciale** (3.5): attività prima dell'apertura, dopo la chiusura, in giorno di chiusura autorizzato, senza allargare apertura o curva; controlli di chiavi, riposi, pause, ore.
+- **EV-10 Impatto sul presidio** (3.6): per attività presenza / operativa / vendita / reparto / cassa / apertura-chiusura; niente percentuali; vale anche per attività inserite a mano dopo il calcolo (test 15).
+- **EV-11 Bilancio ore** (3.7): 600 → 552 → 468 riconciliato, nessuna doppia sottrazione; curva del presidio stimato sulla disponibilità commerciale; produttività aziendale (Power BI) invariata e distinta (test 1, 16).
+- **EV-12 Excel unico con attività** (19): fogli attività, ricorrenze, persone, eccezioni; tendine, validazioni, errori per riga, anteprima differenze; file vecchi importabili, attività assenti non eliminate, nessuna ricorrenza duplicata (test 10).
+- **EV-13 Griglia a tre modalità** (18): Orario / Organizzazione (reparti, cassa, attività) / Copertura nella stessa griglia; «Mario 07–10 Scarico, 10–15 Calzature» leggibile.
+
+### Blocco C
+- **EV-14 Controllo preventivo per fascia** (4): disponibilità teorica / effettiva / impegnata / residua / subordinata a decisione; esempi A–I del mandato; esiti ROSSO / ARANCIONE / GIALLO / VERDE (si estendono le 4 categorie esistenti di `prepare94`, non si duplicano); matching / max-flow per risorse condivise (già in `feasibility92`/`presidio101`: da estendere alle attività).
+- **EV-15 Risoluzione guidata** (5): per criticità giorno, fascia, reparto/attività, richiesto, disponibile, causa, soluzioni (spostamento, attività flessibile, cambio turno, scambio, direttore/vice, minimo modificato, straordinario, presa d'atto) con tabella PRIMA/DOPO e nuove criticità; decisione circoscritta, reversibile, tracciata, letta da motore locale, Colab e controllo finale; presa d'atto non valida una violazione.
+- **EV-16 Incastri obbligati** (6): propagazione fino a stabilità; obbligata / consigliata / preferenza / decisione manuale distinte; mai una deduzione euristica come vincolo rigido.
+- **EV-17 Mappa coperture** (14): nella griglia principale; giorno/settimana/reparto/fascia/attività; presenti, in attività, in vendita, minimo, desiderato, stimato, pianificato, mancanti, eccedenti; colori + valori + simboli; controllo a 15' (nessuna media che nasconde una scopertura); clic = dettaglio e «Risolvi». Si estende la matrice reparti esistente (`reparti280`, D-280), non se ne fa un'altra.
+
+### Blocco D
+- **EV-18 Proposta riposi locale** (7) con indice di priorità domeniche (max 2 libere/mese civile, ferie escluse, nessun obbligo, copertura prima dell'equità); equità mattine/pomeriggi/aperture/chiusure/spezzati/sabati/festività/attività gravose; accetta/rifiuta/sostituisci/blocca/annulla; proposta = preferenza, riposo confermato = vincolo. Non contraddice D-73 (domeniche decise dal calcolo): la proposta locale è un suggerimento al calcolo, da confermare a Marco se cambia il flusso.
+- **EV-19 Ferie predittive** (8): simulazione prima dell'approvazione senza toccare il DB; calendario di sostenibilità per settimana (anche future senza orario); periodi alternativi; stati richiesta distinti; mai approvazioni automatiche.
+
+### Blocco E
+- **EV-20 Generatore locale JS** (9): prototipo isolato, disattivabile, stesse regole e stessi dati; calcolo fuori dal thread dell'interfaccia (worker), avanzamento, interruzione, migliore risultato, confronto prima di applicare, nessuna sovrascrittura. Obiettivi da **misurare**: pochi secondi casi semplici, ≤30 s ordinario, 60–120 s approfondito. **Si ferma al prototipo se i benchmark non battono Colab** (decisione Marco 12/12).
+- **EV-21 Gerarchia comune** (10): livelli 1–4 identici in motore locale, Colab, controllo finale; violazione obbligatoria = mai completa.
+- **EV-22 Colab con attività** (11): export/import di attività, ricorrenze, fisse/flessibili, ore-persona, competenze, responsabili, esclusioni, fasce fuori apertura, decisioni, proposte riposo, obbligate, soluzione iniziale (hint); tempi per fase; esiti distinti (già presenti); motore e notebook sincronizzati.
+
+### Blocco F
+- **EV-23 Sostituzione assenze** (12): dall'inserimento della malattia: turni e attività scoperte, presidio ricalcolato, proposte ordinate (A/B/C con ore aggiuntive e conseguenze), anteprima/conferma/annulla, nessuna modifica autonoma di turni pubblicati (test 6, 7).
+- **EV-24 Ottimizza selezione** (13): giorno/fascia/reparto/attività/persone/weekend/anomalie; minimo cambiamento; fuori selezione invariato; se impossibile motivo e ampliamento minimo da confermare; migliore soluzione precedente conservata (test 8, 19).
+
+### Blocco G
+- **EV-25 Punteggio di qualità** (15): formula trasparente e documentata, indicatori separati, NON APPROVABILE con violazioni obbligatorie, nessun 100% con mancanze, suggerimenti concreti. Si parte dagli 8 indicatori v101 esistenti.
+- **EV-26 Storico modifiche e ripristino** (16): operazioni logiche (non battute di tasto), filtro, confronto, annulla, ripristino che crea una nuova versione; preventivo / pubblicazioni / corrente / consuntivo distinti (già in `resoconto99`); conservazione controllata; transazioni SQLite (test 9). Si integra con i punti di ripristino UX-21.
+- **EV-27 Copia intelligente della settimana** (17): da precedente / selezionata / anno prima / modello / vuota con rivalutazione; niente malattie, deroghe, stati; anteprima; solo se non aggiunge complessità.
+
+### Blocco H
+- **EV-28 Flusso unico** (18): CONFIGURA → PREPARA → GENERA → CORREGGI → VERIFICA → PUBBLICA → CONSUNTIVA; «Genera orario» unico punto (Analizza, Risolvi, Modalità rapida/avanzata/manuale, Controlla, Applica, Verifica e pubblica); viewport 1366×768, 1536×864, 1920×1080, 1024, 390.
+- **EV-29 Stampe** (19): orario del personale, organizzazione attività, copertura, riepilogo ore; tracciato Zucchetti invariato, nessun codice attività nei flussi aziendali.
+- **EV-30 Benchmark** (21): organici 5/7/10/13/15/20/25/30/40, scenari elencati, confronto A (Colab) / B (Colab + preparazione) / C (Colab + soluzione iniziale) / D (solo locale), più seed, verificatore indipendente, test specifici 1–20, settimane consecutive.
+- **EV-31 Installazione e dati** (22): migrazione con backup, integrità, rollback, test su DB delle versioni precedenti; offline; kit Colab.
+- **EV-32 Consegna** : documenti (CHANGELOG, PROJECT_STATUS, TEST_REPORT, BUGS, TASKS, DECISIONS, motore, regole, piano, **guida operativa del direttore**) e resoconto in 16 punti con verificato nel codice / test / interfaccia / DB / Windows / Colab / non verificato.
+
+## 3. Stato
+| ID | Stato | Commit | Test | Note |
+|---|---|---|---|---|
+| EV-02 | ✓ | f205805 | test_rc_anomalie, test_rc_chiavi, test_resoconto99 | consolidamento RC |
+| EV-01 | ✱ | | | |
+| EV-03…EV-32 | ○ | | | |
+
+## 4. Decisioni necessarie (aperte)
+- Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.
+
+## 5. Test eseguiti
+(aggiornato a ogni blocco)

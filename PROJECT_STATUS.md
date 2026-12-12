@@ -1,6 +1,11 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-08 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.0.0 (`desktop/app/version.js`, motore v98.0, notebook NB-98.0) · **Linea attiva:** `desktop/`
+
+## 98.0.0 — consolidamento release candidate (12/12/2026, branch `claude/consolidamento-rc`, PR verso `claude/project-thread-z54xd1`)
+Nessuna funzione nuova. Corrette le 5 anomalie dell'audit (RC-01…RC-05) e quelle trovate durante il lavoro (RC-06…RC-09,
+M-03…M-08); matrice delle regole; ciclo completo con motore reale. Report: `docs/CONSOLIDAMENTO_RC.md`. Da riprendere:
+run-ci (Marco) per l'installer, collaudo su Windows con copia del DB e su Colab reale; M-09/M-10 (T-284) da decidere.
 
 ## 97.0.0 — revisione interfaccia UX-01…UX-21 (10/12/2026, branch `claude/project-thread-z54xd1`, PR #26)
 Tutte le 21 proposte approvate da Marco sono fatte (commit 5efdd61…f185917 e successivi). Suite completa in sandbox con i soli test di prestazione esclusi (step non bloccante in CircleCI). Da riprendere: un solo run-ci (Marco) per l'installer, collaudo di Marco su Windows con copia del DB. Non provato su Windows/Edge né su Colab reale.

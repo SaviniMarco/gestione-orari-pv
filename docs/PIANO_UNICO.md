@@ -256,3 +256,10 @@ prima dell'ok anche sul modello dei salvataggi (UX-21); poi un unico intervento 
 - UX-13: provenienza dei valori nel calendario con simboli (▬ periodo, ★ festività, ◧ settimana, ● giorno, ◆ evento).
 - Rinominata «Ferie e calendario» → «Ferie e assenze» anche nei messaggi del verificatore Colab (`verifica_orario_v91.py`,
   cella 3 del notebook): solo testo, nessun cambio di calcolo.
+
+## 10. Consolidamento release candidate 98.0.0 (mandato Marco 12/12; fatto 12/12)
+Fasi 1–8 sul branch `claude/consolidamento-rc` (PR verso `claude/project-thread-z54xd1`). Report completo:
+`docs/CONSOLIDAMENTO_RC.md`. Anomalie RC-01…RC-09 corrette, RC-09 secondo la scelta di Marco (assenza dopo la
+pubblicazione = ore del turno pubblicato). Aperte e registrate, non avviate: M-09, M-10 (T-284). Restano: run-ci e
+collaudo di Marco; nessun merge su main senza autorizzazione.
+

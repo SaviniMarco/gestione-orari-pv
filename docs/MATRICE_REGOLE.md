@@ -18,7 +18,7 @@ Componenti:
 
 | Regola | Predef. | Regole | Excel | Finale | Pre-Colab | Motore | Verif. |
 |---|---|---|---|---|---|---|---|
-| ore_contrattuali | hard | sì | sì | sì, in minuti (RC-02); soft = avviso | sì | sì | sì (ore sotto/oltre contratto) |
+| ore_contrattuali | hard | sì | sì | sì, in minuti (RC-02); soft = avviso; assenza dopo la pubblicazione = ore del turno pubblicato (RC-09, D-289) | sì | sì | sì (ore sotto/oltre contratto) |
 | max_ore_giorno | hard | sì | sì | sì | sì | sì | sì |
 | min_ore_turno | hard | sì | sì | sì | sì | sì | sì |
 | riposo_11h | fissa | fissa | — | sempre | — | fissa | sempre |

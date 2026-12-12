@@ -1,5 +1,20 @@
 # TEST_REPORT.md
 
+## 98.0.0 · Consolidamento release candidate (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver)
+- **Suite completa** (`tests/run_all.js`, sequenziale, esclusi i 4 test di prestazione come nello step bloccante CircleCI): **117 PASS, 0 FAIL, 0 SKIP** su 94e4bab + documenti.
+- Prima esecuzione della suite (durante lo sviluppo): 107 PASS, 5 FAIL. 2 erano test da adeguare (spiegazioni dei nuovi codici in test_messaggi323; test_reparti280 con «ripiego» ora preferibile per predefinito: reso esplicito). 3 erano dovuti a un mio server di prova rimasto sulla porta 43178 (test_fase2_dati, test_v78, test_salvataggio300_ui): rieseguiti, PASS.
+- Nuovi test (ognuno fallisce sul codice 97.0.0 `746652e`, salvo i test di sola verifica indicati):
+  - `test_rc_anomalie.js`: RC-01 chiavi, RC-02 ore in minuti (contratti 16…40 e 37,5), RC-05 storico domeniche, RC-09 assenza dopo la pubblicazione.
+  - `test_rc_chiavi.py`: chiavi senza abilitati nel motore e nel verificatore.
+  - `test_rc_matrice.js` / `.py`: predefiniti allineati, limite spezzati nel verificatore.
+  - `test_rc_fattibilita.py`: esempi B, D, F, H, G2 (chiavi settimanali) con casi senza falso allarme.
+  - `test_rc_domeniche.js` (solo verifica, nessun difetto): 5 domeniche, cambio mese e anno, ferie, nuovo assunto.
+  - `test_rc_numeri.js`: numeri italiani e riconciliazione ore su 20 scenari da 5/10/15/25/40 persone.
+  - `test_rc_riepilogo.js`: riepilogo 3 × 20 h 50 = 62,50 h.
+  - `test_rc_ciclo_ui.js`: ciclo completo con motore reale (13 controlli). 6 esecuzioni consecutive: motore COMPLETO ogni volta, primo orario completo tra 13 e 104 s (variabilità del solver).
+- Benchmark prima/dopo (60 s, 5/10/15/25/40 persone): stessi esiti, nessuna violazione; tabella in `docs/CONSOLIDAMENTO_RC.md` §8.
+- Non provato: Windows, Colab reale, Excel su Windows.
+
 ## T-270 / T-271 · Collaudo 11/12 e resoconto settimane (2026-12-11, Linux, Node 22, Chromium Playwright)
 - Nuovi test:
   - `test_resoconto99.js`: stati da fare → in preparazione → preventivo → modificata → consuntivata. Differenze per persona e giorno (malattia, ore). Il preventivo non cambia alle ripubblicazioni. Il consuntivo non cambia lo stato. Preventivo ricostruito dall'archivio. Settimane dell'anno (53 nel 2026).
