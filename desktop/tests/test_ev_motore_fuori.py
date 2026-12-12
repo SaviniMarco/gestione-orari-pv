@@ -143,6 +143,17 @@ r0['e1'] = '08:00'
 mt = ver.evaluate(inp, tamper)
 ok(any(x['codice'] == 'FUORI_APERTURA' for x in mt['violazioni_dettaglio']), 'verificatore: entrata alle 08 senza attività → FUORI_APERTURA')
 
+# EV-38: attività obbligatoria che solo una persona indisponibile può fare → PARZIALE, non approvabile, con spiegazione
+blk2 = copy.deepcopy(BLOCK) + [act('att-x', 'Inventario reso', ['LUCA SINTETICO'], [['MAR', sl, 1, 1] for sl in range(600, 660, 15)])]
+inp2, out2, _ = run(blk2)
+es2 = out2.get('esito_v93') or {}
+mx = [z for z in es2.get('attivita_mancanti') or [] if z['id'] == 'att-x']
+ok(es2.get('codice') == 'PARZIALE' and es2.get('importabile') and es2.get('approvabile') is False,
+   f"attività obbligatoria scoperta: esito {es2.get('codice')}, importabile per controllo ma non approvabile")
+ok(mx and mx[0]['giorno'] == 'MAR' and mx[0]['fascia'] == '10:00-11:00' and mx[0]['mancano'] == 1, f'mancanza indicata: {mx}')
+ok('Inventario reso MAR 10:00-11:00' in es2.get('messaggio', ''), 'spiegazione: ' + es2.get('messaggio', ''))
+ok(es.get('approvabile') is True and not [z for z in es.get('attivita_mancanti') or [] if z.get('obbligatoria')], 'con tutte le attività coperte: approvabile')
+
 inp0, out0, t0 = run(None)
 ok((out0.get('esito_v93') or {}).get('importabile'), 'senza attività: orario importabile')
 ok(not any(segs(r) and segs(r)[0][0] < 540 for g in DAYS for r in out0['turni'].get(g) or []), 'senza attività: nessuno prima delle 09 (invariato)')

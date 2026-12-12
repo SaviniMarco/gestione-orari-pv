@@ -7136,7 +7136,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.1'  # v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.1'  # v98.2 (in sviluppo): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -7257,6 +7257,62 @@ def _v97_pref_reason(data, out, nm, g, rows):
     return {'motivo': 'copertura_obiettivo', 'spiegazione': f'{g}: scelta del calcolo per coprire l\'obiettivo commerciale o l\'equità; il minimo era garantito anche senza questa persona.'}
 
 
+def _v98_attivita_mancanti(data, out):
+    """v98.2 (EV-38): attività operative non coperte nell'orario calcolato (dal risultato, come il verificatore).
+    Ritorna un elenco di {id, nome, obbligatoria, giorno, fascia, mancano, tipo} con fasce contigue raggruppate."""
+    gran = _to_int((data.get('config', {}) or {}).get('gran_slot', 15), 15) or 15
+    ABS = {'FERIE', 'MALATTIA', 'PERMESSO', 'CONGEDO', 'ASPETTATIVA', 'ASSENZA NON RETRIBUITA', 'FORMAZIONE', 'INDISPONIBILE', 'FESTIVITA'}
+    rows = {d: [r for r in ((out.get('turni') or {}).get(d) or []) if str(r.get('causale') or '').strip().upper() not in ABS] for d in DAYS}
+
+    def tmin(v):
+        return _parse_time(v) if v else None
+
+    def who(aid, d, sl):
+        n = 0
+        for r in rows.get(d) or []:
+            for a in r.get('attivita') or []:
+                x, y = tmin(a.get('da')), tmin(a.get('a'))
+                if str(a.get('id')) == aid and x is not None and y is not None and x <= sl < y:
+                    n += 1
+        return n
+    res = []
+    for act in data.get('attivita_v100') or []:
+        aid, nome, hard = str(act.get('id')), act.get('nome') or act.get('id'), bool(act.get('obbligatoria'))
+        per_day = defaultdict(list)
+        for r in act.get('slot_min') or []:
+            if not isinstance(r, (list, tuple)) or len(r) < 3:
+                continue
+            d, sl, mn = r[0], _to_int(r[1], -1), _to_int(r[2], 0)
+            if d in DAYS and sl >= 0 and mn > 0:
+                miss = mn - who(aid, d, sl)
+                if miss > 0:
+                    per_day[d].append((sl, miss))
+        for d, L in per_day.items():
+            L.sort()
+            cur = None
+            for sl, miss in L:
+                if cur and sl == cur['b'] and miss == cur['m']:
+                    cur['b'] = sl + gran
+                else:
+                    if cur:
+                        res.append(cur)
+                    cur = {'a': sl, 'b': sl + gran, 'm': miss, 'd': d}
+            if cur:
+                res.append(cur)
+        res = [x if 'id' in x else {'id': aid, 'nome': nome, 'obbligatoria': hard, 'tipo': 'persone', 'giorno': x['d'],
+               'fascia': f"{_fmt_time(x['a'])}-{_fmt_time(x['b'])}", 'mancano': x['m']} for x in res]
+        for t in act.get('totali') or []:
+            need = _to_int(t.get('need', 0), 0)
+            if need <= 0:
+                continue
+            got = sum(who(aid, r[0], _to_int(r[1], -1)) for r in (t.get('slots') or []) if isinstance(r, (list, tuple)) and len(r) >= 2)
+            if got < need:
+                days = sorted({r[0] for r in (t.get('slots') or [])}, key=lambda z: DAYS.index(z) if z in DAYS else 9)
+                res.append({'id': aid, 'nome': nome, 'obbligatoria': hard, 'tipo': 'ore', 'giorno': ' '.join(days), 'fascia': '',
+                            'mancano': round((need - got) * gran / 60.0, 2)})
+    return res
+
+
 def _v93_esito(data, out, is_a):
     diag = out.setdefault('diagnostics', {})
     status = out.get('solver_status')
@@ -7308,8 +7364,21 @@ def _v93_esito(data, out, is_a):
         else:
             code, msg = 'NESSUNA_PROPOSTA', ('Nessun orario trovato entro il tempo disponibile. Non e\' dimostrato che manchino '
                                              'persone: aumentare il tempo di calcolo e ripetere. L\'orario presente non viene toccato.')
+    # v98.2 (EV-38): un'attività obbligatoria non coperta rende l'orario PARZIALE (non approvabile finché non si
+    # risolve), con la spiegazione di cosa manca e dove; le non obbligatorie restano un avviso.
+    att_manc = _v98_attivita_mancanti(data, out) if data.get('attivita_v100') else []
+    att_hard = [z for z in att_manc if z.get('obbligatoria')]
+    if att_hard and code == 'COMPLETO':
+        code = 'PARZIALE'
+        msg = 'Orario calcolato ma un\'attività obbligatoria non è coperta: non approvabile finché non si risolve.'
+    if att_hard and code == 'PARZIALE':
+        det = '; '.join(f"{z['nome']} {z['giorno']} {z['fascia']} (mancano {z['mancano']} {('persona' if z['mancano'] == 1 else 'persone') if z['tipo'] == 'persone' else 'ore'})".replace('  ', ' ')
+                        for z in att_hard[:5]) + (f' e altre {len(att_hard) - 5}' if len(att_hard) > 5 else '')
+        msg = msg + ' Attività obbligatorie scoperte: ' + det + '. Controllare persone abilitate e disponibili, o spostare/annullare l\'attività.'
     importabile = code in ('COMPLETO', 'PARZIALE')
     esito = {
+        'attivita_mancanti': att_manc,
+        'approvabile': code == 'COMPLETO',
         'codice': code,
         'messaggio': msg,
         'importabile': importabile,
