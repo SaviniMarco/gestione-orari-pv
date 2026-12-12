@@ -158,7 +158,7 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | Import/export Excel | test_ev_excel §6 |
 | Export → Colab → import → controllo finale | test_ev_ciclo_colab_ui (motore reale) |
 | EV-19 | ✓ | (questo commit) | test_ev_ferie, test_ev_ferie_ui | `app/ferie100.js`: simulazione prima di approvare (dettaglio richiesta in attesa e «Simula prima di salvare»), nessuna scrittura nel DB; prossime 8 settimane verde/giallo/rosso; periodi alternativi ±6 settimane; mai approvazione automatica |
-| EV-18 | ✓ (parziale, D-73) | (questo commit) | test_domeniche_mese, test_prepara94_ui | già presenti: equità weekend/tipologie nel motore, max 2 domeniche/mese, preferenza vs «R» vincolante, report equità. Aggiunto: indice di precedenza per la domenica libera in Prepara, solo informativo. Le proposte da accettare/rifiutare NON tornano senza decisione di Marco (scheda 12/12) |
+| EV-18 | ✓ (parziale, D-73) | (questo commit) | test_domeniche_mese, test_prepara94_ui | già presenti: equità weekend/tipologie nel motore, max 2 domeniche/mese, preferenza vs «R» vincolante, report equità. Aggiunto: indice di precedenza per la domenica libera in Prepara, solo informativo. Marco 12/12: niente proposte da accettare, decide il calcolo (D-301) |
 | EV-23 | ✓ | (questo commit) | test_ev_sostituzioni, test_ev_sostituzioni_ui | `app/sostituzioni100.js`: in Pianificazione, quando un turno diventa malattia/ferie/permesso si apre «Sostituzione» (anche «Cerca un sostituto» dalla scheda del giorno); proposte A/B/C (allunga il turno, anche parziale, o chiama chi ha la cella vuota), simulate con il controllo finale; «R» e assenti esclusi; ore in più e conseguenze; Applica = una riga, Ctrl+Z annulla; settimana pubblicata: avviso di ripubblicare. Regole aziendali invariate (ore contrattuali restano segnalate) |
 | EV-24 | ✓ | (questo commit) | test_ev_sostituzioni, test_ev_sostituzioni_ui | Pianificazione › Giorno › «Migliora la copertura»: fascia dalle/alle e persone (tutte o un reparto); passi successivi simulati, solo minuti dentro la selezione, solo turni regolari (senza avvisi); se non migliora resta l'orario attuale con i motivi e «Allarga a tutta la giornata / tutte le persone»; Applica con Ctrl+Z. Selezione per attività/weekend: non fatta (il fabbisogno attività è già coperto dal motore) |
 | EV-25 | ✓ | (questo commit) | test_indicatori340 | esito NON APPROVABILE / DA MIGLIORARE / BUONO per A e B con motivi e suggerimenti (regola in `docs/MATRICE_REGOLE.md`); mai 100% con mancanze; nessun voto unico (D-340 resta) |
@@ -172,7 +172,7 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | EV-30, EV-32 | ○ | | | blocco H |
 
 ## 4. Decisioni necessarie (aperte)
-- Nessuna al momento. Possibile: EV-18 se la proposta locale delle domeniche cambia il flusso concordato in D-73.
+- Nessuna. EV-18 deciso da Marco 12/12 (D-301: resta D-73).
 
 ## 5. Test eseguiti
 (aggiornato a ogni blocco)

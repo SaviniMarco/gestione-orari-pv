@@ -1,5 +1,21 @@
 # CHANGELOG.md
 
+## 98.3.0 — Blocchi D–H del piano evoluzione (12/12/2026, PR #26, installer finale del piano)
+Programma 98.3.0; motore v98.2 e notebook NB-98.2 invariati (D-306). Guida: `docs/GUIDA_DIRETTORE.md`.
+- **Ferie predittive** (EV-19): «Se la approvi» sulla richiesta in attesa e «Simula prima di salvare»: persone, chiavi, ore disponibili contro il minimo per settimana, periodi alternativi; prossime 8 settimane verde/giallo/rosso. Mai approvazioni automatiche.
+- **Domeniche** (EV-18): in Prepara l'elenco di chi ha la precedenza per la domenica libera, solo informativo; decide sempre Colab (D-73). Marco ha confermato (12/12): nessuna proposta da accettare.
+- **Sostituzione assenze** (EV-23): scrivendo malattia/ferie/permesso su un turno si apre «Sostituzione» con proposte A/B/C simulate con il controllo finale (allunga il turno, anche in parte, o chiama chi è libero), ore in più e conseguenze; «R» e assenti esclusi; Applica + Ctrl+Z.
+- **Migliora la copertura** (EV-24): vista Giorno, fascia dalle/alle e persone; pochi cambiamenti, solo turni regolari, nulla fuori dalla fascia; se non si può, motivi e «Allarga».
+- **Esito di qualità** (EV-25): nella scelta A/B NON APPROVABILE / DA MIGLIORARE / BUONO con motivi e dove intervenire; mai 100% con mancanze.
+- **Storico delle modifiche** (EV-26): Backup e ripristino › Storico (chi, giorno, prima → dopo), filtri, «Ripristina com'era» che registra un nuovo passaggio.
+- **Copia orari da un'altra settimana** (EV-27): precedente, salvata o anno prima; solo orari nelle celle vuote, rivalutati su assenze e chiusure; anteprima.
+- **Gerarchia comune** (EV-21): obbligatorie → fabbisogno → equità → qualità, stessa nel motore, nel controllo finale e nell'esito.
+- **Generatore locale** (EV-20): prototipo misurato contro Colab e fermato (non lo batte, D-302); nessuna voce di menu.
+- **Flusso unico** (EV-28): barra Configura → … → Consuntiva in Pianificazione, Colab, Verifica.
+- **Stampe** (EV-29): + organizzazione delle attività, + copertura per fascia.
+- **Aggiornamento** (EV-31): provato da un database 97.0.0 (backup protetto, dati intatti, tutto funziona senza attività).
+- **Benchmark** (EV-30): organici 5–40 sul motore (`docs/BENCHMARK_EV30.md`).
+
 ## 98.2.0 — Matrice temporale delle attività (blocco B2 del piano evoluzione, 12/12/2026, PR #26)
 Motore v98.2, notebook NB-98.2. Richiesta di Marco del 12/12 «gestione attività operative mediante matrice temporale». Senza attività tutto resta come prima.
 - **Matrice per fasce** (Attività operative › Modalità «Matrice per fasce»): griglia giorno × intervallo (15' o 30') anche prima dell'apertura e dopo la chiusura, quante fasce si vuole, anche non consecutive e con un numero di persone diverso per fascia. Due tipi: **persone per fascia** (minimo / desiderato / massimo: «2», «1-3», «1/2/3») e **monte ore nelle celle consentite** (per la settimana o per ogni giorno). Le celle vuote non si usano mai.

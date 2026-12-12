@@ -1,6 +1,10 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.2.0 (`desktop/app/version.js`, motore v98.2, notebook NB-98.2) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.3.0 (`desktop/app/version.js`, motore v98.2, notebook NB-98.2) · **Linea attiva:** `desktop/`
+
+## 98.3.0 — blocchi D–H del piano evoluzione (12/12/2026, PR #26)
+EV-18…EV-21, EV-23…EV-32 (`docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`, guida `docs/GUIDA_DIRETTORE.md`). Motore e notebook invariati.
+Da riprendere: run-ci (Marco) per l'installer, collaudo su Windows e Colab reale.
 
 ## 98.2.0 — matrice temporale delle attività (12/12/2026, PR #26, blocco B2)
 EV-33…EV-40 del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`: matrice per fasce, editor stile Excel, fasce fuori orario e continuità nel
