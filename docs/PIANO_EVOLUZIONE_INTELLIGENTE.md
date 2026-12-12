@@ -4,7 +4,7 @@ Documento permanente: è il punto di ripartenza. Ogni ripresa parte da §0 e dal
 Base: versione 98.0.0 (consolidamento RC, `docs/CONSOLIDAMENTO_RC.md`), branch `claude/project-thread-z54xd1`, PR #26.
 
 ## 0. Punto di ripartenza
-- **Ultimo stato:** consolidamento RC chiuso (fasi 1–8). Blocco A in corso.
+- **Ultimo stato:** blocchi A–H completati (98.3.0), resoconto `docs/CONSEGNA_98.md`. Prossimo: run-ci di Marco per l'installer finale, poi collaudo.
 - **Prossimo passo:** vedi la prima riga «in corso» o «da fare» in §3.
 - **Installer:** uno intermedio dopo i blocchi A–C (decisione Marco 12/12, «ok fai come dici tu»), uno finale dopo D–H.
   Run CircleCI solo quando il blocco è finito: «run-ci» lo scrive Marco.
@@ -169,7 +169,8 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | EV-28 | ✓ | (questo commit) | test_ev_flusso_ui | `app/flusso100.js`: barra unica Configura → Prepara → Genera → Correggi → Verifica → Pubblica → Consuntiva in Pianificazione, Genera con Colab, Verifica e pubblica; passo corrente dalla fase A–G (nessuno stato nuovo); clic = schermata; «Genera» resta un solo punto (Colab). Viewport 1366×768, 1536×864, 1920×1080, 1024×768, 390×844 senza scorrimento orizzontale |
 | EV-29 | ✓ | (questo commit) | test_stampe98_ui | «Stampa e PDF» con 11 documenti: + Organizzazione delle attività, + Copertura per fascia; orario del personale e riepilogo ore già presenti; CSV Zucchetti invariato, nessun codice attività nei flussi aziendali |
 | EV-31 | ✓ | (questo commit) | test_ev_migrazione_ui, test_fase2_dati | già presenti: backup PROTETTO a ogni cambio di versione con integrity_check (aggiornamento sospeso se il DB non è integro), smoke install/update/uninstall su CircleCI, programma offline (Colab solo via file). Aggiunto: prova da un DB 97.0.0 (dati sintetici senza attività/storico) → backup con i dati originali intatti (ritorno indietro), schermate e file per Colab come prima, nuove funzioni attive sui vecchi dati |
-| EV-30, EV-32 | ○ | | | blocco H |
+| EV-30 | ✓ | ddafe4a | esegui_benchmark (fuori suite) | organici 5–40 a metà tempo, `docs/BENCHMARK_EV30.md`: 8 su 9 completi, org15 A parziale; seed multipli e settimane consecutive non eseguiti |
+| EV-32 | ✓ | (questo commit) | suite 137/137 | documenti aggiornati, resoconto in 16 punti `docs/CONSEGNA_98.md`; installer: run-ci di Marco |
 
 ## 4. Decisioni necessarie (aperte)
 - Nessuna. EV-18 deciso da Marco 12/12 (D-301: resta D-73).

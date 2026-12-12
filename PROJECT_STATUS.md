@@ -4,6 +4,7 @@
 
 ## 98.3.0 — blocchi D–H del piano evoluzione (12/12/2026, PR #26)
 EV-18…EV-21, EV-23…EV-32 (`docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`, guida `docs/GUIDA_DIRETTORE.md`). Motore e notebook invariati.
+Suite locale 137/137 PASS. Resoconto in 16 punti `docs/CONSEGNA_98.md`. CircleCI: suite bloccante in tre job paralleli (limite 1 ora del piano gratuito).
 Da riprendere: run-ci (Marco) per l'installer, collaudo su Windows e Colab reale.
 
 ## 98.2.0 — matrice temporale delle attività (12/12/2026, PR #26, blocco B2)
