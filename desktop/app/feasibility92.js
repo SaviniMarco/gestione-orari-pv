@@ -283,7 +283,7 @@ function analyze(payload,opt={}){
     {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*10)/10,settimana:true,copertura_pct:r.accettata_pct});}
  // chiavi
  const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
-  const holders=M.emps.filter(e=>e[field]);if(!holders.length&&!M.emps.some(e=>e.chiavi_apertura||e.chiavi_chiusura))return;
+  const holders=M.emps.filter(e=>e[field]);// RC-01: nessuna persona abilitata con regola obbligatoria = impossibilità certa (prima il controllo saltava)
   for(const d of DAYS){const op=M.open[d];if(!op)continue;const sl=atOpen?op[0]:op[1]-gran;
    const ok=holders.filter(e=>{const fx=M.fixed[e.nome]?.[d];if(fx)return segments(fx).some(([a,b])=>a<=sl&&sl<b);return !M.absence(e,d,sl);});
    if(ok.length<need){const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);

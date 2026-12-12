@@ -15160,12 +15160,12 @@ function renderScheduler(){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:400px">
         <div class="sch-field">
           <label>Min. persone con chiavi apertura</label>
-          <input type="number" min="0" max="5" value="${cfg.apertura_min_chiavi||1}"
+          <input type="number" min="0" max="5" value="${cfg.apertura_min_chiavi??1}"
             onchange="D.scheduler_cfg.apertura_min_chiavi=+this.value;setMod()">
         </div>
         <div class="sch-field">
           <label>Min. persone con chiavi chiusura</label>
-          <input type="number" min="0" max="5" value="${cfg.chiusura_min_chiavi||1}"
+          <input type="number" min="0" max="5" value="${cfg.chiusura_min_chiavi??1}"
             onchange="D.scheduler_cfg.chiusura_min_chiavi=+this.value;setMod()">
         </div>
       </div>
@@ -16072,8 +16072,11 @@ function _schExportJSON(){
 
   // Indennità cassa per fascia oraria
   payload.cassa_bdg=cfg.cassa_bdg||{};
-  payload.apertura_min_chiavi=cfg.apertura_min_chiavi||1;
-  payload.chiusura_min_chiavi=cfg.chiusura_min_chiavi||1;
+  // RC-01: stessa lettura del controllo finale (Regole › limiti, poi impostazione del negozio, poi 1). Prima «||1»
+  // trasformava il minimo 0 (chiavi non richieste) in 1 per il motore.
+  const _kmin=k=>{const l=cfg.rules_v61?.limiti?.[k],v=l!==undefined&&l!==null&&l!==''?l:cfg[k];const n=Number(v);return v===undefined||v===null||v===''||!Number.isFinite(n)?1:Math.max(0,Math.round(n));};
+  payload.apertura_min_chiavi=_kmin('apertura_min_chiavi');
+  payload.chiusura_min_chiavi=_kmin('chiusura_min_chiavi');
 
   return saveSolverInput81(window.v79PrepareSolverInput(payload));
 }
@@ -17777,7 +17780,11 @@ function calcRot63(){
 }
 window._v62UpdateRotazioniHistory=function(force=false){ensure63();const rot=calcRot63();D.rotazioni_draft[D.week_start||'senza_settimana']=rot;if(force||['validata','pubblicata'].includes(currentStatus63()))D.rotazioni_history[D.week_start||'senza_settimana']=clone63(rot);return rot;};
 window._v62ProdSnapshot=function(silent=false,force=false){ensure63();const pr=D.produttivita||{},rot=_v62UpdateRotazioniHistory(force);const snap={schema:'v63_prod_snapshot',week_start:D.week_start||'',created_at:iso63(),status:currentStatus63(),fte_bdg:Number(pr.fte_bdg||0),fte_cons:Number(pr.fte_cons||0),ferie_ore_sett:Number(pr.ferie_ore_sett||0),strao_bdg:Number(pr.strao_bdg||0),presidio_min:Number(pr.presidio_min||0),prod_bdg:Number(pr.prod_bdg||0),ore_dispo:typeof calcOreDispo==='function'?calcOreDispo():Number(pr.ore_dispo||0),ore_cons:typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():0,giorni:clone63(pr.giorni||[]),curva_ingressi:clone63(pr.curva_ingressi||{}),orari_apertura_gg:clone63(pr.orari_apertura_gg||{}),scheduler_presidio_bdg:clone63(D.scheduler_cfg?.presidio_bdg||{}),rotazioni_week:clone63(rot)};D.produttivita.draft_history[D.week_start||'senza_settimana']=snap;if(force||['validata','pubblicata'].includes(currentStatus63())){D.produttivita.weekly_history[D.week_start||'senza_settimana']=clone63(snap);D.produttivita.last_snapshot=clone63(snap);}if(!silent&&typeof notify==='function')notify('📊 Snapshot '+(force?'consolidato':'bozza')+' salvato');return snap;};
-function archiveWeek63(week,force=false){if(!week)return;ensure63();D.week_archive[week]={...D.week_archive[week],schema:'v63_week',week_start:week,status:D.week_status_by_week[week]||D.week_status||'bozza',saved_at:iso63(),entries:clone63(D.entries),prod_snapshot:clone63(D.produttivita?.draft_history?.[week]||{}),productivity85:clone63(Object.fromEntries(["fte_bdg","fte_cons","ferie_ore_sett","strao_bdg","presidio_min","ore_dispo","prod_bdg","giorni","curva_ingressi","orari_apertura_gg","ore_apertura","_prod85SalesEntered","_fteConsMode85","_projection86Week"].filter(k=>D.produttivita[k]!==undefined).map(k=>[k,D.produttivita[k]]))),targets86:clone63(D.scheduler_cfg?.presidio_bdg||{}),drivers86:clone63(D.demand_drivers_v68||{}),plan86:window.GOPV86UI?.planned(week)||null,wfm85:clone63({daily:D.wfm_v69?.daily||{},calibration:D.wfm_v69?.calibration||{}}),rotazioni:clone63(D.rotazioni_draft?.[week]||{})};if(force){_v62UpdateRotazioniHistory(true);_v62ProdSnapshot(true,true);} }
+function archiveWeek63(week,force=false){if(!week)return;ensure63();const _prevArc=D.week_archive[week],_st=D.week_status_by_week[week]||D.week_status||'bozza',_fin=['validata','pubblicata'].includes(_st);
+// RC-05: fotografia delle condizioni contrattuali della settimana definitiva. Se era già definitiva con gli stessi turni la fotografia resta quella di allora.
+const _keep=_prevArc?.contratti&&['validata','pubblicata'].includes(_prevArc.status)&&JSON.stringify(_prevArc.entries||{})===JSON.stringify(D.entries||{});
+const _contratti=_keep?_prevArc.contratti:(_fin&&window.GOPVWeekAudit?.contractSnapshot?window.GOPVWeekAudit.contractSnapshot(D):_prevArc?.contratti);
+D.week_archive[week]={...D.week_archive[week],...(_contratti?{contratti:_contratti}:{}),schema:'v63_week',week_start:week,status:D.week_status_by_week[week]||D.week_status||'bozza',saved_at:iso63(),entries:clone63(D.entries),prod_snapshot:clone63(D.produttivita?.draft_history?.[week]||{}),productivity85:clone63(Object.fromEntries(["fte_bdg","fte_cons","ferie_ore_sett","strao_bdg","presidio_min","ore_dispo","prod_bdg","giorni","curva_ingressi","orari_apertura_gg","ore_apertura","_prod85SalesEntered","_fteConsMode85","_projection86Week"].filter(k=>D.produttivita[k]!==undefined).map(k=>[k,D.produttivita[k]]))),targets86:clone63(D.scheduler_cfg?.presidio_bdg||{}),drivers86:clone63(D.demand_drivers_v68||{}),plan86:window.GOPV86UI?.planned(week)||null,wfm85:clone63({daily:D.wfm_v69?.daily||{},calibration:D.wfm_v69?.calibration||{}}),rotazioni:clone63(D.rotazioni_draft?.[week]||{})};if(force){_v62UpdateRotazioniHistory(true);_v62ProdSnapshot(true,true);} }
 window.v63ArchiveWeek=archiveWeek63;
 function blankWeek63(){DAYS63.forEach(g=>{D.entries[g]=(D.entries[g]||[]).map(e=>({dipendente:e.dipendente||'',_grp:e._grp||e.dept||'',_slot:e._slot||0,dept:e.dept||e._grp||'',turno:'',causale:'',note:'',pda:'',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:'',solver_mode:'auto'}));});}
 function resetWeekProductivity86(){

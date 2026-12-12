@@ -5,7 +5,7 @@
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/ui90_seed.js');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'r99-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));let b;
-const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
+const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:768}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
@@ -35,6 +35,11 @@ await delay(0); a.equal(pub.st,'pubblicata');a.ok(pub.ore>0);a.equal(pub.ore,pub
  await row.locator('[data-r99d]').click();const det=pg.locator('tr.r99-det');await det.waitFor();
  const dt=await det.innerText();a.match(dt,/ROSSI ANNA/);a.match(dt,/Giovedì/);a.match(dt,/MALATTIA/);
  console.log('PASS modifica dopo la pubblicazione: stato e differenze (ROSSI ANNA, giovedì, malattia)');
+ // RC-04: durante la settimana niente «Conferma consuntivo», solo la data da cui si potrà confermare
+ await p.evaluate(()=>{window.__GOPV_TODAY__='2026-12-10';GOPVUI.rerender();});
+ await p.waitForFunction(()=>!document.querySelector('#p-res99 tr[data-r99w="2026-12-07"] [data-r99cons]'));a.match(await row.innerText(),/consuntivo dal 14\/12\/2026/);
+ await p.evaluate(()=>{window.__GOPV_TODAY__='2026-12-14';GOPVUI.rerender();});await row.locator('[data-r99cons]').waitFor();
+ console.log('PASS RC-04: a settimana in corso il consuntivo non si conferma (mostra «consuntivo dal 14/12/2026»)');
  // conferma consuntivo
  await row.locator('[data-r99cons]').click();await p.waitForFunction(()=>document.querySelector('#p-res99 tr[data-r99w="2026-12-07"]')?.innerText.includes('Consuntivata'));
  const after=await p.evaluate(()=>{const v=D.versioni_settimana_v271['2026-12-07'];return {st:D.week_status_by_week['2026-12-07'],prev:v.preventivo.ore,cons:v.consuntivo.ore,now:GOPVResoconto.hours(D.entries),mal:v.consuntivo.entries.GIO.some(r=>r.dipendente==='ROSSI ANNA'&&r.causale==='MALATTIA'),prevMal:v.preventivo.entries.GIO.some(r=>r.causale==='MALATTIA')};});

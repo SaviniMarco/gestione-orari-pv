@@ -115,13 +115,21 @@ function effectiveConfig(D,base=D.scheduler_cfg||{}){
  });
  return result;
 }
+// RC-05: fotografia delle condizioni contrattuali applicabili a una settimana, salvata nell'archivio quando la
+// settimana diventa definitiva (validata/pubblicata). Il passato si legge con le condizioni di allora, non con quelle di oggi.
+const CONTRACT_FIELDS=['fte','giorni_lav_contratto','riposi_min','riposi_consecutivi','off_days_fissi','wk_disponibile','data_inizio_contratto','data_assunzione','data_fine_contratto',
+ 'gruppo_presidio','reparti_abilitati','escluso_presidio','chiavi_apertura','chiavi_chiusura','indennita_cassa','ore_cassa_max_sett','fless','chiusura_come_riposo','contratto_weekend','solo_weekend'];
+function contractSnapshot(d){const out={};for(const [n,e] of Object.entries(d?.turni_db||{})){const x={};for(const k of CONTRACT_FIELDS)if(e?.[k]!==undefined)x[k]=JSON.parse(JSON.stringify(e[k]));out[n]=x;}return out;}
+/** Condizioni di una persona per una settimana archiviata: fotografia se c'è, altrimenti quelle attuali (segnalato). */
+function contractFor(d,name,k){const snap=d?.week_archive?.[k]?.contratti;if(snap&&snap[name])return {emp:snap[name],snapshot:true};if(snap&&!snap[name])return {emp:{},snapshot:true,absent:true};return {emp:d?.turni_db?.[name]||{},snapshot:false};}
 // I riposi mensili seguono la data civile della domenica, non quella del lunedì.
 function sundayLedger(d,name,w=d.week_start){
  const sunday=k=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(k||''))return '';const dt=new Date(k+'T00:00:00Z');if(!Number.isFinite(+dt)||dt.getUTCDay()!==1)return '';dt.setUTCDate(dt.getUTCDate()+6);return dt.toISOString().slice(0,10);};
- const date=sunday(w),dates=[],month=date.slice(0,7);
+ const date=sunday(w),dates=[],month=date.slice(0,7),noSnapshot=[];
  function classify(k,entries,final){
   const day=sunday(k);if(!day||day.slice(0,7)!==month)return 'other';
-  const emp=d.turni_db?.[name]||{},event=d.ferie_annuali?.[day.slice(0,4)]?.[name]?.[day];
+  const cf=k===w?{emp:d.turni_db?.[name]||{},snapshot:true}:contractFor(d,name,k),emp=cf.emp,event=d.ferie_annuali?.[day.slice(0,4)]?.[name]?.[day];
+  if(!cf.snapshot)noSnapshot.push(k);
   const rows=(entries?.DOM||[]).filter(r=>r.dipendente===name);
   if(rows.some(r=>validSegments(r).length))return 'work';
   // D-65: giorno libero fisso la domenica o weekend non disponibile = condizione del contratto, non riposo scelto (come le ferie)
@@ -141,7 +149,10 @@ function sundayLedger(d,name,w=d.week_start){
   const state=classify(k,v.entries,final);
   if(state==='rest'||(state==='blank'&&!v.entries&&(d.riposi_v94?.[k]||[]).some(it=>it.nome===name&&it.giorno==='DOM'&&it.stato==='confermato')))dates.push(sunday(k));
  }
- return {date,dates:dates.sort(),current:classify(w,d.entries,false),atApproval:classify(w,d.entries,true)};
+ const cur=d.turni_db?.[name]||{},risky=(cur.off_days_fissi||[]).includes('DOM')||cur.wk_disponibile===false;
+ return {date,dates:dates.sort(),current:classify(w,d.entries,false),atApproval:classify(w,d.entries,true),
+  // settimane passate senza fotografia, lette con il contratto attuale: incerte solo se oggi la domenica è esclusa dal contratto
+  senza_fotografia:[...new Set(noSnapshot)].sort(),incerto:risky&&noSnapshot.length>0};
 }
 function forState(D){
 const currentCfg=effectiveConfig(D);
@@ -150,6 +161,9 @@ function rules(){return cfg().rules_v61||{};}
 function mode(name,fallback='hard'){return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
 function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
 function limits(){return rules().limiti||{};}
+/** round() di Python (metà al pari): il motore calcola gli slot dovuti così. */
+function pyRound(x){const f=Math.floor(x),d=x-f;if(Math.abs(d-.5)<1e-9)return f%2===0?f:f+1;return Math.round(x);}
+function fmtMin(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,"0")} min`:`${h} h`;}
 function dbFor(name){return D.turni_db?.[name]||{};}
 function isExcluded(name){
   const db=dbFor(name),gn=String(db.gruppo_presidio||'').trim().toUpperCase();
@@ -274,6 +288,7 @@ function auditSchedule(){
   const pendingSwap=(D.richieste_cambio_turno_v69||[]).filter(r=>r.week_start===D.week_start&&r.status==='da_approvare');
   if(pendingSwap.length)pushUnique(errors,makeIssue('CAMBI_TURNO_IN_ATTESA','swap',`${pendingSwap.length} cambi turno ancora in attesa.`,pendingSwap.length));
 
+  for(const name of people){const m=sundayLedger(D,name);if(m.incerto)pushUnique(warnings,makeIssue('STORICO_DOMENICHE_INCERTO',name,`${name}: domeniche del mese nelle settimane ${m.senza_fotografia.join(', ')} lette con il contratto attuale (riposo fisso/weekend): quelle settimane sono state confermate prima che il programma salvasse le condizioni dell'epoca.`));}
   for(const name of people){const m=sundayLedger(D,name);if(m.dates.length>=2&&m.atApproval==='rest')pushUnique(errors,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo 2 domeniche di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
   const perPerson=Object.create(null);
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
@@ -380,8 +395,9 @@ function auditSchedule(){
         }
       });
     });
-    const keysConfigured=people.some(n=>dbFor(n).chiavi_apertura||dbFor(n).chiavi_chiusura);
-    if(slots.length&&keysConfigured){
+    // RC-01: prima il controllo saltava se nessuno aveva alcuna chiave (regola obbligatoria = orario valido senza chiavi).
+    // Ora vale sempre quando la regola è obbligatoria e il minimo è > 0; «nessuna persona abilitata» è un'impossibilità certa.
+    if(slots.length){
       const first=slots[0],last=slots.at(-1);
       if(hard('chiavi_apertura')){const req=Math.max(0,Math.round(num(lim.apertura_min_chiavi,c.apertura_min_chiavi??1)));const have=activeRows.filter(r=>covers(r,first)&&dbFor(r.dipendente).chiavi_apertura).length;if(have<req)pushUnique(errors,makeIssue('CHIAVI_APERTURA',g,`${g}: chiavi apertura ${have}/${req}.`,req-have));}
       if(hard('chiavi_chiusura')){const req=Math.max(0,Math.round(num(lim.chiusura_min_chiavi,c.chiusura_min_chiavi??1)));const have=activeRows.filter(r=>covers(r,last)&&dbFor(r.dipendente).chiavi_chiusura).length;if(have<req)pushUnique(errors,makeIssue('CHIAVI_CHIUSURA',g,`${g}: chiavi chiusura ${have}/${req}.`,req-have));}
@@ -408,7 +424,8 @@ function auditSchedule(){
     if(hard('cassa_max_ore_persona','soft')){
       const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran)if(groupAt(row,name,sl)==='CASSA')cash+=gran/60;});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
     }
-    if(hard('ore_contrattuali')){
+    const ocMode=mode('ore_contrattuali');// RC-02: in modalità preferenziale lo scostamento resta visibile come avviso
+    if(ocMode!=='off'){
       const daily=num(db.fte,0)/Math.max(1,baseDays);let absDays=0,partialAbs=0,outside=0,closureScale=0;
       DAYS70.forEach((g,di)=>{
         const row=rowFor(g,name),ev=calendarEvent(name,di),cause=String(row?.causale||row?.turno||'').toUpperCase(),et=eventType(ev);
@@ -429,8 +446,14 @@ function auditSchedule(){
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
       due[name]={planned:p.hours,target};
-      const delta=Math.abs(p.hours-target);
-      if(delta>.26)pushUnique(errors,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${Math.round(p.hours*100)/100}h pianificate, target ${Math.round(target*100)/100}h.`,delta,{employee:name,planned:p.hours,target}));
+      // RC-02: prima una tolleranza fissa di 0,26 h accettava in silenzio fino a 15 minuti di differenza.
+      // Ora il confronto è in minuti interi. Il dovuto viene portato al passo degli slot con la stessa regola del motore
+      // (round di Python, metà al pari): solo questo resto, dovuto alla granularità, è ammesso ed è mostrato come avviso.
+      const plannedMin=Math.round(p.hours*60),targetMin=target*60,dueMin=pyRound(targetMin/gran)*gran,rest=Math.round((dueMin-targetMin)*100)/100;
+      const diff=plannedMin-dueMin,fm=m=>fmtMin(Math.abs(m));
+      due[name].planned_min=plannedMin;due[name].due_min=dueMin;due[name].granularity_rest_min=rest;
+      if(diff!==0)pushUnique(ocMode==='hard'?errors:warnings,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${fmtMin(plannedMin)} pianificate, dovute ${fmtMin(dueMin)}: ${diff<0?'mancano '+fm(diff):fm(diff)+' in più'}.`,Math.abs(diff)/60,{employee:name,planned:p.hours,target,planned_min:plannedMin,due_min:dueMin,delta_min:diff,direction:diff<0?'mancanti':'eccedenti'}));
+      else if(Math.abs(rest)>=.5)pushUnique(warnings,makeIssue('ORE_CONTRATTUALI_GRANULARITA',name,`${name}: dovute ${fmtMin(Math.round(targetMin))}, pianificabili a passi di ${gran} minuti: ${fmtMin(dueMin)} (${rest>0?'+':'−'}${fmtMin(Math.round(Math.abs(rest)))}).`,0,{employee:name,target,due_min:dueMin,rest_min:rest}));
     }
     if(hard('zucchetti_matricola')&&!String(db.matricola||'').trim())pushUnique(errors,makeIssue('MATRICOLA_MANCANTE',name,`${name}: matricola Zucchetti mancante.`));
   });
@@ -549,7 +572,7 @@ function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase
 function enabledFor(name,group){return !isExcluded(name)&&canCover(name,group);}
 return {auditSchedule,coverage,deptCoverage,contractDays,rowFor,canCover:enabledFor,fallbackBlocks,nativeGroup:n=>nativeGroup(n,null),isExcluded};
 }
-const api={sundayLedger,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
+const api={sundayLedger,contractSnapshot,contractFor,CONTRACT_FIELDS,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.GOPVWeekAudit=api;
 })(globalThis);

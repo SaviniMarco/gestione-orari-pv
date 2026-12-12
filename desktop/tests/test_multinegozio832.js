@@ -10,9 +10,9 @@ const fixtures=[
   {id:'00031',first:'Noè',last:'Riva',h:20,n:5,g:0},
   {id:'R-052',first:'Iris',last:'Costa',h:20,n:5,g:1,keys:true}]},
  {code:'Y302',name:'Atelier Colline',depts:['Laboratorio'],open:[0,5],end:'12:45',min:1,people:[
-  {id:'PT002',first:'Lía',last:'Martínez',h:7.5,n:2,g:0,fixed:true,off:[1,4]}]},
+  {id:'PT002',first:'Lía',last:'Martínez',h:7.5,n:2,g:0,fixed:true,off:[1,4],keys:true}]},// RC-01: unica persona, apre e chiude (prima passava solo perché senza chiavi il controllo saltava)
  {code:'Q410',name:'Laboratorio della Torre',depts:['Servizio'],open:[0,1,2,3,4],end:'18:00',min:1,people:[
-  {id:'FT001',first:'Ada',last:'Verdi',h:40,n:5,g:0,fixed:true,off:[5,6],shift:['09:00','13:00','14:00','18:00']},
+  {id:'FT001',first:'Ada',last:'Verdi',h:40,n:5,g:0,fixed:true,off:[5,6],shift:['09:00','13:00','14:00','18:00'],keys:true},// RC-01: apre e chiude
   {id:'PT001',first:'Samir',last:'Neri',h:15,n:5,g:0,fixed:true,off:[5,6],shift:['12:00','15:00','','']}]},
  {code:'Z403',name:'Punto del Parco',depts:['Bottega'],open:[0,1,2,3,4,5],end:'13:00',min:2,people:[
   {id:'Z190',first:'Enea',last:'Greco',h:24,n:6,g:0}],partial:true}

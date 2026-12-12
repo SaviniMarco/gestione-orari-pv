@@ -1592,9 +1592,10 @@ def _precheck(data, slots, hard_min, partial, blocked_days=None, countable_group
                         'eligibili': eligible
                     })
 
-    # Precheck chiavi apertura/chiusura. Entra in azione solo se almeno un dipendente ha i flag chiavi.
+    # Precheck chiavi apertura/chiusura. RC-01: vale sempre se la regola è obbligatoria e il minimo è > 0
+    # (prima entrava in azione solo se almeno un dipendente aveva un flag chiavi: nessuna chiave = nessun controllo).
     cfg = data.get('config', {}) or {}
-    keys_configured = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in data.get('dipendenti', []))
+    keys_configured = True
     min_ap = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
     min_ch = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
     if keys_configured:
@@ -2603,9 +2604,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 obj_t2.append(-max(1, _to_int(rule_weights_v63.get('presidio_max', 5), 5)) * over)
             cover[(d, sl)] = cv
 
-    # Vincoli hard chiavi: almeno N abilitati sul primo e ultimo slot aperto del giorno.
-    # Attivi solo se il DB dipendenti contiene almeno un flag chiavi, per non rendere infeasible vecchi input non configurati.
-    keys_configured = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in active)
+    # Vincoli chiavi: almeno N abilitati sul primo e ultimo slot aperto del giorno.
+    # RC-01: sempre attivi secondo la modalità della regola (off = nessun vincolo, minimo 0 = nessun vincolo).
+    # Nessun abilitato con regola obbligatoria è già un'impossibilità certa del precheck.
+    keys_configured = True
     min_ap_keys = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
     min_ch_keys = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
     if keys_configured:
@@ -2617,7 +2619,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 eligible = [e for e in active if e.get('chiavi_apertura')]
                 locked_ap = sum(1 for n in locked_slot_names.get(d, {}).get(ds[0], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_apertura'))
                 req_ap = max(0, min_ap_keys - locked_ap)
-                if req_ap > 0:
+                if req_ap > 0 and (eligible or chiavi_apertura_mode_v63 == 'soft'):
                     expr = sum(x[(e['nome'], d, ds[0])] for e in eligible)
                     if chiavi_apertura_mode_v63 == 'hard':
                         model.Add(expr >= req_ap)
@@ -2629,7 +2631,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 eligible = [e for e in active if e.get('chiavi_chiusura')]
                 locked_ch = sum(1 for n in locked_slot_names.get(d, {}).get(ds[-1], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_chiusura'))
                 req_ch = max(0, min_ch_keys - locked_ch)
-                if req_ch > 0:
+                if req_ch > 0 and (eligible or chiavi_chiusura_mode_v63 == 'soft'):
                     expr = sum(x[(e['nome'], d, ds[-1])] for e in eligible)
                     if chiavi_chiusura_mode_v63 == 'hard':
                         model.Add(expr >= req_ch)
@@ -4109,10 +4111,15 @@ def _diag_precheck_capacity(data, slots, hard_min, day_slots, open_ranges):
                     group_issues.append({'gruppo':gname,'giorno':d,'ora':_fmt_time(sl),'richiesti':req,'eligibili':len(eligible),'deficit':req-len(eligible),'nomi_eligibili':eligible[:12]})
     key_issues = []
     cfg = data.get('config', {}) or {}
-    active_key_flags = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in data.get('dipendenti', []) or [])
+    # RC-01: secondo la modalità della regola (prima solo se qualcuno aveva un flag chiavi). off/soft = nessun deficit certo.
+    _kmodes = ((cfg.get('rules_v61') or cfg.get('rules_v63') or {}).get('vincoli') or {})
     min_ap = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
     min_ch = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
-    if active_key_flags:
+    if str(_kmodes.get('chiavi_apertura', 'hard')).lower() != 'hard':
+        min_ap = 0
+    if str(_kmodes.get('chiavi_chiusura', 'hard')).lower() != 'hard':
+        min_ch = 0
+    if min_ap > 0 or min_ch > 0:
         for d in DAYS:
             ds = sorted(day_slots.get(d, []))
             if not ds:
@@ -5611,6 +5618,8 @@ def _v46_preflight_diagnostics(data):
             diag['recommendations'].append('Per i fissi: compilare A/B/C coerenti oppure rendere flessibile il dipendente nella settimana.')
         if areas.get('RIPOSI MINIMI'):
             diag['recommendations'].append('Ridurre turni bloccati o monte ore, oppure aumentare giorni lavorabili: riposi_min è hard.')
+        if areas.get('CHIAVI'):
+            diag['recommendations'].append('Chiavi obbligatorie: abilitare «Chiavi apertura/chiusura» per almeno una persona disponibile in Dipendenti, oppure disattivare la regola in Regole › Cassa e chiavi.')
     else:
         diag['recommendations'].append('Preflight senza errori critici: se il solver fallisce, guardare failure_analysis e employee_feasibility.')
     return diag
@@ -6333,6 +6342,7 @@ def _v72_prepare_guaranteed_a(clean_data):
     cfg = relaxed.setdefault('config', {})
     rules = cfg.setdefault('rules_v61', {})
     modes = rules.setdefault('vincoli', {})
+    cfg['vincoli_originali_rc'] = dict(modes)  # RC-01: per misurare le mancanze rispetto alle regole vere
     for key in (
         'ore_contrattuali', 'presidio_min_generale', 'presidio_min_reparto',
         'cassa_min', 'chiavi_apertura', 'chiavi_chiusura'
@@ -6404,6 +6414,42 @@ def _v72_emergency_partial(prepared, strict_status):
     return out
 
 
+def _rc_key_shortages(prepared, out):
+    """RC-01: chiavi obbligatorie non coperte nell'orario prodotto (A con mancanze). Prima non comparivano tra le
+    mancanze: un orario senza chiavi risultava «0 segnalazioni»."""
+    try:
+        cfg = prepared.get('config', {}) or {}
+        modes = cfg.get('vincoli_originali_rc') or ((cfg.get('rules_v61') or cfg.get('rules_v63') or {}).get('vincoli') or {})
+        gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(prepared)
+        emps = {e.get('nome'): e for e in prepared.get('dipendenti', []) or []}
+        res = []
+        for flag, key, tipo, first in (('chiavi_apertura', 'apertura_min_chiavi', 'CHIAVI_APERTURA', True), ('chiavi_chiusura', 'chiusura_min_chiavi', 'CHIAVI_CHIUSURA', False)):
+            if str(modes.get(flag, 'hard')).lower() != 'hard':
+                continue
+            req = _to_int(prepared.get(key, cfg.get(key, 1)), 1)
+            if req <= 0:
+                continue
+            for d in DAYS:
+                ds = sorted(day_slots.get(d, []))
+                if not ds:
+                    continue
+                sl = ds[0] if first else ds[-1]
+                have = 0
+                for r in (out.get('turni') or {}).get(d, []) or []:
+                    if not (emps.get(r.get('nome')) or {}).get(flag):
+                        continue
+                    for i in (1, 2, 3, 4):
+                        a, b = _parse_time(r.get('e%d' % i)), _parse_time(r.get('u%d' % i))
+                        if a is not None and b is not None and a <= sl < b:
+                            have += 1
+                            break
+                if have < req:
+                    res.append({'tipo': tipo, 'giorno': d, 'ora': _fmt_time(sl), 'richiesti': req, 'presenti': have})
+        return res
+    except Exception:
+        return []
+
+
 def _v72_collect_shortages(prepared, out):
     diag = out.get('diagnostics') or {}
     coverage = (diag.get('post_solve_coverage') or {}).get('hard_gap_slots') or []
@@ -6422,7 +6468,9 @@ def _v72_collect_shortages(prepared, out):
                 'ore_eccedenti': round(max(0.0, delta), 2),
             })
     hard_violations = (diag.get('employee_audit') or {}).get('hard_violations') or []
+    keys = _rc_key_shortages(prepared, out)
     return {
+        'chiavi': {'fasce_con_mancanza': len(keys), 'dettaglio': keys},
         'presidio': {
             'fasce_con_mancanza': len(coverage),
             'ore_persona_mancanti': round(sum(float(x.get('gap_hard', 0) or 0) for x in coverage) * (
@@ -6442,7 +6490,7 @@ def _v72_collect_shortages(prepared, out):
             'totale': len(hard_violations),
             'dettaglio': hard_violations[:120],
         },
-        'totale_segnalazioni': len(coverage) + len(groups) + len(employees) + len(hard_violations),
+        'totale_segnalazioni': len(coverage) + len(groups) + len(employees) + len(hard_violations) + len(keys),
     }
 
 
@@ -6596,6 +6644,8 @@ def _v91_strict_reasons(strict):
     """Motivi per cui l'orario completo (tutti i vincoli richiesti) non e' stato trovato, in chiaro."""
     diag = (strict or {}).get('diagnostics') or {}
     issues = list(diag.get('precheck_original') or diag.get('precheck_hard_min_issues') or [])
+    if not issues:  # RC-01: impossibilità certa trovata dal preflight (es. nessuna persona con le chiavi)
+        issues = [dict({k: v for k, v in x.items() if k != 'messaggio'}, tipo=x.get('tipo_chiavi') or x.get('tipo'), disponibili=x.get('eligibili')) for x in ((diag.get('preflight') or {}).get('critical_errors') or []) if isinstance(x, dict)]
     out = []
     for it in issues[:40]:
         if isinstance(it, dict):

@@ -227,7 +227,14 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     hour = lambda sl: f'{sl // 60:02d}:00'
     pmin = cfg.get('presidio_min_fasce') or inp.get('presidio_min') or {}
     keys_gap = []
-    keys_conf = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in emps.values())
+    # RC-01: le chiavi si verificano sempre secondo la regola (prima solo se qualcuno aveva un flag chiavi).
+    def _kmin(k):
+        v_ = inp.get(k, cfg.get(k, lim.get(k, 1)))
+        try:
+            return max(0, int(round(float(1 if v_ is None or v_ == '' else v_))))
+        except (TypeError, ValueError):
+            return 1
+    keys_conf = True
     for d in DAYS:
         op = opening(inp, d)
         if not op:
@@ -294,8 +301,10 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         if keys_conf:
             first, last = op[0], op[1] - gran
             for flag, sl, lab in (('chiavi_apertura', first, 'CHIAVI_APERTURA'), ('chiavi_chiusura', last, 'CHIAVI_CHIUSURA')):
+                if str(modes.get(flag, 'hard')).lower() == 'off':
+                    continue
                 have = sum(1 for n, r, segs in working if emps[n].get(flag) and any(a <= sl < b for a, b in segs))
-                if have < int(inp.get('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi', 1) or 1):
+                if have < _kmin('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi'):
                     keys_gap.append(f'{lab} {d}')
 
     # ore contrattuali (target netto del motore: stessa regola nelle due versioni)

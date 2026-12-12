@@ -5,9 +5,10 @@ const blocks=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];for(c
 let passed=0;function test(name,fn){fn();passed++;console.log('PASS '+name);}
 const ctx={console,Date,Math,JSON,Number,String,Map,Set,Object,Array,alert:()=>{},setTimeout:()=>{},document:{readyState:'loading',addEventListener:()=>{}},D:{}};ctx.window=ctx;ctx.addEventListener=()=>{};vm.createContext(ctx);vm.runInContext(fs.readFileSync('app/hours.js','utf8'),ctx);vm.runInContext(fs.readFileSync('app/week-audit83.js','utf8'),ctx);vm.runInContext(blocks.find(x=>x[1].includes('v70-hard-validation-js'))[2],ctx);
 const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-function base(){ctx.D={week_start:'2026-09-28',entries:Object.fromEntries(days.map(g=>[g,[]])),turni_db:{'TEST UNO':{employee_id:'t1',matricola:'001',fte:20,giorni_lav_contratto:5,riposi_min:2,gruppo_presidio:'VENDITA'}},scheduler_cfg:{apertura:'09:00',chiusura:'19:00',presidio_min_fasce:0,rules_v61:{vincoli:{presidio_min_generale:'off',reparti_min:'off',cassa_min:'off',riposo_settimanale:'off',max_spezzati_sett:'off',zucchetti_matricola:'off'}}},gruppi_presidio:[]};for(const g of days.slice(0,5))ctx.D.entries[g]=[{dipendente:'TEST UNO',e1:'09:00',u1:'13:00'}];return ctx.D;}
+function base(){ctx.D={week_start:'2026-09-28',entries:Object.fromEntries(days.map(g=>[g,[]])),turni_db:{'TEST UNO':{employee_id:'t1',matricola:'001',fte:20,giorni_lav_contratto:5,riposi_min:2,gruppo_presidio:'VENDITA'}},scheduler_cfg:{apertura:'09:00',chiusura:'19:00',presidio_min_fasce:0,rules_v61:{vincoli:{presidio_min_generale:'off',reparti_min:'off',cassa_min:'off',riposo_settimanale:'off',max_spezzati_sett:'off',zucchetti_matricola:'off',chiavi_apertura:'off',chiavi_chiusura:'off'}}},gruppi_presidio:[]};for(const g of days.slice(0,5))ctx.D.entries[g]=[{dipendente:'TEST UNO',e1:'09:00',u1:'13:00'}];return ctx.D;}
 const audit=()=>ctx.v70AuditScheduleHard(false);const has=c=>audit().errors.some(x=>x.code===c);
 test('Orario base 20h corretto',()=>{base();assert.equal(audit().errors.length,0);});
+test('RC-01 chiavi obbligatorie senza abilitati',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.chiavi_apertura='hard';assert(has('CHIAVI_APERTURA'));assert(!has('CHIAVI_CHIUSURA'));});
 test('Fascia incompleta',()=>{base().entries.LUN[0].u1='';assert(has('FASCIA_INCOMPLETA'));});
 test('Orario malformato',()=>{base().entries.LUN[0].u1='12:99';assert(has('ORARIO_INVALIDO'));});
 test('Fasce sovrapposte',()=>{Object.assign(base().entries.LUN[0],{e2:'12:00',u2:'15:00'});assert(has('FASCE_SOVRAPPOSTE'));});
@@ -32,7 +33,7 @@ console.log('TOTAL '+passed+' controlli funzionali + '+blocks.length+' script si
 test('Formazione non copre presidio',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.presidio_min_generale='hard';d.scheduler_cfg.presidio_min=1;d.entries.LUN[0].causale='FORMAZIONE';assert(audit().errors.some(x=>x.code==='PRESIDIO_MINIMO'&&x.day==='LUN'&&x.time==='09:00'));});
 test('Presidio insufficiente rilevato',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.presidio_min_generale='hard';assert(has('PRESIDIO_MINIMO'));});
 test('Cassa non coperta rilevata',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.cassa_min='hard';d.gruppi_presidio=[{nome:'CASSA',min_persone:1}];assert(has('CASSA_MINIMA'));});
-test('Chiavi apertura mancanti rilevate',()=>{const d=base();d.turni_db['TEST UNO'].chiavi_apertura=true;d.entries.LUN[0].e1='10:00';assert(has('CHIAVI_APERTURA'));});
+test('Chiavi apertura mancanti rilevate',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.chiavi_apertura='hard';d.turni_db['TEST UNO'].chiavi_apertura=true;d.entries.LUN[0].e1='10:00';assert(has('CHIAVI_APERTURA'));});
 const identity=blocks.find(x=>x[1].includes('v72-'));
 // Load only the validator declaration; it is unchanged from the real app.
 const start=html.indexOf('window.v72ValidateSolverIdentity=function(raw){'),end=html.indexOf('\nfunction installExport72()',start);

@@ -24,8 +24,10 @@ const RX=/^\d{4}-\d{2}-\d{2}$/;
 const toMin=t=>{const m=/^(\d{1,2})[:.](\d{2})$/.exec(String(t||'').trim());return m?+m[1]*60+ +m[2]:null;};
 function rowMinutes(r){if(root.GOPVHours?.rowMinutes){try{return root.GOPVHours.rowMinutes(r);}catch(_){}}
  let m=0;for(const k of [1,2,3,4]){const a=toMin(r?.['e'+k]),b=toMin(r?.['u'+k]);if(a!=null&&b!=null){let d=b-a;if(d<0)d+=1440;m+=d;}}return m;}
-const r1=n=>Math.round(n*10)/10;
-const fmtH=n=>(Math.round(n*10)/10).toLocaleString('it-IT',{maximumFractionDigits:1});
+// RC-03: durate e differenze in MINUTI INTERI; le ore si ottengono solo per mostrarle (min/60, nessun arrotondamento
+// intermedio). Prima ogni valore era arrotondato a 0,1 h: 15 minuti diventavano 0,2 h nel totale e 0,3 h nel dettaglio.
+const r1=n=>n;
+const fmtH=n=>Number(n).toLocaleString('it-IT',{maximumFractionDigits:2});
 const sgnH=n=>(n>0?'+':n<0?'−':'')+fmtH(Math.abs(n));
 
 // ---------- logica pura ----------
@@ -38,15 +40,17 @@ function byPerson(entries){const out={};for(const g of DAYS)for(const r of entri
   ((out[n]??={})[g]??={rows:[]}).rows.push(r);}
  for(const p of Object.values(out))for(const g of Object.keys(p)){const c=p[g];c.txt=shiftText(c.rows);c.min=c.rows.reduce((a,r)=>a+(r.causale?0:rowMinutes(r)),0);delete c.rows;}
  return out;}
-function hours(entries){let m=0;for(const g of DAYS)for(const r of entries?.[g]||[])if(r?.dipendente&&!r.causale)m+=rowMinutes(r);return r1(m/60);}
+function minutes(entries){let m=0;for(const g of DAYS)for(const r of entries?.[g]||[])if(r?.dipendente&&!r.causale)m+=rowMinutes(r);return m;}
+function hours(entries){return minutes(entries)/60;}
 function hasShifts(entries){return DAYS.some(g=>(entries?.[g]||[]).some(r=>r?.dipendente&&(r.causale||rowMinutes(r)>0)));}
 /** Differenze tra due versioni: elenco per persona e giorno, ore per persona. */
 function diff(a,b){const A=byPerson(a),B=byPerson(b),names=[...new Set([...Object.keys(A),...Object.keys(B)])].sort((x,y)=>x.localeCompare(y,'it'));
  const rows=[];let cells=0;
  for(const n of names){const days=[];let dm=0;
-  for(const g of DAYS){const x=A[n]?.[g],y=B[n]?.[g],tx=x?.txt||'—',ty=y?.txt||'—';if(tx===ty)continue;days.push({g,prima:tx,dopo:ty,ore:r1(((y?.min||0)-(x?.min||0))/60)});dm+=(y?.min||0)-(x?.min||0);}
-  if(days.length){rows.push({nome:n,giorni:days,ore:r1(dm/60)});cells+=days.length;}}
- return {persone:rows.length,giorni:cells,ore:r1(hours(b)-hours(a)),rows};}
+  for(const g of DAYS){const x=A[n]?.[g],y=B[n]?.[g],tx=x?.txt||'—',ty=y?.txt||'—';if(tx===ty)continue;const dmin=(y?.min||0)-(x?.min||0);days.push({g,prima:tx,dopo:ty,min:dmin,ore:dmin/60});dm+=(y?.min||0)-(x?.min||0);}
+  if(days.length){rows.push({nome:n,giorni:days,min:dm,ore:dm/60});cells+=days.length;}}
+ const tot=minutes(b)-minutes(a);
+ return {persone:rows.length,giorni:cells,min:tot,ore:tot/60,rows};}
 const same=(a,b)=>diff(a,b).giorni===0;
 const statusOf=(S,w)=>String(S?.week_status_by_week?.[w]||(S?.week_start===w?S.week_status:'')||S?.week_archive?.[w]?.status||'bozza').toLowerCase();
 function current(S,w){return S?.week_start===w?S.entries:S?.week_archive?.[w]?.entries;}
@@ -61,7 +65,14 @@ const STATES={
  prev:{label:'Preventivo pubblicato',tone:'ok',text:'Pubblicata e non più modificata.'},
  mod:{label:'Modificata dopo la pubblicazione',tone:'warn',text:'L’orario attuale è diverso da quello pubblicato. A fine settimana conferma il consuntivo.'},
  cons:{label:'Consuntivata',tone:'ok',text:'Orario reale confermato.'}};
-function today(){return root.GOPVWeeks?.today?.()||(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();}
+/** Data di oggi a Roma (RC-04): il consuntivo dipende dal giorno di calendario italiano, non dal fuso del PC. */
+function romeToday(now=new Date()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}catch(_){const d=now;return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}}
+function today(){const t=root.__GOPV_TODAY__;return t&&RX.test(t)?t:romeToday();}
+/** RC-04: il consuntivo definitivo si conferma solo a settimana conclusa (dal lunedì successivo) e solo se pubblicata. */
+function canConfirm(S,w,t=today()){if(!w)return {ok:false,msg:'Apri prima la settimana.'};
+ if(!(addDays(w,6)<t))return {ok:false,msg:`Il consuntivo si conferma a settimana conclusa: dal ${addDays(w,7).split('-').reverse().join('/')}. Durante la settimana registra pure malattie, ferie, permessi e cambi turno: la versione pubblicata resta conservata.`};
+ if(!versions(S,w).preventivo)return {ok:false,msg:'La settimana non è mai stata pubblicata: prima pubblicala (versione preventivo), poi a fine settimana conferma il consuntivo.'};
+ return {ok:true};}
 const addDays=(w,n)=>{const [y,m,d]=w.split('-').map(Number),x=new Date(y,m-1,d+n,12);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 /** Riga del resoconto per una settimana. */
 function week(S,w,t=today()){const cur=current(S,w),v=versions(S,w),status=statusOf(S,w),has=hasShifts(cur);
@@ -71,26 +82,28 @@ function week(S,w,t=today()){const cur=current(S,w),v=versions(S,w),status=statu
  else if(has)code='prep';
  const ref=v.preventivo?.entries,d=ref&&cur?diff(ref,cur):null;
  return {w,code,label:STATES[code].label,tone:STATES[code].tone,status,validata:status==='validata',
-  ore_preventivo:v.preventivo?.ore??null,ore_attuali:has?hours(cur):0,diff:d,
+  // sempre ricalcolato dai turni salvati (le versioni salvate prima di RC-03 avevano «ore» arrotondate a 0,1)
+  min_preventivo:v.preventivo?minutes(v.preventivo.entries):null,ore_preventivo:v.preventivo?minutes(v.preventivo.entries)/60:null,min_attuali:has?minutes(cur):0,ore_attuali:has?hours(cur):0,diff:d,
   pubblicata_il:v.preventivo?.at||'',ricostruito:!!v.preventivo?.ricostruito,ripubblicata_il:v.ultima?.at&&v.ultima.at!==v.preventivo?.at?v.ultima.at:'',
   consuntivo_il:v.consuntivo?.at||'',consuntivo_superato:!!(v.consuntivo&&code!=='cons'),
-  finita:addDays(w,6)<=t,aperta:S?.week_start===w,iniziata:w<=t};}
+  finita:addDays(w,6)<t,aperta:S?.week_start===w,iniziata:w<=t};}
 function yearWeeks(y){const W=root.GOPVWeeks;if(W?.fromIso&&W?.weeksInYear){const n=W.weeksInYear(y),out=[];for(let i=1;i<=n;i++)out.push(W.fromIso(y,i));return out;}
  const out=[];let d=new Date(y,0,4,12);d.setDate(d.getDate()-((d.getDay()+6)%7));while(true){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const th=new Date(d);th.setDate(th.getDate()+3);if(th.getFullYear()!==y)break;out.push(k);d.setDate(d.getDate()+7);}return out;}
 function summary(S,y,t=today()){const rows=yearWeeks(y).map(w=>week(S,w,t));const n={dafare:0,prep:0,prev:0,mod:0,cons:0};rows.forEach(r=>n[r.code]++);
  const withPrev=rows.filter(r=>r.ore_preventivo!=null);
- return {y,rows,n,ore_preventivo:r1(withPrev.reduce((a,r)=>a+r.ore_preventivo,0)),ore_attuali:r1(withPrev.reduce((a,r)=>a+r.ore_attuali,0)),
+ const mp=withPrev.reduce((a,r)=>a+r.min_preventivo,0),ma=withPrev.reduce((a,r)=>a+r.min_attuali,0);
+ return {y,rows,n,min_preventivo:mp,min_attuali:ma,ore_preventivo:mp/60,ore_attuali:ma/60,
   da_consuntivare:rows.filter(r=>r.finita&&(r.code==='prev'||r.code==='mod')).length};}
 
 // ---------- registrazione (pubblicazione e consuntivo) ----------
-function snap(S){return {at:new Date().toISOString(),ore:hours(S.entries),entries:clone(S.entries)};}
+function snap(S){const m=minutes(S.entries);return {at:new Date().toISOString(),min:m,ore:m/60,entries:clone(S.entries)};}
 /** Chiamata dopo ogni pubblicazione riuscita della settimana aperta. */
 function recordPublication(S=st()){if(!S?.week_start||statusOf(S,S.week_start)!=='pubblicata')return null;const box=(S[KEY]??={})[S.week_start]??={};const s=snap(S);
  if(!box.preventivo)box.preventivo=s;box.ultima_pubblicazione=s;return box;}
 /** Conferma dell'orario reale della settimana aperta. Non cambia lo stato (bozza/validata/pubblicata). */
 function confirmActual(S=st()){const w=S?.week_start;if(!w)return {ok:false,msg:'Apri prima la settimana.'};
  if(!hasShifts(S.entries))return {ok:false,msg:'La settimana non ha turni.'};
- if(w>today())return {ok:false,msg:'La settimana non è ancora iniziata: il consuntivo si conferma quando i turni sono stati lavorati.'};
+ const can=canConfirm(S,w);if(!can.ok)return can;
  const box=(S[KEY]??={})[w]??={};
  const v=versions(S,w);if(!box.preventivo&&v.preventivo)box.preventivo=clone({...v.preventivo,ricostruito:true});
  box.consuntivo=snap(S);
@@ -113,13 +126,13 @@ function panelHtml(c,S){const y=c.y||(+String(S.week_start||'').slice(0,4)||new 
   actions:`<label class="r99-y">Anno <select data-r99y>${years.map(x=>`<option${x===y?' selected':''}>${x}</option>`).join('')}</select></label>`}):`<h1>Resoconto settimane</h1>`;
  const open=c.open||'';
  return `<div class="u-page r99" data-r99>${head}
- <div class="u-kpis">${kpi('Da fare',sum.n.dafare,'settimane senza turni')}${kpi('In preparazione',sum.n.prep,'non ancora pubblicate')}${kpi('Preventivate',sum.n.prev+sum.n.mod,sum.n.mod?`${sum.n.mod} modificate dopo la pubblicazione`:'pubblicate',sum.n.mod?'warn':'')}${kpi('Consuntivate',sum.n.cons,sum.da_consuntivare?`${sum.da_consuntivare} finite da consuntivare`:'orario reale confermato',sum.da_consuntivare?'warn':'ok')}${kpi('Ore pubblicate → attuali',`${fmtH(sum.ore_preventivo)} → ${fmtH(sum.ore_attuali)}`,`differenza ${sgnH(r1(sum.ore_attuali-sum.ore_preventivo))} h (settimane pubblicate)`)}</div>
+ <div class="u-kpis">${kpi('Da fare',sum.n.dafare,'settimane senza turni')}${kpi('In preparazione',sum.n.prep,'non ancora pubblicate')}${kpi('Preventivate',sum.n.prev+sum.n.mod,sum.n.mod?`${sum.n.mod} modificate dopo la pubblicazione`:'pubblicate',sum.n.mod?'warn':'')}${kpi('Consuntivate',sum.n.cons,sum.da_consuntivare?`${sum.da_consuntivare} finite da consuntivare`:'orario reale confermato',sum.da_consuntivare?'warn':'ok')}${kpi('Ore pubblicate → attuali',`${fmtH(sum.ore_preventivo)} → ${fmtH(sum.ore_attuali)}`,`differenza ${sgnH((sum.min_attuali-sum.min_preventivo)/60)} h (settimane pubblicate)`)}</div>
  <div class="u-card"><div class="r99-f" role="group" aria-label="Filtra le settimane">${FILTERS.map(([k,l])=>`<button type="button" class="ds-btn ${k===f?'':'sec'}" data-r99f="${k}" aria-pressed="${k===f}">${esc(l)}</button>`).join('')}</div>
  <p class="u-note">Pubblicando, il programma conserva la versione pubblicata (preventivo). Dopo puoi modificare e salvare l’orario come sempre (malattie, cambi dell’ultimo momento): la versione pubblicata resta e qui vedi le differenze. A settimana finita apri la settimana e premi <b>Conferma consuntivo</b>: è l’orario reale che il programma usa per lo storico.</p>
  ${hidden?`<p class="u-note" data-r99hidden>${hidden} settimane passate senza turni (prima della prima settimana usata) non sono elencate: le vedi con il filtro «Da fare».</p>`:''}
  <div class="u-scroll" style="max-height:none"><table class="u-tab r99-t"><thead><tr><th>Sett.</th><th>Periodo</th><th>Stato</th><th class="n">Ore<br>pubblicate</th><th class="n">Ore<br>attuali</th><th class="n">Differenza</th><th>Cambi</th><th>Date</th><th></th></tr></thead><tbody>
  ${rows.map(r=>{const d=r.diff;const acts=[];
-   if(r.aperta){if(r.code!=='dafare'&&r.iniziata&&r.code!=='cons')acts.push(`<button type="button" class="ds-btn" data-r99cons>Conferma consuntivo</button>`);}
+   if(r.aperta){if(r.finita&&r.ore_preventivo!=null&&r.code!=='cons')acts.push(`<button type="button" class="ds-btn" data-r99cons>Conferma consuntivo</button>`);else if(r.code==='prev'||r.code==='mod')acts.push(`<small>consuntivo dal ${esc(addDays(r.w,7).split('-').reverse().join('/'))}</small>`);}
    else acts.push(`<button type="button" class="ds-btn sec" data-r99go="${r.w}">Apri</button>`);
    if(d&&d.giorni)acts.push(`<button type="button" class="ds-btn link" data-r99d="${r.w}" aria-expanded="${open===r.w}">Differenze</button>`);
    return `<tr data-r99w="${r.w}" class="${r.aperta?'on':''}"><td>${wn(r.w)}</td><td>${esc(wl(r.w))}${r.aperta?' <span class="u-chip acc">aperta</span>':''}</td>
@@ -128,7 +141,7 @@ function panelHtml(c,S){const y=c.y||(+String(S.week_start||'').slice(0,4)||new 
    <td class="n">${d?sgnH(d.ore):'—'}</td><td>${d&&d.giorni?`${d.persone} ${d.persone===1?'persona':'persone'}, ${d.giorni} ${d.giorni===1?'giorno':'giorni'}`:(d?'nessuno':'—')}</td>
    <td class="r99-dt">${r.pubblicata_il?`<small>pubblicata</small> ${dt(r.pubblicata_il)}${r.ricostruito?' <small title="Pubblicata prima di questa versione: versione ricostruita dall’archivio">(archivio)</small>':''}`:'—'}${r.ripubblicata_il?`<br><small>ripubblicata</small> ${dt(r.ripubblicata_il)}`:''}${r.consuntivo_il?`<br><small>consuntivo</small> ${dt(r.consuntivo_il)}`:''}</td><td class="r99-a">${acts.join(' ')}</td></tr>${open===r.w?`<tr class="r99-det"><td colspan="9">${diffHtml(r)}</td></tr>`:''}`;}).join('')||'<tr><td colspan="9">Nessuna settimana con questo filtro.</td></tr>'}
  </tbody></table></div></div></div>`;}
-const api={KEY,DAYS,shiftText,byPerson,hours,hasShifts,diff,versions,week,summary,yearWeeks,recordPublication,confirmActual,panelHtml,STATES};
+const api={KEY,DAYS,canConfirm,romeToday,shiftText,byPerson,minutes,hours,hasShifts,diff,versions,week,summary,yearWeeks,recordPublication,confirmActual,panelHtml,STATES};
 root.GOPVResoconto=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 if(typeof document==='undefined')return;

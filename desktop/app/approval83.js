@@ -10,7 +10,24 @@ const sameEntries=(a,b)=>days.every(g=>isDeepStrictEqual(a?.[g]||[],b?.[g]||[]))
 function reject(message,issues=[]){
  return {approvalRejected:true,error:message,issues:issues.slice(0,20)};
 }
+// RC-04: versioni della settimana (Resoconto settimane, D.versioni_settimana_v271), controllate anche dal server.
+// - il preventivo (prima pubblicazione) non si modifica più;
+// - il consuntivo si registra solo a settimana conclusa (giorno di Roma) e solo se la settimana ha un preventivo.
+// Cancellare tutto il registro (reset) resta possibile.
+const VKEY='versioni_settimana_v271';
+function romeToday(){const t=process.env.GOPV_TEST_TODAY;if(/^\d{4}-\d{2}-\d{2}$/.test(t||''))return t;
+ return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+const plusDays=(w,n)=>{const d=new Date(w+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+function validateVersions(st,previous){const now=st?.[VKEY],before=previous?.[VKEY];if(!now||typeof now!=='object')return null;const t=romeToday();
+ for(const [w,v] of Object.entries(now)){const old=before?.[w]||{};
+  if(old.preventivo&&v?.preventivo&&!isDeepStrictEqual(old.preventivo,v.preventivo))return reject('La versione pubblicata (preventivo) della settimana '+w+' non si può modificare.');
+  if(old.preventivo&&!v?.preventivo)return reject('La versione pubblicata (preventivo) della settimana '+w+' non si può cancellare.');
+  if(v?.consuntivo&&!isDeepStrictEqual(old.consuntivo,v.consuntivo)){
+   if(!(plusDays(w,6)<t))return reject('Consuntivo della settimana '+w+' non registrato: si conferma a settimana conclusa (dal '+plusDays(w,7)+').');
+   if(!v.preventivo)return reject('Consuntivo della settimana '+w+' non registrato: la settimana non è mai stata pubblicata.');}}
+ return null;}
 function validateApproval(st,previous,reason){
+ const vr=validateVersions(st,previous);if(vr)return vr;
  const today=st.week_start, nextStatus=activeStatus(st), explicit=finalStatus(reason);
  if(explicit&&(!today||reason!==nextStatus))return reject('Salvataggio dello stato settimana incoerente.');
  const before=previous?.week_start===today
@@ -49,4 +66,4 @@ function validateApproval(st,previous,reason){
  st.hard_validation_v70={...audit,source:'server',status:nextStatus,fingerprint:createHash('sha256').update(JSON.stringify(st.entries)).digest('hex')};
  return null;
 }
-module.exports={validateApproval};
+module.exports={validateApproval,validateVersions,romeToday};
