@@ -982,7 +982,11 @@ def _closure_adjustment_for_employee(data, e, frozen_days, reason_map, base_dail
         if d in frozen_days or d not in closed:
             continue
         # Se esiste già una causale/assenza su quel giorno, non doppio-conteggiare la chiusura.
-        if d in reason_map:
+        # v98.4 (richiesta Marco 13/12, giorni non retribuiti «riposi compresi»): le assenze su un giorno chiuso NON sono
+        # contate fra le assenze (future_blocked esclude i giorni chiusi): saltare anche la chiusura toglieva il giorno
+        # due volte dal conto, cioè per niente (SAB–DOM non retribuiti con DOM chiuso: 32 h invece di 24). Ora la
+        # chiusura governa il giorno; resta esclusa solo la formazione, che conta come ore lavorate fuori dal negozio.
+        if reason_map.get(d) == 'FORMAZIONE':
             continue
         days.append(d)
         if _closure_counts_as_rest_for_employee(data, e, d):

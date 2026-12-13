@@ -10,6 +10,7 @@ Motore v98.4, notebook NB-98.4. Nessuna funzione nuova: correzioni dell'audit su
 - **Contratto valido** (AU-06): un turno prima dell'assunzione o dopo la fine del contratto è un errore; ore dovute della settimana in proporzione ai giorni in contratto; sostituti e Colab escludono chi non è in contratto quel giorno.
 - **Ore in vendita** (AU-07): nel bilancio solo le ore in orario e di chi conta nel presidio; a parte attività in apertura, esclusi dal presidio e fuori orario.
 - **Cambio settimana** (AU-08): una sostituzione o un «Migliora la copertura» aperti si chiudono se cambi settimana.
+- **Giorni non retribuiti, riposi compresi** (richiesta del 13/12): «Assenza non retribuita» su un periodo che contiene un giorno chiuso ora toglie quel giorno una volta sola, nel programma e nel motore (prima: due volte nel controllo, mai nel motore). Al rientro nessun debito di domeniche e sabati.
 - **Orario del giorno** (AU-09): le attività seguono chiusure festive e aperture speciali del calendario, come il controllo finale.
 
 ## 98.3.0 — Blocchi D–H del piano evoluzione (12/12/2026, PR #26, installer finale del piano)

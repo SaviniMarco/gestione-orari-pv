@@ -139,3 +139,4 @@
 | D-310 | 2026-12-13 | **Bilancio**: «in vendita» = ore in orario commerciale di chi conta nel presidio; attività in apertura, esclusi dal presidio e fuori orario in voci separate (AU-07). | Claude |
 | D-311 | 2026-12-13 | **Simulazioni** (sostituzione, migliora copertura): valgono solo per la settimana in cui sono nate (AU-08). | Claude |
 | D-312 | 2026-12-13 | **Versione 98.4.0** / motore v98.4 / NB-98.4 (il motore cambia per AU-01 e AU-05). Generatore locale non sviluppato: solo piano di benchmark (`docs/AUDIT_1312.md` §5). | Claude |
+| D-313 | 2026-12-13 | **Giorni non retribuiti «riposi compresi»**: si usa il tipo esistente «Assenza non retribuita» (registrato su ogni giorno del periodo); ogni giorno vale la quota giornaliera, al massimo l'FTE; un giorno chiuso nel periodo lo governa la chiusura (contato una volta). Storico domeniche/sabati come le ferie, nessun debito (scelta di Marco). | Marco (storico) / Claude |

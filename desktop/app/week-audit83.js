@@ -456,7 +456,8 @@ function auditSchedule(){
       DAYS70.forEach((g,di)=>{
         const row=rowFor(g,name),ev=calendarEvent(name,di),cause=String(row?.causale||row?.turno||'').toUpperCase(),et=eventType(ev);
         const activeEvent=ev&&!eventRejected(ev)&&!eventPending(ev);const paidPartial=activeEvent&&(['permesso_ore','permesso_parziale'].includes(et)||(['permesso','perm.richies.'].includes(et)&&eventRanges(ev).length>0));
-        if(!paidPartial&&(ABS.test(cause)||(activeEvent&&['ferie','malattia','assenza','permesso','festivita'].includes(et)))){
+        // richiesta 13/12 (non retribuiti «riposi compresi»): un'assenza su un giorno CHIUSO non si conta, lo governa la chiusura (come il motore)
+        if(!c.chiuso_gg?.[g]&&!paidPartial&&(ABS.test(cause)||(activeEvent&&['ferie','malattia','assenza','permesso','festivita'].includes(et)))){
           // RC-09 (decisione Marco 12/12): assenza su un giorno che nel preventivo pubblicato era un turno di lavoro =
           // vale le ore di quel turno, non la quota giornaliera del contratto. Negli altri casi resta la quota.
           const pr=pubRow(g,name),pm=pr&&!isAbsRow(pr)?validSegments(pr).reduce((z,s)=>z+s.b-s.a,0):0;

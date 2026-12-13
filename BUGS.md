@@ -78,3 +78,4 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | AU-07 | P2 | Bilancio: ore «in vendita» con pre-apertura e direttore escluso (24 h contro 19 h) | Risolta (98.4.0, 50c1817) · `test_au_presidio.js` |
 | AU-08 | P2 | Scheda di sostituzione aperta dopo il cambio settimana | Risolta (98.4.0, ed451ea) · `test_au_scenari_ui.js` |
 | AU-09 | P2 | Attività su orario base invece che sull'orario effettivo del calendario | Risolta (98.4.0, bef31f4) · `test_au_orario.js` |
+| NR-01 | P1 | Assenza su un giorno chiuso: il controllo finale toglieva il giorno due volte (assenza + chiusura), il motore mai (la chiusura era saltata perché c'era un'assenza). Emerso con i giorni non retribuiti «riposi compresi» | Risolta (98.4.0) · `test_nr_riposi.js`, `test_nr_riposi_motore.py` |
