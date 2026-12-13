@@ -187,20 +187,54 @@ function personDay(D,row,segs,gran){gran=gran||15;const out={lavorate:0,operativ
     if(r.attivita){out.operative+=st;out.per_attivita[r.attivita]=(out.per_attivita[r.attivita]||0)+st;if(r.vendita)out.vendita+=st;}else out.vendita+=st;}
   return out;}
 
-// ---------- bilancio delle ore (EV-11) ----------
-/** contratto/assenze per persona dal controllo finale (week-audit83 due[]), attività dalle occorrenze (richieste) e dai turni
- *  (assegnate). Nessuna doppia sottrazione: un'assenza registrata (anche formazione come causale) esce dalle lavorabili;
- *  un'attività sottrae ore solo dalle lavorabili, una volta, e solo se non è «vendita». */
-function balance(D,{due,occ,assigned}={}){const P=Object.values(due||{});
+// ---------- AU-03 (audit 13/12): regola condivisa sulla validità del contratto (le chiavi: week-audit83 keyMoments) ----------
+/** Rapporto di lavoro valido nel giorno iso (AAAA-MM-GG): inizio = data_inizio_contratto o data_assunzione, fine =
+ *  data_fine_contratto o data_cessazione (inclusa); «cessato» senza data o attivo=false = non valido. Stessa regola per
+ *  ferie, copia settimana, sostituzioni, attività, controllo preventivo e storico domeniche. */
+function contractActive(emp,iso){if(!emp)return false;const s=String(emp.data_inizio_contratto||emp.data_assunzione||'').slice(0,10),
+  e=String(emp.data_fine_contratto||emp.data_cessazione||'').slice(0,10);
+  if(emp.attivo===false||(emp.cessato&&!e))return false;if(iso&&s&&iso<s)return false;if(iso&&e&&iso>e)return false;return true;}
+
+// ---------- bilancio delle ore (EV-11, riconciliazione AU-02) ----------
+/** contratto/assenze per persona dal controllo finale (week-audit83 due[]), attività richieste dalle occorrenze e assegnate
+ *  dai turni in griglia (D.entries). Nessuna doppia sottrazione: un'assenza registrata (anche formazione come causale) esce
+ *  dalle lavorabili; un'attività sottrae ore solo dalle lavorabili, una volta, e solo se non è «vendita».
+ *  AU-02 (audit 13/12): prima, appena esisteva un'ora assegnata, il totale richiesto era sostituito in blocco dal totale
+ *  assegnato (1 h assegnata su 9 → disponibilità 39 invece di 31). Ora si riconcilia per attività e giorno (monte
+ *  settimanale: per attività sulla settimana): l'eccedenza di un'attività non copre la mancanza di un'altra.
+ *  Valori in ore, calcolati da minuti interi (arrotondare solo in visualizzazione). `assigned` (vecchia firma) è ignorato. */
+function balance(D,{due,occ}={}){const P=Object.values(due||{}),H=m=>m/60;
   const contr=P.reduce((z,p)=>z+num(p.contratto_h,0),0),ass=P.reduce((z,p)=>z+num(p.assenze_h,0),0),perm=P.reduce((z,p)=>z+num(p.permessi_h,0),0),
     form=P.reduce((z,p)=>z+num(p.formazione_h,0),0),chius=P.reduce((z,p)=>z+num(p.chiusure_h,0),0);
   const lav=contr-ass-perm-form-chius;
-  const req=(occ||[]).filter(o=>!(o.def?.presidio_vendita===true)).reduce((z,o)=>z+o.ore_persona_min,0)/60;
-  const asg=assigned==null?null:num(assigned,0)/60;
-  const oper=asg!=null&&asg>0?asg:req;
+  // assegnate: minuti di turno della persona impegnati in un'attività (ogni minuto una volta, solo dentro il turno, righe di assenza escluse)
+  const asgBy={};let worked=0,selling=0;const ABSRE=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA|FORMAZIONE/i;
+  for(const g of DAYS)for(const r of D?.entries?.[g]||[]){if(!r?.dipendente||ABSRE.test(String(r.causale||r.turno||'')))continue;
+    const segs=[1,2,3,4].map(i=>({a:pt(r['e'+i]),b:pt(r['u'+i])})).filter(x=>x.a>=0&&x.b>x.a);if(!segs.length)continue;
+    const pd=personDay(D,r,segs,1);worked+=pd.lavorate;selling+=pd.vendita;
+    for(const [id,m] of Object.entries(pd.per_attivita)){const o=asgBy[id]||(asgBy[id]={});o[g]=(o[g]||0)+m;}}
+  // richieste per (attività, giorno) o (attività, settimana) per il monte settimanale
+  const rows=new Map();const key=(id,g)=>id+'|'+(g||'*');
+  for(const o of occ||[]){const k=key(o.id,o.giorno),x=rows.get(k)||{id:o.id,nome:o.nome,giorno:o.giorno||null,richieste_min:0,assegnate_min:0,
+      obbligatoria:o.obbligatoria!==false,vendita:o.def?.presidio_vendita===true};x.richieste_min+=o.ore_persona_min;rows.set(k,x);}
+  for(const [id,byG] of Object.entries(asgBy)){const def=byId(D,id),weekly=rows.has(key(id,null));
+    for(const [g,m] of Object.entries(byG)){const k=weekly?key(id,null):key(id,g);
+      const x=rows.get(k)||{id,nome:def?.nome||id,giorno:weekly?null:g,richieste_min:0,assegnate_min:0,obbligatoria:def?def.obbligatoria!==false:false,vendita:def?.presidio_vendita===true,non_richiesta:true};
+      x.assegnate_min+=m;rows.set(k,x);}}
+  const L=[...rows.values()].map(x=>Object.assign(x,{mancanti_min:Math.max(0,x.richieste_min-x.assegnate_min),eccedenti_min:Math.max(0,x.assegnate_min-x.richieste_min)}));
+  const sum=(f,flt=()=>true)=>L.filter(x=>!x.vendita&&flt(x)).reduce((z,x)=>z+f(x),0);
+  const req=sum(x=>x.richieste_min),asg=sum(x=>x.assegnate_min),manc=sum(x=>x.mancanti_min),ecc=sum(x=>x.eccedenti_min),
+    impegno=sum(x=>Math.max(x.richieste_min,x.assegnate_min));
+  // per attività sulla settimana (stessa forma di prima: ore_persona = richieste) + dettaglio per giorno
+  const perAtt=Object.values(L.reduce((m,x)=>{const o=m[x.id]||(m[x.id]={id:x.id,nome:x.nome,vendita:x.vendita,obbligatoria:x.obbligatoria,ore_persona:0,richieste:0,assegnate:0,mancanti:0,eccedenti:0,giorni:[]});
+    o.richieste+=H(x.richieste_min);o.ore_persona=o.richieste;o.assegnate+=H(x.assegnate_min);o.mancanti+=H(x.mancanti_min);o.eccedenti+=H(x.eccedenti_min);
+    o.giorni.push({giorno:x.giorno,richieste:H(x.richieste_min),assegnate:H(x.assegnate_min),mancanti:H(x.mancanti_min),eccedenti:H(x.eccedenti_min)});return m;},{}));
   return {contrattuali:contr,assenze:ass,permessi:perm,formazione_registrata:form,chiusure:chius,lavorabili:lav,
-    operative_richieste:req,operative_assegnate:asg,operative:oper,commerciali:Math.max(0,lav-oper),
-    per_attivita:Object.values((occ||[]).reduce((m,o)=>{(m[o.id]=m[o.id]||{id:o.id,nome:o.nome,ore_persona:0,vendita:o.def?.presidio_vendita===true}).ore_persona+=o.ore_persona_min/60;return m;},{}))};}
+    operative_richieste:H(req),operative_obbligatorie:H(sum(x=>x.richieste_min,x=>x.obbligatoria)),operative_facoltative:H(sum(x=>x.richieste_min,x=>!x.obbligatoria)),
+    operative_assegnate:H(asg),operative_mancanti:H(manc),operative_mancanti_obbligatorie:H(sum(x=>x.mancanti_min,x=>x.obbligatoria)),operative_eccedenti:H(ecc),
+    operative:H(impegno),commerciali:Math.max(0,lav-H(impegno)),residue_dopo_assegnazioni:lav-H(asg),
+    ore_pianificate:H(worked),commerciali_pianificate:H(selling),lavorabili_non_pianificate:Math.max(0,lav-H(worked)),
+    per_attivita:perAtt};}
 
 // ---------- controllo delle attività (usato da week-audit83: stesso verdetto su client e server) ----------
 /** h = funzioni del controllo finale: {rowFor, validSegments, isAbsRow, opening, dbFor, canCover, absentOn(name,g), gran, people}.
@@ -330,6 +364,6 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
   R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
 const api={coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
-  enabledFor,substitutes,outsideCovered,pt,hh,addDays,dayCode,mondayOf};
+  enabledFor,substitutes,outsideCovered,contractActive,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

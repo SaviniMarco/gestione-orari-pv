@@ -78,13 +78,20 @@ function weekOccHtml(D,a){if(!D.week_start)return '';const L=R.occurrences(D,D.w
   ${ex.length?`<p class="u-note">Eccezioni: ${ex.map(e=>`${e.data} ${e.tipo==='annulla'?'annullata':'spostata al '+e.nuova_data} <button class="ds-btn sec" data-u="att-unex" data-d="${e.data}">ripristina</button>`).join(' · ')}</p>`:''}
   <p><button class="ds-btn sec" data-u="att-series">Cambia da questa settimana in poi…</button> <small class="u-note">le settimane precedenti (anche consuntivate) restano come erano</small></p>`;}
 function balanceHtml(D,occ){const A=root.GOPVWeekAudit;if(!A||!D.week_start)return '';let due={};try{due=A.forState(D).auditSchedule().due||{};}catch(_){}
- let asg=0;for(const g of DAYS)for(const r of D.entries?.[g]||[])for(const x of R.rowActivities(r)){const d=R.byId(D,x.id);if(d&&d.presidio_vendita!==true)asg+=x.b-x.a;}
- const b=R.balance(D,{due,occ,assigned:asg||null}),f=v=>v==null?'—':(Math.round(v*100)/100).toLocaleString('it-IT');
+ // AU-02: riconciliazione per attività e giorno (risorse100.balance); una sola fonte per richieste, assegnate e mancanti
+ const b=R.balance(D,{due,occ}),f=v=>v==null?'—':(Math.round(v*100)/100).toLocaleString('it-IT');
+ const short=b.per_attivita.filter(x=>!x.vendita&&(x.mancanti>0||x.eccedenti>0));
  return `<div class="u-card"><h3>Bilancio ore della settimana</h3><table class="u-table att-bal"><tbody>
   <tr><td>Ore contrattuali</td><td class="n">${f(b.contrattuali)}</td></tr><tr><td>− ferie e assenze</td><td class="n">${f(b.assenze)}</td></tr><tr><td>− permessi a ore</td><td class="n">${f(b.permessi)}</td></tr>
   ${b.formazione_registrata?`<tr><td>− formazione registrata come assenza</td><td class="n">${f(b.formazione_registrata)}</td></tr>`:''}${b.chiusure?`<tr><td>− chiusure</td><td class="n">${f(b.chiusure)}</td></tr>`:''}
-  <tr class="tot"><td>= Ore lavorabili</td><td class="n">${f(b.lavorabili)}</td></tr><tr><td>− attività operative (${b.operative_assegnate?'assegnate nei turni':'richieste'})</td><td class="n">${f(b.operative)}</td></tr>
-  <tr class="tot"><td>= Ore disponibili per la vendita</td><td class="n">${f(b.commerciali)}</td></tr></tbody></table>
+  <tr class="tot"><td>= Ore lavorabili</td><td class="n">${f(b.lavorabili)}</td></tr>
+  <tr><td>− attività operative previste (richieste, o assegnate se di più, attività per attività)</td><td class="n">${f(b.operative)}</td></tr>
+  <tr class="tot"><td>= Ore disponibili per la vendita (previste)</td><td class="n">${f(b.commerciali)}</td></tr>
+  <tr><td colspan="2" class="u-note">Attività richieste ${f(b.operative_richieste)} h (obbligatorie ${f(b.operative_obbligatorie)}, facoltative ${f(b.operative_facoltative)}) · assegnate nei turni ${f(b.operative_assegnate)} h · ancora da assegnare ${f(b.operative_mancanti)} h${b.operative_eccedenti?` · in eccesso ${f(b.operative_eccedenti)} h`:''}</td></tr>
+  <tr><td>Ore lavorabili meno le sole attività già assegnate</td><td class="n">${f(b.residue_dopo_assegnazioni)}</td></tr>
+  <tr><td>Ore già nei turni · di cui in vendita</td><td class="n">${f(b.ore_pianificate)} · ${f(b.commerciali_pianificate)}</td></tr>
+  <tr><td>Ore lavorabili non ancora nei turni</td><td class="n">${f(b.lavorabili_non_pianificate)}</td></tr></tbody></table>
+  ${short.length?`<p class="u-note" data-au02="scarti">${short.map(x=>`${esc(x.nome)}: richieste ${f(x.richieste)} h, assegnate ${f(x.assegnate)} h${x.mancanti?`, <b>mancano ${f(x.mancanti)} h</b>`:''}${x.eccedenti?`, ${f(x.eccedenti)} h in più`:''}`).join(' · ')}. Le ore in più di un'attività non coprono quelle mancanti di un'altra.</p>`:''}
   <p class="u-note">Ogni ora si toglie una volta sola. Le attività che contano nel presidio vendita non si tolgono. La produttività aziendale (ricavi / ore lavorate) non cambia.</p></div>`;}
 
 // ---------- EV-34: matrice per fasce, editor stile Excel (logica in matrice100.js, dato unico a.matrice) ----------
