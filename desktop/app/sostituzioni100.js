@@ -12,7 +12,7 @@
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const H=()=>root.GOPVHours||(typeof require==='function'?require('./hours.js'):null);
 const A=()=>root.GOPVWeekAudit||(typeof require==='function'?require('./week-audit83.js'):null);
-const RS=()=>root.GOPVRisorse||null;
+const RS=()=>root.GOPVRisorse||(typeof require==='function'?(()=>{try{return require('./risorse100.js');}catch(_){return null;}})():null);
 const pad=n=>String(n).padStart(2,'0');
 const hh=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/i;
@@ -77,7 +77,10 @@ function propose(D,assente,g,lost,opt={}){
  if(!window.length)return out;
  const names=Object.keys(D.turni_db||{}).filter(n=>n!==assente&&(!opt.names||opt.names.includes(n)));
  const cands=[],baseAudit=A().forState(D).auditSchedule();
- for(const n of names){const db=D.turni_db[n]||{};if(db.escluso_pianificazione||db.attivo===false||db.cessato)continue;
+ const iso=D.week_start?new Date(Date.parse(D.week_start+'T00:00:00Z')+['LUN','MAR','MER','GIO','VEN','SAB','DOM'].indexOf(g)*864e5).toISOString().slice(0,10):'';
+ for(const n of names){const db=D.turni_db[n]||{};if(db.escluso_pianificazione||db.attivo===false)continue;
+  // AU-06: regola condivisa del contratto valido nel giorno (assunzione, fine contratto, cessazione)
+  if(RS()?.contractActive?!RS().contractActive(db,iso):db.cessato){out.scartate.push({nome:n,motivo:'fuori dal periodo di contratto'});continue;}
   const row=rowFor(D,g,n);
   if(row&&row.riposo_esplicito&&!H().rowMinutes(row)){out.scartate.push({nome:n,motivo:'riposo deciso («R»)'});continue;}
   if(isAbs(row)){out.scartate.push({nome:n,motivo:'assente'});continue;}

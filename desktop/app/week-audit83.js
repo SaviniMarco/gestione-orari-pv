@@ -347,6 +347,9 @@ function auditSchedule(){
         if(gaps.some(x=>x<minPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.${tagM}`,minPause-Math.min(...gaps)));
         if(hard('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
       }
+      // AU-06 (audit 13/12): turno in un giorno fuori dal periodo di contratto (prima della data di assunzione/inizio o dopo la fine)
+      {const iso=ymd(dayDate(di)),R=RS();if(iso&&R?.contractActive&&!R.contractActive(db,iso)){const s0=String(db.data_inizio_contratto||db.data_assunzione||'').slice(0,10),e0=String(db.data_fine_contratto||db.data_cessazione||'').slice(0,10);
+       pushUnique(errors,makeIssue('FUORI_CONTRATTO',`${name}|${g}`,`${g} ${name}: turno fuori dal periodo di contratto (${s0&&iso<s0?'assunto dal '+s0.split('-').reverse().join('/'):e0&&iso>e0?'contratto terminato il '+e0.split('-').reverse().join('/'):'non in organico'}).`));}}
       if((db.off_days_fissi||[]).includes(g))pushUnique(errors,makeIssue('GIORNO_OFF_FISSO',`${name}|${g}`,`${g} ${name}: turno su giorno off fisso.`));
       if((g==='SAB'||g==='DOM')&&db.wk_disponibile===false)pushUnique(errors,makeIssue('WEEKEND_NON_DISPONIBILE',`${name}|${g}`,`${g} ${name}: non disponibile nel weekend.`));
       const ev=calendarEvent(name,di);
@@ -470,10 +473,12 @@ function auditSchedule(){
         }
       });
       absDays=Math.min(baseDays,absDays);
-      let target=Math.max(0,num(db.fte,0)-absDays*daily-absPub-partialAbs-outside-closureScale);
+      // AU-06: assunto/cessato in settimana = quota giornaliera × giorni in contratto (stessa funzione dell'export per Colab)
+      const wch=RS()?.weekContractHours?RS().weekContractHours(db,D.week_start,g=>opening(g)):{fte:num(db.fte,0),ridotte:false};
+      let target=Math.max(0,wch.fte-absDays*daily-absPub-partialAbs-outside-closureScale);
       const imp=D.last_solver_import_v70;
       if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
-      due[name]={planned:p.hours,target,contratto_h:num(db.fte,0),assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
+      due[name]={planned:p.hours,target,contratto_h:wch.fte,contratto_ridotto:wch.ridotte||undefined,assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
       // RC-02: prima una tolleranza fissa di 0,26 h accettava in silenzio fino a 15 minuti di differenza.
       // Ora il confronto è in minuti interi. Il dovuto viene portato al passo degli slot con la stessa regola del motore
       // (round di Python, metà al pari): solo questo resto, dovuto alla granularità, è ammesso ed è mostrato come avviso.

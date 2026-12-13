@@ -15751,6 +15751,11 @@ function _schExportJSON(){
   if(D.week_start){
     const lun=new Date(D.week_start+'T00:00:00');
 
+    // 0. AU-06 (audit 13/12): giorni fuori dal periodo di contratto (prima dell'assunzione/inizio, dopo la fine o la
+    //    cessazione) = indisponibili per il motore. Regola condivisa GOPVRisorse.contractActive.
+    if(window.GOPVRisorse?.contractActive)GGS.forEach((g,gi)=>{const dd=new Date(lun);dd.setDate(lun.getDate()+gi);
+      const iso=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');
+      for(const n of Object.keys(D.turni_db||{}))if(!GOPVRisorse.contractActive(D.turni_db[n],iso))_addIndisp(n,g,'fuori_contratto');});
     // 1. Da D.ferie_annuali (calendario ferie — fonte principale)
     if(D.ferie_annuali){
       GGS.forEach((g,gi)=>{
@@ -15889,6 +15894,9 @@ function _schExportJSON(){
     const inFerie=GGS.every(g=>indCompleto.includes(g));
 
     dip.indisponibile_settimana=indCompleto;
+    // AU-06: assunto/cessato in settimana → ore di contratto della settimana in proporzione (stessa regola del controllo finale)
+    if(window.GOPVRisorse?.weekContractHours){const w=GOPVRisorse.weekContractHours(dbDip,D.week_start,g=>!(D.scheduler_cfg?.chiuso_gg?.[g]));
+      if(w.ridotte){dip.fte_contratto=dip.fte;dip.fte=Math.round(w.fte*100)/100;}}
     dip.in_ferie_settimana=inFerie;
     dip.fasce_orarie_indisp=fasceParziali[dip.nome]||{};
     dip.ore_lavorate_fuori_pv=oreLavorateFuoriPV[dip.nome]||{};

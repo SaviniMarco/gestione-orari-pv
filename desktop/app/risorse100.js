@@ -195,6 +195,13 @@ function contractActive(emp,iso){if(!emp)return false;const s=String(emp.data_in
   e=String(emp.data_fine_contratto||emp.data_cessazione||'').slice(0,10);
   if(emp.attivo===false||(emp.cessato&&!e))return false;if(iso&&s&&iso<s)return false;if(iso&&e&&iso>e)return false;return true;}
 
+/** AU-06 (scheda a Marco 13/12, opzione consigliata): ore di contratto della settimana per chi è assunto o cessa a metà
+ *  settimana = quota giornaliera (FTE ÷ giorni di contratto) × giorni in contratto lavorabili (aperti e non liberi fissi),
+ *  al massimo l'FTE. Senza giorni fuori contratto restituisce l'FTE invariato. open(g) → orario o null (chiuso). */
+function weekContractHours(emp,week,open){const fte=num(emp?.fte,0);if(!week)return {fte,ridotte:false,giorni_in_contratto:null};
+  let act=0,out=0;DAYS.forEach((g,i)=>{const iso=addDays(week,i);if(!contractActive(emp,iso)){out++;return;}if(open&&!open(g))return;if((emp.off_days_fissi||[]).includes(g))return;act++;});
+  if(!out)return {fte,ridotte:false,giorni_in_contratto:act};const gc=Math.max(1,Math.round(num(emp.giorni_lav_contratto,0))||Math.max(1,7-Math.round(num(emp.riposi_min,2))));
+  return {fte:Math.min(fte,fte/gc*act),ridotte:true,giorni_in_contratto:act,giorni_fuori_contratto:out};}
 // ---------- bilancio delle ore (EV-11, riconciliazione AU-02) ----------
 /** contratto/assenze per persona dal controllo finale (week-audit83 due[]), attività richieste dalle occorrenze e assegnate
  *  dai turni in griglia (D.entries). Nessuna doppia sottrazione: un'assenza registrata (anche formazione come causale) esce
@@ -309,7 +316,8 @@ function sellingIntervals(D,row,segs){const acts=rowActivities(row).filter(x=>by
 // ---------- file per Colab (EV-22) ----------
 /** Assente tutto il giorno (riga con causale o evento di calendario approvato di giornata intera). */
 function absentDay(D,n,g){const r=(D.entries?.[g]||[]).find(x=>x?.dipendente===n);if(r&&String(r.causale||'').trim())return true;
- if(!D.week_start)return false;const iso=addDays(D.week_start,DAYS.indexOf(g)),ev=D.ferie_annuali?.[iso.slice(0,4)]?.[n]?.[iso];if(!ev)return false;
+ if(!D.week_start)return false;const iso=addDays(D.week_start,DAYS.indexOf(g));if(!contractActive(D.turni_db?.[n],iso))return true;// AU-06: fuori contratto = non disponibile
+ const ev=D.ferie_annuali?.[iso.slice(0,4)]?.[n]?.[iso];if(!ev)return false;
  const st=String(ev.stato||'').toLowerCase();if(['respinta','respinto','rejected','in_attesa','attesa','pending','da_approvare'].includes(st))return false;
  return ['ferie','malattia','assenza','permesso','festivita','formazione','indisp_giornata'].includes(String(ev.tipo||'').toLowerCase())&&!(ev.fasce||ev.ranges||[]).length;}
 /** Blocchi per il motore: un gruppo «ATT:ID» per attività; per occorrenza minimi/massimi per fascia (orario fisso dentro
@@ -318,7 +326,7 @@ function absentDay(D,n,g){const r=(D.entries?.[g]||[]).find(x=>x?.dipendente===n
  *  come le altre fasce: il motore apre quegli intervalli solo a chi fa l'attività (turno continuo, ore contate una volta).
  *  fuori_apertura_min = minuti-persona richiesti fuori orario (informativo); non modellate solo le parti nei giorni chiusi. */
 function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_start)return null;const open=openFromCfg(D),occ=occurrences(D,D.week_start,open);if(!occ.length)return null;
- const people=Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.cessato),h={dbFor:n=>D.turni_db?.[n]||{}};
+ const people=Object.keys(D.turni_db||{}).filter(n=>DAYS.some((g,i)=>contractActive(D.turni_db[n],addDays(D.week_start,i)))),h={dbFor:n=>D.turni_db?.[n]||{}};// AU-06
  const lk=new Map();// (id|g|sl) → persone già assegnate nei turni bloccati
  for(const [g,rows] of Object.entries(locked||{}))for(const r of rows||[])for(const x of rowActivities(r))for(let sl=x.a;sl<x.b;sl+=gran){const k=x.id+'|'+g+'|'+sl;lk.set(k,(lk.get(k)||[]).concat(r.nome||r.dipendente));}
  const out=new Map();
@@ -364,6 +372,6 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
   R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
 const api={coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
-  enabledFor,substitutes,outsideCovered,contractActive,pt,hh,addDays,dayCode,mondayOf};
+  enabledFor,substitutes,outsideCovered,contractActive,weekContractHours,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
