@@ -1,6 +1,11 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-12 · **Versione in sviluppo:** 98.3.0 (`desktop/app/version.js`, motore v98.2, notebook NB-98.2) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-13 · **Versione in sviluppo:** 98.4.0 (`desktop/app/version.js`, motore v98.4, notebook NB-98.4) · **Linea attiva:** `desktop/`
+
+## 98.4.0 — audit indipendente del 13/12 (13/12/2026, PR #26)
+Corrette le 5 anomalie dell'audit (AU-01…AU-05) e 4 trovate durante la verifica (AU-06…AU-09); scenari A–U e presidio
+commerciale verificati con conti indipendenti. Report: `docs/AUDIT_1312.md`. Da riprendere: conferma di D-307 (ore dovute di
+chi entra/esce a metà settimana), run-ci (Marco) per l'installer, collaudo.
 
 ## 98.3.0 — blocchi D–H del piano evoluzione (12/12/2026, PR #26)
 EV-18…EV-21, EV-23…EV-32 (`docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`, guida `docs/GUIDA_DIRETTORE.md`). Motore e notebook invariati.

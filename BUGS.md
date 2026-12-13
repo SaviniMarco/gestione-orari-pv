@@ -69,3 +69,12 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | EV-B1 | P1 | 98.1.0 su CircleCI: con CPU lenta il motore assegnava a un'attività a monte ore il doppio delle ore (32 fasce-persona su 16): penalità dell'eccesso nell'ultimo livello dell'obiettivo | Risolta (98.2.0, D-300) · `test_ev_motore.py` |
 | EV-B2 | P2 | Fasce relative (A-60, C+30) verificate su un orario tipo 09–20: falsa «sovrapposizione» con l'orario vero | Risolta (98.2.0) · `test_ev_matrice_editor.js` |
 | EV-B3 | P1 | CircleCI 98.2.0 fermato con «context deadline exceeded»: suite in un solo job oltre l'ora massima del piano gratuito | Risolta (3b40494): suite bloccante in tre job paralleli, nessun test tolto · run-ci 98.3.0 da eseguire |
+| AU-01 | P0 | Chiavi controllate solo all'apertura/chiusura commerciale, non al primo ingresso (scarico) né all'ultima uscita | Risolta (98.4.0, 6ac05fd) · `test_au_chiavi.js`, `test_au_chiavi_motore.py` |
+| AU-02 | P0 | Bilancio attività: 1 h assegnata su 9 → disponibili 39 h invece di 31 | Risolta (98.4.0, 2eefeb9) · `test_au_bilancio.js` |
+| AU-03 | P1 | Ferie predittive senza contratto per giorno, direttore, cassa e attività | Risolta (98.4.0, 9ea60d3) · `test_au_ferie.js` |
+| AU-04 | P1 | Copia settimana a chi ha finito il contratto | Risolta (98.4.0, 936b0ad) · `test_au_copia.js` |
+| AU-05 | P1 | Ore arrotondate a un decimale in 63 punti | Risolta (98.4.0, 942fc25) · `test_au_ore.js` |
+| AU-06 | P1 | Contratto valido con regole diverse in sei funzioni (turno prima dell'assunzione senza errore, ore dovute intere, sostituti e Colab) | Risolta (98.4.0, 4710dda) · `test_au_contratto(_ui).js` |
+| AU-07 | P2 | Bilancio: ore «in vendita» con pre-apertura e direttore escluso (24 h contro 19 h) | Risolta (98.4.0, 50c1817) · `test_au_presidio.js` |
+| AU-08 | P2 | Scheda di sostituzione aperta dopo il cambio settimana | Risolta (98.4.0, ed451ea) · `test_au_scenari_ui.js` |
+| AU-09 | P2 | Attività su orario base invece che sull'orario effettivo del calendario | Risolta (98.4.0, bef31f4) · `test_au_orario.js` |

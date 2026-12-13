@@ -133,3 +133,9 @@
 | D-304 | 2026-12-12 | **Esito di qualità (EV-25)**: NON APPROVABILE / DA MIGLIORARE (<95%) / BUONO con motivi; nessun voto unico (D-340 resta). Livello 1 da `gerarchia100.js` (EV-21). | Claude |
 | D-305 | 2026-12-12 | **Storico delle modifiche (EV-26)**: dentro lo stato (stesso salvataggio SQLite, segue Annulla/Ripeti), solo modifiche dalle schermate (GOPVUI.commit), ultime 3000; il ripristino crea una nuova operazione. | Claude |
 | D-306 | 2026-12-12 | **Versione 98.3.0**: solo programma; motore v98.2 e notebook NB-98.2 invariati (i blocchi D–H non toccano il motore). | Claude |
+| D-307 | 2026-12-13 | **Ore dovute di chi è assunto o cessa a metà settimana** (AU-06): quota giornaliera (FTE ÷ giorni di contratto) × giorni lavorabili in contratto, al massimo l'FTE. Opzione consigliata nella scheda a Marco, applicata in attesa di conferma. | Claude (da confermare: Marco) |
+| D-308 | 2026-12-13 | **Chiavi** (AU-01): al primo ingresso e all'ultima uscita di ogni blocco continuo di presenza, non all'orario commerciale; chi fa un'attività con «apertura/chiusura» disattivata non conta. | Audit Marco 13/12 |
+| D-309 | 2026-12-13 | **Ore**: calcoli in minuti interi, arrotondamento solo a video, al massimo 2 decimali (AU-05). | Audit Marco 13/12 |
+| D-310 | 2026-12-13 | **Bilancio**: «in vendita» = ore in orario commerciale di chi conta nel presidio; attività in apertura, esclusi dal presidio e fuori orario in voci separate (AU-07). | Claude |
+| D-311 | 2026-12-13 | **Simulazioni** (sostituzione, migliora copertura): valgono solo per la settimana in cui sono nate (AU-08). | Claude |
+| D-312 | 2026-12-13 | **Versione 98.4.0** / motore v98.4 / NB-98.4 (il motore cambia per AU-01 e AU-05). Generatore locale non sviluppato: solo piano di benchmark (`docs/AUDIT_1312.md` §5). | Claude |

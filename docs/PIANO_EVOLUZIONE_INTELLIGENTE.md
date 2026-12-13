@@ -171,9 +171,11 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | EV-31 | ✓ | (questo commit) | test_ev_migrazione_ui, test_fase2_dati | già presenti: backup PROTETTO a ogni cambio di versione con integrity_check (aggiornamento sospeso se il DB non è integro), smoke install/update/uninstall su CircleCI, programma offline (Colab solo via file). Aggiunto: prova da un DB 97.0.0 (dati sintetici senza attività/storico) → backup con i dati originali intatti (ritorno indietro), schermate e file per Colab come prima, nuove funzioni attive sui vecchi dati |
 | EV-30 | ✓ | ddafe4a | esegui_benchmark (fuori suite) | organici 5–40 a metà tempo, `docs/BENCHMARK_EV30.md`: 8 su 9 completi, org15 A parziale; seed multipli e settimane consecutive non eseguiti |
 | EV-32 | ✓ | (questo commit) | suite 137/137 | documenti aggiornati, resoconto in 16 punti `docs/CONSEGNA_98.md`; installer: run-ci di Marco |
+| Audit 13/12 | ✓ | 6ac05fd…bef31f4 | test_au_* (12 file) | Audit indipendente sulla 98.3.0 (98.4.0): AU-01…AU-09, scenari A–U, presidio commerciale. Report `docs/AUDIT_1312.md`. EV-20: solo piano di benchmark futuro (§5 del report), nessuno sviluppo. |
 
 ## 4. Decisioni necessarie (aperte)
-- Nessuna. EV-18 deciso da Marco 12/12 (D-301: resta D-73).
+- D-307 (audit 13/12): ore dovute di chi è assunto o cessa a metà settimana = giorni in contratto × quota (applicata, da confermare).
+- Altre: nessuna. EV-18 deciso da Marco 12/12 (D-301: resta D-73).
 
 ## 5. Test eseguiti
 (aggiornato a ogni blocco)

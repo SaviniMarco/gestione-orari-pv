@@ -1,5 +1,17 @@
 # TEST_REPORT.md
 
+## 98.4.0 · Audit indipendente del 13/12 (2026-12-13, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, prestazioni comprese** (153 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **148 PASS, 5 FAIL** al primo giro.
+  - test_calcoli96_ui.js: attendeva ancora «motore v98.2» → v98.4 (cambio di versione).
+  - test_messaggi323.js: il nuovo errore FUORI_CONTRATTO non aveva spiegazione nel blocco di validazione → aggiunto (799f39b). Difetto vero, trovato dalla suite.
+  - test_stabilita91.py (prestazioni): 84% contro soglia 85%; 98.3.0 nelle stesse condizioni 99%. **Regressione del motore** dovuta al nuovo vincolo chiavi (una variabile per fascia) → corretta (27b459d). Dopo, alternando le due versioni: 90% e 96% contro 92% e 95% della 98.3.0.
+  - test_spezzati344.py: scarto 2 tra gli spezzati sui picchi; ripetuto due volte (una in parallelo con la 98.3.0): PASS. Intermittente legato al tempo di calcolo.
+  - test_salvataggi97_ui.js: pagina non pronta in 30 s (0 controlli), come già nella 98.2.0; ripetuto: PASS 6 controlli. Intermittente all'avvio.
+- **Secondo giro sul motore corretto** (tutti i 32 test Python + ciclo Colab reale, ciclo RC, i 5 falliti e altri 3): **39 PASS, 1 FAIL**: test_equita96.py (prestazioni, «preferenze di riposo infrasettimanali»), PASS al primo giro. Ripetuto: 98.4.0 PASS 24 controlli; 98.3.0 nelle stesse condizioni FAIL (altro controllo: domeniche). Intermittente su entrambe le versioni, non una regressione.
+- Nuovi test (12 file): test_au_chiavi, test_au_chiavi_motore.py, test_au_bilancio, test_au_ferie, test_au_copia, test_au_ore, test_au_contratto(_ui), test_au_presidio, test_au_orario, test_au_scenari(_ui). Ognuno fallisce sul codice di prima (verificato).
+- Tempi: i test del motore hanno limiti di tempo fissi, la durata non cambia (es. test_ev_motore_fuori 274 s, test_regole91 287 s, ciclo Colab 374 s come prima); si confronta la qualità (stabilità sopra, equità sopra).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale, benchmark EV-30 completo. Interfaccia/salvataggio/riapertura non provati per ciascuno dei 21 scenari (solo per le funzioni coinvolte).
+
 ## 98.3.0 · Blocchi D–H del piano evoluzione (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa** (esclusi i 4 test di prestazioni del passaggio non bloccante): **137 PASS, 0 FAIL, 0 SKIP**, primo giro, 57 minuti in locale. Nessun test ripetuto, nessuna soglia cambiata.
 - Nuovi test: test_ev_ferie(_ui), test_ev_sostituzioni(_ui) (anche EV-24 «Migliora la copertura» ed EV-27 copia), test_ev_storico(_ui), test_ev_copia, test_ev_gerarchia, test_ev_flusso_ui (5 viewport), test_ev_migrazione_ui (DB 97.0.0 → 98.3.0). Estesi: test_domeniche_mese, test_prepara94_ui (precedenza domeniche), test_indicatori340 (esito di qualità), test_stampe98_ui (11 documenti).

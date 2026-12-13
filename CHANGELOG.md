@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## 98.4.0 — Audit indipendente del 13/12 (13/12/2026, PR #26)
+Motore v98.4, notebook NB-98.4. Nessuna funzione nuova: correzioni dell'audit sulla 98.3.0. Report: `docs/AUDIT_1312.md`.
+- **Chiavi** (AU-01): servono a chi entra per primo (anche prima dell'apertura per lo scarico) e a chi esce per ultimo (anche dopo la chiusura o nei giorni chiusi con inventario). Stessa regola nel controllo finale, nel controllo preventivo, nel motore Colab e nel verificatore.
+- **Bilancio delle attività** (AU-02): attività per attività e giorno per giorno; un'ora assegnata non cancella più le altre richieste.
+- **Ferie** (AU-03): la simulazione guarda il contratto giorno per giorno, il direttore per le chiavi, la cassa e le attività obbligatorie.
+- **Copia settimana** (AU-04): chi ha finito il contratto o non è ancora assunto non riceve turni; ogni riga è copiabile, incompatibile, da rivalutare o saltata, con il motivo; ricontrollo all'applicazione.
+- **Ore** (AU-05): calcoli in minuti interi, a video al massimo 2 decimali (4,25 h, non 4,3).
+- **Contratto valido** (AU-06): un turno prima dell'assunzione o dopo la fine del contratto è un errore; ore dovute della settimana in proporzione ai giorni in contratto; sostituti e Colab escludono chi non è in contratto quel giorno.
+- **Ore in vendita** (AU-07): nel bilancio solo le ore in orario e di chi conta nel presidio; a parte attività in apertura, esclusi dal presidio e fuori orario.
+- **Cambio settimana** (AU-08): una sostituzione o un «Migliora la copertura» aperti si chiudono se cambi settimana.
+- **Orario del giorno** (AU-09): le attività seguono chiusure festive e aperture speciali del calendario, come il controllo finale.
+
 ## 98.3.0 — Blocchi D–H del piano evoluzione (12/12/2026, PR #26, installer finale del piano)
 Programma 98.3.0; motore v98.2 e notebook NB-98.2 invariati (D-306). Guida: `docs/GUIDA_DIRETTORE.md`.
 - **Ferie predittive** (EV-19): «Se la approvi» sulla richiesta in attesa e «Simula prima di salvare»: persone, chiavi, ore disponibili contro il minimo per settimana, periodi alternativi; prossime 8 settimane verde/giallo/rosso. Mai approvazioni automatiche.
