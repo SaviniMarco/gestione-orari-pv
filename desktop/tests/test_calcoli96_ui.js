@@ -87,7 +87,7 @@ const unified=(input,sols)=>({schema:'v74_pianificazione_unificata',week_start:i
  await p.evaluate(()=>v66ShowColab?.()||switchTab('colab'));await p.waitForTimeout(800);
  const hist=await p.locator('[data-v96="storico"]').innerText();
  a.match(hist,/Importato \(soluzione B\)/);a.match(hist,/Dati cambiati dopo il calcolo/);// la griglia ora contiene il risultato importatoa.doesNotMatch(hist,/In attesa|in esecuzione/i);
- a.match(await p.locator('[data-v96="versioni"]').innerText(),/motore v98\.2/);
+ a.match(await p.locator('[data-v96="versioni"]').innerText(),/motore v98\.4/);
  await p.locator(`tr[data-run="${in1.solver_input_id}"] button`).click();const det=await p.locator('dialog.gopv96-dlg').innerText();
  a.match(det,/Mappa dei nomi\s+conservata/);a.match(det,/fabbisogno 71% → 78%/);a.match(det,/Bilanciata/);await p.locator('dialog.gopv96-dlg [data-close]').click();
  console.log('PASS storico: importato / dati cambiati dopo il calcolo, nessun «in attesa»; dettaglio con versioni, mappa e miglioramento');

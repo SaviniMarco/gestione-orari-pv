@@ -2817,6 +2817,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         if k not in key_any_v99:
             if locked_slot_names.get(d, {}).get(sl):
                 key_any_v99[k] = 1
+            elif sl in day_slots.get(d, ()) and _to_int((hard_min.get(d) or {}).get(sl, 0), 0) >= 1:
+                # presidio minimo obbligatorio >= 1: qualcuno c'è per forza. Niente variabile: nelle fasce interne
+                # consecutive il vincolo è vuoto e non entra nel modello (prima della 98.4: solo prima/ultima fascia;
+                # la versione con una variabile per ogni fascia rallentava il calcolo, stabilità 86% contro 99%).
+                key_any_v99[k] = 1
             else:
                 pres = [x[(e['nome'], d, sl)] for e in active if (e['nome'], d, sl) in x and not _v91_is_const_zero(model, x[(e['nome'], d, sl)])]
                 if not pres:
