@@ -165,7 +165,8 @@ function cpCard(D){const c=ctx.cp;if(!c||!CP())return '';let src;try{src=CP().so
   <p class="u-hint">Solo gli orari: mai malattie, ferie, «R», deroghe, note o stato della settimana. Assenze, chiusure e persone non più in organico sono rivalutate su questa settimana.</p>
   ${pl.saltate?`<details><summary>Non copiati (${pl.saltate})</summary><ul>${pl.righe.filter(x=>x.azione!=='copia').slice(0,40).map(x=>`<li>${esc(x.persona)} · ${esc(x.giorno)} ${esc(x.testo)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}
   <p><button type="button" class="ds-btn" data-u="cp-apply" ${pl.copie?'':'disabled'}>Copia ${pl.copie} turni</button></p>`}</div>`;}
-function optCard(D){const o=ctx.opt;if(!o||!SB())return '';const i=DAYS.indexOf(o.g);
+function optCard(D){const o=ctx.opt;if(!o||!SB())return '';if(o.week!=null&&o.week!==(D.week_start||'')){ctx.opt=null;return '';}// audit 13/12 scenario S: cambio settimana = simulazione scartata
+ const i=DAYS.indexOf(o.g);
  const reps=[...new Set(Object.values(D.turni_db||{}).map(x=>String(x.gruppo_presidio||'').trim()).filter(Boolean))];
  const head=`<h2>Migliora la copertura · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="opt-close" style="margin-left:auto">Chiudi</button></h2>
   <div class="u-opt-f"><label>Dalle <input type="time" data-opt="a" value="${hhmm(o.a)}"></label><label>Alle <input type="time" data-opt="b" value="${hhmm(o.b)}"></label>
@@ -182,9 +183,10 @@ function optCard(D){const o=ctx.opt;if(!o||!SB())return '';const i=DAYS.indexOf(
   ${r.scartate.length?`<details><summary>Motivi (${r.scartate.length})</summary><ul>${r.scartate.slice(0,20).map(x=>`<li>${esc(x.nome)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}`;
  return `<div class="u-card u-sub" data-key="opt">${head}${body}</div>`;}
 function runOpt(D){const o=ctx.opt;const names=o.rep?Object.keys(D.turni_db||{}).filter(n=>String(D.turni_db[n].gruppo_presidio||'').trim()===o.rep):undefined;
- o.sig=JSON.stringify(D.entries?.[o.g]||[]);try{o.res=SB().optimize(D,o.g,{a:o.a,b:o.b,names});delete o.res.stato;}catch(e){o.res={migliorato:false,prima:0,passi:[],scartate:[{nome:'',motivo:e.message}]};}}
-function subCard(D){const s=ctx.sub;if(!s||!SB())return '';const g=s.g,i=DAYS.indexOf(g);
- const sig=JSON.stringify([s.name,g,D.entries?.[g]||[],D.scheduler_cfg?.rules_v61||null]);
+ o.sig=JSON.stringify([D.week_start||'',D.entries?.[o.g]||[]]);try{o.res=SB().optimize(D,o.g,{a:o.a,b:o.b,names});delete o.res.stato;}catch(e){o.res={migliorato:false,prima:0,passi:[],scartate:[{nome:'',motivo:e.message}]};}}
+function subCard(D){const s=ctx.sub;if(!s||!SB())return '';if(s.week!=null&&s.week!==(D.week_start||'')){ctx.sub=null;return '';}// audit 13/12 scenario S
+ const g=s.g,i=DAYS.indexOf(g);
+ const sig=JSON.stringify([D.week_start||'',s.name,g,D.entries?.[g]||[],D.scheduler_cfg?.rules_v61||null]);
  if(!s.res||s.sig!==sig){try{s.res=SB().propose(D,s.name,g,s.lost);s.err='';}catch(e){s.res=null;s.err=e.message;}s.sig=sig;}
  const r=s.res,pub=/pubblicata|validata/i.test(String(D.week_status||''));
  const head=`<h2>Sostituzione · ${esc(s.name)} · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="sub-close" style="margin-left:auto">Chiudi</button></h2>`;
@@ -209,7 +211,7 @@ function save(input,move){const e=ctx.edit;if(!e)return;const D=U.state();
  ctx.edit=null;ctx.err='';
  const old=W.rowFor(D,e.g,e.name);const before=old?JSON.stringify([W.editText(old),old.causale||'']):'';
  const lost=parsed.kind==='abs'&&old&&SB()?SB().lostShift(JSON.parse(JSON.stringify(old))):null;
- if(lost)ctx.sub={name:e.name,g:e.g,lost};
+ if(lost)ctx.sub={name:e.name,g:e.g,lost,week:D.week_start||''};
  U.commit(D=>{const row=W.writeCell(D,e.name,e.g,parsed);if(row&&parsed.kind==='abs')root._syncEntryToCalendario?.(e.name,e.g,row);});
  void before;
  const next=move&&neighbour(e.name,e.g,move);focusCell(next?.[0]??e.name,next?.[1]??e.g);return true;}
@@ -224,7 +226,7 @@ function action(a,b){const u=ui();
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
  if(a==='sub-close'){ctx.sub=null;U.rerender();return;}
- if(a==='opt-open'){const [g,o1,c1]=String(b.dataset.k||'').split('|');ctx.opt={g,a:+o1,b:+c1,rep:''};U.rerender();return;}
+ if(a==='opt-open'){const [g,o1,c1]=String(b.dataset.k||'').split('|');ctx.opt={g,a:+o1,b:+c1,rep:'',week:U.state().week_start||''};U.rerender();return;}
  if(a==='opt-close'){ctx.opt=null;U.rerender();return;}
  if(a==='cp-open'){ctx.cp={from:'',sost:false};U.rerender();return;}
  if(a==='cp-close'){ctx.cp=null;U.rerender();return;}
@@ -236,9 +238,11 @@ function action(a,b){const u=ui();
   if(a==='opt-run'){const x=tm(card?.querySelector('[data-opt="a"]')?.value),y=tm(card?.querySelector('[data-opt="b"]')?.value);if(x!=null&&y!=null&&y>x){o.a=x;o.b=y;}o.rep=card?.querySelector('[data-opt="rep"]')?.value||'';}
   else if(o.res?.ampliamento==='tutta la giornata'){const c=W.dayCoverage(U.state(),o.g,null);o.a=c?.open??0;o.b=c?.close??1440;}else o.rep='';
   o.done='';runOpt(U.state());U.rerender();return;}
- if(a==='opt-apply'){const o=ctx.opt;if(o&&o.sig!==JSON.stringify(U.state().entries?.[o.g]||[])){runOpt(U.state());U.rerender();return;}const r=o?.res;if(!r?.migliorato)return;U.commit(D=>SB().applyOptimize(D,r));o.done=`${r.passi.length===1?'Applicato 1 cambiamento':'Applicati '+r.passi.length+' cambiamenti'}: presidio mancante nella fascia da ${fmtH(r.prima)} a ${r.dopo?fmtH(r.dopo):'nessuno'}.`;o.res=null;U.rerender();return;}
- if(a==='sub-open'){const [n,g]=String(b.dataset.k||'').split('|');ctx.sub={name:n,g,lost:null};U.rerender();return;}
+ if(a==='opt-apply'){const o=ctx.opt;if(o&&o.week!=null&&o.week!==(U.state().week_start||'')){ctx.opt=null;U.rerender();return;}if(o&&o.sig!==JSON.stringify([U.state().week_start||'',U.state().entries?.[o.g]||[]])){runOpt(U.state());U.rerender();return;}const r=o?.res;if(!r?.migliorato)return;U.commit(D=>SB().applyOptimize(D,r));o.done=`${r.passi.length===1?'Applicato 1 cambiamento':'Applicati '+r.passi.length+' cambiamenti'}: presidio mancante nella fascia da ${fmtH(r.prima)} a ${r.dopo?fmtH(r.dopo):'nessuno'}.`;o.res=null;U.rerender();return;}
+ if(a==='sub-open'){const [n,g]=String(b.dataset.k||'').split('|');ctx.sub={name:n,g,lost:null,week:U.state().week_start||''};U.rerender();return;}
  if(a==='sub-apply'){const s=ctx.sub,p=s?.res?.proposte?.[+b.dataset.k];if(!p)return;
+  {const D0=U.state();if(s.week!=null&&s.week!==(D0.week_start||'')){ctx.sub=null;U.rerender();return;}// settimana cambiata: proposta scartata
+   if(s.sig!==JSON.stringify([D0.week_start||'',s.name,s.g,D0.entries?.[s.g]||[],D0.scheduler_cfg?.rules_v61||null])){s.res=null;U.rerender();return;}}// dati cambiati: ricalcolo prima di applicare
   U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (+${String(p.ore_aggiuntive).replace('.',',')} h).`;U.rerender();return;}
  // EV-13: assegna / togli un'attività operativa nella riga della persona (stesse ore, cambia solo l'impiego)
  if(a==='att-add'||a==='att-rm'){if(!ctx.info)return;const [n,g]=ctx.info.split('|'),card=b.closest('[data-key="info"]');
