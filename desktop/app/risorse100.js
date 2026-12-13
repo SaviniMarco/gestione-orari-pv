@@ -210,7 +210,13 @@ function weekContractHours(emp,week,open){const fte=num(emp?.fte,0);if(!week)ret
  *  assegnato (1 h assegnata su 9 → disponibilità 39 invece di 31). Ora si riconcilia per attività e giorno (monte
  *  settimanale: per attività sulla settimana): l'eccedenza di un'attività non copre la mancanza di un'altra.
  *  Valori in ore, calcolati da minuti interi (arrotondare solo in visualizzazione). `assigned` (vecchia firma) è ignorato. */
-function balance(D,{due,occ}={}){const P=Object.values(due||{}),H=m=>m/60;
+function balance(D,{due,occ,open,excluded}={}){const P=Object.values(due||{}),H=m=>m/60;
+  // AU-07 (audit 13/12, punto 8): «in vendita» solo dentro l'orario commerciale e solo per chi conta nel presidio, con le
+  // stesse regole del controllo finale (orario del giorno, esclusi dal presidio); il resto va in voci separate, riconciliate.
+  const WA=root.GOPVWeekAudit||(typeof require==='function'?(()=>{try{return require('./week-audit83.js');}catch(_){return null;}})():null);
+  let wa=null;try{wa=WA?.forState?WA.forState(D):null;}catch(_){wa=null;}
+  open=open||openFromCfg(D);excluded=excluded||(wa?.isExcluded?n=>wa.isExcluded(n):n=>{const db=D?.turni_db?.[n]||{};return !!db.escluso_pianificazione||!!db.escluso_presidio;});
+  let outside=0,exclIn=0,opIn=0;
   const contr=P.reduce((z,p)=>z+num(p.contratto_h,0),0),ass=P.reduce((z,p)=>z+num(p.assenze_h,0),0),perm=P.reduce((z,p)=>z+num(p.permessi_h,0),0),
     form=P.reduce((z,p)=>z+num(p.formazione_h,0),0),chius=P.reduce((z,p)=>z+num(p.chiusure_h,0),0);
   const lav=contr-ass-perm-form-chius;
@@ -218,7 +224,9 @@ function balance(D,{due,occ}={}){const P=Object.values(due||{}),H=m=>m/60;
   const asgBy={};let worked=0,selling=0;const ABSRE=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA|FORMAZIONE/i;
   for(const g of DAYS)for(const r of D?.entries?.[g]||[]){if(!r?.dipendente||ABSRE.test(String(r.causale||r.turno||'')))continue;
     const segs=[1,2,3,4].map(i=>({a:pt(r['e'+i]),b:pt(r['u'+i])})).filter(x=>x.a>=0&&x.b>x.a);if(!segs.length)continue;
-    const pd=personDay(D,r,segs,1);worked+=pd.lavorate;selling+=pd.vendita;
+    const pd=personDay(D,r,segs,1);worked+=pd.lavorate;const op=open(g),ex=excluded(r.dipendente);
+    for(const s of segs)for(let t=s.a;t<s.b;t++){if(!op||t<op.a||t>=op.b){outside++;continue;}const ro=slotRole(D,r,t);
+      if(ro.attivita&&!ro.vendita)opIn++;else if(ex)exclIn++;else selling++;}
     for(const [id,m] of Object.entries(pd.per_attivita)){const o=asgBy[id]||(asgBy[id]={});o[g]=(o[g]||0)+m;}}
   // richieste per (attività, giorno) o (attività, settimana) per il monte settimanale
   const rows=new Map();const key=(id,g)=>id+'|'+(g||'*');
@@ -240,7 +248,7 @@ function balance(D,{due,occ}={}){const P=Object.values(due||{}),H=m=>m/60;
     operative_richieste:H(req),operative_obbligatorie:H(sum(x=>x.richieste_min,x=>x.obbligatoria)),operative_facoltative:H(sum(x=>x.richieste_min,x=>!x.obbligatoria)),
     operative_assegnate:H(asg),operative_mancanti:H(manc),operative_mancanti_obbligatorie:H(sum(x=>x.mancanti_min,x=>x.obbligatoria)),operative_eccedenti:H(ecc),
     operative:H(impegno),commerciali:Math.max(0,lav-H(impegno)),residue_dopo_assegnazioni:lav-H(asg),
-    ore_pianificate:H(worked),commerciali_pianificate:H(selling),lavorabili_non_pianificate:Math.max(0,lav-H(worked)),
+    ore_pianificate:H(worked),commerciali_pianificate:H(selling),operative_in_apertura_pianificate:H(opIn),esclusi_presidio_pianificate:H(exclIn),fuori_apertura_pianificate:H(outside),lavorabili_non_pianificate:Math.max(0,lav-H(worked)),
     per_attivita:perAtt};}
 
 // ---------- controllo delle attività (usato da week-audit83: stesso verdetto su client e server) ----------
