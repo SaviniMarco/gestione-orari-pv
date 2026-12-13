@@ -7185,7 +7185,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.2'  # v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.4'  # v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
