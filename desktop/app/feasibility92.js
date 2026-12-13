@@ -317,7 +317,15 @@ function analyze(payload,opt={}){
    if(ok.length<need){const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);
     const lab=atOpen?'Chiavi apertura':'Chiavi chiusura';
     add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'}`,`servono ${need} persone con le chiavi, disponibili ${ok.length}`+(away.length?`; non disponibili: ${names(away)}`:holders.length?'':'; nessuno ha le chiavi'),
-     `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}}};
+     `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}
+   // AU-01 (audit 13/12): attività obbligatoria prima dell'apertura / dopo la chiusura con persone fissate = primo
+   // ingresso / ultima uscita operativi. Fuori orario si entra solo per un'attività: chi apre deve esservi abilitato.
+   const out=[];for(const a of payload.attivita_v100||[])if(a&&a.obbligatoria!==false)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+mn>0&&(atOpen?+x<op[0]:+x>=op[1]))out.push({a,sl:+x});
+   if(out.length){const t=atOpen?Math.min(...out.map(o=>o.sl)):Math.max(...out.map(o=>o.sl)),acts=out.filter(o=>o.sl===t&&o.a.apertura!==false).map(o=>o.a);
+    const ok2=holders.filter(e=>acts.some(a=>(a.abilitati||[]).includes(e.nome))&&!M.absence(e,d,t));
+    if(ok2.length<need){const lab=atOpen?'Chiavi apertura':'Chiavi chiusura',nm=out.filter(o=>o.sl===t).map(o=>o.a.nome).join(', ');
+     add(`${lab} impossibili`,`${d} ${atOpen?'primo ingresso':'ultima uscita'} ${hm(atOpen?t:t+gran)}`,`${nm} ${atOpen?'inizia alle '+hm(t)+', prima dell\'apertura al pubblico':'finisce alle '+hm(t+gran)+', dopo la chiusura al pubblico'}: servono ${need} persone con le chiavi abilitate all'attività, disponibili ${ok2.length}`+(holders.length?'':'; nessuno ha le chiavi'),
+      `${P_PERSONE} -> «${lab}» per una persona abilitata a ${nm}; Attività operative -> ${nm}: persone abilitate o orario`,{giorno:d});}}}};
  key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
  // RC (Fase 7, ciclo completo): chiavi sulla SETTIMANA. Ogni giorno può avere abbastanza persone con le chiavi, ma le
  // stesse persone non bastano per tutti i giorni (giorni lavorabili dopo riposi e assenze; un turno più corto

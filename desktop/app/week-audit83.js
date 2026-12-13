@@ -265,6 +265,16 @@ function reqGroup(gd,g,sl,op){
   if(gd.presidio_ore_attivo===true)return Math.max(0,Math.round(num(gd.presidio_ore?.[g]?.[hourKey(sl)],0)));
   return Math.max(0,Math.round(num(gd.min_persone??gd.min,1)));
 }
+/** AU-01: momenti in cui il negozio si apre o si chiude fisicamente. Ogni blocco continuo di presenza (unione dei turni del
+ *  giorno, anche prima dell'apertura, dopo la chiusura o a negozio chiuso al pubblico) ha un primo ingresso e un'ultima
+ *  uscita: lì servono le chiavi. Un negozio già aperto non richiede una seconda apertura. Chi in quel minuto fa
+ *  un'attività con «apertura_chiusura: false» non conta. Ritorna [{tipo,t,have,nomi}]. */
+function keyMoments(rows){const iv=[];for(const r of rows)for(const s of validSegments(r))iv.push([s.a,s.b]);iv.sort((x,y)=>x[0]-y[0]);
+  const blocks=[];for(const [a,b] of iv){const L=blocks[blocks.length-1];if(L&&a<=L[1])L[1]=Math.max(L[1],b);else blocks.push([a,b]);}
+  const out=[];for(const [a,b] of blocks)for(const [tipo,t,at,flag] of [['apertura',a,a,'chiavi_apertura'],['chiusura',b,b-1,'chiavi_chiusura']]){
+    const ok=rows.filter(r=>validSegments(r).some(s=>s.a<=at&&at<s.b)&&dbFor(r.dipendente)[flag]&&role(r,at)?.apertura!==false).map(r=>r.dipendente);
+    out.push({tipo,t,have:ok.length,nomi:ok});}
+  return out;}
 function makeIssue(code,key,message,impact=1,extra={}){
   return {code,key:code+'|'+key,message,impact:Math.max(0,num(impact,1)),...extra};
 }
@@ -359,6 +369,19 @@ function auditSchedule(){
       function checkInside(a,ai){for(let sl=a.a;sl<a.b;sl+=gran)if(!covers(row,sl)){pushUnique(errors,makeIssue('FASCIA_REPARTO_FUORI_TURNO',`${name}|${g}|${a.group}|${ai}`,`${g} ${name}: fascia ${a.group} fuori dal turno.`));break;}}
     });
 
+    // AU-01 (audit 13/12): chiavi al primo ingresso e all'ultima uscita OPERATIVI (attività prima dell'apertura, dopo la
+    // chiusura, giorno chiuso al pubblico con inventario), non solo all'apertura/chiusura commerciale. RC-01 resta: con
+    // regola obbligatoria e minimo > 0 vale anche se nessuno ha le chiavi. Fonte unica: keyMoments (qui sotto), usata anche da sostituzioni e pubblicazione lato server.
+    {const op0=opening(g),keyRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);
+     if(op0||keyRows.length){const mom=keyMoments(keyRows);
+      for(const [flag,code,lab,minK] of [['chiavi_apertura','CHIAVI_APERTURA','apertura','apertura_min_chiavi'],['chiavi_chiusura','CHIAVI_CHIUSURA','chiusura','chiusura_min_chiavi']]){
+       if(!hard(flag))continue;const req=Math.max(0,Math.round(num(lim[minK],c[minK]??1)));if(req<=0)continue;
+       const L=mom.filter(m=>m.tipo===lab);
+       if(!L.length&&op0)pushUnique(errors,makeIssue(code,g,`${g}: chiavi ${lab} 0/${req}.`,req,{day:g,time:hh(lab==='apertura'?op0.a:op0.b)}));
+       L.forEach((m,i)=>{if(m.have>=req)return;
+        const where=!op0?` alle ${hh(m.t)} (negozio chiuso al pubblico, attività in corso)`:lab==='apertura'?(m.t<op0.a?` al primo ingresso delle ${hh(m.t)}, prima dell'apertura al pubblico delle ${hh(op0.a)}`:m.t>op0.a?` al primo ingresso delle ${hh(m.t)}`:'')
+         :(m.t>op0.b?` all'ultima uscita delle ${hh(m.t)}, dopo la chiusura al pubblico delle ${hh(op0.b)}`:m.t<op0.b?` all'ultima uscita delle ${hh(m.t)}`:'');
+        pushUnique(errors,makeIssue(code,i?`${g}|${hh(m.t)}`:g,`${g}: chiavi ${lab} ${m.have}/${req}${where}.`,req-m.have,{day:g,time:hh(m.t),have:m.have,required:req,names:m.nomi}));});}}}
     const op=opening(g);if(!op)return;
     const slots=[];for(let sl=op.a;sl<op.b;sl+=gran)slots.push(sl);
     const activeRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);
@@ -402,16 +425,9 @@ function auditSchedule(){
         }
       });
     });
-    // RC-01: prima il controllo saltava se nessuno aveva alcuna chiave (regola obbligatoria = orario valido senza chiavi).
-    // Ora vale sempre quando la regola è obbligatoria e il minimo è > 0; «nessuna persona abilitata» è un'impossibilità certa.
-    if(slots.length){
-      const first=slots[0],last=slots.at(-1);
-      if(hard('chiavi_apertura')){const req=Math.max(0,Math.round(num(lim.apertura_min_chiavi,c.apertura_min_chiavi??1)));const have=activeRows.filter(r=>covers(r,first)&&dbFor(r.dipendente).chiavi_apertura).length;if(have<req)pushUnique(errors,makeIssue('CHIAVI_APERTURA',g,`${g}: chiavi apertura ${have}/${req}.`,req-have));}
-      if(hard('chiavi_chiusura')){const req=Math.max(0,Math.round(num(lim.chiusura_min_chiavi,c.chiusura_min_chiavi??1)));const have=activeRows.filter(r=>covers(r,last)&&dbFor(r.dipendente).chiavi_chiusura).length;if(have<req)pushUnique(errors,makeIssue('CHIAVI_CHIUSURA',g,`${g}: chiavi chiusura ${have}/${req}.`,req-have));}
-    }
   });
 
-  for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/6)/10;
+  for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/0.6)/100;
     if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
     else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}
   people.forEach(name=>{

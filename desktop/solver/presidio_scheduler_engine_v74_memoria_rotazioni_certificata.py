@@ -2803,41 +2803,68 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 obj_t2.append(-max(1, _to_int(rule_weights_v63.get('presidio_max', 5), 5)) * over)
             cover[(d, sl)] = cv
 
-    # Vincoli chiavi: almeno N abilitati sul primo e ultimo slot aperto del giorno.
-    # RC-01: sempre attivi secondo la modalità della regola (off = nessun vincolo, minimo 0 = nessun vincolo).
-    # Nessun abilitato con regola obbligatoria è già un'impossibilità certa del precheck.
-    keys_configured = True
+    # Vincoli chiavi. AU-01 (audit 13/12): le chiavi servono al PRIMO INGRESSO e all'ULTIMA USCITA operativi, non solo
+    # sul primo/ultimo slot commerciale. Con le attività fuori orario (EV-36) il negozio può aprire alle 08 per lo
+    # scarico: chi entra per primo deve poter aprire. Ogni blocco continuo di presenza ha un'apertura e una chiusura
+    # (un negozio già aperto non richiede una seconda apertura). Chi in quello slot fa un'attività con
+    # apertura_chiusura=false non conta. RC-01: modalità della regola (off o minimo 0 = nessun vincolo).
     min_ap_keys = _to_int(data.get('apertura_min_chiavi', cfg.get('apertura_min_chiavi', 1)), 1)
     min_ch_keys = _to_int(data.get('chiusura_min_chiavi', cfg.get('chiusura_min_chiavi', 1)), 1)
-    if keys_configured:
-        for d in DAYS:
-            ds = sorted(day_slots.get(d, []))
-            if not ds:
+    no_key_groups_v99 = {str(b.get('gruppo') or '').strip().upper() for b in (data.get('attivita_v100') or []) if b.get('apertura') is False}
+    key_any_v99 = {}
+    def _key_any_v99(d, sl):
+        k = (d, sl)
+        if k not in key_any_v99:
+            if locked_slot_names.get(d, {}).get(sl):
+                key_any_v99[k] = 1
+            else:
+                pres = [x[(e['nome'], d, sl)] for e in active if (e['nome'], d, sl) in x and not _v91_is_const_zero(model, x[(e['nome'], d, sl)])]
+                if not pres:
+                    key_any_v99[k] = 0
+                else:
+                    b = model.NewBoolVar(f'key_any_{d}_{sl}')
+                    model.AddMaxEquality(b, pres)
+                    key_any_v99[k] = b
+        return key_any_v99[k]
+    def _key_holders_v99(d, sl, flag):
+        terms = []
+        for e in active:
+            if not e.get(flag):
                 continue
-            if min_ap_keys > 0:
-                eligible = [e for e in active if e.get('chiavi_apertura')]
-                locked_ap = sum(1 for n in locked_slot_names.get(d, {}).get(ds[0], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_apertura'))
-                req_ap = max(0, min_ap_keys - locked_ap)
-                if req_ap > 0 and (eligible or chiavi_apertura_mode_v63 == 'soft'):
-                    expr = sum(x[(e['nome'], d, ds[0])] for e in eligible)
-                    if chiavi_apertura_mode_v63 == 'hard':
-                        model.Add(expr >= req_ap)
-                    elif chiavi_apertura_mode_v63 == 'soft':
-                        short = model.NewIntVar(0, req_ap, f'key_open_short_{d}')
-                        model.Add(short >= req_ap - expr);model.Add(short >= 0)
-                        obj_t1.append(-max(1, _to_int(rule_weights_v63.get('chiavi', 9), 9)) * short)
-            if min_ch_keys > 0:
-                eligible = [e for e in active if e.get('chiavi_chiusura')]
-                locked_ch = sum(1 for n in locked_slot_names.get(d, {}).get(ds[-1], set()) if (emp_by_name_locked.get(n) or {}).get('chiavi_chiusura'))
-                req_ch = max(0, min_ch_keys - locked_ch)
-                if req_ch > 0 and (eligible or chiavi_chiusura_mode_v63 == 'soft'):
-                    expr = sum(x[(e['nome'], d, ds[-1])] for e in eligible)
-                    if chiavi_chiusura_mode_v63 == 'hard':
-                        model.Add(expr >= req_ch)
-                    elif chiavi_chiusura_mode_v63 == 'soft':
-                        short = model.NewIntVar(0, req_ch, f'key_close_short_{d}')
-                        model.Add(short >= req_ch - expr);model.Add(short >= 0)
-                        obj_t1.append(-max(1, _to_int(rule_weights_v63.get('chiavi', 9), 9)) * short)
+            xv = x.get((e['nome'], d, sl))
+            if xv is None or _v91_is_const_zero(model, xv):
+                continue
+            busy = [group_assign[(e['nome'], d, sl, g)] for g in no_key_groups_v99 if (e['nome'], d, sl, g) in group_assign]
+            terms.append(xv - sum(busy) if busy else xv)
+        locked_n = sum(1 for n in locked_slot_names.get(d, {}).get(sl, set()) if (emp_by_name_locked.get(n) or {}).get(flag))
+        return (sum(terms) if terms else 0) + locked_n, bool(terms) or locked_n > 0
+    for d in DAYS:
+        full_v99 = sorted(set(day_slots.get(d, set())) | set(act_extra_v98.get(d, set())))
+        if not full_v99:
+            continue
+        sset = set(full_v99)
+        for req, flag, mode, opening in ((min_ap_keys, 'chiavi_apertura', chiavi_apertura_mode_v63, True),
+                                         (min_ch_keys, 'chiavi_chiusura', chiavi_chiusura_mode_v63, False)):
+            if req <= 0 or mode not in ('hard', 'soft'):
+                continue
+            if mode == 'hard' and not any(e.get(flag) for e in active) and not any(
+                    (emp_by_name_locked.get(n) or {}).get(flag) for v in locked_slot_names.get(d, {}).values() for n in v):
+                continue  # nessun abilitato: impossibilità certa già segnalata dal precheck (RC-01)
+            for sl in full_v99:
+                nb = sl - gran if opening else sl + gran
+                cur = _key_any_v99(d, sl)
+                if _v91_is_const_zero(model, cur) if not isinstance(cur, int) else cur == 0:
+                    continue
+                other = _key_any_v99(d, nb) if nb in sset else 0
+                if isinstance(cur, int) and isinstance(other, int) and cur - other <= 0:
+                    continue
+                expr, _has = _key_holders_v99(d, sl, flag)
+                if mode == 'hard':
+                    model.Add(expr >= req * cur - req * other)
+                else:
+                    short = model.NewIntVar(0, req, f'key_{"open" if opening else "close"}_short_{d}_{sl}')
+                    model.Add(short >= req * cur - req * other - expr)
+                    obj_t1.append(-max(1, _to_int(rule_weights_v63.get('chiavi', 9), 9)) * short)
 
     # v63 — limite ore cassa individuale, configurabile hard/soft/off.
     if cassa_max_mode_v63 != 'off':
@@ -6658,6 +6685,7 @@ def _rc_key_shortages(prepared, out):
         modes = cfg.get('vincoli_originali_rc') or ((cfg.get('rules_v61') or cfg.get('rules_v63') or {}).get('vincoli') or {})
         gran, slots, hard_min, curve, day_slots, open_ranges = _build_slot_grid(prepared)
         emps = {e.get('nome'): e for e in prepared.get('dipendenti', []) or []}
+        no_key_ids = {str(b.get('id')) for b in (prepared.get('attivita_v100') or []) if b.get('apertura') is False}
         res = []
         for flag, key, tipo, first in (('chiavi_apertura', 'apertura_min_chiavi', 'CHIAVI_APERTURA', True), ('chiavi_chiusura', 'chiusura_min_chiavi', 'CHIAVI_CHIUSURA', False)):
             if str(modes.get(flag, 'hard')).lower() != 'hard':
@@ -6666,21 +6694,41 @@ def _rc_key_shortages(prepared, out):
             if req <= 0:
                 continue
             for d in DAYS:
-                ds = sorted(day_slots.get(d, []))
-                if not ds:
-                    continue
-                sl = ds[0] if first else ds[-1]
-                have = 0
+                # AU-01: primo ingresso / ultima uscita di ogni blocco continuo di presenza (anche fuori orario)
+                rows = []
                 for r in (out.get('turni') or {}).get(d, []) or []:
-                    if not (emps.get(r.get('nome')) or {}).get(flag):
-                        continue
+                    segs = []
                     for i in (1, 2, 3, 4):
                         a, b = _parse_time(r.get('e%d' % i)), _parse_time(r.get('u%d' % i))
-                        if a is not None and b is not None and a <= sl < b:
+                        if a is not None and b is not None and b > a:
+                            segs.append((a, b))
+                    if segs:
+                        rows.append((r, segs))
+                iv = sorted(sg for _, segs in rows for sg in segs)
+                blocks = []
+                for a, b in iv:
+                    if blocks and a <= blocks[-1][1]:
+                        blocks[-1][1] = max(blocks[-1][1], b)
+                    else:
+                        blocks.append([a, b])
+                ds = sorted(day_slots.get(d, []))
+                if not blocks and ds:
+                    blocks = [[ds[0], ds[-1] + gran]]
+                for a, b in blocks:
+                    t = a if first else b
+                    at = a if first else b - 1
+                    have = 0
+                    for r, segs in rows:
+                        if not (emps.get(r.get('nome')) or {}).get(flag):
+                            continue
+                        if not any(x0 <= at < x1 for x0, x1 in segs):
+                            continue
+                        busy = any(_parse_time(z.get('da')) is not None and _parse_time(z.get('da')) <= at < (_parse_time(z.get('a')) or 0)
+                                   and str(z.get('id')) in no_key_ids for z in (r.get('attivita') or []) if isinstance(z, dict))
+                        if not busy:
                             have += 1
-                            break
-                if have < req:
-                    res.append({'tipo': tipo, 'giorno': d, 'ora': _fmt_time(sl), 'richiesti': req, 'presenti': have})
+                    if have < req:
+                        res.append({'tipo': tipo, 'giorno': d, 'ora': _fmt_time(t), 'richiesti': req, 'presenti': have})
         return res
     except Exception:
         return []

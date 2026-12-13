@@ -323,13 +323,32 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                     rep_gap += 1; x[1] += 1
                     rep_pers[gname] = rep_pers.get(gname, 0) + (r_req - have)
         if keys_conf:
-            first, last = op[0], op[1] - gran
-            for flag, sl, lab in (('chiavi_apertura', first, 'CHIAVI_APERTURA'), ('chiavi_chiusura', last, 'CHIAVI_CHIUSURA')):
+            # AU-01 (audit 13/12): chiavi al primo ingresso e all'ultima uscita di ogni blocco continuo di presenza
+            # (attività prima dell'apertura / dopo la chiusura comprese), non solo sullo slot commerciale.
+            no_key = {str(b.get('id')) for b in (inp.get('attivita_v100') or []) if b.get('apertura') is False}
+            iv = sorted(sg for _, _, segs in working for sg in segs)
+            blocks = []
+            for a, b in iv:
+                if blocks and a <= blocks[-1][1]:
+                    blocks[-1][1] = max(blocks[-1][1], b)
+                else:
+                    blocks.append([a, b])
+            if not blocks:
+                blocks = [[op[0], op[1]]]
+
+            def _busy(r, at):
+                for z in r.get('attivita') or []:
+                    if isinstance(z, dict) and str(z.get('id')) in no_key and (tm(z.get('da')) or 0) <= at < (tm(z.get('a')) or 0):
+                        return True
+                return False
+            for flag, lab, first in (('chiavi_apertura', 'CHIAVI_APERTURA', True), ('chiavi_chiusura', 'CHIAVI_CHIUSURA', False)):
                 if str(modes.get(flag, 'hard')).lower() == 'off':
                     continue
-                have = sum(1 for n, r, segs in working if emps[n].get(flag) and any(a <= sl < b for a, b in segs))
-                if have < _kmin('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi'):
-                    keys_gap.append(f'{lab} {d}')
+                for a, b in blocks:
+                    at = a if first else b - 1
+                    have = sum(1 for n, r, segs in working if emps[n].get(flag) and any(x <= at < y for x, y in segs) and not _busy(r, at))
+                    if have < _kmin('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi'):
+                        keys_gap.append(f'{lab} {d}')
 
     # ore contrattuali (target netto del motore: stessa regola nelle due versioni)
     audit = {x.get('dipendente'): x for x in ((out.get('diagnostics') or {}).get('employee_audit') or {}).get('employees') or []}

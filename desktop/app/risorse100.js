@@ -291,7 +291,7 @@ function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_sta
  for(const o of occ){const x=o.def,P=x.persone||{},id=o.id;
   const b=out.get(id)||{id,gruppo:'ATT:'+String(id).toUpperCase(),nome:x.nome,vendita:x.presidio_vendita===true,obbligatoria:o.obbligatoria,
    abilitati:people.filter(n=>enabledFor(x,n,h)),obbligatori:[],responsabili:(P.responsabili||[]).filter(n=>people.includes(n)),responsabili_min:Math.round(num(x.responsabili_min,0)),slot_min:[],totali:[],fuori_apertura_min:0,fuori_chiuso_min:0,obbligatori_assenti:[],
-   continuita:x.continuita==='obbligatoria'?'obbligatoria':x.continuita===false||x.continuita==='nessuna'?'nessuna':'preferita',blocco_min_min:Math.max(0,Math.round(num(x.blocco_min_min,0))),blocco_max_min:Math.max(0,Math.round(num(x.blocco_max_min,0)))};
+   apertura:x.apertura_chiusura!==false,continuita:x.continuita==='obbligatoria'?'obbligatoria':x.continuita===false||x.continuita==='nessuna'?'nessuna':'preferita',blocco_min_min:Math.max(0,Math.round(num(x.blocco_min_min,0))),blocco_max_min:Math.max(0,Math.round(num(x.blocco_max_min,0)))};
   out.set(id,b);const days=o.giorno?[o.giorno]:(o.giorni||[]),fo=x.fuori_orario!==false;
   // intervallo modellabile: dentro l'orario, oppure fuori orario se l'attività lo ammette e il negozio quel giorno è aperto
   const okSl=(op,sl)=>!!op&&(fo||(sl>=op.a&&sl<op.b)),isOut=(op,sl)=>!op||sl<op.a||sl>=op.b;
