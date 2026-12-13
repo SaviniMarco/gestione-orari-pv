@@ -314,7 +314,12 @@ function outsideCovered(D,row,s,op){const acts=rowActivities(row);if(!acts.lengt
   return true;}
 
 /** Orario commerciale dalla configurazione (stessa lettura del controllo finale): g → {a,b} o null se chiuso. */
-function openFromCfg(D){const c=D?.scheduler_cfg||{};return g=>{if(c.chiuso_gg?.[g])return null;const a=pt(c.apertura_gg?.[g]||c.apertura||'09:00'),b=pt(c.chiusura_gg?.[g]||c.chiusura||'21:00');return a>=0&&b>a?{a,b}:null;};}
+/** AU-09 (audit 13/12): orario EFFETTIVO del giorno, lo stesso del controllo finale (week-audit83.effectiveConfig: calendario
+ *  annuale con chiusure festive e aperture speciali). Prima: solo l'orario base di Regole. */
+function openFromCfg(D){let c=D?.scheduler_cfg||{};
+ const WA=root.GOPVWeekAudit||(typeof require==='function'?(()=>{try{return require('./week-audit83.js');}catch(_){return null;}})():null);
+ try{if(WA?.effectiveConfig&&D?.week_start)c=WA.effectiveConfig(D,c)||c;}catch(_){}
+ return g=>{if(c.chiuso_gg?.[g])return null;const a=pt(c.apertura_gg?.[g]||c.apertura||'09:00'),b=pt(c.chiusura_gg?.[g]||c.chiusura||'21:00');return a>=0&&b>a?{a,b}:null;};}
 /** Minuti-persona di attività che NON sono vendita richiesti nella settimana (per lo stimato del presidio, EV-11). */
 function operativeMin(D,week){if(!hasActivities(D))return 0;return occurrences(D,week||D.week_start,openFromCfg(D)).filter(o=>o.def?.presidio_vendita!==true).reduce((z,o)=>z+o.ore_persona_min,0);}
 /** Intervalli [a,b] di una riga in cui la persona è in vendita (fasce di lavoro meno le attività escluse dalla vendita). */
