@@ -156,13 +156,14 @@ function cpCard(D){const c=ctx.cp;if(!c||!CP())return '';let src;try{src=CP().so
  if(!c.from)c.from=opts[0][1];
  if(c.done)return `<div class="u-card u-sub" data-key="cp">${head}<p class="u-ok" data-cp-done>${esc(c.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p></div>`;
  let pl=null,err='';try{pl=CP().plan(D,c.from,{sostituisci:!!c.sost});}catch(e){err=e.message;}
- const why={};for(const x of pl?.righe||[])if(x.azione==='salta')why[x.motivo.replace(/:.*/,'')]=(why[x.motivo.replace(/:.*/,'')]||0)+1;
+ const why={};for(const x of pl?.righe||[])if(x.azione!=='copia')why[x.motivo.replace(/:.*/,'')]=(why[x.motivo.replace(/:.*/,'')]||0)+1;
  return `<div class="u-card u-sub" data-key="cp">${head}
   <div class="u-opt-f"><label>Da <select data-cp="from">${[...new Map(opts.map(o=>[o[1],o])).values()].map(([k,w,l])=>`<option value="${w}" ${w===c.from?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
   <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-cp="sost" ${c.sost?'checked':''}> sostituisci anche i turni già scritti</label></div>
-  ${err?`<p class="u-err">${esc(err)}</p>`:`<p data-cp-prev>Si copiano <b>${pl.copie}</b> turni (${String(pl.ore).replace('.',',')} h) nelle celle ${c.sost?'senza assenze né «R»':'vuote'}; <b>${pl.saltate}</b> non si copiano${Object.keys(why).length?': '+Object.entries(why).map(([k,v])=>`${v} ${esc(k)}`).join(', '):''}.</p>
+  ${err?`<p class="u-err">${esc(err)}</p>`:`<p data-cp-prev>Si copiano <b>${pl.copie}</b> turni (${(Math.round(pl.ore*100)/100).toLocaleString('it-IT')} h) nelle celle ${c.sost?'senza assenze né «R»':'vuote'}; <b>${pl.saltate}</b> non si copiano${Object.keys(why).length?': '+Object.entries(why).map(([k,v])=>`${v} ${esc(k)}`).join(', '):''}.</p>
+  <p class="u-note" data-cp-cat>Copiabili ${pl.copie} · incompatibili ${pl.incompatibili} · da rivalutare a mano ${pl.da_rivalutare} · celle già decise ${pl.gia_decise}</p>
   <p class="u-hint">Solo gli orari: mai malattie, ferie, «R», deroghe, note o stato della settimana. Assenze, chiusure e persone non più in organico sono rivalutate su questa settimana.</p>
-  ${pl.saltate?`<details><summary>Non copiati (${pl.saltate})</summary><ul>${pl.righe.filter(x=>x.azione==='salta').slice(0,40).map(x=>`<li>${esc(x.persona)} · ${esc(x.giorno)} ${esc(x.testo)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}
+  ${pl.saltate?`<details><summary>Non copiati (${pl.saltate})</summary><ul>${pl.righe.filter(x=>x.azione!=='copia').slice(0,40).map(x=>`<li>${esc(x.persona)} · ${esc(x.giorno)} ${esc(x.testo)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}
   <p><button type="button" class="ds-btn" data-u="cp-apply" ${pl.copie?'':'disabled'}>Copia ${pl.copie} turni</button></p>`}</div>`;}
 function optCard(D){const o=ctx.opt;if(!o||!SB())return '';const i=DAYS.indexOf(o.g);
  const reps=[...new Set(Object.values(D.turni_db||{}).map(x=>String(x.gruppo_presidio||'').trim()).filter(Boolean))];
@@ -230,7 +231,7 @@ function action(a,b){const u=ui();
  if(a==='cp-apply'){const c=ctx.cp;if(!c)return;const D0=U.state();let pl;try{pl=CP().plan(D0,c.from,{sostituisci:!!c.sost});}catch(e){root.alert?.(e.message);return;}
   const audit=d=>{try{return root.GOPVWeekAudit.forState(d).auditSchedule().errors.length;}catch(_){return null;}};const e0=audit(D0);
   const n=U.commit(D=>CP().apply(D,pl));const e1=audit(U.state());
-  c.done=`Copiati ${n} turni dalla settimana del ${c.from.slice(8)}/${c.from.slice(5,7)}.`+(e0!=null&&e1!=null?` Controllo finale: criticità bloccanti da ${e0} a ${e1}.`:'');U.rerender();return;}
+  c.done=`Copiati ${n} turni dalla settimana del ${c.from.slice(8)}/${c.from.slice(5,7)}.`+(pl.ricontrollo?.length?` ${pl.ricontrollo.length} non scritti perché nel frattempo sono cambiate le condizioni (${pl.ricontrollo.slice(0,3).map(x=>x.persona+' '+x.giorno+': '+x.motivo).join('; ')}).`:'')+(e0!=null&&e1!=null?` Controllo finale: criticità bloccanti da ${e0} a ${e1}.`:'');U.rerender();return;}
  if(a==='opt-run'||a==='opt-widen'){const o=ctx.opt;if(!o)return;const card=b.closest('[data-key="opt"]'),tm=v=>{const m=/^(\d{2}):(\d{2})/.exec(v||'');return m?+m[1]*60+ +m[2]:null;};
   if(a==='opt-run'){const x=tm(card?.querySelector('[data-opt="a"]')?.value),y=tm(card?.querySelector('[data-opt="b"]')?.value);if(x!=null&&y!=null&&y>x){o.a=x;o.b=y;}o.rep=card?.querySelector('[data-opt="rep"]')?.value||'';}
   else if(o.res?.ampliamento==='tutta la giornata'){const c=W.dayCoverage(U.state(),o.g,null);o.a=c?.open??0;o.b=c?.close??1440;}else o.rep='';
