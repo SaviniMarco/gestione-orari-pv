@@ -3783,7 +3783,7 @@ const tbHTML='<div class="toolbar" style="display:flex;align-items:center;gap:4p
                 :`<td class='cov-empty-tot'></td>`;
             }).join('')
           :'<td></td>';
-        const stimaTot=calcOreBdgGiornoStimaConsuntivo(gi2).toFixed(1);
+        const stimaTot=GOPVHours.fmt(calcOreBdgGiornoStimaConsuntivo(gi2));
         rows+=`<tr class="tot-row" style="cursor:pointer" title="Click per configurare" onclick="_apriConfigRigaTot(${ri})">
           <td class="nm" colspan="10" style="background:#00695C!important;color:#fff;padding-left:8px;font-size:12px;font-weight:700;height:28px">
             🟡 ${rt.nome}<span style="font-size:9px;opacity:.6;margin-left:6px">⚙️</span></td>
@@ -5965,7 +5965,7 @@ function _renderFeriePV(p,nm,annoKey,numGiorni,startDow,GSETT,MESI,mkKey,cellBg,
         td.style.background=cellBg(entry.tipo);
         const fte=D.turni_db[nome]?.fte||40;
         const h=entry.ore!=null?entry.ore:r2(fte/7);
-        td.innerHTML='<div style="font-size:8px;font-weight:700;color:'+cellColor(entry.tipo)+'">'+entry.tipo.slice(0,1).toUpperCase()+'</div><div style="font-size:7px;color:'+cellColor(entry.tipo)+'">'+r2(h).toFixed(1)+'h</div>';
+        td.innerHTML='<div style="font-size:8px;font-weight:700;color:'+cellColor(entry.tipo)+'">'+entry.tipo.slice(0,1).toUpperCase()+'</div><div style="font-size:7px;color:'+cellColor(entry.tipo)+'">'+GOPVHours.fmt(r2(h))+'h</div>';
         // Conta per riga totale
         if(entry.tipo==='ferie')contGiorno[d].f++;
         else if(entry.tipo==='permesso')contGiorno[d].p++;
@@ -6013,7 +6013,7 @@ function _renderFeriePV(p,nm,annoKey,numGiorni,startDow,GSETT,MESI,mkKey,cellBg,
 
     // Totali mese e anno
     const totM=totMeseDip(nome);const totA=totAnnoDip(nome);
-    [totM.toFixed(1)+'h',totA.toFixed(1)+'h'].forEach((v,vi)=>{
+    [GOPVHours.fmt(totM)+'h',GOPVHours.fmt(totA)+'h'].forEach((v,vi)=>{
       const td=document.createElement('td');
       td.textContent=v;
       td.style.cssText='text-align:center;padding:4px 6px;font-weight:700;border-bottom:1px solid #EEE;color:'+(vi===0?'#1565C0':'#F57C00');
@@ -6188,7 +6188,7 @@ function _renderFerieDip(p,nm,annoKey,numGiorni,startDow,GSETT,MESI,mkKey,cellBg
       tl.style.cssText='font-size:9px;color:'+stCol+';font-weight:700;margin-top:1px';
       cell.appendChild(tl);
       const hl=document.createElement('div');
-      hl.textContent=r2(entry.ore!=null?entry.ore:fte/7).toFixed(1)+'h';
+      hl.textContent=GOPVHours.fmt(r2(entry.ore!=null?entry.ore:fte/7))+'h';
       hl.style.cssText='font-size:10px;color:#1565C0;font-weight:700';
       cell.appendChild(hl);
       if(entry.note){
@@ -6253,14 +6253,14 @@ function _renderFerieDip(p,nm,annoKey,numGiorni,startDow,GSETT,MESI,mkKey,cellBg
       +'<td style="text-align:center;background:#C8E6C9;color:#1B5E20;font-weight:700">'+cF+'</td>'
       +'<td style="text-align:center;background:#BBDEFB;color:#1565C0">'+cP+'</td>'
       +'<td style="text-align:center;background:#FFCDD2;color:#C62828">'+cM+'</td>'
-      +'<td style="text-align:center;font-weight:700;color:#1565C0">'+tot.toFixed(1)+'h</td>'
-      +'<td style="text-align:center;color:#F57C00;font-weight:700">'+totA.toFixed(1)+'h</td>';
+      +'<td style="text-align:center;font-weight:700;color:#1565C0">'+GOPVHours.fmt(tot)+'h</td>'
+      +'<td style="text-align:center;color:#F57C00;font-weight:700">'+GOPVHours.fmt(totA)+'h</td>';
     tbody.appendChild(tr);
   });
   const trT=document.createElement('tr');trT.style.cssText='background:#E8EAF6;font-weight:700';
   trT.innerHTML='<td style="padding:5px 8px" colspan="4">🏪 TOTALE PV</td>'
-    +'<td style="text-align:center;color:#1565C0">'+r2(totNM).toFixed(1)+'h</td>'
-    +'<td style="text-align:center;color:#F57C00">'+r2(totNA).toFixed(1)+'h</td>';
+    +'<td style="text-align:center;color:#1565C0">'+GOPVHours.fmt(r2(totNM))+'h</td>'
+    +'<td style="text-align:center;color:#F57C00">'+GOPVHours.fmt(r2(totNA))+'h</td>';
   tbody.appendChild(trT);tbl.appendChild(tbody);riepCard.appendChild(tbl);right.appendChild(riepCard);
   const info=document.createElement('div');
   info.style.cssText='background:#fff;border-radius:7px;box-shadow:var(--shadow);padding:12px;font-size:10px;color:#555;line-height:1.7';
@@ -6479,9 +6479,9 @@ function apriCellaFerie(key, keyEnd){
     +'<div style="margin-bottom:10px">'
     +'<label style="font-size:11px;font-weight:600;color:#555;display:block;margin-bottom:6px">Tipo permesso</label>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">'
-    +[['giorno','☀️','Giorno intero',oreQuota.toFixed(1)+'h'],
-      ['mattina','🌅','Mattina',oreHalf.toFixed(1)+'h'],
-      ['pomeriggio','🌇','Pomeriggio',oreHalf.toFixed(1)+'h'],
+    +[['giorno','☀️','Giorno intero',GOPVHours.fmt(oreQuota)+'h'],
+      ['mattina','🌅','Mattina',GOPVHours.fmt(oreHalf)+'h'],
+      ['pomeriggio','🌇','Pomeriggio',GOPVHours.fmt(oreHalf)+'h'],
       ['fascia','🕐','Fascia oraria','personalizzata'],
       ['custom','✏️','Ore custom','inserisci'],
     ].map(([v,ico,lbl,sub])=>
@@ -6922,9 +6922,9 @@ function _cfPermCalcFascia(){
   let ore=((ha*60+ma)-(hd*60+md))/60;
   if(ore<=0)ore+=24;
   ore=r2(ore);
-  if(info)info.textContent='= '+ore.toFixed(1)+'h di permesso';
+  if(info)info.textContent='= '+GOPVHours.fmt(ore)+'h di permesso';
   if(recap)recap.style.display='block';
-  if(val)val.textContent=ore.toFixed(1)+'h';
+  if(val)val.textContent=GOPVHours.fmt(ore)+'h';
 }
 
 // ═══════════════════════════════════════════
@@ -7007,7 +7007,7 @@ function renderRiep(){
       +'<td style="font-weight:700;text-align:left;padding-left:8px;min-width:110px">'+nome+violStr+'</td>'
       +cells.join('')
       +'<td class="tot" style="background:#C5D7F7!important;font-weight:700">'+(hasAny?wk.eff.toFixed(2):'—')+'</td>'
-      +'<td class="tot">'+(wk.fte>0?wk.fte.toFixed(1):'')+'</td>'
+      +'<td class="tot">'+(wk.fte>0?GOPVHours.fmt(wk.fte):'')+'</td>'
       +'<td class="'+(hasAny&&wk.fte>0?(delta<0?'tot neg':'tot pos'):'tot')+'">'+(hasAny&&wk.fte>0?(delta>=0?'+':'')+delta.toFixed(2):'')+'</td>'
       +'<td class="tot" style="background:#FFCCBC!important;color:#BF360C">'+(assNR>0?assNR.toFixed(2):'')+'</td>'
       +'<td class="tot" style="background:#C8E6C9!important;color:#1B5E20">'+(ferPerm>0?ferPerm.toFixed(2):'')+'</td>'
@@ -7261,9 +7261,9 @@ function buildDayRows(g){
         +'<td style="font-family:monospace">'+orStr+'</td>'
         +'<td>'+causaleStr+'</td>'
         +'<td style="font-weight:700;text-align:right">'+(hgg>0?hgg.toFixed(2):'')+'</td>'
-        +'<td style="text-align:right">'+(e.dipendente?r2(wkTotali(e.dipendente).eff).toFixed(1):'')+'</td>'
+        +'<td style="text-align:right">'+(e.dipendente?GOPVHours.fmt(r2(wkTotali(e.dipendente).eff)):'')+'</td>'
         +'<td style="text-align:right;color:'+(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)>=0?'#2E7D32':'#C62828')+'">'
-        +(e.dipendente?(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)>=0?'+':'')+r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte).toFixed(1):'')
+        +(e.dipendente?(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)>=0?'+':'')+GOPVHours.fmt(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)):'')
         +'</td>'
         +'</tr>';
     });
@@ -7338,12 +7338,12 @@ function apriStampa(){
     return '<tr>'
       +'<td class="rnm">'+nome+'</td>'
       +cells
-      +'<td class="rc rtot">'+wk.eff.toFixed(1)+'</td>'
+      +'<td class="rc rtot">'+GOPVHours.fmt(wk.eff)+'</td>'
       +'<td class="rc">'+wk.fte+'</td>'
-      +'<td class="rc" style="color:'+dColor+';font-weight:700">'+(delta>=0?'+':'')+delta.toFixed(1)+'</td>'
-      +'<td class="rc" style="background:#FFCDD2">'+(dipAziNR>0?dipAziNR.toFixed(1):'')+'</td>'
-      +'<td class="rc" style="background:#C8E6C9">'+(dipFerPerm>0?dipFerPerm.toFixed(1):'')+'</td>'
-      +'<td class="rc" style="background:#B2EBF2">'+(wk.strao>0?wk.strao.toFixed(1):'')+'</td>'
+      +'<td class="rc" style="color:'+dColor+';font-weight:700">'+(delta>=0?'+':'')+GOPVHours.fmt(delta)+'</td>'
+      +'<td class="rc" style="background:#FFCDD2">'+(dipAziNR>0?GOPVHours.fmt(dipAziNR):'')+'</td>'
+      +'<td class="rc" style="background:#C8E6C9">'+(dipFerPerm>0?GOPVHours.fmt(dipFerPerm):'')+'</td>'
+      +'<td class="rc" style="background:#B2EBF2">'+(wk.strao>0?GOPVHours.fmt(wk.strao):'')+'</td>'
       +'</tr>';
   }).join('');
 
@@ -7424,12 +7424,12 @@ function esportaRiepilogo(){
     }).join('');
     const delta=r2(wk.eff-wk.fteRidotto);
     return '<tr><td style="font-weight:700;padding:5px 8px">'+nome+'</td>'+cells+
-      '<td style="font-weight:700;background:#E3F2FD;text-align:center">'+wk.eff.toFixed(1)+'h</td>'+
+      '<td style="font-weight:700;background:#E3F2FD;text-align:center">'+GOPVHours.fmt(wk.eff)+'h</td>'+
       '<td style="text-align:center">'+wk.fte+'h</td>'+
-      '<td style="text-align:center;font-weight:700;color:'+(delta>=0?'#2E7D32':'#C62828')+'">'+' '+(delta>=0?'+':'')+delta.toFixed(1)+'</td>'+
-      '<td style="background:#FFCDD2;text-align:center">'+r2(wk.malat+wk.assenza).toFixed(1)+'</td>'+
-      '<td style="background:#C8E6C9;text-align:center">'+r2(wk.ferie+wk.perm).toFixed(1)+'</td>'+
-      '<td style="background:#B2EBF2;text-align:center">'+wk.strao.toFixed(1)+'</td></tr>';
+      '<td style="text-align:center;font-weight:700;color:'+(delta>=0?'#2E7D32':'#C62828')+'">'+' '+(delta>=0?'+':'')+GOPVHours.fmt(delta)+'</td>'+
+      '<td style="background:#FFCDD2;text-align:center">'+GOPVHours.fmt(r2(wk.malat+wk.assenza))+'</td>'+
+      '<td style="background:#C8E6C9;text-align:center">'+GOPVHours.fmt(r2(wk.ferie+wk.perm))+'</td>'+
+      '<td style="background:#B2EBF2;text-align:center">'+GOPVHours.fmt(wk.strao)+'</td></tr>';
   }).join('');
   const thDays=GG.map((g,i)=>'<th style="text-align:center;min-width:90px">'+GGIS(i)+'</th>').join('');
   const html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>Orari '+wkLabel+'</title>'+
@@ -8559,14 +8559,14 @@ function checkConflitti(nomeFilter){
         if(hgg > 6 && pausaMin < 10){
           alerti.push({
             tipo:'pausa',
-            msg: nome+' — '+g+': '+hgg.toFixed(1)+'h lavorate, pausa solo '+pausaMin+'min'
+            msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h lavorate, pausa solo '+pausaMin+'min'
               +' (D.Lgs 66/2003: min 10min obbligatori per turni >6h)',
             colore:'#C62828'
           });
         } else if(hgg > 6 && pausaMin < 15){
           alerti.push({
             tipo:'pausa',
-            msg: nome+' — '+g+': '+hgg.toFixed(1)+'h lavorate, pausa '+pausaMin+'min'
+            msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h lavorate, pausa '+pausaMin+'min'
               +' (CCNL Commercio: min 15min consigliati per turni >6h)',
             colore:'#F57C00'
           });
@@ -8579,7 +8579,7 @@ function checkConflitti(nomeFilter){
           if(dur > 6){
             alerti.push({
               tipo:'pausa',
-              msg: nome+' — '+g+': fascia '+f.lbl+' = '+dur.toFixed(1)+'h consecutive senza pausa'
+              msg: nome+' — '+g+': fascia '+f.lbl+' = '+GOPVHours.fmt(dur)+'h consecutive senza pausa'
                 +' (D.Lgs 66/2003: vietato superare 6h continue senza interruzione)',
               colore:'#E65100'
             });
@@ -8593,7 +8593,7 @@ function checkConflitti(nomeFilter){
         if(hgg > 8){
           alerti.push({
             tipo:'strao',
-            msg: nome+' — '+g+': '+hgg.toFixed(1)+'h nel giorno'
+            msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h nel giorno'
               +' (oltre 8h: verificare autorizzazione straordinario)',
             colore:'#E65100'
           });
@@ -8620,7 +8620,7 @@ function checkConflitti(nomeFilter){
         if(hgg > 0 && hgg < 2){
           alerti.push({
             tipo:'anomalia',
-            msg: nome+' — '+g+': turno breve ('+hgg.toFixed(1)+'h) — verificare',
+            msg: nome+' — '+g+': turno breve ('+GOPVHours.fmt(hgg)+'h) — verificare',
             colore:'#455A64'
           });
         }
@@ -8639,7 +8639,7 @@ function checkConflitti(nomeFilter){
       const maggiorazione = wk.eff <= 48 ? '15%' : '20% (oltre 48h)';
       alerti.push({
         tipo:'strao_sett',
-        msg: nome+': '+wk.eff.toFixed(1)+'h/sett vs contratto '+fte+'h'
+        msg: nome+': '+GOPVHours.fmt(wk.eff)+'h/sett vs contratto '+fte+'h'
           +' → '+strao+'h straord. (CCNL Commercio: maggiorazione '+maggiorazione+')',
         colore:'#C62828'
       });
@@ -8654,7 +8654,7 @@ function checkConflitti(nomeFilter){
       if(giorni_con_turno >= 3){
         alerti.push({
           tipo:'ore_min',
-          msg: nome+': '+wk.eff.toFixed(1)+'h/sett vs contratto '+fte+'h'
+          msg: nome+': '+GOPVHours.fmt(wk.eff)+'h/sett vs contratto '+fte+'h'
             +' (−'+r2(fte-wk.eff)+'h) — verificare assenze non giustificate',
           colore:'#1565C0'
         });
@@ -9531,7 +9531,7 @@ function _noteBreakdownReparti(e){
 }
 function _noteFmtOreBlocco(obj){
   if(!obj||!obj.ore) return '<span style="color:#AAA">0,0h</span>';
-  return '<b>'+Number(obj.ore).toFixed(1).replace('.',',')+'h</b><br><span style="font-size:10px;color:#666">'+_noteEsc(obj.fasce.join(' · '))+'</span>';
+  return '<b>'+GOPVHours.fmt(Number(obj.ore)).replace('.',',')+'h</b><br><span style="font-size:10px;color:#666">'+_noteEsc(obj.fasce.join(' · '))+'</span>';
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -9608,7 +9608,7 @@ function renderNote(){
     byGG[g].forEach(n=>{
       const bgRow=n.tipo==='malattia'?'#FFF3E0':n.tipo==='ferie'?'#E8F5E9':n.tipo==='permesso'?'#E3F2FD':'#fff';
       const sec=n.secondari.length
-        ? n.secondari.map(x=>'<div style="margin-bottom:4px"><b>'+_noteEsc(x.gruppo)+'</b> · '+Number(x.ore).toFixed(1).replace('.',',')+'h<br><span style="font-size:10px;color:#666">'+_noteEsc(x.fasce.join(' · '))+'</span></div>').join('')
+        ? n.secondari.map(x=>'<div style="margin-bottom:4px"><b>'+_noteEsc(x.gruppo)+'</b> · '+GOPVHours.fmt(Number(x.ore)).replace('.',',')+'h<br><span style="font-size:10px;color:#666">'+_noteEsc(x.fasce.join(' · '))+'</span></div>').join('')
         : '<span style="color:#AAA">—</span>';
       html+='<tr style="background:'+bgRow+'">'
         +'<td style="font-weight:700;vertical-align:top;padding:7px 8px">'+_noteEsc(n.dip)+'</td>'
@@ -9734,7 +9734,7 @@ function updateDipTotali(){
     // Totale settimanale per questo turno
     const totTurnoEl=document.getElementById('t'+tk+'-tot-sett');
     if(totTurnoEl){
-      totTurnoEl.textContent=totTurno>0?'TOT: '+totTurno.toFixed(1)+'h/sett':'';
+      totTurnoEl.textContent=totTurno>0?'TOT: '+GOPVHours.fmt(totTurno)+'h/sett':'';
       totTurnoEl.style.color=totTurno>0?'#1B5E20':'#CCC';
     }
   });
@@ -12656,7 +12656,7 @@ function apriRichiestaPermesso(nome, dateKey, entryExisting){
         <!-- Info giorno -->
         <div style="background:#E8EAF6;border-radius:8px;padding:10px 14px;font-size:12px;color:#3949AB">
           📅 <b>${dFmt}</b>
-          ${hasEntry?` · Turno: <b>${turnoStr}</b> (${oreTurno.toFixed(1)}h)`:'· Nessun turno inserito'}
+          ${hasEntry?` · Turno: <b>${turnoStr}</b> (${GOPVHours.fmt(oreTurno)}h)`:'· Nessun turno inserito'}
         </div>
 
         <!-- Tipo richiesta -->
@@ -12665,9 +12665,9 @@ function apriRichiestaPermesso(nome, dateKey, entryExisting){
             Tipo permesso</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px" id="perm-tipo-grid">
             ${[
-              ['giorno','☀️','Giorno intero',''+oreGG.toFixed(1)+'h (FTE÷'+wdCount+')','#C8E6C9','#1B5E20'],
-              ['mattina','🌅','Mezza mattina',''+oreHalf.toFixed(1)+'h','#BBDEFB','#0D47A1'],
-              ['pomeriggio','🌇','Mezza giornata',''+oreHalf.toFixed(1)+'h','#BBDEFB','#0D47A1'],
+              ['giorno','☀️','Giorno intero',''+GOPVHours.fmt(oreGG)+'h (FTE÷'+wdCount+')','#C8E6C9','#1B5E20'],
+              ['mattina','🌅','Mezza mattina',''+GOPVHours.fmt(oreHalf)+'h','#BBDEFB','#0D47A1'],
+              ['pomeriggio','🌇','Mezza giornata',''+GOPVHours.fmt(oreHalf)+'h','#BBDEFB','#0D47A1'],
               ['fascia','🕐','Fascia oraria','personalizzata','#FFF9C4','#795548'],
               ['custom','✏️','Ore custom','inserisci ore','#F3E5F5','#6A1B9A'],
             ].map(([v,ico,lbl,sub,bg,c])=>`
@@ -12793,7 +12793,7 @@ function _permAggiornaRiepilogo(tipo){
   else if(tipo==='custom') ore=GOPV85.parse(document.getElementById('perm-ore-custom')?.value)||0;
   else if(tipo==='fascia') return; // calcolato separatamente
   if(ore>0){
-    val.textContent=ore.toFixed(1)+'h';
+    val.textContent=GOPVHours.fmt(ore)+'h';
     recap.style.display='block';
   }
 }
@@ -12809,9 +12809,9 @@ function _permCalcolaFascia(){
   const [ha,ma]=al.split(':').map(Number);
   let ore=((ha*60+ma)-(hd*60+md))/60;
   if(ore<=0) ore+=24;
-  if(info) info.textContent=`= ${ore.toFixed(1)}h di permesso`;
+  if(info) info.textContent=`= ${GOPVHours.fmt(ore)}h di permesso`;
   if(recap) recap.style.display='block';
-  if(val)   val.textContent=ore.toFixed(1)+'h';
+  if(val)   val.textContent=GOPVHours.fmt(ore)+'h';
 }
 
 async function _salvaPermesso(nome, dateKey, gName){
@@ -12923,7 +12923,7 @@ function _applicaPermessoATurno(nome, gName, fasciaDal, fasciaAl, orePerm, note)
     }
   }
   // Aggiunge nota sul planning
-  entry.note=(entry.note?entry.note+' | ':'')+`PERM ${fasciaDal}-${fasciaAl} (${orePerm.toFixed(1)}h)`;
+  entry.note=(entry.note?entry.note+' | ':'')+`PERM ${fasciaDal}-${fasciaAl} (${GOPVHours.fmt(orePerm)}h)`;
   GG.forEach(gg=>{ if(gg===gName) renderDay(gg); });
 }
 
@@ -16671,7 +16671,7 @@ function _schRenderGruppiCfg(){
     <tbody>
       ${gruppi.map((g,i)=>{
         const st=rowStatus(g);
-        const minH=((g.min_blocco_reparto_min||300)/60).toFixed(1).replace('.0','');
+        const minH=GOPVHours.fmt(((g.min_blocco_reparto_min||300)/60));
         const gridFilled=hasGrid(g);
         const isCassa=(String(g.nome||'').trim().toUpperCase()==='CASSA');
         return `
@@ -17236,7 +17236,7 @@ header{border-bottom:1px solid rgba(255,255,255,.18)}
       if(isWorkRow(e)) out.lav++; else out.assenze++;
       if(!D.turni_db?.[e.dipendente]?.matricola) out.matricoleMancanti++;
     }));
-    const z=analyzeZucchetti(); out.erroriZ=z.issues.filter(i=>i.level==='bad').length; out.warnZ=z.issues.filter(i=>i.level==='warn').length; out.ore=Number(out.ore.toFixed(1)); return out;
+    const z=analyzeZucchetti(); out.erroriZ=z.issues.filter(i=>i.level==='bad').length; out.warnZ=z.issues.filter(i=>i.level==='warn').length; out.ore=Math.round(out.ore*100)/100; return out;
   }
   function dashboardIssues(){
     const issues=[]; const wt=weekTotals(); const dip=Object.keys(D.turni_db||{});
@@ -19091,7 +19091,7 @@ function subtractPermit71(name,g,from,to,hours,note){
   for(let i=kept.length+1;i<=4;i++){row['e'+i]='';row['u'+i]='';}
   row._fasce_orarie=Array.isArray(row._fasce_orarie)?row._fasce_orarie:[];
   row._fasce_orarie.push({dal:from,al:to,tipo:'permesso_parziale',ore:Number(hours||0)});
-  row.note=[row.note,note,`PERM ${from}-${to} (${Number(hours||0).toFixed(1)}h)`].filter(Boolean).join(' | ');
+  row.note=[row.note,note,`PERM ${from}-${to} (${GOPVHours.fmt(Number(hours||0))}h)`].filter(Boolean).join(' | ');
   try{renderDay(g);}catch(_){}
 }
 function installPermit71(){

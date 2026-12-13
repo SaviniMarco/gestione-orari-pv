@@ -103,8 +103,8 @@ function propose(D,assente,g,lost,opt={}){
   if(newErr.length){out.scartate.push({nome:c.nome,motivo:why||newErr.map(x=>x.message||x.code).join('; ')});continue;}
   if(recovered<=0&&!p.attivita.length){out.scartate.push({nome:c.nome,motivo:'non migliora la copertura'});continue;}
   const due=dueOf(D,c.nome,baseAudit),planned=plannedOf(sim,c.nome);
-  out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round(c.aggiunti/6)/10,
-   oltre_contratto:Math.max(0,Math.round((planned-due)*10)/10),avvisi:newWarn.map(x=>x.message||x.code),
+  out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round(c.aggiunti/0.6)/100,
+   oltre_contratto:Math.max(0,Math.round((planned-due)*100)/100),avvisi:newWarn.map(x=>x.message||x.code),
    attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length});}
  out.proposte.sort((x,y)=>(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
  out.proposte.forEach((p,i)=>{p.lettera=i<26?String.fromCharCode(65+i):String(i+1);p.conseguenze=consequences(p,before);});

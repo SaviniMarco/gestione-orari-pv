@@ -22,7 +22,14 @@ function rowHours(row){return rowMinutes(row)/60;}
 /** Fasce compilate ma non valide (per messaggi all'utente). */
 function invalidSlots(row){return SLOTS.filter(i=>(row?.['e'+i]||row?.['u'+i])&&!slotMinutes(row?.['e'+i],row?.['u'+i]));}
 const r2=n=>Math.round(n*100)/100;
-const api={SLOTS,startMin,endMin,slotMinutes,segments,rowMinutes,rowHours,invalidSlots,r2};
+/** AU-05 (audit 13/12): ore da minuti interi senza arrotondamenti intermedi (255' = 4,25 h). */
+const minToH=m=>Math.round(Number(m)||0)/60;
+/** Ore in testo con al massimo 2 decimali e punto decimale (come toFixed, che prima era a 1 decimale: 4,25 → «4.3»):
+ *  4.25 → "4.25", 8 → "8", 7.5 → "7.5". Solo per la visualizzazione. */
+function fmt(v){const n=Number(v);if(!Number.isFinite(n))return '0';const x=r2(n);return String(Object.is(x,-0)?0:x);}
+/** Come fmt con la virgola (testo italiano). */
+const fmtIt=v=>fmt(v).replace('.',',');
+const api={SLOTS,startMin,endMin,slotMinutes,segments,rowMinutes,rowHours,invalidSlots,r2,minToH,fmt,fmtIt};
 root.GOPVHours=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

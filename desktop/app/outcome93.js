@@ -29,7 +29,7 @@ function counts(sol){
  for(const d of DAYS)for(const r of ((sol?.turni||{})[d]||[])){
   if(!r?.nome||String(r.causale||'').trim())continue;const m=minutes(r);if(m<=0)continue;
   all.add(r.nome);ore+=m;if(!r.manual_source){calc.add(r.nome);oreCalc+=m;}}
- return{persone:all.size,persone_calcolate:calc.size,ore:Math.round(ore/6)/10,ore_calcolate:Math.round(oreCalc/6)/10};
+ return{persone:all.size,persone_calcolate:calc.size,ore:Math.round(ore/0.6)/100,ore_calcolate:Math.round(oreCalc/0.6)/100};
 }
 
 /** Esito di una singola soluzione (turni_output.json o una voce di «soluzioni»). */

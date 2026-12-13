@@ -22,7 +22,7 @@ const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
 const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
 function tm(s){if(s==null||s==='')return null;const m=String(s).match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const h1=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+const h1=v=>(Math.round(v*100)/100).toLocaleString('it-IT'); // AU-05: ore a 2 decimali (4,25 non 4,3)
 function segments(row){const out=[];for(const [a,b] of [['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']]){const s=tm(row?.[a]),e=tm(row?.[b]);if(s!=null&&e!=null&&e>s)out.push([s,e]);}return out.sort((x,y)=>x[0]-y[0]);}
 const rowMinutes=row=>segments(row).reduce((t,[a,b])=>t+b-a,0);
 const names=(xs,n=6)=>{xs=[...xs];return xs.slice(0,n).join(', ')+(xs.length>n?` e altri ${xs.length-n}`:'');};
@@ -274,7 +274,7 @@ function analyze(payload,opt={}){
    add(`Ore del giorno insufficienti · ${lab}`,`${d} · ${lab}`,
     `i minimi richiedono ${h1(need/60)} h di presenza ${g==='NEGOZIO'?'in negozio':'in '+g}; le persone disponibili quel giorno ne possono dare ${h1((need-miss)/60)} h `+
     `(massimo ${h1(M.maxDay/60)} h ciascuna, gia' tolte le ore che servono negli altri reparti)`,
-    `${P_REGOLE} -> Presidio minimo / Reparti (${d}); ${P_FERIE}: assenze di ${d}; «Assegna copertura per questa fascia»`,{giorno:d,reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/6)/10,ore_utilizzabili:Math.round((need-miss)/6)/10,ore_mancanti:Math.round(miss/6)/10});}}
+    `${P_REGOLE} -> Presidio minimo / Reparti (${d}); ${P_FERIE}: assenze di ${d}; «Assegna copertura per questa fascia»`,{giorno:d,reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/0.6)/100,ore_utilizzabili:Math.round((need-miss)/0.6)/100,ore_mancanti:Math.round(miss/0.6)/100});}}
  // ore della settimana: ore nette di contratto condivise tra i reparti abilitati
  const wNeed={};for(const d in dayNeed)for(const [g,m] of Object.entries(dayNeed[d]))wNeed[g]=(wNeed[g]||0)+m;
  for(const a of ACT)for(const t of a.totali||[])wNeed[up(a.gruppo)]=(wNeed[up(a.gruppo)]||0)+Math.max(0,int(t.need,0))*gran;
@@ -295,7 +295,7 @@ function analyze(payload,opt={}){
    `ne restano ${h1((need-miss)/60)} h: mancano almeno ${h1(miss/60)} h`+(detail.length?`. Persone abilitate: ${detail.slice(0,8).join('; ')}`:''),
    g==='CASSA'?`${P_PERSONE} -> «Abilitato alla cassa» / «Massimo ore in cassa a settimana»; ${P_REGOLE} -> Presidio minimo (cassa)`
     :`${P_PERSONE} -> «Ore settimanali di contratto» / «Può coprire anche»; ${P_REGOLE} -> Presidio minimo / Reparti; ${P_FERIE}: assenze`,
-   {reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/6)/10,ore_utilizzabili:Math.round((need-miss)/6)/10,ore_mancanti:Math.round(miss/6)/10,settimana:true});}
+   {reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/0.6)/100,ore_utilizzabili:Math.round((need-miss)/0.6)/100,ore_mancanti:Math.round(miss/0.6)/100,settimana:true});}
  // ore di contratto non pianificabili
  for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
   if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
@@ -308,7 +308,7 @@ function analyze(payload,opt={}){
    add(`Copertura ridotta non raggiungibile · ${r.reparto}`,`settimana · ${r.reparto}`,
     `accettata almeno il ${r.accettata_pct}% delle ${h1(r.ore_richieste)} h-persona del minimo (${h1(Math.ceil(r.ore_richieste*r.accettata_pct)/100)} h); con le persone e le ore di questa settimana se ne possono coprire al massimo ${h1(r.ore_coperte_max)} h (${r.perc_max}%)`,
     `${P_REGOLE} -> Reparti -> ${r.reparto}: fasce di presidio o «Copertura accettata»; ${P_PERSONE} -> «Può coprire anche»; ${P_FERIE}: assenze`,
-    {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*10)/10,settimana:true,copertura_pct:r.accettata_pct});}
+    {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*100)/100,settimana:true,copertura_pct:r.accettata_pct});}
  // chiavi
  const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
   const holders=M.emps.filter(e=>e[field]);// RC-01: nessuna persona abilitata con regola obbligatoria = impossibilità certa (prima il controllo saltava)
@@ -445,7 +445,7 @@ function groupCoverage(payload,opt={}){
  for(const e of avail)cap[e.nome]=Math.min(Math.round(M.netHours(e)*60),M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).minuti);
  const wres=allocate(avail.map(e=>({id:e.nome,cap:cap[e.nome],cash:M.cashCap(e),groups:grpsOf(e)})),allG,curveX,wNeed,wNeed.NEGOZIO,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
  for(const g of active)R[g].week=wres.mancanti[g]||0;
- const H=m=>Math.round(m/6)/10;
+ const H=m=>Math.round(m/0.6)/100;
  const reparti=active.map(g=>{const r=R[g],miss=Math.min(r.need,Math.max(r.slot,r.day,r.week)),elig=avail.filter(e=>M.canCover(e,g));
   return{reparto:g,modalita:modeG(g),accettata_pct:pctG(g),ore_richieste:H(r.need),ore_coperte_max:H(r.need-miss),ore_mancanti:H(miss),
    perc_max:r.need?Math.floor((r.need-miss)*100/r.need):100,limite:miss===0?'':(miss===r.week?'settimana':miss===r.day?'giorno':'fascia'),

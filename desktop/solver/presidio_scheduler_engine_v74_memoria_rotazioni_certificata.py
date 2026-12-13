@@ -224,7 +224,7 @@ class _V96Monitor:
             'fasce_sotto_minimo': sum(1 for k in c['keys'] if vals[k] < c['hard'][k]),
             'fabbisogno_pct': round(100.0 * got_t / tot_t, 1) if tot_t else None,
             'money_time_pct': round(100.0 * got_m / tot_m, 1) if tot_m else None,
-            'ore_presidio': round(sum(vals.values()) * c['gran'] / 60.0, 1),
+            'ore_presidio': round(sum(vals.values()) * c['gran'] / 60.0, 2),  # AU-05: ore a 2 decimali
         }
 
     # --- chiamato dalla callback CP-SAT a ogni soluzione ---

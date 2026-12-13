@@ -22,7 +22,7 @@ const tm=s=>{const m=String(s??'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const hShort=m=>{m=typeof m==='number'?m:tm(m);return m%60?hm(m):String(Math.floor(m/60));};
 const range=(a,b)=>`${hShort(a)}–${hShort(b)}`;
-const h1=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+const h1=v=>(Math.round(v*100)/100).toLocaleString('it-IT');
 const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():s;
 const repName=g=>g?cap(g):'Negozio';

@@ -84,7 +84,7 @@ function totals(a,open,gran,people){const tipo=a.matrice?.tipo||'fabbisogno',{ce
   days[g]=t;for(const k of ['min','des','fuori','vendita','celle'])wk[k]+=t[k];wk.picco=Math.max(wk.picco,t.picco);}
  if(tipo==='finestre'){const m=num(a.matrice?.monte_min,0),per=a.matrice?.monte_per==='giorno';wk.monte=per?m*DAYS.filter(g=>days[g].celle).length:m;
   const cap=DAYS.reduce((z,g)=>z+days[g].celle*gran*Math.max(1,num(a.persone_max,1)),0);wk.capienza=cap;
-  if(wk.monte>cap)inc.push({g:'',sl:-1,tipo:'monte',msg:`Il monte ore (${Math.round(wk.monte/6)/10} h) non entra nelle celle consentite (${Math.round(cap/6)/10} h con ${Math.max(1,num(a.persone_max,1))} persone al massimo).`});
+  if(wk.monte>cap)inc.push({g:'',sl:-1,tipo:'monte',msg:`Il monte ore (${Math.round(wk.monte/0.6)/100} h) non entra nelle celle consentite (${Math.round(cap/0.6)/100} h con ${Math.max(1,num(a.persone_max,1))} persone al massimo).`});
   if(per)for(const g of DAYS)if(days[g].celle&&m>days[g].celle*gran*Math.max(1,num(a.persone_max,1)))inc.push({g,sl:-1,tipo:'monte',msg:`${g}: il monte del giorno non entra nelle celle consentite.`});}
  const seen=new Set(),uniq=inc.filter(x=>{const k=x.tipo==='chiuso'?x.g+'|chiuso':x.msg;if(seen.has(k))return false;seen.add(k);return true;});
  return {days,week:wk,incompatibili:uniq,abilitati:el,hidden};}
