@@ -199,8 +199,10 @@ function calendarEvent(name,i){
   const date=dayDate(i);if(!date)return null;
   return D.ferie_annuali?.[String(date.getFullYear())]?.[name]?.[ymd(date)]||null;
 }
-function eventPending(e){return !!e&&['in_attesa','attesa','pending','da_approvare'].includes(String(e.stato||'').toLowerCase());}
-function eventRejected(e){return !!e&&['respinta','respinto','rejected'].includes(String(e.stato||'').toLowerCase());}
+// Audit coerenza 14/12: stato dell'evento da GOPVDisp.status (stessa lettura di ferie predittive e bilancio). Prima una
+// richiesta «annullata» o «rifiutata» restava attiva qui (solo respinta/respinto/rejected erano riconosciuti).
+function eventPending(e){if(!e)return false;const X=DSP();return X?X.status(e)==='da_approvare':['in_attesa','attesa','pending','da_approvare'].includes(String(e.stato||'').toLowerCase());}
+function eventRejected(e){if(!e)return false;const X=DSP();return X?X.status(e)==='respinto':['respinta','respinto','rejected'].includes(String(e.stato||'').toLowerCase());}
 function eventType(e){return String(e?.tipo||'').trim().toLowerCase();}
 function eventRanges(e){
   if(!e)return[];
@@ -467,7 +469,11 @@ function auditSchedule(){
           const pr=pubRow(g,name),pm=pr&&!isAbsRow(pr)?validSegments(pr).reduce((z,s)=>z+s.b-s.a,0):0;
           if(pm>0)absPub+=pm/60;else absDays++;
         }
-        if(paidPartial)partialAbs+=Math.max(0,num(ev.ore,eventRanges(ev).reduce((z,r)=>z+(r.b-r.a)/60,0)));else if(activeEvent&&et==='perm.richies.'&&String(ev.tipo_richiesta||'giorno').toLowerCase()!=='giorno')partialAbs+=Math.max(0,num(ev.ore,0));
+        // CR-01 (audit 14/12): minuti del permesso dal modello condiviso (fasce unite: due permessi sovrapposti non contano due
+        // volte); giorno chiuso = nessun effetto, come il motore (lo governa la chiusura); settimana pubblicata = solo la parte
+        // del permesso dentro il turno pubblicato (D-314, stessa logica di RC-09 per le assenze a giornata).
+        if(paidPartial){if(!c.chiuso_gg?.[g]){const X=DSP(),pr=pubRow(g,name),ps=!pubEntries?null:pr&&!isAbsRow(pr)?validSegments(pr):[];
+          partialAbs+=X?X.permitMinutes(ev,ps)/60:Math.max(0,num(ev.ore,eventRanges(ev).reduce((z,r)=>z+(r.b-r.a)/60,0)));}}else if(activeEvent&&et==='perm.richies.'&&String(ev.tipo_richiesta||'giorno').toLowerCase()!=='giorno')partialAbs+=Math.max(0,num(ev.ore,0));
         const rowTraining=String(cause).includes('FORMAZIONE');if(rowTraining||activeEvent&&et==='formazione'){const timed=rowTraining?validSegments(row).reduce((z,s)=>z+s.b-s.a,0)/60:0;outside+=Math.max(0,timed||num(ev?.ore,0));}
         if(c.chiuso_gg?.[g]){
           const local=String(c.chiusura_dip_policy_gg?.[g]?.[name]||db.chiusura_policy_giorni?.[g]||'default');
@@ -537,7 +543,9 @@ function auditSchedule(){
   // EV-05…EV-10: attività operative (assegnazioni nei turni, persone, obbligatori, responsabili, ore-persona). Stesso verdetto sul server.
   {const R=RS();if(R&&(R.hasActivities(D)||DAYS70.some(g=>(D.entries?.[g]||[]).some(r=>r?.attivita?.length)))){
     const absentOn=(n,g)=>{const r=rowFor(g,n),ev=calendarEvent(n,DAYS70.indexOf(g));if(r&&isAbsRow(r))return String(r.causale||r.turno||'assenza').toLowerCase();if(ev&&fullUnavailable(ev))return eventType(ev);return '';};
-    const A=R.audit(D,D.week_start,{validSegments,isAbsRow,opening,dbFor,canCover,absentOn,gran,people});
+    // CR-02: libera per tutto l'intervallo (anche permessi e indisponibilità a ore), per i sostituti proposti
+    const freeOver=(n,g,x,y)=>{const X=DSP(),dt=dayDate(DAYS70.indexOf(g));if(!X||!dt)return true;const r=rowFor(g,n);if(r&&isAbsRow(r))return false;return X.freeOver(D,n,ymd(dt),x,y);};
+    const A=R.audit(D,D.week_start,{validSegments,isAbsRow,opening,dbFor,canCover,absentOn,freeOver,gran,people});
     A.errors.forEach(x=>pushUnique(errors,makeIssue(x.code,x.key,x.message,x.impact,x.extra)));A.warnings.forEach(x=>pushUnique(warnings,makeIssue(x.code,x.key,x.message,x.impact,x.extra)));}}
   return {ok:errors.length===0,errors,warnings,due,checked_at:new Date().toISOString(),week_start:D.week_start||'',version:V};
 }

@@ -331,7 +331,9 @@ function enabledFor(a,n,h){const P=a.persone||{},N=up(n),list=[...(P.abilitate||
   const db=h.dbFor?h.dbFor(n):{},comp=(db.competenze||[]).map(up);if((a.competenze||[]).some(c=>!comp.includes(up(c))))return false;
   return true;}
 function substitutes(D,a,o,h){if(a.sostituibile===false)return [];const P=a.persone||{},ob=new Set((P.obbligatorie||[]).map(up));
-  return (h.people||[]).filter(n=>!ob.has(up(n))&&enabledFor(a,n,h)&&!(o.giorno&&h.absentOn?.(n,o.giorno))).slice(0,8);}
+  // CR-02 (audit 14/12): libero per TUTTA la durata dell'attività, non solo senza assenza a giornata
+  const span=o.modalita==='matrice'&&o.fasce?.length?{a:Math.min(...o.fasce.map(f=>f.a)),b:Math.max(...o.fasce.map(f=>f.b))}:(o.da>=0&&o.a>o.da?{a:o.da,b:o.a}:null);
+  return (h.people||[]).filter(n=>!ob.has(up(n))&&enabledFor(a,n,h)&&!(o.giorno&&h.absentOn?.(n,o.giorno))&&!(o.giorno&&span&&h.freeOver&&!h.freeOver(n,o.giorno,span.a,span.b))).slice(0,8);}
 
 /** EV-09: la parte di una fascia di lavoro fuori dall'orario commerciale (o in giorno chiuso) è ammessa solo se coperta da
  *  attività autorizzate a stare fuori orario (o nel giorno di chiusura). op = {a,b} o null (chiuso). */
