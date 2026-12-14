@@ -16283,6 +16283,8 @@ function _schApplyTurni(data,mode='replace'){
         ex.e3=row.e3||''; ex.u3=row.u3||''; ex.e4=row.e4||''; ex.u4=row.u4||'';
         ex.dept=dept||ex.dept||'';
         ex.reparti_assegnati=row.reparti_assegnati||[];
+        // CR-13 (audit 14/12): anche sulla riga già presente le attività sono quelle del motore (prima andavano perse)
+        if(Array.isArray(row.attivita)&&row.attivita.length)ex.attivita=row.attivita.map(x=>({id:x.id,da:x.da,a:x.a}));else delete ex.attivita;
         ex.nota_reparto_solver=_repRaw;
         ex.turno=row.turno||row.template_turno||''; ex.causale='';
         ex.solo_calendario=false;
