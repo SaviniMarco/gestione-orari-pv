@@ -374,19 +374,19 @@ function solverBlock(D,{gran=15,locked={}}={}){if(!hasActivities(D)||!D.week_sta
  const out=new Map();
  for(const o of occ){const x=o.def,P=x.persone||{},id=o.id;
   const b=out.get(id)||{id,gruppo:'ATT:'+String(id).toUpperCase(),nome:x.nome,vendita:x.presidio_vendita===true,obbligatoria:o.obbligatoria,
-   abilitati:people.filter(n=>enabledFor(x,n,h)),obbligatori:[],responsabili:(P.responsabili||[]).filter(n=>people.includes(n)),responsabili_min:Math.round(num(x.responsabili_min,0)),slot_min:[],totali:[],fuori_apertura_min:0,fuori_chiuso_min:0,obbligatori_assenti:[],
+   abilitati:people.filter(n=>enabledFor(x,n,h)),obbligatori:[],responsabili:(P.responsabili||[]).filter(n=>people.includes(n)),responsabili_min:Math.round(num(x.responsabili_min,0)),slot_min:[],totali:[],non_modellati:[],fuori_apertura_min:0,fuori_chiuso_min:0,obbligatori_assenti:[],
    apertura:x.apertura_chiusura!==false,continuita:x.continuita==='obbligatoria'?'obbligatoria':x.continuita===false||x.continuita==='nessuna'?'nessuna':'preferita',blocco_min_min:Math.max(0,Math.round(num(x.blocco_min_min,0))),blocco_max_min:Math.max(0,Math.round(num(x.blocco_max_min,0)))};
   out.set(id,b);const days=o.giorno?[o.giorno]:(o.giorni||[]),fo=x.fuori_orario!==false;
   // intervallo modellabile: dentro l'orario, oppure fuori orario se l'attività lo ammette e il negozio quel giorno è aperto
   const okSl=(op,sl)=>!!op&&(fo||(sl>=op.a&&sl<op.b)),isOut=(op,sl)=>!op||sl<op.a||sl>=op.b;
   for(const n of P.obbligatorie||[]){if(days.some(g=>absentDay(D,n,g))){if(!b.obbligatori_assenti.includes(n))b.obbligatori_assenti.push(n);}else if(!b.obbligatori.includes(n))b.obbligatori.push(n);}
   if(o.modalita==='matrice'&&o.tipo==='fabbisogno'){const g=o.giorno,op=open(g);
-   for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){if(isOut(op,sl))b.fuori_apertura_min+=gran*f.min;if(!okSl(op,sl)){b.fuori_chiuso_min+=gran*f.min;continue;}
+   for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){if(isOut(op,sl))b.fuori_apertura_min+=gran*f.min;if(!okSl(op,sl)){b.fuori_chiuso_min+=gran*f.min;if(f.min>0)b.non_modellati.push([g,sl,f.min]);continue;}
     const done=(lk.get(id+'|'+g+'|'+sl)||[]).length;b.slot_min.push([g,sl,Math.max(0,f.min-done),Math.max(0,f.max-done)]);}}
   else if(o.modalita==='matrice'){const slots=[];let done=0;for(const g of (o.giorno?[o.giorno]:o.giorni||[])){const op=open(g);if(!op)continue;
     for(const f of windowsOf(o,g))for(let sl=Math.ceil((fo?f.a:Math.max(f.a,op.a))/gran)*gran;sl+gran<=(fo?f.b:Math.min(f.b,op.b));sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}
    b.totali.push({slots,need:Math.max(0,Math.ceil(o.ore_persona_min/gran)-done),max_per_slot:o.persone_max});}
-  else if(o.modalita==='fissa'){const g=o.giorno,op=open(g);for(let sl=o.da;sl<o.a;sl+=gran){if(isOut(op,sl))b.fuori_apertura_min+=gran*o.persone_min;if(!okSl(op,sl)){b.fuori_chiuso_min+=gran*o.persone_min;continue;}
+  else if(o.modalita==='fissa'){const g=o.giorno,op=open(g);for(let sl=o.da;sl<o.a;sl+=gran){if(isOut(op,sl))b.fuori_apertura_min+=gran*o.persone_min;if(!okSl(op,sl)){b.fuori_chiuso_min+=gran*o.persone_min;if(o.persone_min>0)b.non_modellati.push([g,sl,o.persone_min]);continue;}
     const done=(lk.get(id+'|'+g+'|'+sl)||[]).length;b.slot_min.push([g,sl,Math.max(0,o.persone_min-done),Math.max(0,o.persone_max-done)]);}}
   else{const slots=[];let done=0;for(const g of days){const op=open(g);if(!op)continue;const a=o.modalita==='fascia'?(fo?o.da:Math.max(op.a,o.da)):op.a,z=o.modalita==='fascia'?(fo?o.a:Math.min(op.b,o.a)):op.b;
     for(let sl=Math.ceil(a/gran)*gran;sl+gran<=z;sl+=gran){slots.push([g,sl]);done+=(lk.get(id+'|'+g+'|'+sl)||[]).length;}}

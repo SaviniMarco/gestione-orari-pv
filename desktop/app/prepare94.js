@@ -164,6 +164,12 @@ function analyze(payload,dry,opt={}){
  for(const c of lev.avvisi_manuali||[])rows.push({categoria:'avviso',tipo:'Turno inserito a mano fuori regola',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,
   testo:`${c.persona} · ${c.giorno} ${c.fascia}: ${c.regola}`,perche:'È una tua decisione: Colab lo mantiene così com\'è e distribuisce solo le ore restanti, tenendo conto di riposi, mattine/pomeriggi e presidi. Non impedisce il calcolo.',
   dove_correggere:'Se non era voluto: Pianificazione turni, cella del giorno; oppure Regole e presidi › la regola indicata.'});
+ // CR-03 (audit 14/12): attività obbligatorie che Colab non pianifica (negozio chiuso o fuori orario non ammesso)
+ for(const u of lev.non_modellate||[])rows.push({categoria:u.scoperta_alle?'mancanza':'avviso',tipo:u.scoperta_alle?'Attività a negozio chiuso: persone abilitate insufficienti':'Attività da inserire a mano',
+  giorno:u.giorno,fascia:`${u.dal}–${u.al}`,testo:`${u.attivita} · ${u.giorno} ${u.dal}–${u.al}${u.chiuso?' (negozio chiuso al pubblico)':' (fuori orario)'}`,
+  perche:u.scoperta_alle?`Alle ${u.scoperta_alle} servono ${u.richieste} persone abilitate e ne sono disponibili ${u.disponibili_min}. Colab non pianifica attività ${u.chiuso?'nei giorni chiusi al pubblico':'fuori orario per questa attività'}: va organizzata a mano.`
+   :`Colab non pianifica attività ${u.chiuso?'nei giorni chiusi al pubblico':'fuori orario per questa attività'}: inseriscila a mano in griglia (persone abilitate disponibili: ${u.disponibili_min}).`,
+  dove_correggere:'Pianificazione turni, giorno indicato: turno con l\'attività; oppure Attività operative › l\'attività'});
  for(const p of lev.obiettivi||[])rows.push({...p,categoria:'obiettivo',testo:rowText(p).replace(/^(.*?) · Minimo (\d+)/,'$1 · Obiettivo $2'),perche:p.perche});
  for(const t of targetRisks(payload,lev.problemi))rows.push(t);
  return finish(rows);

@@ -470,6 +470,16 @@ function generalPayload(payload){
 }
 /** Due livelli: «generale» (regole contro organico, tutti presenti) e «settimana» (con le assenze); nella settimana
  * restano solo i problemi in più rispetto al generale. */
+/** CR-03 (audit 14/12): parti di attività obbligatorie che il motore NON pianifica (negozio chiuso al pubblico, o fuori orario
+ *  per un'attività che non lo ammette): elencate prima del calcolo con le persone abilitate disponibili, fascia per fascia.
+ *  Prima nessun controllo le mostrava: si scoprivano solo nel controllo finale. Nessun blocco del file per Colab. */
+function unmodelledActivities(payload){const M=model(payload),out=[];
+ for(const a of payload.attivita_v100||[]){if(!a||!a.obbligatoria||!(a.non_modellati||[]).length)continue;const by={};
+  for(const [d,sl,mn] of a.non_modellati){const ok=M.emps.filter(e=>(a.abilitati||[]).includes(e.nome)&&!M.absence(e,d,+sl)).length;(by[d]=by[d]||[]).push({sl:+sl,mn:+mn,ok});}
+  for(const [d,L] of Object.entries(by)){L.sort((x,y)=>x.sl-y.sl);const worst=L.reduce((z,x)=>x.ok-x.mn<z.ok-z.mn?x:z,L[0]);
+   out.push({attivita:a.nome,giorno:d,dal:hm(L[0].sl),al:hm(L[L.length-1].sl+M.gran),chiuso:!M.open[d],richieste:Math.max(...L.map(x=>x.mn)),
+    disponibili_min:Math.min(...L.map(x=>x.ok)),scoperta_alle:worst.ok<worst.mn?hm(worst.sl):null});}}
+ return out;}
 function analyzeLevels(payload){
  const gen=analyze(generalPayload(payload),{manuali:false}),wk=analyze(payload);
  const key=p=>p.tipo+'|'+p.dove;const seen=new Set(gen.problemi.map(key));
@@ -483,10 +493,11 @@ function analyzeLevels(payload){
   perche:p.perche+' (regola impostata come preferibile: non blocca il calcolo)'}));
  const manuali=wk.problemi.filter(p=>p.manuale);
  const avvisi_manuali=manualConflicts(payload).filter(c=>c.avviso);
- return{avvisi_manuali,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
+ let non_modellate=[];try{non_modellate=unmodelledActivities(payload);}catch(_){}
+ return{avvisi_manuali,non_modellate,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={unmodelledActivities,forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);
