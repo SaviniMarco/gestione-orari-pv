@@ -15,33 +15,28 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const who=await p.evaluate(()=>D.entries.MAR.find(r=>r.dipendente&&GOPVHours.rowMinutes(r)>0).dipendente);
  await p.locator(`#u-week td[data-cell="${who}|MAR"]`).click();const ed=p.locator('#u-week input.u-cell-in');await ed.waitFor();await ed.fill('mal');await ed.press('Enter');
  await p.waitForSelector('.u-sub');const card=p.locator('.u-sub');const nprop=await card.locator('[data-u="sub-apply"]').count();a.ok(nprop>0,'almeno una proposta');
- // 1) cambio dei turni del giorno DOPO il calcolo delle proposte, senza ridisegno (come un salvataggio in ritardo): un campo
- //    tecnico su una riga di un'altra persona. La proposta A resta valida → «Applica A» la applica (98.4.0: clic scartato).
- const nm=await card.locator('tr[data-sub]').first().getAttribute('data-sub');
- await p.evaluate(([w,n])=>{const r=D.entries.MAR.find(x=>x.dipendente&&x.dipendente!==w&&x.dipendente!==n);r._ritardo='x';},[who,nm]);
+ // 1) la persona della proposta A va in ferie DOPO il calcolo (senza ridisegno): la proposta non è più valida →
+ //    nessuna scrittura, motivo a schermo, proposte ricalcolate (98.4.0: clic scartato senza dire niente)
+ const nm0=await card.locator('tr[data-sub]').first().getAttribute('data-sub');
+ await p.evaluate(()=>{window.__crOrig=JSON.stringify(D.entries.MAR);});
+ await p.evaluate(n=>{const r=D.entries.MAR.find(x=>x.dipendente===n);if(r){for(const i of [1,2,3,4]){r['e'+i]='';r['u'+i]='';}r.causale='FERIE';}
+  else D.entries.MAR.push({dipendente:n,causale:'FERIE'});},nm0);
+ const snap=await p.evaluate(()=>JSON.stringify(D.entries.MAR));
+ await card.locator('[data-u="sub-apply"]').first().click();await p.waitForSelector('[data-sub-note]',{timeout:8000});
+ a.match(await p.locator('[data-sub-note]').innerText(),/proposte ricalcolate, scegli di nuovo/);a.equal(await p.evaluate(()=>JSON.stringify(D.entries.MAR)),snap,'nessuna scrittura');
+ a.ok(!(await p.locator('.u-sub tr[data-sub]').evaluateAll(L=>L.map(x=>x.dataset.sub))).includes(nm0),'la persona in ferie non è più proposta');
+ console.log(`PASS proposta non più valida (${nm0} in ferie nel frattempo): nessuna scrittura, «proposte ricalcolate, scegli di nuovo»`);
+ // si torna ai turni di prima (la ferie era solo per la prova) e la scheda ricalcola le proposte
+ await p.evaluate(()=>{D.entries.MAR=JSON.parse(window.__crOrig);GOPVUI.rerender();});await p.waitForSelector('.u-sub tr[data-sub]');
+ // 2) cambio tecnico dei turni del giorno dopo il calcolo (come un salvataggio in ritardo su CPU lenta): la proposta resta
+ //    valida → «Applica» la applica (98.4.0: clic scartato, [data-sub-done] mai comparso: CircleCI test-1)
+ const nm=await p.locator('.u-sub tr[data-sub]').first().getAttribute('data-sub');
+ await p.evaluate(([w,n,z])=>{const r=D.entries.MAR.find(x=>x.dipendente&&![w,n,z].includes(x.dipendente));r._ritardo='x';},[who,nm,nm0]);
  const m0=await p.evaluate(n=>{const r=D.entries.MAR.find(x=>x.dipendente===n);return r?GOPVHours.rowMinutes(r):0;},nm);
- await card.locator('[data-u="sub-apply"]').first().click();
+ await p.locator('.u-sub [data-u="sub-apply"]').first().click();
  await p.waitForSelector('[data-sub-done]',{timeout:8000});a.match(await p.locator('[data-sub-done]').innerText(),/Applicata la proposta A/);
  const m1=await p.evaluate(n=>GOPVHours.rowMinutes(D.entries.MAR.find(x=>x.dipendente===n)),nm);a.ok(m1>m0,`${nm}: ${m0} → ${m1}`);
- console.log(`PASS dati del giorno cambiati dopo il calcolo, proposta ancora valida: «Applica A» applicata (${nm} ${m0} → ${m1} min); 98.4.0: clic scartato in silenzio`);
- // 2) annullo, riapro e tolgo di mezzo il candidato proposto (in ferie): la proposta non è più valida → motivo a schermo, nessuna scrittura
- await p.locator('body').click({position:{x:5,y:5}}).catch(()=>{});await p.keyboard.press('Control+z');await p.waitForFunction(([n,m])=>GOPVHours.rowMinutes(D.entries.MAR.find(x=>x.dipendente===n)||{})===m,[nm,m0]);
- await p.evaluate(()=>{});const still=await p.locator('.u-sub').count();
- if(!still){await p.locator(`#u-week td[data-cell="${who}|MAR"]`).click().catch(()=>{});}
- await p.evaluate(([w])=>{GOPVUI.state&&0;},[who]);
- const open=await p.evaluate(([w])=>{const c=document.querySelector('.u-sub [data-u="sub-close"]');return !!c;},[who]);
- if(open){await p.locator('[data-u="sub-close"]').click();}
- await p.evaluate(()=>{});
- // riapertura dalla vista giorno (stesso percorso di test_ev_sostituzioni_ui)
- await p.locator('button.u-dayh[data-k="MAR"]').click();await p.waitForSelector('.u-gantt');
- await p.evaluate(n=>{const b=document.createElement('button');b.dataset.u='info';b.dataset.k=n+'|MAR';b.id='x-info';document.querySelector('#panels>.panel.on .ui90').appendChild(b);},who);
- await p.click('#x-info');await p.waitForSelector('[data-u="sub-open"]');await p.click('[data-u="sub-open"]');await p.waitForSelector('.u-sub [data-u="sub-apply"]');
- const nm2=await p.locator('.u-sub tr[data-sub]').first().getAttribute('data-sub');
- await p.evaluate(n=>{const r=D.entries.MAR.find(x=>x.dipendente===n);for(const i of [1,2,3,4]){r['e'+i]='';r['u'+i]='';}r.causale='FERIE';},nm2);
- const snap=await p.evaluate(()=>JSON.stringify(D.entries.MAR));
- await p.locator('.u-sub [data-u="sub-apply"]').first().click();await p.waitForSelector('[data-sub-note]',{timeout:8000});
- a.match(await p.locator('[data-sub-note]').innerText(),/proposte ricalcolate, scegli di nuovo/);a.equal(await p.evaluate(()=>JSON.stringify(D.entries.MAR)),snap,'nessuna scrittura');
- console.log(`PASS proposta non più valida (${nm2} in ferie nel frattempo): nessuna scrittura, motivo a schermo «proposte ricalcolate, scegli di nuovo»`);
+ console.log(`PASS dati del giorno cambiati dopo il calcolo, proposta ancora valida: «Applica A» applicata (${nm} ${m0} → ${m1} min)`);
  a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();process.exit(0);
 })().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});
