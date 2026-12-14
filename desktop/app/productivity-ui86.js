@@ -216,9 +216,9 @@ async function importFile(el){
    try{
     if(D!==initial||D.week_start!==s||pv()!==code||B()!==store)throw Error('Settimana o negozio cambiati: riapri il file.');
     message.textContent='Salvataggio con backup preventivo…';
-    const current=JSON.stringify(D), desktop=window.GOPVDesktop;
+    const current=JSON.stringify(D), currentSig=dataSig86(D), desktop=window.GOPVDesktop;
     if(desktop){await desktop.saveState(current,'manual');await desktop.createBackup('prima_import_produttivita',false);}
-    if(D!==initial||B()!==store||JSON.stringify(D)!==current)throw Error('I dati sono cambiati durante il backup. Ripeti l’importazione.');
+    if(D!==initial||B()!==store||dataSig86(D)!==currentSig)throw Error('I dati sono cambiati durante il backup. Ripeti l’importazione.');
     const next=clone(store);A.apply(next,y,changes,'Excel · '+file.name,{imported:true});
     const oldCurve=D.produttivita.curva_ingressi, shallow=clone(Object.fromEntries(Object.entries(D.produttivita).filter(([k])=>k!=='annual86')));
     D.produttivita.annual86=next;applyWeek();_prod85Derived();
@@ -229,6 +229,9 @@ async function importFile(el){
   };
  }catch(e){status(e.message,true);if(e.importErrors)reportErrors(e.importErrors);}
 }
+// Confronto dei dati senza le marche di versione (_app_version/_schema_version): i livelli storici le riscrivono da soli
+// nei primi secondi dopo l'avvio (branding74 a 7,2 s) e non sono dati del negozio (run-ci 98.6.0, test_browser86).
+function dataSig86(x){return JSON.stringify(x,(k,v)=>k==='_app_version'||k==='_schema_version'?undefined:v);}
 function reportErrors(errors){
  const groups={};for(const e of errors){const k=e.split(': ').slice(1).join(': ').replace(/:.*/,'')||'Formato';groups[k]=(groups[k]||0)+1;}
  const box=document.createElement('dialog');box.className='p86-dialog';box.innerHTML=`<form method="dialog"><h3>Excel non importato</h3><p>Nessun dato modificato · ${errors.length} errori</p><p>${esc(Object.entries(groups).map(([k,n])=>n+' '+k).join(' · '))}</p><ol class="p86-scroll">${errors.map(e=>'<li>'+esc(e)+'</li>').join('')}</ol><button type="button" data-export>Esporta errori CSV</button><button>Chiudi</button></form>`;

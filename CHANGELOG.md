@@ -9,6 +9,7 @@ Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuov
 - **Prepara la settimana** (CS-05): la persona obbligatoria fa solo la sua attività; testo «impegnata alla stessa ora in …» al posto di «necessaria nel presidio».
 - **Copertura del direttore + assenza registrata dopo** (CS-06): conflitto «Copertura assegnata non valida» in Prepara; la copertura non va nel file per Colab ma la decisione resta salvata.
 - **Importazione Colab** (CS-07): la copertura forzata resta sulla riga bloccata (prima si perdeva).
+- **Import Excel della produttività** (CS-09, dal run-ci): una marca di versione riscritta dal programma nei primi secondi non conta più come «dati cambiati durante il backup».
 
 ## 98.5.0 — Audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
 Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuova. Mappa delle logiche condivise e differenze residue: `docs/AUDIT_COERENZA_RISORSE.md`.

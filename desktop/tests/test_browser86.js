@@ -65,8 +65,13 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  const payload=await X.write(plain,Zip,'nodebuffer'),upload=page.getByLabel('Importa Excel annuale');
  await upload.setInputFiles({name:'Annuale.xlsx',buffer:payload,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  await page.getByRole('heading',{name:'Anteprima Excel · 2026'}).waitFor();
+ // run-ci 98.6.0: su CPU lenta il backup cadeva mentre i livelli storici riscrivono la marca di versione (branding74, 7,2 s
+ // dopo l'avvio) e l'import si fermava su «dati cambiati». Qui la riscrittura avviene sempre durante il backup.
+ await page.route('**/api/backup/create',async r=>{await page.evaluate(()=>{D._app_version='marca riscritta durante il backup';});await r.continue();});
  await page.getByRole('button',{name:'Conferma importazione'}).click();
- await page.waitForFunction(()=>document.getElementById('p86-msg')?.textContent.includes('Importate'));
+ await page.waitForFunction(()=>/Importate|cambiati/.test(document.getElementById('p86-msg')?.textContent||''));
+ a.match(await page.evaluate(()=>document.getElementById('p86-msg').textContent),/Importate/,'una marca di versione riscritta durante il backup non blocca l\'import');
+ await page.unroute('**/api/backup/create');
  const now=await page.evaluate(()=>({b:calcOreDispo(),c:calcOreDispoConsuntivo(),traffic:D.produttivita.curva_ingressi.LUN['09:00'],start:GOPVWeekAudit.effectiveConfig(D).apertura_gg.LUN}));
  a.equal(now.b,343.25);a.equal(now.c,0);a.equal(now.traffic,40);a.equal(now.start,'09:30');
  await saved(d=>P.week(d.produttivita.annual86,week).budget.sales===1234.56);

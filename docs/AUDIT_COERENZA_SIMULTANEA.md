@@ -157,3 +157,11 @@ con motore asincrono, durate, questo resoconto.
 11. **Pronta per la distribuzione ai negozi**: no, finché non c'è il collaudo su Windows con dati veri.
 12. **Decisioni per Marco**: unione nella PR #26; D-320 (attività che contano anche nel reparto/cassa: avviso o errore);
     run-ci (il percorso a tempi pieni dura ~5 minuti in locale).
+
+## 12. run-ci sulla PR 27 (777e589, 14/12 sera)
+test-1, test-3 e prestazioni verdi; test-2 54/55: `test_browser86.js` in attesa per 60 s dopo «Conferma importazione».
+Causa (riprodotta): l'import confronta i dati prima/dopo il backup; nei primi secondi dopo l'avvio i livelli storici
+riscrivono `_app_version` (branding74, 7,2 s), su CPU lenta proprio durante il backup → «I dati sono cambiati durante il
+backup» e nessun import. Già presente in 98.5.0 (in 97 era stato visto come attesa di 20 s e l'attesa era stata portata a
+60 s: sintomo, non causa). Correzione CS-09: il confronto esclude le marche di versione. Test: riscrittura forzata durante il
+backup (fallisce prima, passa dopo). Nessun legame con il controllo simultaneo.
