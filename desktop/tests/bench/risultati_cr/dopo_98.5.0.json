@@ -1,0 +1,27 @@
+{
+ "apertura_vuoto": 600,
+ "carica_40_storico_3anni": 284.20000000018626,
+ "griglia_ridisegno": 75.7,
+ "cambio_settimana": 246.4,
+ "modifica_turno": 161.9,
+ "inserimento_permesso": 157.8,
+ "modifica_matrice": 94.5,
+ "simulazione_ferie": 5.6,
+ "presidio_7_giorni": 59.6,
+ "controllo_completo": 58.5,
+ "bilancio_attivita": 65.4,
+ "salvataggio": 295.7,
+ "cpu_riposo_10s_pagina_ms": 17,
+ "cpu_riposo_10s_server_ms": 0,
+ "db_kb": {
+  "dopo_carico": 10320,
+  "dopo_20_salvataggi_uguali": 13836,
+  "dopo_20_salvataggi_con_modifica": 80984
+ },
+ "riapertura_con_storico": 1236,
+ "persone_dopo_riapertura": 40,
+ "settimane_storico": 158,
+ "errori_js": 0,
+ "cartella": "/home/user/gestione-orari-pv/desktop",
+ "ripetizioni": 5
+}
