@@ -314,6 +314,9 @@ function auditSchedule(){
   for(const name of people){const m=sundayLedger(D,name);if(m.dates.length>=2&&m.atApproval==='rest')pushUnique(errors,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo 2 domeniche di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
   // RC-09: righe del preventivo pubblicato (resoconto settimane, D.versioni_settimana_v271) della settimana aperta.
   const pubEntries=D.versioni_settimana_v271?.[D.week_start]?.preventivo?.entries||null;
+  // CR-14 (audit 14/12): D-314 vale per i permessi registrati DOPO la prima pubblicazione. Un permesso già registrato quando
+  // l'orario è stato pubblicato è dentro il piano (il motore ha pianificato attorno): conta la sua durata, come il motore.
+  const pubAt=Date.parse(D.versioni_settimana_v271?.[D.week_start]?.preventivo?.at||'');
   const pubRow=(g,name)=>(pubEntries?.[g]||[]).find(r=>r?.dipendente===name)||null;
   const perPerson=Object.create(null);
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
@@ -474,8 +477,9 @@ function auditSchedule(){
         }
         // CR-01 (audit 14/12): minuti del permesso dal modello condiviso (fasce unite: due permessi sovrapposti non contano due
         // volte); giorno chiuso = nessun effetto, come il motore (lo governa la chiusura); settimana pubblicata = solo la parte
-        // del permesso dentro il turno pubblicato (D-314, stessa logica di RC-09 per le assenze a giornata).
-        if(paidPartial){if(!c.chiuso_gg?.[g]){const X=DSP(),pr=pubRow(g,name),ps=!pubEntries?null:pr&&!isAbsRow(pr)?validSegments(pr):[];
+        // del permesso dentro il turno pubblicato (D-314, stessa logica di RC-09 per le assenze a giornata), se registrato dopo (CR-14).
+        if(paidPartial){if(!c.chiuso_gg?.[g]){const X=DSP(),pr=pubRow(g,name),evAt=Date.parse(ev.updated_at||ev.created_at||''),
+          before=Number.isFinite(pubAt)&&Number.isFinite(evAt)&&evAt<=pubAt,ps=!pubEntries||before?null:pr&&!isAbsRow(pr)?validSegments(pr):[];
           partialAbs+=X?X.permitMinutes(ev,ps)/60:Math.max(0,num(ev.ore,eventRanges(ev).reduce((z,r)=>z+(r.b-r.a)/60,0)));}}else if(activeEvent&&et==='perm.richies.'&&String(ev.tipo_richiesta||'giorno').toLowerCase()!=='giorno')partialAbs+=Math.max(0,num(ev.ore,0));
         const rowTraining=String(cause).includes('FORMAZIONE');if(rowTraining||activeEvent&&et==='formazione'){const timed=rowTraining?validSegments(row).reduce((z,s)=>z+s.b-s.a,0)/60:0;outside+=Math.max(0,timed||num(ev?.ore,0));}
         if(c.chiuso_gg?.[g]){

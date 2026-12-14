@@ -29,6 +29,17 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
  a.equal(due({'2027-03-03':{tipo:'permesso_ore',fascia_dal:'10:00',fascia_al:'11:00'}},{pub}).permessi_h,0,'pubblicata, giorno senza turno: 0');
  a.equal(due(ev).permessi_h,1,'non pubblicata: durata del permesso (stima)');
  ok('settimana pubblicata: permesso in pausa 0, su spezzato 2 h, giorno senza turno 0; non pubblicata = durata');}
+// CR-14 (percorso Store Manager): permesso registrato PRIMA della pubblicazione. Il motore pianifica attorno al permesso
+// (turno 09–11 + 12–18 = 7 h + 1 h di permesso): alla pubblicazione il server rifaceva il controllo con il preventivo
+// appena registrato e il permesso fuori dal turno valeva 0 → «39 h pianificate, dovute 40» e pubblicazione respinta.
+// D-314 vale per i permessi registrati DOPO la pubblicazione; prima = durata (come il motore). Data sconosciuta = D-314.
+{const pub={MAR:[{dipendente:'A',_grp:'V',e1:'09:00',u1:'11:00',e2:'12:00',u2:'18:00'}]};
+ const evAt=t=>({'2027-03-02':{tipo:'permesso_ore',fascia_dal:'11:00',fascia_al:'12:00',updated_at:t}});
+ const mkp=(e)=>{const s=mk(e,{pub,entries:pub});s.versioni_settimana_v271['2027-03-01'].preventivo.at='2027-02-25T10:00:00.000Z';return W.forState(s).auditSchedule();};
+ a.equal(mkp(evAt('2027-02-20T09:00:00.000Z')).due.A.permessi_h,1,'registrato prima della pubblicazione: durata 1 h (98.5 bozza: 0)');
+ a.equal(mkp(evAt('2027-02-26T09:00:00.000Z')).due.A.permessi_h,0,'registrato dopo: solo la parte dentro il turno pubblicato (D-314)');
+ a.equal(mkp(evAt(undefined)).due.A.permessi_h,0,'data sconosciuta: D-314');
+ ok('permesso registrato prima della pubblicazione = durata (pubblicazione non più respinta); dopo = parte dentro il turno pubblicato (D-314)');}
 {for(const st of ['annullato','annullata','rifiutato','respinto'])a.equal(due({'2027-03-02':{tipo:'ferie',stato:st}}).assenze_h,0,st+': nessun effetto');
  a.equal(due({'2027-03-02':{tipo:'ferie',stato:'approvato'}}).assenze_h,8);a.equal(due({'2027-03-02':{tipo:'ferie',stato:'da_approvare'}}).assenze_h,0);
  ok('ferie annullata/rifiutata (98.4.0: contate come assenza) e in attesa = nessun effetto; approvata = 8 h');}
