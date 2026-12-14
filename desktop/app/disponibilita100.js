@@ -30,10 +30,18 @@ const RULES={
 const ALIAS={hard:'hard',obbligatoria:'hard',obbligatorio:'hard',obbligo:'hard',true:'hard',on:'hard',si:'hard',
  soft:'soft',preferenziale:'soft',preferita:'soft',preferibile:'soft',
  off:'off',disattivata:'off',disattivato:'off',spenta:'off',false:'off',no:'off',none:'off'};
-/** cfg = stato (D), scheduler_cfg o config dell'export. Ordine: config.vincoli (export per Colab) → rules_v61.vincoli → predefinito. */
+/** Nome della stessa regola nel vecchio config.vincoli (motore _v63_prepare_data, mapping). */
+const ENGINE_NAME={presidio_min_generale:'presidio_min_gen',presidio_max_generale:'presidio_max_gen',presidio_min_reparto:'presidio_min_rep',
+ presidio_target_reparto:'target_rep',cassa_min:'cassa'};
+/** Norme di legge e dati certi: sempre obbligatorie, come nel motore (v97, D-326). */
+const SAFETY=new Set(['indisponibilita','ferie_malattia_permessi','formazione_fuori_pv','riposo_11h']);
+/** x = stato (D), scheduler_cfg o config dell'export. Fonte autorevole = rules_v61.vincoli (pagina Regole; il motore la
+ *  ricopia sopra config.vincoli in _v63_prepare_data); poi config.vincoli (vecchio nome del motore); poi il predefinito. */
 function cfgOf(x){return x&&x.scheduler_cfg?x.scheduler_cfg:(x||{});}
-function ruleMode(x,key,def){const c=cfgOf(x),v=(c.vincoli||{})[key]??(c.rules_v61?.vincoli||{})[key];
- const d=def||RULES[key]?.def||'hard';if(v===undefined||v===null||v==='')return d;return ALIAS[String(v).trim().toLowerCase()]||d;}
+function ruleMode(x,key,def){const c=cfgOf(x),d=def||RULES[key]?.def||'hard';if(SAFETY.has(key))return 'hard';
+ const rv=(c.rules_v61||c.rules_v63||{}).vincoli||{},lv=c.vincoli||{};
+ const v=rv[key]??lv[ENGINE_NAME[key]||key]??lv[key];
+ if(v===undefined||v===null||v==='')return d;return ALIAS[String(v).trim().toLowerCase()]||d;}
 /** Minimo effettivo di una regola con soglia (chiavi): 0 se disattivata. severity: 'errore' (obbligatoria) o 'avviso'. */
 function ruleNeed(x,key){const c=cfgOf(x),r=RULES[key]||{},mode=ruleMode(x,key);if(mode==='off')return {mode,min:0,severity:null};
  const lim=c.rules_v61?.limiti||{};const raw=r.min?(lim[r.min]??c[r.min]??r.minDef):r.minDef;

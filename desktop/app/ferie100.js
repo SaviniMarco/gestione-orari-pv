@@ -75,7 +75,7 @@ function activityIssues(D,o,date,dl,cand,odl,R,h,lv){const out=[],x=o.def||{},DS
  // monte ore del giorno o matrice a finestre del giorno: capacità delle finestre
  const win=o.modalita==='matrice'?(o.fasce||[]):(o.da>=0&&o.a>o.da?[{a:o.da,b:o.a}]:(o._open?[o._open]:[]));
  const cap=win.reduce((t,f)=>t+slotsOf(f.a,f.b).reduce((z,[sl,st])=>z+Math.min(pmax,cand.filter(n=>free(n,sl)).length)*st,0),0);
- if(cap<o.ore_persona_min)push(`${o.nome}: ${Math.round(o.ore_persona_min/6)/10} ore-persona richieste, possibili ${Math.round(cap/6)/10} con le persone abilitate libere`);
+ if(cap<o.ore_persona_min)push(`${o.nome}: ${Math.round(o.ore_persona_min/0.6)/100} ore-persona richieste, possibili ${Math.round(cap/0.6)/100} con le persone abilitate libere`);
  return out;}
 /** Una settimana (lunedì ISO), con o senza la richiesta extra (overlay {nome,date:Set,evento}). Nessuna scrittura su D. */
 function weekCheck(D,week,extra){const P=people(D),ALL=planned(D),lim=D.scheduler_cfg?.rules_v61?.limiti||{},cfg=D.scheduler_cfg||{},R=RS(),X=DS(),o0=ov(extra);
@@ -127,7 +127,7 @@ function weekCheck(D,week,extra){const P=people(D),ALL=planned(D),lim=D.schedule
    const W=o.finestre?(o.finestre[g]||[]):(nd.aperto?[{a:nd.a,b:nd.b}]:[]);if(!W.length)continue;
    const cand=ALL.filter(n=>activeOn(D,n,date)&&!fullAbsent(D,n,date,o0)&&!(D.turni_db[n].off_days_fissi||[]).includes(g)&&R.enabledFor(o.def,n,h));
    cap+=W.reduce((t,f)=>t+slotsOf(f.a,f.b).reduce((z,[sl,st])=>z+Math.min(pmax,cand.filter(n=>X.freeAt(D,n,date,sl,o0)).length)*st,0),0);}
-  if(cap<o.ore_persona_min)issues.push({date:week,tipo:'attivita',livello:'errore',msg:`Settimana: ${o.nome} ${Math.round(o.ore_persona_min/6)/10} ore-persona richieste, possibili ${Math.round(cap/6)/10} con le persone abilitate libere`});}
+  if(cap<o.ore_persona_min)issues.push({date:week,tipo:'attivita',livello:'errore',msg:`Settimana: ${o.nome} ${Math.round(o.ore_persona_min/0.6)/100} ore-persona richieste, possibili ${Math.round(cap/0.6)/100} con le persone abilitate libere`});}
  // ore della settimana (CR-01): quota contratto per giorno lavorabile (FTE / giorni di contratto), al massimo l'FTE, solo nei
  // giorni di contratto valido (AU-03). Si scalano: assenza a giornata = quota del giorno; permesso a ore = minuti riconosciuti
  // (fasce unite, regola del motore e del controllo finale); formazione = ore indicate; indisponibilità = nulla. Giorni

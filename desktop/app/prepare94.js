@@ -84,7 +84,7 @@ function dataGaps(payload,dry){
   if(!(Number(e.fte)>0))add(`${e.nome} · ore di contratto mancanti`,'Senza ore settimanali di contratto la persona non può essere pianificata.','Dipendenti e contratti -> «Ore settimanali di contratto»');
   if(e.fisso&&!M.hasTpl(e)&&!DAYS.some(d=>M.fixed[e.nome]?.[d]))add(`${e.nome} · dipendente fisso senza turno`,'È indicato come fisso ma non ha nessun modello A/B/C: compila almeno il modello A (B e C sono facoltativi).','Dipendenti e contratti -> Turni A/B/C');}
  for(const [field,minKey,lab] of [['chiavi_apertura','apertura_min_chiavi','apertura'],['chiavi_chiusura','chiusura_min_chiavi','chiusura']]){
-  const need=parseInt(payload[minKey]??M.cfg[minKey]??1,10)||0;const on=String((M.cfg.vincoli||{})[field]??(M.rules.vincoli||{})[field]??'hard').toLowerCase();
+  const need=parseInt(payload[minKey]??M.cfg[minKey]??1,10)||0;const X=root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);const on=X?X.ruleMode({...M.cfg,rules_v61:M.rules},field):String((M.rules.vincoli||{})[field]??(M.cfg.vincoli||{})[field]??'hard').toLowerCase();// CR-04
   if(need>0&&on!=='off'&&!M.emps.some(e=>e[field]))add(`Chiavi di ${lab}: nessuna persona indicata`,`La regola chiede ${need} persona/e con le chiavi in ${lab}, ma nessuno ha «Chiavi ${lab}» nella scheda: il controllo non può verificarlo.`,`Dipendenti e contratti -> «Chiavi ${lab}»`);}
  return out;
 }

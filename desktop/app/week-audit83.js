@@ -161,7 +161,10 @@ const currentCfg=effectiveConfig(D);
 function cfg(){return currentCfg;}
 function role(row,sl){const R=row?.attivita?.length?RS():null;return R?R.slotRole(D,row,sl):null;}
 function rules(){return cfg().rules_v61||{};}
-function mode(name,fallback='hard'){return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
+// Audit coerenza 14/12 (CR-04): stato delle regole interpretato in un solo punto (disponibilita100.js GOPVDisp.ruleMode):
+// sinonimi (obbligatoria/preferenziale/disattivata) riconosciuti; prima un valore diverso da 'hard' era «non obbligatoria».
+const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
+function mode(name,fallback='hard'){const X=DSP();if(X)return X.ruleMode({rules_v61:rules()},name,fallback);return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
 function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
 function limits(){return rules().limiti||{};}
 /** round() di Python (metà al pari): il motore calcola gli slot dovuti così. */
@@ -378,13 +381,14 @@ function auditSchedule(){
     {const op0=opening(g),keyRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);
      if(op0||keyRows.length){const mom=keyMoments(keyRows);
       for(const [flag,code,lab,minK] of [['chiavi_apertura','CHIAVI_APERTURA','apertura','apertura_min_chiavi'],['chiavi_chiusura','CHIAVI_CHIUSURA','chiusura','chiusura_min_chiavi']]){
-       if(!hard(flag))continue;const req=Math.max(0,Math.round(num(lim[minK],c[minK]??1)));if(req<=0)continue;
+       const km=mode(flag);if(km==='off')continue;const req=Math.max(0,Math.round(num(lim[minK],c[minK]??1)));if(req<=0)continue;
+       const KL=km==='hard'?errors:warnings;// CR-04: preferenziale = avviso (prima: nessun controllo)
        const L=mom.filter(m=>m.tipo===lab);
-       if(!L.length&&op0)pushUnique(errors,makeIssue(code,g,`${g}: chiavi ${lab} 0/${req}.`,req,{day:g,time:hh(lab==='apertura'?op0.a:op0.b)}));
+       if(!L.length&&op0)pushUnique(KL,makeIssue(code,g,`${g}: chiavi ${lab} 0/${req}.`,req,{day:g,time:hh(lab==='apertura'?op0.a:op0.b)}));
        L.forEach((m,i)=>{if(m.have>=req)return;
         const where=!op0?` alle ${hh(m.t)} (negozio chiuso al pubblico, attività in corso)`:lab==='apertura'?(m.t<op0.a?` al primo ingresso delle ${hh(m.t)}, prima dell'apertura al pubblico delle ${hh(op0.a)}`:m.t>op0.a?` al primo ingresso delle ${hh(m.t)}`:'')
          :(m.t>op0.b?` all'ultima uscita delle ${hh(m.t)}, dopo la chiusura al pubblico delle ${hh(op0.b)}`:m.t<op0.b?` all'ultima uscita delle ${hh(m.t)}`:'');
-        pushUnique(errors,makeIssue(code,i?`${g}|${hh(m.t)}`:g,`${g}: chiavi ${lab} ${m.have}/${req}${where}.`,req-m.have,{day:g,time:hh(m.t),have:m.have,required:req,names:m.nomi}));});}}}
+        pushUnique(KL,makeIssue(code,i?`${g}|${hh(m.t)}`:g,`${g}: chiavi ${lab} ${m.have}/${req}${where}.`,req-m.have,{day:g,time:hh(m.t),have:m.have,required:req,names:m.nomi}));});}}}
     const op=opening(g);if(!op)return;
     const slots=[];for(let sl=op.a;sl<op.b;sl+=gran)slots.push(sl);
     const activeRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);

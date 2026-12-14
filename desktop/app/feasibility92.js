@@ -10,6 +10,7 @@
 (function(root){
 'use strict';
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
 const ABS=new Set(['MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
 const WORK=new Set(['FORMAZIONE']);
 const PLANNED=new Set(['FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
@@ -67,7 +68,8 @@ function model(payload){
  const open={};for(const d of DAYS){if((cfg.chiuso_gg||{})[d]){open[d]=null;continue;}
   const o=(cfg.apertura_min_gg||{})[d]??cfg.apertura_min,c=(cfg.chiusura_min_gg||{})[d]??cfg.chiusura_min;
   open[d]=(o==null||c==null||o<0||c<=o)?null:[int(o),int(c)];}
- const ev=cfg.vincoli||{};const mode=(k,alt,def='hard')=>String(ev[k]??vinc[alt||k]??def).trim().toLowerCase();// stessi nomi del motore (config.vincoli)
+ const ev=cfg.vincoli||{};// CR-04 (audit 14/12): stato delle regole da GOPVDisp.ruleMode (rules_v61 autorevole come nel motore, poi config.vincoli)
+ const mode=(k,alt,def)=>{const X=DSP();return X?X.ruleMode(cfg,alt||k,def):String(vinc[alt||k]??ev[k]??def??'hard').trim().toLowerCase();};
  const minAll=cfg.presidio_min_fasce||payload.presidio_min||{},defMin=int(cfg.presidio_min_default,3);
  const storeMin=(d,sl)=>{const raw=minAll[d]||{},tgt=(payload.presidio||{})[d]||{};const dd=int(raw._min_default??tgt._min_default??defMin,defMin);return Math.max(0,int(raw[hm(Math.floor(sl/60)*60)]??dd,dd));};
  const groupMin=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v95=P95()?.reqAt(gd,d,sl,open[d]);if(v95)return v95.min;if(gd.vincolo_min_attivo===false)return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
@@ -156,7 +158,7 @@ function fixedAt(M,payload,d,sl){
 function manualConflicts(payload){
  const cfg=payload.config||{},rules=cfg.rules_v61||{},lim=rules.limiti||{},modes=rules.vincoli||{},vin=cfg.vincoli||{};
  const lm=(k,minKey,def)=>k in lim?Math.round(num(lim[k])*60):int(cfg[minKey],def);
- const off=k=>String(modes[k]??'').toLowerCase()==='off';
+ const off=k=>{const X=DSP();return X?X.ruleMode(cfg,k)==='off':String(modes[k]??'').toLowerCase()==='off';};
  const minTurno=lm('min_ore_turno','min_turno_min',180),maxTurno=Math.max(60,Math.min(1440,lm('max_ore_giorno','max_turno_min',480)));
  const ccnl=Math.max(0,'pausa_ccnl_min' in lim?int(lim.pausa_ccnl_min,30):int(cfg.pausa_ccnl_min,30));
  const pausaMin=Math.max(ccnl,'min_pausa_spezzato_h' in lim?Math.round(num(lim.min_pausa_spezzato_h)*60):int(cfg.min_pausa_spezzato_min,ccnl));
