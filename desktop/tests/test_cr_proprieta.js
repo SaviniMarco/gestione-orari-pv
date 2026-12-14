@@ -103,7 +103,10 @@ for(let k=0;k<N;k++){const seed=S0+k,D=gen(seed),snap=JSON.stringify(D);
   const ab=Object.keys(D.turni_db).filter(nm=>(!AL.length||AL.includes(nm))&&active(D.turni_db[nm],date)&&!(D.turni_db[nm].off_days_fissi||[]).includes(o.giorno));
   const free=(nm,t)=>{const e=D.ferie_annuali[2027][nm]?.[date];if(!e||ST(e)!=='ok')return true;if(e.tipo==='permesso_ore'||e.tipo==='indisp_oraria'){const R2=rangesOfE(e);return !R2.some(([x,y])=>x<=t&&t<y);}return false;};
   let short=false;for(let t=o.da;t<o.a;t+=15)if(ab.filter(nm=>free(nm,t)).length<o.persone_min){short=true;break;}
-  const got=w.problemi.some(p=>p.tipo==='attivita'&&p.date===date&&p.msg.includes(o.nome+' '));
+  // 98.6.0 (controllo simultaneo): attività scoperta da sola ⇒ segnalata (anche dentro un conflitto simultaneo); attività
+  // coperta da sola ma segnalata ⇒ solo dentro un conflitto con altre richieste (verificato per enumerazione in test_cs_verificatore)
+  const hit=w.problemi.filter(p=>(p.tipi||[p.tipo]).includes('attivita')&&p.date===date&&p.msg.includes(o.nome+' '));
+  const got=short?hit.length>0:hit.some(p=>p.tipo!=='simultaneo');
   if(short!==got)fail(seed,'P7 attività su tutta la durata','ferie100.weekCheck',short?'segnalata':'non segnalata',got?'segnalata':'non segnalata',{attivita:o.nome,giorno:date,da:hh(o.da),a:hh(o.a),min:o.persone_min,abilitati:ab.length});}
  // P8 nessuna scrittura nei dati
  checks++;if(JSON.stringify(D)!==snap)fail(seed,'P8 nessuna scrittura','ferie100/balance/audit','dati invariati','dati modificati',{});

@@ -93,5 +93,69 @@ function freeMinutes(D,n,date,a,b,overlay){if(!(b>a))return 0;const k=dayInfo(D,
 /** Libera per tutto [a,b). */
 function freeOver(D,n,date,a,b,overlay){return freeMinutes(D,n,date,a,b,overlay)===b-a&&b>a;}
 
-return {DAYS,RULES,ruleMode,ruleNeed,severity,status,classify,rangesOf,merge,overlap,permitMinutes,eventOn,dayInfo,freeAt,freeMinutes,freeOver,pt};
+// ---------------- controllo simultaneo di una fascia (audit coerenza simultanea 14/12, 98.6.0) ----------------
+/* Una persona fa una sola cosa per volta. Per ogni quarto d'ora si cerca un'assegnazione persone -> richieste (flusso
+ * massimo, Dinic, lo stesso algoritmo del controllo preventivo feasibility92) che soddisfi INSIEME presidio di vendita,
+ * reparti, cassa, attività e chiavi. Compatibilità ammesse (le stesse del controllo finale week-audit83):
+ *  - reparti «curva» e attività che contano nel presidio vendita sono parte del presidio generale (sotto-richieste);
+ *  - reparti fuori curva, cassa e attività non di vendita sono richieste separate: la stessa persona non le copre insieme;
+ *  - chi ha le chiavi conta nel presidio e può aprire/chiudere salvo che sia in un'attività con apertura_chiusura=false.
+ * Il controllo per fascia è NECESSARIO, non sufficiente: dice che cosa è certamente impossibile in quel quarto d'ora; non
+ * garantisce che esista un orario (ore di contratto, riposi, turni minimi li verifica il motore). */
+function Flow(n){const g=Array.from({length:n},()=>[]);return{g,n,add(u,v,c){const a={v,c,r:null},b={v:u,c:0,r:a};a.r=b;g[u].push(a);g[v].push(b);return a;},
+ max(s,t){let f=0;for(;;){const lvl=new Array(n).fill(-1);lvl[s]=0;const q=[s];for(let i=0;i<q.length;i++)for(const e of g[q[i]])if(e.c>0&&lvl[e.v]<0){lvl[e.v]=lvl[q[i]]+1;q.push(e.v);}
+  if(lvl[t]<0)return f;const it=new Array(n).fill(0);const dfs=(u,p)=>{if(u===t)return p;for(;it[u]<g[u].length;it[u]++){const e=g[u][it[u]];if(e.c>0&&lvl[e.v]===lvl[u]+1){const d=dfs(e.v,Math.min(p,e.c));if(d>0){e.c-=d;e.r.c+=d;return d;}}}return 0;};
+  for(let p;(p=dfs(s,Infinity))>0;)f+=p;}}};}
+/** spec = {
+ *   persone:[{id, gen:bool (conta nel presidio di vendita senza reparto), domande:[id], chiavi:bool, solo:id|null (obbligata)}],
+ *   domande:[{id, need, negozio:bool (sotto-richiesta del presidio di vendita), chiavi_ok:bool (false = chi la fa non apre/chiude),
+ *             prima:bool (servita per prima: attività obbligatorie)}],
+ *   negozio: minimo del presidio di vendita (0 = nessuno), chiavi: persone con le chiavi richieste (0 = nessun controllo) }
+ * Ritorna {ok, mancanti:{id:n, NEGOZIO:n}, chiavi:{need,have,impegnate:[id]}, uso:{persona:id|'NEGOZIO'|null},
+ *   conflitti:[{domande:[id], persone:[id], mancanti:{id:n}}] (gruppi di richieste che si contendono le stesse persone;
+ *   richieste dell'insieme − persone dell'insieme = persone mancanti), conflitto (unione), esatto:bool}. */
+function slotFlow(spec){const P=spec.persone||[],Q=(spec.domande||[]).filter(d=>d&&d.need>0),idx=new Map(Q.map((d,i)=>[d.id,i]));
+ const K=Math.max(0,Math.round(num(spec.chiavi,0))),storeNeed=Math.max(0,Math.round(num(spec.negozio,0)));
+ const subNeed=Q.filter(d=>d.negozio).reduce((t,d)=>t+d.need,0),storeExtra=Math.max(0,storeNeed-subNeed);
+ const run=(blockKeys)=>{const S=0,T=1,GEN=2,qi=i=>3+i,pi=k=>3+Q.length+k,fl=Flow(3+Q.length+P.length),qE=[],pE=[];
+  Q.forEach((d,i)=>{qE.push(fl.add(qi(i),T,d.need));if(d.negozio)fl.add(qi(i),GEN,1e9);});
+  const genE=fl.add(GEN,T,storeExtra);
+  P.forEach((p,k)=>{fl.add(S,pi(k),1);const es={};const L=p.solo!=null&&idx.has(p.solo)?[p.solo]:(p.domande||[]);
+   for(const id of L){const i=idx.get(id);if(i===undefined)continue;if(blockKeys&&blockKeys.has(p.id)&&Q[i].chiavi_ok===false)continue;es[id]=fl.add(pi(k),qi(i),1);}
+   if(p.gen&&p.solo==null)es.NEGOZIO=fl.add(pi(k),GEN,1);pE.push(es);});
+  const keep=[];if(Q.some(d=>d.prima)){Q.forEach((d,i)=>{if(!d.prima){keep.push([qE[i],qE[i].c]);qE[i].c=0;}});keep.push([genE,genE.c]);genE.c=0;}
+  let got=keep.length?fl.max(S,T):0;for(const [e,c] of keep)e.c=c;got+=fl.max(S,T);
+  // presidio di vendita: persone in vendita = sotto-richieste coperte + flusso nel nodo generale. Se una sotto-richiesta
+  // (reparto curva, attività di vendita) resta scoperta manca anche al presidio: si dice per entrambe, la persona è una.
+  const mancanti={};Q.forEach((d,i)=>{if(qE[i].c>0)mancanti[d.id]=qE[i].c;});
+  const freeGen=P.filter((p,k)=>p.gen&&p.solo==null&&!Object.entries(pE[k]).some(([id,e])=>id!=='NEGOZIO'&&e.r.c>0)).length;
+  const served=Q.reduce((t,d,i)=>t+(d.negozio?d.need-qE[i].c:0),0)+freeGen;if(storeNeed>served)mancanti.NEGOZIO=storeNeed-served;
+  const uso={};P.forEach((p,k)=>{uso[p.id]=null;for(const [id,e] of Object.entries(pE[k]))if(e.r.c>0){uso[p.id]=id;break;}});
+  // insieme in conflitto (Hall/König): dalle richieste scoperte, le persone che potrebbero coprirle, poi le richieste a cui
+  // quelle persone sono già assegnate, fino a stabilità. Richieste dell'insieme > persone dell'insieme = mancanza certa.
+  let conflitto=null,conflitti=[];if(Object.keys(mancanti).length){
+   const close=start=>{const W=new Set([start]),N=new Set();let ch=true;
+    while(ch){ch=false;if(W.has('NEGOZIO'))for(const d of Q)if(d.negozio&&!W.has(d.id)){W.add(d.id);ch=true;}
+     P.forEach((p,k)=>{if(N.has(p.id))return;if(!Object.keys(pE[k]).some(id=>W.has(id)))return;N.add(p.id);ch=true;const u=uso[p.id];if(u&&!W.has(u))W.add(u);});}
+    return {W,N};};
+   // un insieme per richiesta scoperta; insiemi che condividono richieste o persone sono uniti (stesso conflitto)
+   let C=Object.keys(mancanti).map(close);for(let merged=true;merged;){merged=false;
+    for(let i=0;i<C.length&&!merged;i++)for(let j=i+1;j<C.length&&!merged;j++){const x=C[i],y=C[j];
+     if([...y.W].some(v=>x.W.has(v))||[...y.N].some(v=>x.N.has(v))){for(const v of y.W)x.W.add(v);for(const v of y.N)x.N.add(v);C.splice(j,1);merged=true;}}}
+   conflitti=C.map(({W,N})=>({domande:Q.filter(d=>W.has(d.id)).map(d=>d.id).concat(W.has('NEGOZIO')?['NEGOZIO']:[]),persone:P.filter(p=>N.has(p.id)).map(p=>p.id),
+    mancanti:Object.fromEntries(Object.entries(mancanti).filter(([id])=>W.has(id))),
+    persone_mancanti:Object.entries(mancanti).filter(([id])=>W.has(id)&&id!=='NEGOZIO').reduce((t,[,m])=>t+m,0)+(W.has('NEGOZIO')?Math.max(0,(mancanti.NEGOZIO||0)-Q.filter(d=>d.negozio).reduce((t,d)=>t+(mancanti[d.id]||0),0)):0)}));
+   conflitto={domande:[...new Set(conflitti.flatMap(c=>c.domande))],persone:[...new Set(conflitti.flatMap(c=>c.persone))]};}
+  return {got,mancanti,uso,conflitto,conflitti};};
+ const base=run(null);
+ const out={ok:!Object.keys(base.mancanti).length,mancanti:base.mancanti,uso:base.uso,conflitto:base.conflitto,conflitti:base.conflitti,chiavi:null,esatto:true};
+ if(K>0){const H=P.filter(p=>p.chiavi).map(p=>p.id);const inc=new Set(Q.filter(d=>d.chiavi_ok===false).map(d=>d.id));
+  const freeH=H.filter(id=>!inc.has(base.uso[id]));let have=Math.min(K,freeH.length);
+  if(have<K&&H.length>have){// si cerca un insieme di K titolari tenuti fuori dalle attività incompatibili senza perdere copertura
+   const comb=(arr,k)=>{const R=[];const rec=(s,cur)=>{if(R.length>400)return;if(cur.length===k){R.push(cur.slice());return;}for(let i=s;i<arr.length;i++){cur.push(arr[i]);rec(i+1,cur);cur.pop();}};rec(0,[]);return R;};
+   for(let j=Math.min(K,H.length);j>have;j--){const C=comb(H,j);if(C.length>400)out.esatto=false;if(C.some(c=>{const z=run(new Set(c));return z.got>=base.got&&Object.keys(z.mancanti).length<=Object.keys(base.mancanti).length;})){have=j;break;}}}
+  out.chiavi={need:K,have,titolari:H,impegnate:H.filter(id=>inc.has(base.uso[id]))};if(have<K)out.ok=false;}
+ return out;}
+
+return {slotFlow,Flow,DAYS,RULES,ruleMode,ruleNeed,severity,status,classify,rangesOf,merge,overlap,permitMinutes,eventOn,dayInfo,freeAt,freeMinutes,freeOver,pt};
 });

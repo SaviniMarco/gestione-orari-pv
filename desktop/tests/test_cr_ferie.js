@@ -65,7 +65,7 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
 // presidio: un permesso a ore non toglie la persona per tutto il giorno, solo nella sua fascia
 {const D=store({turni_db:{Anna:P({chiavi_apertura:true,chiavi_chiusura:true}),Bruno:P({chiavi_apertura:true,chiavi_chiusura:true})}});D.scheduler_cfg.presidio_min_default=2;
  let r=F.simulate(D,req('Bruno','2027-03-02','14:00','15:00'));
- a.ok(r.nuovi_problemi.some(p=>p.tipo==='persone'&&/MAR 02\/03: 1 persona disponibile alle 14:00, ne servono almeno 2/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
+ a.ok(r.nuovi_problemi.some(p=>p.tipo==='persone'&&/MAR 02\/03 14:00–15:00: presidio vendita \(2\)\. Servono 2 persone contemporaneamente; utilizzabile soltanto Anna\. Bruno permesso 14:00–15:00\..*scoperto: presidio vendita 1\/2/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
  a.equal(after(r).days[1].disponibili,2,'in servizio quel giorno: 2 (98.4.0: 1)');
  D.scheduler_cfg.presidio_min_fasce={MAR:{'14:00':1}};r=F.simulate(D,req('Bruno','2027-03-02','14:00','15:00'));
  a.ok(!r.nuovi_problemi.some(p=>p.tipo==='persone'),'presidio 1 alle 14: coperto da Anna; '+JSON.stringify(r.nuovi_problemi));
@@ -113,7 +113,7 @@ const actIss=r=>r.nuovi_problemi.filter(p=>p.tipo==='attivita');
 // ---------- CR-03 attività nei giorni chiusi al pubblico ----------
 {const D=store();R.upsert(D,SC({id:'inv',nome:'Inventario',ricorrenza:{tipo:'giorni',giorni:['DOM']},giorno_chiuso:true}));
  const r=F.simulate(D,{nome:'Carla',dal:'2027-03-07',al:'2027-03-07',tipo:'ferie'});
- a.equal(r.esito,'rosso','98.4.0: verde');a.ok(actIss(r).some(p=>/DOM 07\/03: Inventario/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
+ a.equal(r.esito,'rosso','98.4.0: verde');a.ok(actIss(r).some(p=>/DOM 07\/03 10:00–12:00: Inventario \(1\)\. Serve 1 persona; nessuna persona utilizzabile\. Carla in ferie/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
  a.equal(r.giorni_lavorativi,0,'giorni aperti al pubblico: 0');a.equal(r.giorni_operativi,1,'giorni con attività autorizzate a negozio chiuso: 1');
  const w=after(r);a.equal(w.days[6].aperto,false);a.equal(w.days[6].operativo,true);a.ok(!w.problemi.some(p=>p.tipo==='persone'&&p.date==='2027-03-07'),'nessun presidio commerciale la domenica chiusa');
  // chiavi al primo ingresso a negozio chiuso: Anna (chiavi) in ferie → solo Bruno; anche lui → 0 su 1
@@ -142,9 +142,10 @@ const keyIss=r=>r.nuovi_problemi.filter(p=>p.tipo==='chiavi');
  ok('chiavi: obbligatoria = 2 problemi; off/off = nessuno (98.4.0: 0/1); combinazioni apertura/chiusura; minimo 0; preferenziale = avviso, non rosso');}
 // presidio minimo e cassa disattivati non generano problemi
 {const D=store({turni_db:{Anna:P({chiavi_apertura:true,chiavi_chiusura:true}),Carla:P({indennita_cassa:true})},gruppi_presidio:[{nome:'CASSA',solo_cassa:true,min_persone:1}]});D.scheduler_cfg.presidio_min_default=2;
- let r=F.simulate(D,{nome:'Carla',dal:'2027-03-03',al:'2027-03-03',tipo:'ferie'});a.ok(r.nuovi_problemi.some(p=>p.tipo==='persone'));a.ok(r.nuovi_problemi.some(p=>p.tipo==='cassa'));
+ let r=F.simulate(D,{nome:'Carla',dal:'2027-03-03',al:'2027-03-03',tipo:'ferie'});// 98.6.0 (CS): cassa e presidio scoperti dalla stessa persona = un solo problema simultaneo con entrambe le richieste (tipi)
+ a.ok(r.nuovi_problemi.some(p=>(p.tipi||[p.tipo]).includes('persone')));a.ok(r.nuovi_problemi.some(p=>(p.tipi||[p.tipo]).includes('cassa')));
  D.scheduler_cfg.rules_v61.vincoli={presidio_min_generale:'off',cassa_min:'off'};r=F.simulate(D,{nome:'Carla',dal:'2027-03-03',al:'2027-03-03',tipo:'ferie'});
- a.ok(!r.nuovi_problemi.some(p=>p.tipo==='persone'||p.tipo==='cassa'||p.tipo==='ore_giorno'),JSON.stringify(r.nuovi_problemi));
+ a.ok(!r.nuovi_problemi.some(p=>['persone','cassa','ore_giorno'].some(t=>(p.tipi||[p.tipo]).includes(t))),JSON.stringify(r.nuovi_problemi));
  ok('presidio minimo e cassa disattivati: nessun problema di persone, ore del giorno o cassa');}
 // la simulazione non scrive nei dati
 {const D=store();R.upsert(D,SC());const s=JSON.stringify(D);F.simulate(D,req('Carla','2027-03-02','11:00','12:00'));F.simulate(D,{nome:'Carla',dal:'2027-03-07',al:'2027-03-07',tipo:'ferie'});

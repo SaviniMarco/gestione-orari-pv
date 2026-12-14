@@ -28,7 +28,7 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
 {const D=base();fer(D,'CARLA','2027-03-15','2027-03-15','approvato');fer(D,'DARIO','2027-03-15','2027-03-15','approvato');
  let s=F.simulate(D,{nome:'FABIO',dal:'2027-03-15',al:'2027-03-15'});a.notEqual(s.esito,'rosso');
  D.scheduler_cfg.presidio_min_default=4;s=F.simulate(D,{nome:'FABIO',dal:'2027-03-15',al:'2027-03-15'});a.equal(s.esito,'rosso');
- a.ok(s.nuovi_problemi.some(p=>/LUN 15\/03: 3 persone disponibili, ne servono almeno 4 insieme/.test(p.msg)),JSON.stringify(s.nuovi_problemi));
+ a.ok(s.nuovi_problemi.some(p=>/LUN 15\/03 09:00–19:00: presidio vendita \(4\)\. Servono 4 persone contemporaneamente; utilizzabili ANNA, BRUNO e ELSA\..*scoperto: presidio vendita 3\/4/.test(p.msg)),JSON.stringify(s.nuovi_problemi));
  ok('persone contemporanee: 3 disponibili contro 4 richieste insieme = rosso, con giorno e numeri');}
 
 // 4) ore della settimana con le attività operative non vendita (stesso conteggio del bilancio ore)

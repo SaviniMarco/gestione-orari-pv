@@ -50,7 +50,7 @@ console.log('PASS permesso 09–11 dell\'unica con le chiavi: apertura scoperta,
 // Unico cassiere assente: cassa minima 1, solo Carla abilitata.
 D=store({turni_db:{Anna:P({chiavi_apertura:true,chiavi_chiusura:true}),Carla:P({indennita_cassa:true}),Dario:P()},gruppi_presidio:[{nome:'CASSA',solo_cassa:true,min_persone:1}]});
 r=F.simulate(D,{nome:'Carla',dal:'2027-03-03',al:'2027-03-03'});a.equal(r.esito,'rosso');
-a.ok(r.nuovi_problemi.some(p=>p.tipo==='cassa'&&/MER 03\/03: cassa 0 persone abilitate, minimo 1/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
+a.ok(r.nuovi_problemi.some(p=>p.tipo==='cassa'&&/MER 03\/03 09:00–13:00: cassa \(1\)\. Serve 1 persona; nessuna persona utilizzabile\. Carla in ferie\..*scoperto: cassa 0\/1/.test(p.msg)),JSON.stringify(r.nuovi_problemi));
 console.log('PASS unico cassiere in ferie: rosso «cassa 0 persone abilitate»');
 // Unico responsabile/obbligatorio di un'attività obbligatoria assente.
 const R=global.GOPVRisorse;D=store();R.upsert(D,R.blank({id:'inv',nome:'Inventario',modalita:'fissa',ora_da:'09:00',ora_a:'11:00',persone_min:1,persone_desiderate:1,persone_max:1,
