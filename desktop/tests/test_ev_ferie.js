@@ -40,7 +40,7 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
 
 // 5) richiesta in attesa: giorni consecutivi della stessa persona; le approvate e le respinte non contano come richiesta
 {const D=base();fer(D,'CARLA','2027-04-05','2027-04-09','da_approvare');fer(D,'CARLA','2027-04-12','2027-04-12','respinto');
- a.deepEqual(F.pendingRequest(D,'CARLA','2027-04-07'),{nome:'CARLA',dal:'2027-04-05',al:'2027-04-09'});a.equal(F.pendingRequest(D,'CARLA','2027-04-12'),null);
+ a.deepEqual(F.pendingRequest(D,'CARLA','2027-04-07'),{nome:'CARLA',dal:'2027-04-05',al:'2027-04-09',tipo:'ferie'},'la richiesta porta il suo tipo (audit 14/12, CR-01)');a.equal(F.pendingRequest(D,'CARLA','2027-04-12'),null);
  a.equal(F.weekCheck(D,'2027-04-05',null).ore_disponibili,F.weekCheck(base(),'2027-04-05',null).ore_disponibili,'in attesa: non ancora tolta');
  a.equal(F.absentOn(D,'CARLA','2027-04-12'),false,'respinta: non è un\'assenza');
  const s=F.simulate(D,F.pendingRequest(D,'CARLA','2027-04-07'));a.equal(s.settimane[0].dopo.ore_disponibili,s.settimane[0].prima.ore_disponibili-40);
