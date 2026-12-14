@@ -32,7 +32,7 @@ jobs:
     executor: linux-test
     environment:
       # Test di prestazione del motore (tempo al primo orario completo su CPU lente): non bloccanti per l'installer
-      GOPV_TEST_PRESTAZIONI: test_curva100.py,test_equita96.py,test_copertura180.py,test_stabilita91.py
+      GOPV_TEST_PRESTAZIONI: test_curva100.py,test_equita96.py,test_copertura180.py,test_stabilita91.py,test_ev_ciclo_colab_ui.js
     parameters:
       filtro:
         type: string
