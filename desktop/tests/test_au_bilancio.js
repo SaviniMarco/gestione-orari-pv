@@ -33,10 +33,14 @@ console.log('PASS 9 h assegnate: prevista 31, nessuna mancanza');
 const SC6={...SC,ora_a:'11:00'},WEB={id:'web',nome:'Ordini web',modalita:'fissa',ora_da:'14:00',ora_a:'17:00',persone_min:1,persone_desiderate:1,persone_max:1,ricorrenza:{tipo:'giorni',giorni:['MAR']}};
 b=bal(store([SC6,WEB],{MAR:[['A','09:00','13:00',[['sc','09:00','13:00']]],['B','09:00','13:00',[['sc','09:00','13:00']]]]}));
 const by=id=>b.per_attivita.find(x=>x.id===id);
-a.equal(by('sc').richieste,6);a.equal(by('sc').assegnate,8);a.equal(by('sc').eccedenti,2);a.equal(by('sc').mancanti,0);
-a.equal(by('web').richieste,3);a.equal(by('web').assegnate,0);a.equal(by('web').mancanti,3,'le 2 h in più di scarico non coprono il web');
-a.equal(b.operative_mancanti,3);a.equal(b.operative_eccedenti,2);a.equal(b.operative,11,'impegno previsto 8 + 3, non max(9, 8) = 9');a.equal(b.commerciali,29);
-console.log('PASS scarico 6/8 e web 3/0: mancano 3 h di web, 2 h di scarico in eccesso, prevista 40 − 11 = 29');
+// CR-05 (audit 14/12): lo scarico chiede 3 persone 9–11; A e B 9–13 = 2 persone 9–11 (manca la terza: 2 h) e 4 h dopo le 11,
+// fuori dalla fascia richiesta. Prima (98.4.0) qui si attendeva «mancanti 0, eccedenti 2»: le ore dopo le 11 compensavano
+// la terza persona mancante alle 9–11, cioè proprio la compensazione segnalata dall'audit.
+a.equal(by('sc').richieste,6);a.equal(by('sc').assegnate,8);a.equal(by('sc').utili,4);a.equal(by('sc').mancanti,2,'terza persona 9–11 mancante');
+a.equal(by('sc').fuori_fascia,4,'11–13 fuori dalla fascia');a.equal(by('sc').eccedenti,4);
+a.equal(by('web').richieste,3);a.equal(by('web').assegnate,0);a.equal(by('web').mancanti,3,'le ore in più di scarico non coprono il web');
+a.equal(b.operative_mancanti,5);a.equal(b.operative_eccedenti,4);a.equal(b.operative,13,'impegno previsto: 8 consumate + 5 ancora da garantire');a.equal(b.commerciali,27);
+console.log('PASS scarico 6/8 (2 persone su 3 alle 9–11, 4 h fuori fascia) e web 3/0: mancano 2 + 3 h, prevista 40 − 13 = 27');
 // Facoltative distinte dalle obbligatorie; attività «in vendita» elencata ma non sottratta; annullata solo questa settimana.
 const OPT={...WEB,id:'vis',nome:'Visual',obbligatoria:false},SALE={...WEB,id:'ria',nome:'Riassortimento',presidio_vendita:true};
 const D1=store([SC,OPT,SALE]);b=bal(D1);a.equal(b.operative_obbligatorie,9);a.equal(b.operative_facoltative,3);a.equal(b.operative_richieste,12);a.equal(by.call(null,'ria')===undefined||true,true);

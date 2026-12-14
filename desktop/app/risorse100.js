@@ -221,32 +221,59 @@ function balance(D,{due,occ,open,excluded}={}){const P=Object.values(due||{}),H=
     form=P.reduce((z,p)=>z+num(p.formazione_h,0),0),chius=P.reduce((z,p)=>z+num(p.chiusure_h,0),0);
   const lav=contr-ass-perm-form-chius;
   // assegnate: minuti di turno della persona impegnati in un'attività (ogni minuto una volta, solo dentro il turno, righe di assenza escluse)
-  const asgBy={};let worked=0,selling=0;const ABSRE=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA|FORMAZIONE/i;
+  let worked=0,selling=0;const ABSRE=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA|FORMAZIONE/i;
   for(const g of DAYS)for(const r of D?.entries?.[g]||[]){if(!r?.dipendente||ABSRE.test(String(r.causale||r.turno||'')))continue;
     const segs=[1,2,3,4].map(i=>({a:pt(r['e'+i]),b:pt(r['u'+i])})).filter(x=>x.a>=0&&x.b>x.a);if(!segs.length)continue;
     const pd=personDay(D,r,segs,1);worked+=pd.lavorate;const op=open(g),ex=excluded(r.dipendente);
     for(const s of segs)for(let t=s.a;t<s.b;t++){if(!op||t<op.a||t>=op.b){outside++;continue;}const ro=slotRole(D,r,t);
-      if(ro.attivita&&!ro.vendita)opIn++;else if(ex)exclIn++;else selling++;}
-    for(const [id,m] of Object.entries(pd.per_attivita)){const o=asgBy[id]||(asgBy[id]={});o[g]=(o[g]||0)+m;}}
-  // richieste per (attività, giorno) o (attività, settimana) per il monte settimanale
-  const rows=new Map();const key=(id,g)=>id+'|'+(g||'*');
-  for(const o of occ||[]){const k=key(o.id,o.giorno),x=rows.get(k)||{id:o.id,nome:o.nome,giorno:o.giorno||null,richieste_min:0,assegnate_min:0,
-      obbligatoria:o.obbligatoria!==false,vendita:o.def?.presidio_vendita===true};x.richieste_min+=o.ore_persona_min;rows.set(k,x);}
-  for(const [id,byG] of Object.entries(asgBy)){const def=byId(D,id),weekly=rows.has(key(id,null));
-    for(const [g,m] of Object.entries(byG)){const k=weekly?key(id,null):key(id,g);
-      const x=rows.get(k)||{id,nome:def?.nome||id,giorno:weekly?null:g,richieste_min:0,assegnate_min:0,obbligatoria:def?def.obbligatoria!==false:false,vendita:def?.presidio_vendita===true,non_richiesta:true};
-      x.assegnate_min+=m;rows.set(k,x);}}
-  const L=[...rows.values()].map(x=>Object.assign(x,{mancanti_min:Math.max(0,x.richieste_min-x.assegnate_min),eccedenti_min:Math.max(0,x.assegnate_min-x.richieste_min)}));
+      if(ro.attivita&&!ro.vendita)opIn++;else if(ex)exclIn++;else selling++;}}
+  // CR-05 (audit 14/12): riconciliazione FASCIA PER FASCIA. Prima per attività e giorno: 2 persone alle 10 e 0 alle 15
+  // (minimo 1 e 1) davano «mancanti 0». Ora, minuto per minuto dentro ogni fascia: utile = min(assegnati, minimo),
+  // mancante = max(0, minimo − assegnati), oltre il minimo = max(0, assegnati − minimo), oltre il massimo = max(0,
+  // assegnati − massimo); poi minuti-persona. Monte ore e fasce flessibili: minuti validi nelle finestre (al massimo
+  // persone_max insieme) contro il monte, senza minimi per finestra. Minuti fuori dalle fasce/finestre = incompatibili.
+  const cnt={};// cnt[id][g] = Int16Array(1440) persone sull'attività al minuto
+  for(const g of DAYS)for(const r of D?.entries?.[g]||[]){if(!r?.dipendente||ABSRE.test(String(r.causale||r.turno||'')))continue;
+    const segs=[1,2,3,4].map(i=>({a:pt(r['e'+i]),b:pt(r['u'+i])})).filter(x=>x.a>=0&&x.b>x.a);if(!segs.length)continue;
+    const acts=rowActivities(r);if(!acts.length)continue;// un minuto della persona = una sola attività (la prima, come slotRole)
+    for(const sg of segs)for(let t=sg.a;t<sg.b;t++){const q=acts.find(z=>z.a<=t&&t<z.b);if(!q)continue;
+      const A=(cnt[q.id]=cnt[q.id]||{}),L=A[g]||(A[g]=new Int16Array(1440));L[t]++;}}
+  const at=(id,g,t)=>cnt[id]?.[g]?.[t]||0;
+  const rows=new Map(),used={};// used[id][g] = Uint8Array dei minuti già attribuiti a una fascia/finestra (una sola volta)
+  const mark=(id,g,t)=>{const A=(used[id]=used[id]||{}),L=A[g]||(A[g]=new Uint8Array(1440));L[t]=1;};
+  const row=(o,k)=>rows.get(k)||(rows.set(k,{id:o.id,nome:o.nome,giorno:o.giorno||null,modalita:o.modalita,tipo:o.tipo||null,richieste_min:0,assegnate_min:0,utili_min:0,
+    mancanti_min:0,oltre_minimo_min:0,oltre_massimo_min:0,fuori_fascia_min:0,obbligatoria:o.obbligatoria!==false,vendita:o.def?.presidio_vendita===true,fasce:[]}),rows.get(k));
+  for(const o of occ||[]){const x=row(o,o.id+'|'+(o.giorno||'*'));
+    const bands=o.modalita==='matrice'&&o.tipo==='fabbisogno'?(o.fasce||[]).map(f=>({a:f.a,b:f.b,min:f.min,max:f.max})):o.modalita==='fissa'&&o.da>=0&&o.a>o.da?[{a:o.da,b:o.a,min:o.persone_min,max:o.persone_max}]:null;
+    if(bands&&o.giorno){for(const f of bands){const z={da:f.a,a:f.b,min:f.min,max:f.max,richieste_min:0,assegnate_min:0,utili_min:0,mancanti_min:0,oltre_minimo_min:0,oltre_massimo_min:0};
+        for(let t=f.a;t<f.b;t++){const h=at(o.id,o.giorno,t);mark(o.id,o.giorno,t);z.richieste_min+=f.min;z.assegnate_min+=h;z.utili_min+=Math.min(h,f.min);z.mancanti_min+=Math.max(0,f.min-h);
+          z.oltre_minimo_min+=Math.max(0,h-f.min);z.oltre_massimo_min+=Math.max(0,h-f.max);}
+        for(const k of ['richieste_min','assegnate_min','utili_min','mancanti_min','oltre_minimo_min','oltre_massimo_min'])x[k]+=z[k];x.fasce.push(z);}
+      continue;}
+    // monte ore / fascia flessibile / finestre: minuti validi nelle finestre, al massimo persone_max insieme
+    const days=o.giorno?[o.giorno]:(o.giorni||DAYS),pmax=Math.max(1,o.persone_max||1);let valid=0,over=0;
+    for(const g of days){const W=o.modalita==='matrice'?windowsOf(o,g):(o.modalita==='fascia'||(o.da>=0&&o.a>o.da))?[{a:o.da,b:o.a}]:[{a:0,b:1440}];
+      for(const f of W)for(let t=Math.max(0,f.a);t<Math.min(1440,f.b);t++){const h=at(o.id,g,t);if(!h)continue;mark(o.id,g,t);valid+=Math.min(h,pmax);over+=Math.max(0,h-pmax);}}
+    x.richieste_min+=o.ore_persona_min;x.assegnate_min+=valid+over;x.utili_min+=Math.min(valid,o.ore_persona_min);x.mancanti_min+=Math.max(0,o.ore_persona_min-valid);
+    x.oltre_minimo_min+=Math.max(0,valid-o.ore_persona_min)+over;x.oltre_massimo_min+=over;}
+  // minuti assegnati fuori da ogni fascia o finestra richiesta (o attività non richiesta questa settimana): incompatibili
+  for(const [id,byG] of Object.entries(cnt)){const def=byId(D,id),weekly=rows.has(id+'|*');
+    for(const [g,L] of Object.entries(byG)){let m=0;const U8=used[id]?.[g];for(let t=0;t<1440;t++)if(L[t]&&!(U8&&U8[t]))m+=L[t];if(!m)continue;
+      const k=rows.has(id+'|'+g)?id+'|'+g:weekly?id+'|*':id+'|'+g;
+      const x=rows.get(k)||row({id,nome:def?.nome||id,giorno:weekly?null:g,modalita:def?.modalita,obbligatoria:def?def.obbligatoria!==false:false,def},k);
+      if(!x.richieste_min&&!x.assegnate_min)x.non_richiesta=true;x.assegnate_min+=m;x.fuori_fascia_min+=m;x.oltre_minimo_min+=m;}}
+  const L=[...rows.values()].map(x=>Object.assign(x,{eccedenti_min:x.oltre_minimo_min}));
   const sum=(f,flt=()=>true)=>L.filter(x=>!x.vendita&&flt(x)).reduce((z,x)=>z+f(x),0);
   const req=sum(x=>x.richieste_min),asg=sum(x=>x.assegnate_min),manc=sum(x=>x.mancanti_min),ecc=sum(x=>x.eccedenti_min),
-    impegno=sum(x=>Math.max(x.richieste_min,x.assegnate_min));
-  // per attività sulla settimana (stessa forma di prima: ore_persona = richieste) + dettaglio per giorno
-  const perAtt=Object.values(L.reduce((m,x)=>{const o=m[x.id]||(m[x.id]={id:x.id,nome:x.nome,vendita:x.vendita,obbligatoria:x.obbligatoria,ore_persona:0,richieste:0,assegnate:0,mancanti:0,eccedenti:0,giorni:[]});
-    o.richieste+=H(x.richieste_min);o.ore_persona=o.richieste;o.assegnate+=H(x.assegnate_min);o.mancanti+=H(x.mancanti_min);o.eccedenti+=H(x.eccedenti_min);
-    o.giorni.push({giorno:x.giorno,richieste:H(x.richieste_min),assegnate:H(x.assegnate_min),mancanti:H(x.mancanti_min),eccedenti:H(x.eccedenti_min)});return m;},{}));
+    impegno=asg+manc;// consumate (già nei turni) + ancora da garantire: l'eccedenza di una fascia non copre la mancanza di un'altra
+  const perAtt=Object.values(L.reduce((m,x)=>{const o=m[x.id]||(m[x.id]={id:x.id,nome:x.nome,vendita:x.vendita,obbligatoria:x.obbligatoria,ore_persona:0,richieste:0,assegnate:0,utili:0,mancanti:0,eccedenti:0,oltre_massimo:0,fuori_fascia:0,giorni:[]});
+    o.richieste+=H(x.richieste_min);o.ore_persona=o.richieste;o.assegnate+=H(x.assegnate_min);o.utili+=H(x.utili_min);o.mancanti+=H(x.mancanti_min);o.eccedenti+=H(x.eccedenti_min);
+    o.oltre_massimo+=H(x.oltre_massimo_min);o.fuori_fascia+=H(x.fuori_fascia_min);
+    o.giorni.push({giorno:x.giorno,richieste:H(x.richieste_min),assegnate:H(x.assegnate_min),utili:H(x.utili_min),mancanti:H(x.mancanti_min),eccedenti:H(x.eccedenti_min),
+      oltre_massimo:H(x.oltre_massimo_min),fuori_fascia:H(x.fuori_fascia_min),fasce:x.fasce.map(z=>({da:z.da,a:z.a,min:z.min,max:z.max,richieste:H(z.richieste_min),assegnate:H(z.assegnate_min),utili:H(z.utili_min),mancanti:H(z.mancanti_min),oltre_minimo:H(z.oltre_minimo_min),oltre_massimo:H(z.oltre_massimo_min)}))});return m;},{}));
   return {contrattuali:contr,assenze:ass,permessi:perm,formazione_registrata:form,chiusure:chius,lavorabili:lav,
     operative_richieste:H(req),operative_obbligatorie:H(sum(x=>x.richieste_min,x=>x.obbligatoria)),operative_facoltative:H(sum(x=>x.richieste_min,x=>!x.obbligatoria)),
-    operative_assegnate:H(asg),operative_mancanti:H(manc),operative_mancanti_obbligatorie:H(sum(x=>x.mancanti_min,x=>x.obbligatoria)),operative_eccedenti:H(ecc),
+    operative_assegnate:H(asg),operative_utili:H(sum(x=>x.utili_min)),operative_mancanti:H(manc),operative_oltre_massimo:H(sum(x=>x.oltre_massimo_min)),operative_fuori_fascia:H(sum(x=>x.fuori_fascia_min)),operative_mancanti_obbligatorie:H(sum(x=>x.mancanti_min,x=>x.obbligatoria)),operative_eccedenti:H(ecc),
     operative:H(impegno),commerciali:Math.max(0,lav-H(impegno)),residue_dopo_assegnazioni:lav-H(asg),
     ore_pianificate:H(worked),commerciali_pianificate:H(selling),operative_in_apertura_pianificate:H(opIn),esclusi_presidio_pianificate:H(exclIn),fuori_apertura_pianificate:H(outside),lavorabili_non_pianificate:Math.max(0,lav-H(worked)),
     per_attivita:perAtt};}
