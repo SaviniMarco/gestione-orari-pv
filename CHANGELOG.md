@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## 98.6.0 — Audit «coerenza simultanea» (14/12/2026, branch `claude/coerenza-simultanea`, PR senza merge)
+Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuova. Report: `docs/AUDIT_COERENZA_SIMULTANEA.md`.
+- **Una persona, una cosa alla volta** (CS-01…CS-04): simulazione ferie e Prepara la settimana assegnano ogni persona a una sola richiesta per quarto d'ora (presidio vendita, tutti i reparti, cassa, ogni attività, chiavi), con le stesse compatibilità del controllo finale. Prima: due attività contemporanee con un solo abilitato = VERDE; scarico contato nella vendita; solo la cassa controllata; chiavi contate anche se l'unico titolare è obbligato in un'attività senza apertura/chiusura.
+- **Messaggi**: giorno, fascia, richieste in conflitto, persone utilizzabili e non disponibili con il motivo, persone mancanti, ore-persona, interventi possibili; mai «abbassa il presidio» per un conflitto tra attività.
+- **Ferie prima/dopo**: ogni problema è «nuovo», «peggiora» o «già presente», e certo / a rischio / stimato.
+- **Sostituzioni**: la proposta mostra le scoperture nuove che crea altrove; quelle che ne creano vanno in fondo.
+- **Prepara la settimana** (CS-05): la persona obbligatoria fa solo la sua attività; testo «impegnata alla stessa ora in …» al posto di «necessaria nel presidio».
+- **Copertura del direttore + assenza registrata dopo** (CS-06): conflitto «Copertura assegnata non valida» in Prepara; la copertura non va nel file per Colab ma la decisione resta salvata.
+- **Importazione Colab** (CS-07): la copertura forzata resta sulla riga bloccata (prima si perdeva).
+
 ## 98.5.0 — Audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
 Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuova. Mappa delle logiche condivise e differenze residue: `docs/AUDIT_COERENZA_RISORSE.md`.
 - **Un solo modello della disponibilità** (`disponibilita100.js`): stato delle regole, stato degli eventi, permessi a ore, persone libere minuto per minuto. Lo usano simulazione ferie, controllo finale (anche lato server), controllo preventivo, Prepara la settimana, bilancio e sostituti.

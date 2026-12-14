@@ -87,3 +87,4 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-286 | Piano evoluzione, blocchi D–H (EV-18…EV-21, EV-23…EV-32) | Claude | Fatto 12/12 (98.3.0); EV-20 fermato al prototipo (D-302) | PR #26 |
 | T-288 | Audit indipendente 13/12 sulla 98.3.0: AU-01…AU-05, regole condivise (AU-06, AU-09), scenari A–U, presidio (AU-07), cambio settimana (AU-08), piano benchmark generatore locale | Claude | Fatto 13/12 (98.4.0); D-307 da confermare | PR #26 |
 | T-289 | Audit coerenza risorse 14/12 sulla 98.4.0: CR-01…CR-14, modello condiviso della disponibilità, test di proprietà con seed, percorso Store Manager in 23 passi | Claude | Fatto 14/12 (98.5.0) | PR #26 |
+| T-290 | Audit «coerenza simultanea» 14/12 sulla 98.5.0: CS-01…CS-08, controllo simultaneo per quarto d'ora, verificatore per enumerazione (5000 combinazioni), proprietà 5–40 persone, percorso 18 passi | Claude | Fatto 14/12 (98.6.0) | PR da `claude/coerenza-simultanea` |

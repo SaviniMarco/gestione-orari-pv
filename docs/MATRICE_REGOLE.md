@@ -113,3 +113,8 @@ Nessun voto unico (D-340 invariata). Nella scelta A/B ogni soluzione ha un esito
 - **DA MIGLIORARE**: approvabile, ma almeno un indicatore misurato (commerciale, Money Time, ore, equità, preferenze, continuità) è sotto il 95%.
 - **BUONO**: nessuno dei casi sopra. Gli indicatori non disponibili non contano.
 - Un valore sotto il 100% non si mostra mai come 100% (99,96 → 99,9). Ogni motivo ha un suggerimento con la schermata dove intervenire.
+
+## Controllo simultaneo (98.6.0, D-319)
+Dalla 98.6.0 presidio vendita, reparti (tutti), cassa, attività e chiavi si controllano **insieme**: per ogni quarto d'ora
+una persona copre una sola richiesta. Matrice regola × sezione (ferie, Prepara, sostituzioni, bilancio, motore,
+importazione, controllo finale, server): `docs/AUDIT_COERENZA_SIMULTANEA.md` §5.

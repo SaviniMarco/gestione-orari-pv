@@ -93,3 +93,11 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | CR-13 | P0 | Importazione Colab: attività del motore perse sulle righe già presenti | Risolta (98.5.0, 8f9ec2c) · `test_cr_import_attivita_ui.js` |
 | CR-14 | P0 | Pubblicazione respinta con un permesso a ore registrato prima (D-314 applicata al piano appena pubblicato) | Risolta (98.5.0, 501a058) · `test_cr_permessi_controllo.js`, `test_cr_store_manager_ui.js` |
 | NR-01 | P1 | Assenza su un giorno chiuso: il controllo finale toglieva il giorno due volte (assenza + chiusura), il motore mai (la chiusura era saltata perché c'era un'assenza). Emerso con i giorni non retribuiti «riposi compresi» | Risolta (98.4.0) · `test_nr_riposi.js`, `test_nr_riposi_motore.py` |
+| CS-01 | P0 | Simulazione ferie: attività contemporanee controllate una per una (stessa persona contata due volte) | Risolta (98.6.0, f45c89d) · `test_cs_anomalie.js`, `test_cs_anomalie_ui.js` |
+| CS-02 | P0 | Simulazione ferie: chi è in un'attività non di vendita contato nel presidio vendita | Risolta (98.6.0, f45c89d) · `test_cs_anomalie.js` |
+| CS-03 | P0 | Simulazione ferie: controllati solo i gruppi CASSA, non gli altri reparti | Risolta (98.6.0, f45c89d) · `test_cs_anomalie.js`, `test_cs_anomalie_ui.js` |
+| CS-04 | P0 | Ferie e Prepara: chiavi contate anche se l'unico titolare è obbligato in un'attività senza apertura/chiusura | Risolta (98.6.0, f45c89d, 6aa4e6d) · `test_cs_anomalie.js`, `test_cs_anomalie_ui.js` |
+| CS-05 | P1 | Prepara: persona obbligatoria non vincolata alla sua attività; testo «necessarie nel presidio» per un'altra attività | Risolta (98.6.0, 6aa4e6d) · `test_cs_anomalie_ui.js` |
+| CS-06 | P1 | Copertura del direttore con assenza registrata dopo: restava nel file per Colab e contava nel controllo preventivo | Risolta (98.6.0, 445d02c) · `test_cs_percorso_ui.js` |
+| CS-07 | P0 | Importazione Colab: copertura forzata persa sulla riga bloccata | Risolta (98.6.0, 445d02c) · `test_cs_percorso_ui.js` |
+| CS-08 | P2 | Codice nuovo (prima del commit): chi è in un'attività di vendita oltre il minimo non contato in vendita (falso rosso), trovato dal verificatore | Risolta (98.6.0, 5dc095a) · `test_cs_verificatore.js` |
