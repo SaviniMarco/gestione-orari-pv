@@ -149,3 +149,4 @@
 | D-320 | 2026-12-14 | Attività che contano anche nel reparto o in cassa (`presidio_reparto`/`cassa`): il loro conflitto simultaneo è un **avviso** (controllo incompleto), non un errore. | Marco 14/12 («fai la cosa più coerente») |
 | D-321 | 2026-12-14 | **Copertura del direttore non più valida** (persona assente nella fascia): non va nel file per Colab, resta salvata e Prepara la segnala; nessuna modifica automatica della decisione. | Claude (§14 «non modificare decisioni del direttore») |
 | D-322 | 2026-12-14 | **Versione 98.6.0** su branch dedicato `claude/coerenza-simultanea` (PR senza merge); motore v98.4 e NB-98.4 invariati. | Marco 14/12 |
+| D-323 | 2026-12-14 | `test_spezzati344.py` (equità degli spezzati raggiunta solo con tempo sufficiente; motore v98.4 invariato, fallisce 4/4 con meno tempo) tra i test di prestazione non bloccanti di CircleCI, soglia invariata. | Marco 14/12 (scheda) |
