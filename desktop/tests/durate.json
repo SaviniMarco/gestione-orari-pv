@@ -151,5 +151,15 @@
 "test_viste_classiche160.js": 21,
 "test_workflow88.js": 16,
 "test_zucchetti80.js": 2,
-"test_zucchetti95.js": 50
+"test_zucchetti95.js": 50,
+"test_cr_ferie.js": 2,
+"test_cr_bilancio.js": 2,
+"test_cr_regole.js": 2,
+"test_cr_permessi_controllo.js": 2,
+"test_cr_preventivo.js": 2,
+"test_cr_sostituzioni_ui.js": 15,
+"test_cr_proprieta.js": 40,
+"test_cr_ridisegno_ui.js": 15,
+"test_cr_import_attivita_ui.js": 250,
+"test_cr_store_manager_ui.js": 450
 }
