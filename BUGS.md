@@ -78,4 +78,18 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | AU-07 | P2 | Bilancio: ore «in vendita» con pre-apertura e direttore escluso (24 h contro 19 h) | Risolta (98.4.0, 50c1817) · `test_au_presidio.js` |
 | AU-08 | P2 | Scheda di sostituzione aperta dopo il cambio settimana | Risolta (98.4.0, ed451ea) · `test_au_scenari_ui.js` |
 | AU-09 | P2 | Attività su orario base invece che sull'orario effettivo del calendario | Risolta (98.4.0, bef31f4) · `test_au_orario.js` |
+| CR-01 | P0 | Simulazione ferie: permesso a ore contato come giornata intera (152 h invece di 158/159) | Risolta (98.5.0, 01abd3c) · `test_cr_ferie.js` |
+| CR-02 | P0 | Simulazione ferie: attività controllata solo all'ora di inizio | Risolta (98.5.0, 01abd3c) · `test_cr_ferie.js` |
+| CR-03 | P0 | Simulazione ferie: attività nei giorni chiusi al pubblico ignorate | Risolta (98.5.0, 01abd3c) · `test_cr_ferie.js` |
+| CR-04 | P1 | Regole chiavi disattivate applicate; stato delle regole letto in modi diversi; preferenziali ignorate nel controllo finale | Risolta (98.5.0, 9ed85d5, 53052d1) · `test_cr_regole.js` |
+| CR-05 | P0 | Bilancio: compensazione tra fasce della matrice | Risolta (98.5.0, 390cc25) · `test_cr_bilancio.js` |
+| CR-06 | P1 | Eventi annullati/rifiutati contati come assenze | Risolta (98.5.0, 5c9570c) · `test_cr_permessi_controllo.js` |
+| CR-07 | P2 | Permesso a ore su giorno chiuso scalato (motore: 0) | Risolta (98.5.0, 5c9570c) · `test_cr_permessi_controllo.js` |
+| CR-08 | P1 | Permessi sovrapposti contati due volte | Risolta (98.5.0, 5c9570c) · `test_cr_permessi_controllo.js` |
+| CR-09 | P2 | Sostituti proposti con un permesso durante l'attività | Risolta (98.5.0, 5c9570c) · `test_cr_permessi_controllo.js` |
+| CR-10 | P1 | «Applica» della sostituzione perdeva il clic se i dati cambiavano (run-ci 98.4.0) | Risolta (98.5.0, 9946808) · `test_cr_sostituzioni_ui.js` |
+| CR-11 | P1 | Controllo attività: un eccesso nascondeva una mancanza successiva | Risolta (98.5.0, f57053f) · `test_cr_proprieta.js` |
+| CR-12 | P2 | Errore JavaScript «replaceWith … no longer a child» nel ridisegno | Risolta (98.5.0, 1f92b9b) · `test_cr_ridisegno_ui.js` |
+| CR-13 | P0 | Importazione Colab: attività del motore perse sulle righe già presenti | Risolta (98.5.0, 8f9ec2c) · `test_cr_import_attivita_ui.js` |
+| CR-14 | P0 | Pubblicazione respinta con un permesso a ore registrato prima (D-314 applicata al piano appena pubblicato) | Risolta (98.5.0, 501a058) · `test_cr_permessi_controllo.js`, `test_cr_store_manager_ui.js` |
 | NR-01 | P1 | Assenza su un giorno chiuso: il controllo finale toglieva il giorno due volte (assenza + chiusura), il motore mai (la chiusura era saltata perché c'era un'assenza). Emerso con i giorni non retribuiti «riposi compresi» | Risolta (98.4.0) · `test_nr_riposi.js`, `test_nr_riposi_motore.py` |

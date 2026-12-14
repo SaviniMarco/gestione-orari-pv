@@ -1,5 +1,22 @@
 # CHANGELOG.md
 
+## 98.5.0 — Audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
+Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuova. Mappa delle logiche condivise e differenze residue: `docs/AUDIT_COERENZA_RISORSE.md`.
+- **Un solo modello della disponibilità** (`disponibilita100.js`): stato delle regole, stato degli eventi, permessi a ore, persone libere minuto per minuto. Lo usano simulazione ferie, controllo finale (anche lato server), controllo preventivo, Prepara la settimana, bilancio e sostituti.
+- **Permessi a ore** (CR-01, CR-08): un permesso toglie la sua durata, non la giornata (4 × 40 h, permesso 10–12: 158 h, prima 152). Permessi sovrapposti contano una volta.
+- **Attività per tutta la durata** (CR-02): controllo ogni 15 minuti, non solo all'ora di inizio; stessa persona per tutta la fascia quando la continuità è obbligatoria; responsabili, persone obbligatorie, finestre flessibili e monte ore.
+- **Giorni chiusi al pubblico** (CR-03): le attività obbligatorie, le chiavi e le ferie si controllano anche lì; niente presidio commerciale.
+- **Regole disattivate e preferenziali** (CR-04): «disattivata» non genera mai un problema; «preferenziale» è un avviso, anche nel controllo finale.
+- **Bilancio per fascia** (CR-05): la persona in più al mattino non copre quella mancante al pomeriggio; utili, mancanti, oltre il minimo, oltre il massimo e fuori fascia separati.
+- **Eventi annullati o rifiutati** (CR-06) non contano più; **permesso su giorno chiuso** (CR-07) nessun effetto, come il motore; **sostituti** (CR-09) senza chi ha un permesso durante l'attività.
+- **Sostituzione «Applica»** (CR-10): se i dati del giorno sono cambiati, la proposta ancora valida si applica, altrimenti il motivo a schermo (prima il clic si perdeva).
+- **Controllo attività** (CR-11): un eccesso di persone non nasconde più una mancanza più tardi nella stessa fascia.
+- **Errore JavaScript nel ridisegno** (CR-12) modificando in fretta i campi di un'attività.
+- **Importazione da Colab** (CR-13): le attività assegnate dal motore restano anche sulle righe già presenti nella settimana (prima andavano perse e il controllo finale segnalava l'attività scoperta).
+- **Pubblicazione con un permesso a ore registrato prima** (CR-14): non è più respinta; D-314 vale per i permessi registrati dopo la pubblicazione.
+- **Controllo preventivo**: elenca le attività che Colab non pianifica (negozio chiuso, fuori dalle fasce modellate).
+- CircleCI: `test_ev_ciclo_colab_ui` tra i test di prestazione non bloccanti (decisione di Marco del 14/12).
+
 ## 98.4.0 — Audit indipendente del 13/12 (13/12/2026, PR #26)
 Motore v98.4, notebook NB-98.4. Nessuna funzione nuova: correzioni dell'audit sulla 98.3.0. Report: `docs/AUDIT_1312.md`.
 - **Chiavi** (AU-01): servono a chi entra per primo (anche prima dell'apertura per lo scarico) e a chi esce per ultimo (anche dopo la chiusura o nei giorni chiusi con inventario). Stessa regola nel controllo finale, nel controllo preventivo, nel motore Colab e nel verificatore.

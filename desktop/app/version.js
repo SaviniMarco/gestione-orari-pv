@@ -3,7 +3,7 @@
 (function(root){
 'use strict';
 const api=Object.freeze({
- version:'98.4.0',
+ version:'98.5.0',
  product:'Gestione Orari PV',
  runtime:Object.freeze({node:'24.14.0',sha256:'63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088'}),
  // engine = nome storico del protocollo (invariato); dati = protocollo dati numerato (T-263): cresce quando cambia la
