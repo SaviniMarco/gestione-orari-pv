@@ -6,7 +6,7 @@
 Una persona conta per una sola richiesta per quarto d'ora (presidio, reparti, cassa, attività, chiavi) nella simulazione
 ferie, in Prepara la settimana e nelle sostituzioni (CS-01…CS-05); copertura del direttore con assenza successiva (CS-06) e
 importazione che perdeva la copertura forzata (CS-07). Motore e notebook invariati. Report: `docs/AUDIT_COERENZA_SIMULTANEA.md`.
-Da riprendere: decisione di Marco su merge nella PR #26, run-ci, collaudo.
+PR #27 unita nel branch della PR #26 (14/12, avanzamento rapido, stesso commit 4bde1cc); run-ci 4bde1cc VERDE (test-1/2/3, prestazioni, windows-installer). D-320 confermata. Da riprendere: collaudo; nessun merge su main.
 
 ## 98.5.0 — audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
 Corrette le 5 anomalie dell'audit (CR-01…CR-05) e 9 trovate durante il lavoro (CR-06…CR-14, tre dal percorso Store Manager

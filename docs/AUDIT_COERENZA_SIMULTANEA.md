@@ -165,3 +165,6 @@ riscrivono `_app_version` (branding74, 7,2 s), su CPU lenta proprio durante il b
 backup» e nessun import. Già presente in 98.5.0 (in 97 era stato visto come attesa di 20 s e l'attesa era stata portata a
 60 s: sintomo, non causa). Correzione CS-09: il confronto esclude le marche di versione. Test: riscrittura forzata durante il
 backup (fallisce prima, passa dopo). Nessun legame con il controllo simultaneo.
+
+Secondo run-ci su 4bde1cc: **tutto verde** (test-1, test-2, test-3, prestazioni, windows-installer 14/12 20:12 UTC).
+PR #27 unita nel branch della PR #26 per decisione di Marco; D-320 confermata (avviso).
