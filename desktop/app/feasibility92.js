@@ -29,7 +29,8 @@ const rowMinutes=row=>segments(row).reduce((t,[a,b])=>t+b-a,0);
 const names=(xs,n=6)=>{xs=[...xs];return xs.slice(0,n).join(', ')+(xs.length>n?` e altri ${xs.length-n}`:'');};
 
 // ---------- flusso massimo (Dinic) su interi ----------
-function Flow(n){const g=Array.from({length:n},()=>[]);return{g,add(u,v,c){const a={v,c,r:null},b={v:u,c:0,r:a};a.r=b;g[u].push(a);g[v].push(b);return a;},
+// CS (98.6.0): stesso algoritmo del modello condiviso (GOPVDisp.Flow); la copia resta solo se il modulo manca
+function Flow(n){const X=DSP();if(X&&X.Flow)return X.Flow(n);const g=Array.from({length:n},()=>[]);return{g,add(u,v,c){const a={v,c,r:null},b={v:u,c:0,r:a};a.r=b;g[u].push(a);g[v].push(b);return a;},
  max(s,t){let f=0;for(;;){const lvl=new Array(n).fill(-1);lvl[s]=0;const q=[s];for(let i=0;i<q.length;i++)for(const e of g[q[i]])if(e.c>0&&lvl[e.v]<0){lvl[e.v]=lvl[q[i]]+1;q.push(e.v);}
   if(lvl[t]<0)return f;const it=new Array(n).fill(0);const dfs=(u,p)=>{if(u===t)return p;for(;it[u]<g[u].length;it[u]++){const e=g[u][it[u]];if(e.c>0&&lvl[e.v]===lvl[u]+1){const d=dfs(e.v,Math.min(p,e.c));if(d>0){e.c-=d;e.r.c+=d;return d;}}}return 0;};
   for(let p;(p=dfs(s,Infinity))>0;)f+=p;}}};}
@@ -226,7 +227,7 @@ function analyze(payload,opt={}){
  const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
  const pool=(d,sl)=>M.emps.filter(e=>!M.excluded(e)&&!fixedNames(d).has(e.nome)&&!forcedNames(d).has(e.nome)&&!M.absence(e,d,sl));
  const general=e=>!M.gdefs[up(e.gruppo_presidio)];
- const slotRows=[];// per raggruppare le fasce con lo stesso problema
+ const slotRows=[],keySlots={};// per raggruppare le fasce con lo stesso problema; fasce di apertura/chiusura per le chiavi
  const dayNeed={};// d -> {g: minuti, NEGOZIO: minuti}
  for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d);
   for(let sl=op[0];sl<op[1];sl+=gran){
@@ -235,8 +236,11 @@ function analyze(payload,opt={}){
    const an=actNeed(d,sl);for(const g of actG){need[g]=an[g]||0;if(curveX.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,fxGen=fx.filter(x=>x.general).length;const extra=Math.max(0,sm-fxGen-curveMin);
    for(const g of allG)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
-   const avail=pool(d,sl);const people=avail.map(e=>({id:e.nome,cap:1,groups:grpsOf(e)}));
-   const res=allocate(people,allG,curveX,need,extra,new Set(avail.filter(general).map(e=>e.nome)),new Set(actG));
+   // CS (98.6.0): persona obbligatoria in un'attività presente in questa fascia = solo quell'attività (non copre altro)
+   const avail=pool(d,sl);const obAt=e=>actG.find(g=>need[g]>0&&(actBy[g].obbligatori||[]).includes(e.nome));
+   const people=avail.map(e=>{const ob=obAt(e);return {id:e.nome,cap:1,groups:ob?[ob]:grpsOf(e),solo:ob||null};});
+   if(sl===op[0]||sl===op[1]-gran)(keySlots[d]=keySlots[d]||{})[sl]={need:{...need},extra,sm,people};
+   const res=allocate(people,allG,curveX,need,extra,new Set(avail.filter(e=>general(e)&&!obAt(e)).map(e=>e.nome)),new Set(actG));
    if(res.ok)continue;
    for(const [g,miss] of Object.entries(res.mancanti)){
     if(g==='NEGOZIO'){const away=M.emps.filter(e=>!M.excluded(e)&&!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
@@ -245,14 +249,14 @@ function analyze(payload,opt={}){
       corr:`${P_REGOLE} -> Presidio minimo (questa fascia), oppure «Assegna copertura per questa fascia»; ${P_FERIE}: assenze`});continue;}
     if(actBy[g]){const a=actBy[g],req=need[g],elig=M.emps.filter(e=>actOk(e,g));
      const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
-     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').join('/')||'negozio'})`);
-     let perche=`servono ${req} persone; utilizzabili ${req-miss}; abilitate: ${elig.length}`;
-     if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; necessarie nel presidio alla stessa ora: ${names(busy)}`;
+     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').map(k=>actBy[k]?'attività «'+actBy[k].nome+'»':k).join('/')||'presidio vendita'})`);
+     let perche=`servono ${req} ${req===1?'persona':'persone'}; utilizzabili ${req-miss}; abilitate: ${elig.length}`;
+     if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; impegnate alla stessa ora in: ${names(busy)}`;
      slotRows.push({d,sl,g,key:`${g}|${perche}`,tipo:`Attività «${a.nome}» impossibile`,mm:`${req-miss}/${req}`,perche,attivita:a.id,
       corr:`Attività operative -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
     const req=M.groupMin(g,d,sl),elig=M.emps.filter(e=>!M.excluded(e)&&M.canCover(e,g));
     const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
-    const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').join('/')||'negozio'})`);
+    const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').map(k=>actBy[k]?'attività «'+actBy[k].nome+'»':k).join('/')||'presidio vendita'})`);
     const fixedOther=elig.filter(e=>fxN.has(e.nome)).map(e=>`${e.nome} (turno fissato)`);
     let perche=`minimo ${req}; persone utilizzabili ${req-miss}; abilitate al reparto: ${elig.length}`;
     if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; necessarie in altri reparti alla stessa ora: ${names(busy)}`;if(fixedOther.length)perche+=`; ${names(fixedOther)}`;
@@ -320,6 +324,19 @@ function analyze(payload,opt={}){
     const lab=atOpen?'Chiavi apertura':'Chiavi chiusura';
     add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'}`,`servono ${need} persone con le chiavi, disponibili ${ok.length}`+(away.length?`; non disponibili: ${names(away)}`:holders.length?'':'; nessuno ha le chiavi'),
      `${P_PERSONE} -> «${lab}» per un'altra persona; ${P_FERIE}: assenze di ${d}`,{giorno:d});}
+   else{// CS (98.6.0): chiavi INSIEME alle altre richieste della fascia (GOPVDisp.slotFlow). Chi è obbligato o necessario in
+    // un'attività con «apertura/chiusura» disattivata non apre e non chiude: prima contava come titolare disponibile.
+    const ks=keySlots[d]?.[sl],X=DSP();
+    if(ks&&X){const fxK=ok.filter(e=>M.fixed[e.nome]?.[d]).length,kneed=Math.max(0,need-fxK);
+     const dem=Object.entries(ks.need).filter(([,n])=>n>0).map(([g,n])=>({id:g,need:n,negozio:curveX.has(g),prima:actG.includes(g),chiavi_ok:!(actBy[g]&&actBy[g].apertura===false)}));
+     const persone=ks.people.map(p=>({id:p.id,domande:p.groups,solo:p.solo,gen:!p.solo&&general(M.emps.find(e=>e.nome===p.id)||{}),chiavi:!!(M.emps.find(e=>e.nome===p.id)||{})[field]}));
+     for(const e of M.emps)if(e[field]&&M.excluded(e)&&!M.fixed[e.nome]?.[d]&&!M.absence(e,d,sl)&&!persone.some(p=>p.id===e.nome))persone.push({id:e.nome,domande:[],gen:false,chiavi:true});
+     const r=kneed>0?X.slotFlow({persone,domande:dem,negozio:ks.extra+dem.filter(x=>x.negozio).reduce((t,x)=>t+x.need,0),chiavi:kneed}):null;
+     if(r&&r.chiavi&&r.chiavi.have<r.chiavi.need){const lab=atOpen?'Chiavi apertura':'Chiavi chiusura';
+      const imp=r.chiavi.impegnate.map(n=>{const g=r.uso[n],p=persone.find(x=>x.id===n);return `${n} (${p?.solo?'obbligatoria in':'necessaria in'} attività «${actBy[g]?.nome||g}», che non consente ${atOpen?'l\'apertura':'la chiusura'})`;});
+      const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);
+      add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'} ${hm(atOpen?sl:sl+gran)}`,`servono ${need} ${need===1?'persona':'persone'} con le chiavi ${atOpen?'all\'apertura':'alla chiusura'}; titolari presenti ${ok.length}, ma ${names(imp)}`+(away.length?`; non disponibili: ${names(away)}`:'')+`: utilizzabili ${r.chiavi.have+fxK} (manca ${r.chiavi.need-r.chiavi.have})`,
+       `${P_PERSONE} -> «${lab}» per un'altra persona presente; Attività operative: orario dell'attività o persona obbligatoria; ${P_FERIE}: assenze di ${d}`,{giorno:d,chiavi_simultanee:true});}}}
    // AU-01 (audit 13/12): attività obbligatoria prima dell'apertura / dopo la chiusura con persone fissate = primo
    // ingresso / ultima uscita operativi. Fuori orario si entra solo per un'attività: chi apre deve esservi abilitato.
    const out=[];for(const a of payload.attivita_v100||[])if(a&&a.obbligatoria!==false)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+mn>0&&(atOpen?+x<op[0]:+x>=op[1]))out.push({a,sl:+x});
