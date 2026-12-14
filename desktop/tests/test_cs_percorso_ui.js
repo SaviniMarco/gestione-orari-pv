@@ -7,7 +7,7 @@
 //  12 importazione (Colab non sovrascrive la copertura) · 13 coperture · 14 modifica manuale · 15 validazione/pubblicazione ·
 //  16 chiusura e riapertura · 17 cambio settimana e ritorno · 18 SQLite.
 // Per ogni passo: nessun errore JavaScript, dati in SQLite, tempi. Richiede GOPV_TEST_PYTHON con ortools; altrimenti SKIP.
-const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFileSync,spawnSync}=require('child_process'),{chromium}=require('playwright');
+const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFile,execFileSync,spawnSync}=require('child_process'),{chromium}=require('playwright');
 const {DatabaseSync}=require('node:sqlite');const seed=require('./fixtures/ui90_seed.js');const Zip=require('../app/jszip.min');
 const PY=process.env.GOPV_TEST_PYTHON||'python3';
 if(spawnSync(PY,['-c','import ortools']).status!==0){console.log('SKIP percorso coerenza simultanea: serve Python con ortools (GOPV_TEST_PYTHON)');process.exit(0);}
@@ -118,7 +118,9 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  log(10,`file per Colab: 2 attività con fasce ${input.attivita_v100.map(x=>x.slot_min.length+' quarti').join(' e ')}, 1 copertura forzata (riga bloccata del direttore), pseudonimi`);
  // 11) motore reale
  if(process.env.GOPV_CS_DEBUG)process.exit(0);
- const outF=path.join(root,'out.json');const r=JSON.parse(execFileSync(PY,['-c',ENGINE,e1.path,outF,String(Math.round(120*SCALE))],{cwd:path.join(__dirname,'..'),maxBuffer:1<<26}).toString().trim().split('\n').pop());
+ const outF=path.join(root,'out.json');// motore in un processo asincrono: con execFileSync il test resta fermo per minuti e Chromium (collegato al test) non riceve
+ // risposte, il salvataggio in corso scade lato pagina e il successivo va in conflitto di revisione (artefatto del test).
+ const r=JSON.parse((await new Promise((ok,ko)=>execFile(PY,['-c',ENGINE,e1.path,outF,String(Math.round(120*SCALE))],{cwd:path.join(__dirname,'..'),maxBuffer:1<<26},(e,so)=>e?ko(e):ok(so)))).toString().trim().split('\n').pop());
  a.equal(r.build,input.versioni_v96.motore_atteso,'motore e programma allineati');a.ok(['COMPLETO','PARZIALE'].includes(r.codice),'esito importabile: '+r.codice);
   if(process.env.GOPV_CS_DEBUG)process.exit(0);
  log(11,`motore reale: ${r.codice} in ${r.tempo} s`);
@@ -129,8 +131,8 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  const applyA=p.getByRole('button',{name:/Applica A/});if(await applyA.waitFor({timeout:8000}).then(()=>true,()=>false))await applyA.click();
  const mode=p.locator('#gopv82-import-mode');if(await mode.waitFor({timeout:5000}).then(()=>true,()=>false))await p.getByRole('button',{name:'Sostituisci tutto'}).click();
  await until(()=>stored().ui_v66?.solver_runs96?.[input.solver_input_id]?.status==='importato','import salvato',30000).catch(async e=>{
-  const txt=await p.evaluate(()=>[...document.querySelectorAll('dialog[open],.modal,.v711-modal,[role=dialog],#gopv82-import-mode')].map(x=>x.innerText).join(' | ').slice(0,1500));
-  throw Error(e.message+' · a schermo: '+txt+' · messaggi: '+dialogs.slice(-4).join(' | ')+' · stato calcolo: '+JSON.stringify(stored().ui_v66?.solver_runs96?.[input.solver_input_id]||null).slice(0,400));});
+  const txt=await p.evaluate(()=>[...document.querySelectorAll('dialog[open],.modal,.v711-modal,[role=dialog],#gopv82-import-mode,.gopv82-dialog')].filter(x=>x.offsetParent!==null||x.open).map(x=>x.innerText.replace(/\s+/g,' ')).join(' | ').slice(0,1500)||document.body.innerText.replace(/\s+/g,' ').slice(0,800));await p.screenshot({path:path.join(os.tmpdir(),'cs_percorso_12.png')}).catch(()=>{});
+  throw Error(e.message+' · a schermo: '+txt+' · messaggi: '+dialogs.slice(-4).join(' | ')+' · stato calcolo: '+JSON.stringify(stored().ui_v66?.solver_runs96?.[input.solver_input_id]?.status||null));});
  const dirRow=await p.evaluate(dir=>D.entries.MAR.find(x=>x.dipendente===dir),DIR);
  const tm=s=>s?+s.slice(0,2)*60+ +s.slice(3,5):null;const segs=x=>[1,2,3,4].map(i=>[tm(x?.['e'+i]),tm(x?.['u'+i])]).filter(([u,v])=>u!=null&&v!=null);
  a.ok(segs(dirRow).some(([u,v])=>u<=900&&v>=1020),'turno del direttore copre 15–17: '+JSON.stringify(dirRow));

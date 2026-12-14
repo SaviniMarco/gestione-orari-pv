@@ -1,5 +1,11 @@
 # TEST_REPORT.md
 
+## 98.6.0 · Audit «coerenza simultanea» del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (171 file): **170 PASS, 1 FAIL, 0 SKIP**. FAIL = `test_cs_percorso_ui.js` passo 12: difetto del test (motore lanciato in modo bloccante per 240 s, salvataggio della pagina scaduto e poi conflitto di revisione); corretto con motore asincrono, poi 18/18 PASS a tempi pieni. Nessuna soglia cambiata.
+- **Nuovi test** (6 file): test_cs_anomalie (fallisce su 98.5.0), test_cs_anomalie_ui (fallisce su 98.5.0), test_cs_fasce, test_cs_verificatore (5000 combinazioni, 85.978 quarti d'ora, 0 falsi verdi, 0 falsi rossi), test_cs_proprieta (225 negozi 5–40 persone, 66.752 verifiche, 0 anomalie), test_cs_percorso_ui (18 passi, motore reale; su 98.5.0 fallisce al passo 5).
+- Confronto per giorno (`tests/bench/cs_confronto_versioni.js`): 98.5.0 non segnalava 1.124 giorni su 2.764 con mancanza certa; 98.6.0 0.
+- **Motore**: non modificato (v98.4, NB-98.4). **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
 ## 98.5.0 · Audit coerenza risorse del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa sulla versione finale, primo giro, prestazioni comprese** (165 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **165 PASS, 0 FAIL, 0 SKIP**, 80 minuti. Nessuna ripetizione, nessuna soglia cambiata, nessun test tolto.
   - Sorvegliati: test_stabilita91.py PASS, test_equita96.py PASS (24 controlli), test_spezzati344.py PASS, test_salvataggi97_ui.js PASS (6), test_solver79.py PASS, ciclo Colab reale PASS (374 s), ciclo RC PASS, attività fuori orario (test_ev_motore_fuori.py) PASS, migrazione e matrice PASS.

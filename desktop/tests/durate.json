@@ -161,5 +161,9 @@
 "test_cr_proprieta.js": 40,
 "test_cr_ridisegno_ui.js": 15,
 "test_cr_import_attivita_ui.js": 250,
-"test_cr_store_manager_ui.js": 450
+"test_cr_store_manager_ui.js": 450,
+"test_cs_percorso_ui.js": 450,
+"test_cs_anomalie_ui.js": 15,
+"test_cs_proprieta.js": 25,
+"test_cs_verificatore.js": 5
 }
