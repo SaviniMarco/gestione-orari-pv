@@ -254,7 +254,15 @@ function simulate(D,req,{alternative=3,raggio=6}={}){const nome=req.nome,dal=req
  const over={nome,date:all([dal,al]),evento};
  const rows=weeks.map(w=>({week:w,prima:weekCheck(D,w,null),dopo:weekCheck(D,w,over)}));
  const peggiore=rows.reduce((z,r)=>RANK[r.dopo.esito]>RANK[z]?r.dopo.esito:z,'verde');
- const nuovi=rows.flatMap(r=>r.dopo.problemi.filter(p=>!r.prima.problemi.some(q=>q.msg===p.msg)));
+ // CS §7: prima/dopo per ogni problema. «esistente» = c'era già uguale; «aggravato» = stessa richiesta (giorno, richieste in
+ // conflitto o tipo) con più persone/ore mancanti; «nuovo» = non c'era. Certezza: errore di fascia = mancanza certa;
+ // avviso = rischio (regola preferenziale o controllo incompleto); ore della settimana/giorno = stima.
+ const pkey=p=>[p.date,p.tipo==='chiavi'?'chiavi':(p.domande||[]).slice().sort().join('+')||p.tipo].join('|');
+ for(const r of rows)for(const p of r.dopo.problemi){const same=r.prima.problemi.find(q=>q.msg===p.msg);
+  const was=same||r.prima.problemi.filter(q=>pkey(q)===pkey(p)).sort((x,y)=>(y.ore_persona||0)-(x.ore_persona||0))[0];
+  p.variazione=same?'esistente':was?'aggravato':'nuovo';if(was&&!same)p.prima={msg:was.msg,ore_persona:was.ore_persona??null};
+  p.certezza=p.livello==='avviso'?'rischio':p.simultaneo?'certa':'stima';}
+ const nuovi=rows.flatMap(r=>r.dopo.problemi.filter(p=>p.variazione!=='esistente'));
  const alt=[];if(alternative&&(peggiore!=='verde')){const len=Math.round((new Date(al+'T12:00:00')-new Date(dal+'T12:00:00'))/864e5);
   for(let k=1;k<=raggio;k++)for(const s of [k,-k]){const d0=add(dal,7*s),d1=add(d0,len),ds=datesOf(d0,d1,D,nome),tt=[...ds,...ds.operativi];if(!tt.length)continue;
    const ws=[...new Set(tt.map(monday))];const ch=ws.map(w=>weekCheck(D,w,{nome,date:all([d0,d1]),evento}));const worst=ch.reduce((z,c)=>RANK[c.esito]>RANK[z]?c.esito:z,'verde');

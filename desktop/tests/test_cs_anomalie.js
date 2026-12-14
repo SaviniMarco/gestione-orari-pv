@@ -57,6 +57,14 @@ for(const k of ['A4','A4C']){const S=scen(k,'false'),r=sim(S),L=issues(r);
  const T=scen(k,'false');Object.assign(T.state.attivita_v100.catalogo[0].persone,{abilitate:['LUCA','ANNA'],obbligatorie:[]});a.equal(sim(T).esito,'verde',k+' con alternativa');}
 ok('A4: unica persona con le chiavi obbligatoria nello scarico 09–12 (o 12–15) senza apertura/chiusura = ROSSO «chiavi 0 su 1», all\'apertura e alla chiusura; apertura_chiusura=true = verde; con un\'altra persona per lo scarico = verde (98.5.0: VERDE)');
 
+// ---------- prima/dopo: nuovo, aggravato, esistente (§7) ----------
+{const S=scen('A2');S.state.ferie_annuali={2026:{SARA:{[S.date]:{tipo:'ferie',stato:'approvato'}}}};// SARA già in ferie: manca già 1 persona
+ const r=sim(S),at10=x=>x.simultaneo&&x.dal==='10:00',pre=r.settimane[0].prima.problemi.find(at10),p=r.nuovi_problemi.find(at10);
+ a.equal(pre.persone_mancanti,1);a.equal(p.persone_mancanti,2);a.equal(p.ore_persona,4);a.equal(p.variazione,'aggravato');a.equal(p.prima.ore_persona,2);a.equal(p.certezza,'certa');
+ const T=scen('A1'),q=sim(T).nuovi_problemi.find(x=>x.simultaneo);a.equal(q.variazione,'nuovo');
+ const E=scen('A3','CALZATURE');E.state.ferie_annuali={2026:{ANNA:{[E.date]:{tipo:'ferie',stato:'approvato'}}}};// già assente: la richiesta non cambia nulla
+ const re=sim(E,'ANNA');a.ok(re.settimane[0].dopo.problemi.filter(x=>x.simultaneo).every(x=>x.variazione==='esistente'));a.ok(!re.nuovi_problemi.some(x=>x.simultaneo));
+ ok('prima/dopo: problema già presente e peggiorato = «aggravato» (2 → 4 ore-persona), nuovo = «nuovo», invariato = «esistente» (non tra i nuovi)');}
 // ---------- nessuna scrittura ----------
 {const S=scen('A1'),snap=J(S.state);sim(S);F.weekCheck(S.state,S.week,null);a.equal(J(S.state),snap);ok('nessuna scrittura nei dati');}
 console.log(`\n${n} gruppi di controlli superati`);
