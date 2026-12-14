@@ -137,3 +137,23 @@ con motore asincrono, durate, questo resoconto.
 - Test toccati dalle ultime modifiche (coverage92, importazione): test_prepara94_ui, test_cr_import_attivita_ui,
   test_cr_store_manager_ui (24 controlli), test_coperture92(_ui) PASS nella suite.
 
+
+## 11. Resoconto in 12 punti
+1. **Anomalie confermate**: A1, A2, A3, A4 (apertura e chiusura), tutte riprodotte sul programma reale (tabella §2).
+2. **Nuove anomalie**: CS-05 (Prepara: persona obbligatoria non vincolata, testo «presidio» sbagliato), CS-06 (copertura
+   del direttore con assenza successiva inviata a Colab), CS-07 (importazione: copertura forzata persa sulla riga bloccata),
+   CS-08 (nel codice nuovo, trovata dal verificatore prima del commit).
+3. **Causa**: ogni richiesta controllata da sola contro tutte le persone libere (§3).
+4. **Correzione**: un controllo simultaneo per quarto d'ora nel modello condiviso, usato da ferie, Prepara e sostituzioni (§4).
+5. **Numeri**: A1/A3/A4 da VERDE a ROSSO, A2 da GIALLO a ROSSO, controprove invariate; giorni con mancanza certa non
+   segnalati 1.124/2.764 → 0; simulazione ferie 6 → 38 ms, resto invariato.
+6. **Test eseguiti**: §6 e §10 (suite 170/171 al primo giro, il fallito era un difetto del test, poi 18/18).
+7. **Non eseguiti**: CircleCI, installer Windows, Colab reale, Windows/Edge.
+8. **Differenze con Colab**: motore invariato; il motore assegna già una persona a un solo gruppo per quarto d'ora e blocca le
+   chiavi nelle attività senza apertura/chiusura. Il controllo del PC resta necessario, non sufficiente (§7).
+9. **Rischi**: §7 (attività con presidio_reparto/cassa solo avviso; chiavi fuori orario non simultanee; flessibili per
+   capacità); falsi rossi possibili se i dati delle attività sono incompleti (abilitati mancanti).
+10. **Pronta per il collaudo**: sì, dopo run-ci di Marco e unione nella PR #26 (decisione di Marco).
+11. **Pronta per la distribuzione ai negozi**: no, finché non c'è il collaudo su Windows con dati veri.
+12. **Decisioni per Marco**: unione nella PR #26; D-320 (attività che contano anche nel reparto/cassa: avviso o errore);
+    run-ci (il percorso a tempi pieni dura ~5 minuti in locale).
