@@ -90,10 +90,10 @@ function propose(D,assente,g,lost,opt={}){
    const one=window.length>1?[...window].sort((x,y)=>(y.b-y.a)-(x.b-x.a)).map(s=>({segs:[{...s}],aggiunti:s.b-s.a,parziale:true})):[];
    cands.push({nome:n,tipo:'chiama',varianti:[all,...one]});}}
  for(const c0 of cands){
-  const base=personIssues(D,c0.nome,baseAudit);let c=c0,sim,p,after,iss,why='';
+  const base=personIssues(D,c0.nome,baseAudit);let c=c0,sim,p,after,iss,auSim,why='';
   // estensione: dalla più lunga alla più corta, la prima che non aggiunge errori bloccanti alla persona
   for(const v of (c0.varianti||[c0])){c={...c0,...v};delete c.varianti;sim=clone(D);p={...c,giorno:g,attivita:actsFor(D,c.nome,lost,c.segs)};applyTo(sim,p);
-   after=shortage(sim,g);iss=personIssues(sim,c.nome);
+   after=shortage(sim,g);auSim=A().forState(sim).auditSchedule();iss=personIssues(sim,c.nome,auSim);
    const bad=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
    if(!bad.length)break;why=why||bad.map(x=>x.message||x.code).join('; ');}
   // Ore oltre il contratto: conseguenza attesa di una sostituzione (ore aggiuntive), non un motivo per scartarla.
@@ -105,14 +105,28 @@ function propose(D,assente,g,lost,opt={}){
   const recovered=before.tot-after.tot;
   if(newErr.length){out.scartate.push({nome:c.nome,motivo:why||newErr.map(x=>x.message||x.code).join('; ')});continue;}
   if(recovered<=0&&!p.attivita.length){out.scartate.push({nome:c.nome,motivo:'non migliora la copertura'});continue;}
+  // CS (audit coerenza simultanea 14/12): conseguenze ALTROVE. Chi copre un buco può lasciarne un altro (Luca va in cassa ma
+  // è l'unico in Calzature; un'attività resta senza persona; le chiavi). Le scoperture nuove del controllo finale si mostrano.
+  const nuove=newGaps(baseAudit,auSim,D);
   const due=dueOf(D,c.nome,baseAudit),planned=plannedOf(sim,c.nome);
   out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round(c.aggiunti/0.6)/100,
    oltre_contratto:Math.max(0,Math.round((planned-due)*100)/100),avvisi:newWarn.map(x=>x.message||x.code),
-   attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length});}
- out.proposte.sort((x,y)=>(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
+   attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length,nuove_scoperture:nuove});}
+ out.proposte.sort((x,y)=>(x.nuove_scoperture.length-y.nuove_scoperture.length)||(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
  out.proposte.forEach((p,i)=>{p.lettera=i<26?String.fromCharCode(65+i):String(i+1);p.conseguenze=consequences(p,before);});
  return out;}
 
+const GAP=new Set(['PRESIDIO_MINIMO','REPARTO_MINIMO','CASSA_MINIMA','ATTIVITA_PERSONE_MANCANTI','CHIAVI_APERTURA','CHIAVI_CHIUSURA','TARGET_REPARTO_HARD']);
+/** Scoperture del controllo finale presenti dopo la proposta e non prima (stessa chiave), raggruppate per tipo, giorno e
+ *  reparto/attività con le fasce consecutive unite: [{codice, giorno, dove, dal, al, testo}]. */
+function newGaps(b,a,D){const had=new Set([...(b.errors||[]),...(b.warnings||[])].map(x=>x.key));
+ const L=[...(a.errors||[]),...(a.warnings||[])].filter(x=>GAP.has(x.code)&&!had.has(x.key));const G=new Map();
+ for(const x of L){const dove=x.group||(x.attivita?'attività «'+((D&&RS()?.byId?.(D,x.attivita)?.nome)||x.attivita)+'»':'')||(x.code.startsWith('CHIAVI')?'chiavi':x.code==='PRESIDIO_MINIMO'?'presidio vendita':'');
+  const day=x.day||x.giorno||'',tm=x.time||x.ora;const k=[x.code,day,dove].join('|');const t=tm?(()=>{const m=String(tm).match(/(\d\d):(\d\d)/);return m?+m[1]*60+ +m[2]:null;})():null;
+  const e=G.get(k)||{codice:x.code,giorno:day,dove,fasce:[],testi:[]};if(t!=null)e.fasce.push(t);e.testi.push(x.message||x.code);G.set(k,e);}
+ return [...G.values()].map(e=>{const f=[...new Set(e.fasce)].sort((p,q)=>p-q),r=[];for(const t of f){const l=r[r.length-1];if(l&&l.b===t)l.b=t+15;else r.push({a:t,b:t+15});}
+  const band=r.map(x=>hh(x.a)+'–'+hh(x.b)).join(', ');
+  return {codice:e.codice,giorno:e.giorno,dove:e.dove,fasce:band,testo:`nuova scopertura ${e.dove?e.dove+' ':''}${e.giorno}${band?' '+band:''}`+(r.length?'':`: ${e.testi[0]}`)};});}
 function mergeSlots(slots,gran){const r=[];for(const s of slots){const p=r[r.length-1];if(p&&p.b===s.t)p.b=s.t+gran;else r.push({a:s.t,b:s.t+gran});}return r;}
 function dueOf(D,n,r){try{const d=(r||A().forState(D).auditSchedule()).due?.[n];if(d&&Number.isFinite(+d.target))return +d.target;}catch(_){}const db=D.turni_db?.[n]||{};return Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;}
 function plannedOf(D,n){let h=0;for(const g of DAYS){const r=rowFor(D,g,n);if(r&&!isAbs(r))h+=H().rowHours(r);}return h;}
@@ -122,6 +136,7 @@ function consequences(p,before){const c=[];
  c.push(p.scoperto_dopo?`presidio mancante: da ${fmtMin(before.tot)} a ${fmtMin(p.scoperto_dopo)}`:'presidio minimo coperto');
  if(p.oltre_contratto>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
  if(p.attivita_perse>0)c.push(`${p.attivita_perse} attività del turno perso restano da riassegnare`);
+ for(const x of p.nuove_scoperture||[])c.push(x.testo);
  return c.concat(p.avvisi);}
 
 /** Applica la proposta scelta allo stato vero (da chiamare dentro GOPVUI.commit). */
@@ -155,7 +170,7 @@ function inside(sh,a,b){return sh.slots.filter(x=>x.t>=a&&x.t<b).reduce((z,x)=>z
 /** Applica gli stessi passi allo stato vero (dentro GOPVUI.commit): solo le righe cambiate. */
 function applyOptimize(D,res){for(const p of res.passi||[])applyTo(D,{...p,giorno:res.giorno,attivita:[],nota:'ottimizzazione'});}
 
-const api={lostShift,propose,apply,shortage,extendSegs,mergeSlots,optimize,applyOptimize};
+const api={newGaps,lostShift,propose,apply,shortage,extendSegs,mergeSlots,optimize,applyOptimize};
 root.GOPVSostituzioni=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
