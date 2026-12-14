@@ -30,6 +30,15 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
  a.deepEqual(k({chiavi_apertura:'obbligatoria',chiavi_chiusura:'disattivata'},'errors'),['CHIAVI_APERTURA'],'sinonimi');
  ok('controllo finale chiavi: obbligatoria = errore, preferenziale = avviso (98.4.0: ignorata), off = nulla, combinazioni e sinonimi');}
 
+// 2b. regole del turno e della settimana: obbligatoria = errore, preferenziale = avviso (98.4.0: ignorata), off = nulla
+{const mk=v=>({week_start:'2027-03-01',scheduler_cfg:{apertura:'09:00',chiusura:'21:00',chiuso_gg:{DOM:true},apertura_min_chiavi:0,chiusura_min_chiavi:0,
+  rules_v61:{vincoli:{chiavi_apertura:'off',chiavi_chiusura:'off',presidio_min_generale:'off',ore_contrattuali:'off',...v},limiti:{min_ore_turno:3,max_ore_giorno:8,max_giorni_consecutivi:5}}},
+  turni_db:{A:{gruppo_presidio:'V',fte:40,giorni_lav_contratto:6}},
+  entries:{LUN:[{dipendente:'A',_grp:'V',e1:'09:00',u1:'11:00',generated_by_solver:true}],...Object.fromEntries(['MAR','MER','GIO','VEN','SAB'].map(g=>[g,[{dipendente:'A',_grp:'V',e1:'09:00',u1:'15:00',generated_by_solver:true}]])),DOM:[]}});
+ const where=(v,code)=>{const r=W.forState(mk(v)).auditSchedule();return r.errors.some(e=>e.code===code)?'errore':r.warnings.some(e=>e.code===code)?'avviso':'nulla';};
+ a.equal(where({min_ore_turno:'hard'},'TURNO_TROPPO_CORTO'),'errore');a.equal(where({min_ore_turno:'soft'},'TURNO_TROPPO_CORTO'),'avviso');a.equal(where({min_ore_turno:'off'},'TURNO_TROPPO_CORTO'),'nulla');
+ a.equal(where({max_giorni_consecutivi:'hard'},'GIORNI_CONSECUTIVI'),'errore');a.equal(where({max_giorni_consecutivi:'soft'},'GIORNI_CONSECUTIVI'),'avviso');a.equal(where({max_giorni_consecutivi:'off'},'GIORNI_CONSECUTIVI'),'nulla');
+ ok('turno minimo e giorni consecutivi: obbligatoria = errore, preferenziale = avviso (98.4.0: nessun controllo), off = nulla');}
 // 3. controllo preventivo (file per Colab): stessa lettura; il vecchio config.vincoli non scavalca la pagina Regole
 {const F=require(app('feasibility92.js'));const src=require('fs').readFileSync(app('feasibility92.js'),'utf8');
  a.ok(/X\.ruleMode\(cfg,alt\|\|k,def\)/.test(src),'feasibility92 usa GOPVDisp.ruleMode');a.ok(F);

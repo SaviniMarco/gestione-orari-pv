@@ -166,6 +166,8 @@ function rules(){return cfg().rules_v61||{};}
 const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
 function mode(name,fallback='hard'){const X=DSP();if(X)return X.ruleMode({rules_v61:rules()},name,fallback);return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
 function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
+// CR-04: regola attiva (obbligatoria o preferenziale) e lista dove va il problema: preferenziale = avviso, mai errore
+function on(name,fallback='hard'){return mode(name,fallback)!=='off';}
 function limits(){return rules().limiti||{};}
 /** round() di Python (metà al pari): il motore calcola gli slot dovuti così. */
 function pyRound(x){const f=Math.floor(x),d=x-f;if(Math.abs(d-.5)<1e-9)return f%2===0?f:f+1;return Math.round(x);}
@@ -287,6 +289,7 @@ function pushUnique(out,issue){if(!out.some(x=>x.key===issue.key))out.push(issue
 
 function auditSchedule(){
   const errors=[],warnings=[],c=cfg(),lim=limits();
+  const sev=(name,L,fallback='hard')=>mode(name,fallback)==='hard'?L:warnings;// CR-04: preferenziale = avviso
   const gran=[15,30].includes(Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)))?Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)):15;
   const minShift=Math.round(num(lim.min_ore_turno,c.min_turno_h??3)*60);
   const maxShift=Math.round(num(lim.max_ore_giorno,c.max_turno_h??8)*60);
@@ -342,15 +345,15 @@ function auditSchedule(){
       // Turno scritto a mano (non generato da Colab): le regole organizzative sono avvisi con la spiegazione.
       const manual=row.generated_by_solver!==true,org=manual?warnings:errors,tagM=manual?' (turno inserito a mano: tua decisione, non blocca)':'';
       const gapMax=segs.length>1?Math.max(...segs.slice(1).map((s,i)=>s.a-segs[i].b)):0,isPause=segs.length>1&&gapMax<=shortPause;
-      if(hard('min_ore_turno')&&total<minShift)pushUnique(org,makeIssue('TURNO_TROPPO_CORTO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, minimo ${minShift/60}h.${tagM}`,minShift-total));
-      if(hard('max_ore_giorno')&&total>maxShift)pushUnique(org,makeIssue('TURNO_TROPPO_LUNGO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, massimo ${maxShift/60}h.${tagM}`,total-maxShift));
+      if(on('min_ore_turno')&&total<minShift)pushUnique(sev('min_ore_turno',org),makeIssue('TURNO_TROPPO_CORTO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, minimo ${minShift/60}h.${tagM}`,minShift-total));
+      if(on('max_ore_giorno')&&total>maxShift)pushUnique(sev('max_ore_giorno',org),makeIssue('TURNO_TROPPO_LUNGO',`${name}|${g}`,`${g} ${name}: ${Math.round(total)/60}h, massimo ${maxShift/60}h.${tagM}`,total-maxShift));
       if(segs.length>1){
         const gaps=[];for(let i=1;i<segs.length;i++)gaps.push(segs[i].a-segs[i-1].b);
         if(gaps.some(x=>x>=splitThreshold)){perPerson[name].splits++;}
-        if(hard('no_spezzato_sotto_6h')&&total<=360&&!isPause)pushUnique(org,makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.${tagM}`));
-        if(hard('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard&&!segs.some(s=>s.b-s.a<Math.min(minPart,120))?warnings:org,makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
+        if(on('no_spezzato_sotto_6h')&&total<=360&&!isPause)pushUnique(sev('no_spezzato_sotto_6h',org),makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.${tagM}`));
+        if(on('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard&&!segs.some(s=>s.b-s.a<Math.min(minPart,120))?warnings:sev('min_parte_spezzato',org),makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
         if(gaps.some(x=>x<minPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.${tagM}`,minPause-Math.min(...gaps)));
-        if(hard('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
+        if(on('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(sev('max_pausa_spezzato',org),makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
       }
       // AU-06 (audit 13/12): turno in un giorno fuori dal periodo di contratto (prima della data di assunzione/inizio o dopo la fine)
       {const iso=ymd(dayDate(di)),R=RS();if(iso&&R?.contractActive&&!R.contractActive(db,iso)){const s0=String(db.data_inizio_contratto||db.data_assunzione||'').slice(0,10),e0=String(db.data_fine_contratto||db.data_cessazione||'').slice(0,10);
@@ -446,15 +449,15 @@ function auditSchedule(){
     // v91 (T-50): oltre ai giorni del contratto vale il minimo riposi della pagina Regole (full time / part time).
     const ftH=num(D.ore_full_time,40)>=10?num(D.ore_full_time,40):40,ruleKey=num(db.fte,0)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
     const ruleRest=lim[ruleKey]==null?0:clamp(Math.round(num(lim[ruleKey],0)),0,6),maxDays=Math.min(baseDays,7-ruleRest);
-    if(hard('riposi_minimi')&&p.days>maxDays)pushUnique(errors,makeIssue('RIPOSI_MINIMI',name,maxDays<baseDays?`${name}: ${p.days} giorni lavorati, massimo ${maxDays} (almeno ${ruleRest} riposi ${ruleKey==='min_riposi_ft'?'full time':'part time'} da Regole).`:`${name}: ${p.days} giorni lavorati, massimo contrattuale ${baseDays}.`,p.days-maxDays));
-    if(hard('max_spezzati_sett','soft')&&p.splits>maxSplits)pushUnique(errors,makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplits}.`,p.splits-maxSplits));
-    if(hard('max_giorni_consecutivi','soft')){
+    if(on('riposi_minimi')&&p.days>maxDays)pushUnique(sev('riposi_minimi',errors),makeIssue('RIPOSI_MINIMI',name,maxDays<baseDays?`${name}: ${p.days} giorni lavorati, massimo ${maxDays} (almeno ${ruleRest} riposi ${ruleKey==='min_riposi_ft'?'full time':'part time'} da Regole).`:`${name}: ${p.days} giorni lavorati, massimo contrattuale ${baseDays}.`,p.days-maxDays));
+    if(on('max_spezzati_sett','soft')&&p.splits>maxSplits)pushUnique(sev('max_spezzati_sett',errors,'soft'),makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplits}.`,p.splits-maxSplits));
+    if(on('max_giorni_consecutivi','soft')){
       const maxCon=clamp(Math.round(num(lim.max_giorni_consecutivi,5)),1,7);let run=0,best=0;
       DAYS70.forEach(g=>{if(p.day[g]){run++;best=Math.max(best,run);}else run=0;});
-      if(best>maxCon)pushUnique(errors,makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
+      if(best>maxCon)pushUnique(sev('max_giorni_consecutivi',errors,'soft'),makeIssue('GIORNI_CONSECUTIVI',name,`${name}: ${best} giorni consecutivi, massimo ${maxCon}.`,best-maxCon));
     }
-    if(hard('cassa_max_ore_persona','soft')){
-      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran){const ro=role(row,sl);if(groupAt(row,name,sl)==='CASSA'&&(!ro?.attivita||ro.cassa))cash+=gran/60;}});if(cash>maxCash+.01)pushUnique(errors,makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
+    if(on('cassa_max_ore_persona','soft')){
+      const maxCash=num(db.ore_cassa_max_sett,0)||num(rules().limiti?.max_ore_cassa_sett_default,0);if(maxCash>0){let cash=0;DAYS70.forEach(g=>{const row=rowFor(g,name);if(!row||isAbsRow(row))return;for(const s of validSegments(row))for(let sl=s.a;sl<s.b;sl+=gran){const ro=role(row,sl);if(groupAt(row,name,sl)==='CASSA'&&(!ro?.attivita||ro.cassa))cash+=gran/60;}});if(cash>maxCash+.01)pushUnique(sev('cassa_max_ore_persona',errors,'soft'),makeIssue('ORE_CASSA_MAX',name,`${name}: ${cash}h cassa, massimo ${maxCash}h.`,cash-maxCash));}
     }
     const ocMode=mode('ore_contrattuali');// RC-02: in modalità preferenziale lo scostamento resta visibile come avviso
     if(ocMode!=='off'){
