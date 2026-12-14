@@ -28,7 +28,7 @@ clearClassicPrefs();
 
 // ---------- Morph: aggiorna il DOM senza ricrearlo (focus, selezione e scroll conservati) ----------
 function morph(a,b){
- if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.nodeType===1&&a.dataset.key!==b.dataset.key)){a.replaceWith(b);return;}
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.nodeType===1&&a.dataset.key!==b.dataset.key)){if(a.parentNode)a.replaceWith(b);return;}
  if(a.nodeType===3||a.nodeType===8){if(a.data!==b.data)a.data=b.data;return;}
  if(a.nodeType!==1)return;
  const focused=a===document.activeElement,field=/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
@@ -62,7 +62,13 @@ function mount(force){
  const sig=s.id+'|'+id+'|'+(s.sig?s.sig(D,ctx):baseSig(D))+'|'+JSON.stringify(ctx.ui||{});
  if(!force&&sig===lastSig&&box.dataset.screen===s.id&&box.childElementCount)return;
  lastSig=sig;draw(s,box,ctx);}
-function draw(s,box,ctx){const t0=performance.now();let html;
+// Audit 14/12: sostituire il campo che ha il fuoco fa generare al browser «change»/«blur» su quel campo; il gestore salva e
+// chiede un ridisegno DENTRO il ridisegno in corso, che poi lavorava su nodi già staccati («replaceWith … no longer a child»).
+// Il ridisegno annidato viene rimandato a fine ridisegno (una volta sola, forzato: i dati sono già cambiati).
+let drawing=false,pending=false;
+function draw(s,box,ctx){if(drawing){pending=true;return;}drawing=true;try{draw0(s,box,ctx);}finally{drawing=false;}
+ if(pending){pending=false;queueMicrotask(()=>mount(true));}}
+function draw0(s,box,ctx){const t0=performance.now();let html;
  try{html=s.render(ctx,state());}catch(e){console.error('UI90 '+s.id,e);html=`<div class="u-page"><div class="u-alert bad"><b>La schermata non può essere mostrata.</b> ${esc(e.message)} <button class="ds-btn sec" data-u="retry">Riprova</button> Se il problema resta, salva un backup e segnala il messaggio.</div></div>`;}
  const next=document.createElement('section');next.className='ui90';next.dataset.screen=s.id;next.innerHTML=html;
  if(box.dataset.screen!==s.id||!box.childElementCount){box.innerHTML=html;box.dataset.screen=s.id;}else morphKids(box,next);
