@@ -1,6 +1,12 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-13 · **Versione in sviluppo:** 98.4.0 (`desktop/app/version.js`, motore v98.4, notebook NB-98.4) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-14 · **Versione in sviluppo:** 98.5.0 (`desktop/app/version.js`, motore v98.4, notebook NB-98.4) · **Linea attiva:** `desktop/`
+
+## 98.5.0 — audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
+Corrette le 5 anomalie dell'audit (CR-01…CR-05) e 9 trovate durante il lavoro (CR-06…CR-14, tre dal percorso Store Manager
+in 23 passi). Un solo modello della disponibilità (`desktop/app/disponibilita100.js`) per simulazione ferie, controllo finale,
+controllo preventivo, bilancio e sostituti. Motore e notebook invariati. Report e differenze residue:
+`docs/AUDIT_COERENZA_RISORSE.md`. Da riprendere: run-ci (Marco) per l'installer, collaudo su Windows e Colab reale.
 
 ## 98.4.0 — audit indipendente del 13/12 (13/12/2026, PR #26)
 Corrette le 5 anomalie dell'audit (AU-01…AU-05) e 4 trovate durante la verifica (AU-06…AU-09); scenari A–U e presidio

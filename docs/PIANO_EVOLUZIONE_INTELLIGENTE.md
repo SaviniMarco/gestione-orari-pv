@@ -172,6 +172,7 @@ run-ci 98.1.0 fallito il 12/12 alle 15:39 per correggere la prova che non passa 
 | EV-30 | ✓ | ddafe4a | esegui_benchmark (fuori suite) | organici 5–40 a metà tempo, `docs/BENCHMARK_EV30.md`: 8 su 9 completi, org15 A parziale; seed multipli e settimane consecutive non eseguiti |
 | EV-32 | ✓ | (questo commit) | suite 137/137 | documenti aggiornati, resoconto in 16 punti `docs/CONSEGNA_98.md`; installer: run-ci di Marco |
 | Audit 13/12 | ✓ | 6ac05fd…bef31f4 | test_au_* (12 file) | Audit indipendente sulla 98.3.0 (98.4.0): AU-01…AU-09, scenari A–U, presidio commerciale. Report `docs/AUDIT_1312.md`. EV-20: solo piano di benchmark futuro (§5 del report), nessuno sviluppo. |
+| Audit 14/12 | ✓ | 01abd3c…5b1eec8 | test_cr_* (10 file) | Audit coerenza risorse sulla 98.4.0 (98.5.0): CR-01…CR-14; un solo modello della disponibilità (`disponibilita100.js`) per ferie, controllo finale, preventivo, bilancio e sostituti; test di proprietà con seed (1200 combinazioni, 0 anomalie; 5041 sul codice di partenza); percorso Store Manager in 23 passi con motore reale. Report `docs/AUDIT_COERENZA_RISORSE.md`. |
 
 ## 4. Decisioni necessarie (aperte)
 - D-307 (audit 13/12): ore dovute di chi è assunto o cessa a metà settimana = giorni in contratto × quota (applicata, da confermare).

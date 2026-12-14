@@ -1,5 +1,16 @@
 # TEST_REPORT.md
 
+## 98.5.0 · Audit coerenza risorse del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa sulla versione finale, primo giro, prestazioni comprese** (165 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **165 PASS, 0 FAIL, 0 SKIP**, 80 minuti. Nessuna ripetizione, nessuna soglia cambiata, nessun test tolto.
+  - Sorvegliati: test_stabilita91.py PASS, test_equita96.py PASS (24 controlli), test_spezzati344.py PASS, test_salvataggi97_ui.js PASS (6), test_solver79.py PASS, ciclo Colab reale PASS (374 s), ciclo RC PASS, attività fuori orario (test_ev_motore_fuori.py) PASS, migrazione e matrice PASS.
+  - Intermittenti dei giri precedenti (spezzati344, salvataggi97_ui, equita96): verdi in questo giro; restano classificati come sensibili al tempo di calcolo/avvio (non difetti funzionali), un giro verde non li rende stabili.
+- **Nuovi test** (10 file): test_cr_ferie, test_cr_bilancio, test_cr_regole, test_cr_permessi_controllo, test_cr_preventivo, test_cr_sostituzioni_ui, test_cr_proprieta, test_cr_ridisegno_ui, test_cr_import_attivita_ui (motore reale), test_cr_store_manager_ui (23 passi, motore reale). Ognuno fallisce sul codice di prima (8ac006e o, per CR-12…CR-14, prima della correzione) e passa dopo.
+- **Proprietà con seed**: 1200 combinazioni (5–40 persone) 14 014 verifiche, 0 anomalie; 3000 combinazioni (seed 10001) 0 anomalie; codice di partenza 5041 anomalie.
+- **Run-ci 98.4.0** (Marco): test-1 2 FAIL. test_ev_sostituzioni_ui = difetto vero CR-10 (corretto). test_ev_ciclo_colab_ui = limite di tempo del motore su CPU lenta; motori 98.3/98.4 confrontati sullo stesso file (nessuna regressione); spostato tra i test di prestazione non bloccanti per decisione di Marco (D-317).
+- **Motore**: non modificato (v98.4, NB-98.4); notebook da non risincronizzare. test_solver79 e ciclo export → motore → import verdi.
+- **Prestazioni prima/dopo**: `docs/AUDIT_COERENZA_RISORSE.md` §9 (invariate, simulazione ferie 1,6 → 5,6 ms).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
 ## 98.4.0 · Audit indipendente del 13/12 (2026-12-13, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa, prestazioni comprese** (153 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **148 PASS, 5 FAIL** al primo giro.
   - test_calcoli96_ui.js: attendeva ancora «motore v98.2» → v98.4 (cambio di versione).
