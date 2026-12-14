@@ -212,6 +212,10 @@ function analyze(payload,opt={}){
   perche:c.regola+'. Con questo turno bloccato Colab non può calcolare la settimana',dove_correggere:`${P_GRIGLIA}: correggi o sblocca il turno di ${c.persona} (${c.giorno}); oppure ${P_REGOLE} -> la regola indicata`,
   gravita:'impossibile',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,manuale:true});
  const add=(tipo,dove,perche,corr,extra={})=>probs.push({tipo,dove,perche,dove_correggere:corr,gravita:'impossibile',...extra});
+ // CS §6: copertura assegnata dal direttore a una persona assente in quella fascia (assenza registrata dopo): non conta.
+ for(const f of payload.coperture_forzate_non_valide_v98||[])add('Copertura assegnata non valida',`${f.giorno} ${f.dal}-${f.al} · ${f.reparto||'negozio'}`,
+  `${f.nome} è assegnata/o a ${f.reparto||'negozio'} ma in quella fascia non è disponibile (${f.motivo}): la copertura non viene conteggiata né inviata a Colab`,
+  `Prepara la settimana -> decisioni: annulla la copertura o assegnala a un'altra persona; ${P_FERIE}: assenza di ${f.nome}`,{giorno:f.giorno,dal:f.dal,al:f.al,reparto:f.reparto,persona:f.nome});
  const groups=Object.keys(M.gdefs);
  // EV-14 (98.1): attività operative obbligatorie (con opt.obiettivi anche le altre) = domanda di persone abilitate che
  // condividono la stessa capacità dei reparti: chi scarica alle 10 non copre la cassa alle 10. Le attività che contano

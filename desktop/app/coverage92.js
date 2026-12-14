@@ -40,7 +40,16 @@ function dryRunPayload(){
 function applyToPayload(payload){
  if(!payload||typeof payload!=='object')return payload;
  const w=payload.week_start||week(),d=S();
- const list=((d?.coperture_forzate_v92||{})[w]||[]).filter(f=>f&&f.nome&&DAYS.includes(f.giorno));
+ const all=((d?.coperture_forzate_v92||{})[w]||[]).filter(f=>f&&f.nome&&DAYS.includes(f.giorno));
+ // CS §6 (audit 14/12): copertura decisa dal direttore e assenza registrata DOPO (ferie, malattia, permesso nella fascia,
+ // giorno libero): la persona non c'è, la copertura non può contare né diventare un turno bloccato per Colab. La decisione
+ // NON si cancella (resta del direttore): si esclude dal file e si segnala come conflitto da risolvere.
+ const invalid=[];let list=all;
+ if(all.length&&root.GOPV92Feasibility){const M0=root.GOPV92Feasibility.model(payload);
+  list=all.filter(f=>{const e=M0.emps.find(x=>x.nome===f.nome);if(!e)return true;const a=tm(f.dal),b=tm(f.al);let why=null;
+   for(let sl=a;sl<b&&!why;sl+=M0.gran){const r=M0.absence(e,f.giorno,sl);if(r&&!/turno fisso/.test(r))why=r;}
+   if(why){invalid.push({nome:f.nome,giorno:f.giorno,dal:f.dal,al:f.al,reparto:up(f.reparto),motivo:why});return false;}return true;});}
+ payload.coperture_forzate_non_valide_v98=invalid;
  if(list.length){const F=root.GOPV92Feasibility,M=F.model(payload);
   for(const f of list){const g=up(f.reparto);if(!F.isCashGroup(payload,g))continue;
    const e=M.emps.find(x=>x.nome===f.nome);if(!e||!M.canCover(e,g))throw new Error(f.nome+' non abilitato a '+g+' ('+f.giorno+' '+f.dal+'–'+f.al+'). Annulla la copertura o correggi l’anagrafica.');}}

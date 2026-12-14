@@ -16262,6 +16262,13 @@ function _schApplyTurni(data,mode='replace'){
       let ex=D.entries[g].find(e=>e.dipendente===row.nome);
 
       // Skip se ha turno manuale bloccato: non sovrascrivere mai una riga lockata dall'utente
+      // CS §6 (audit 14/12): la riga bloccata non si tocca, ma la copertura decisa dal direttore («Assegna copertura», segmento
+      // forzato che il motore restituisce) resta sulla riga: prima andava persa e il controllo finale non la contava più.
+      if(ex && !ex.causale && (ex.solver_mode||'auto')==='locked' && Array.isArray(row.reparti_assegnati)){
+        const fz=row.reparti_assegnati.filter(x=>x&&x.forzata&&x.gruppo&&x.da&&x.a);
+        if(fz.length){const t=v=>{const m=String(v||'').match(/^(\d{1,2}):(\d\d)/);return m?+m[1]*60+ +m[2]:-1;};
+          const keep=(Array.isArray(ex.reparti_assegnati)?ex.reparti_assegnati:[]).filter(x=>x&&!fz.some(f=>t(x.da)<t(f.a)&&t(f.da)<t(x.a)));
+          ex.reparti_assegnati=[...keep,...fz.map(x=>({gruppo:x.gruppo,da:x.da,a:x.a,forzata:true}))];}}
       if(ex && (kept.has(ex)||(ex.solver_mode||'auto')==='locked'||ex.causale)){saltati++;return;}
 
       // Skip se ha già assenza/feria
