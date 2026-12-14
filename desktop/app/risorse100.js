@@ -301,15 +301,17 @@ function audit(D,week,h){const errs=[],warns=[];if(!hasActivities(D)&&!anyAssign
       for(const z of rowsIn)for(const q of z.acts){const W=o.tipo==='fabbisogno'?(o.giorno===z.g?o.fasce:[]):windowsOf(o,z.g);let out=0;
         for(let sl=q.a;sl<q.b;sl+=gran)if(!W.some(f=>f.a<=sl&&sl<f.b))out+=Math.min(gran,q.b-sl);
         if(out>0)add(errs,'ATTIVITA_FUORI_FASCIA',`${o.id}|${z.g}|${z.r.dipendente}|${q.a}`,`${z.g} ${z.r.dipendente}: ${x.nome} ${hh(q.a)}–${hh(q.b)} esce dalle fasce indicate per ${fmt(out)}.`,out/60,{attivita:o.id});}
-      if(o.tipo==='fabbisogno'){for(const f of o.fasce)for(let sl=f.a;sl<f.b;sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).length;
-          if(who<f.min){add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who}/${f.min} persone alle ${hh(sl)}.${tag}`,f.min-who,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who,required:f.min});break;}
-          if(who>f.max){add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who} persone, massimo ${f.max}.`,who-f.max);break;}}}
+      // CR-11 (audit 14/12): la prima fascia oltre il massimo interrompeva il controllo e nascondeva una mancanza successiva
+      // nella stessa fascia: ora mancanza ed eccedenza si cercano in modo indipendente (la prima di ciascuna è segnalata).
+      if(o.tipo==='fabbisogno'){for(const f of o.fasce){let lo=false,hi=false;for(let sl=f.a;sl<f.b&&!(lo&&hi);sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).length;
+          if(!lo&&who<f.min){lo=true;add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who}/${f.min} persone alle ${hh(sl)}.${tag}`,f.min-who,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who,required:f.min});}
+          if(!hi&&who>f.max){hi=true;add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl} ${hh(f.a)}–${hh(f.b)}: ${who} persone, massimo ${f.max}.`,who-f.max);}}}}
       else{const have=rowsIn.reduce((t,z)=>t+z.acts.reduce((u,q)=>u+inWindow(q,o,z.g),0),0);
         if(have<o.ore_persona_min)add(L,'ATTIVITA_ORE_MANCANTI',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${fmt(have)} assegnate nelle fasce consentite su ${fmt(o.ore_persona_min)} richieste.${tag}`,(o.ore_persona_min-have)/60,{attivita:o.id,giorno:o.giorno,have_min:have,required_min:o.ore_persona_min});}}
     else if(o.modalita==='fissa'){
-      for(let sl=o.da;sl<o.a;sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).map(z=>z.r.dipendente);
-        if(who.length<o.persone_min){add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length}/${o.persone_min} persone alle ${hh(sl)}.${tag}`,o.persone_min-who.length,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who.length,required:o.persone_min});break;}
-        if(who.length>o.persone_max){add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length} persone, massimo ${o.persone_max}.`,who.length-o.persone_max);break;}}}
+      {let lo=false,hi=false;for(let sl=o.da;sl<o.a&&!(lo&&hi);sl+=gran){const who=rowsIn.filter(z=>z.acts.some(q=>q.a<=sl&&sl<q.b)).map(z=>z.r.dipendente);
+        if(!lo&&who.length<o.persone_min){lo=true;add(L,'ATTIVITA_PERSONE_MANCANTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length}/${o.persone_min} persone alle ${hh(sl)}.${tag}`,o.persone_min-who.length,{attivita:o.id,giorno:o.giorno,ora:hh(sl),have:who.length,required:o.persone_min});}
+        if(!hi&&who.length>o.persone_max){hi=true;add(warns,'ATTIVITA_PERSONE_ECCEDENTI',`${o.id}|${o.giorno}|${sl}`,`${lbl}: ${who.length} persone, massimo ${o.persone_max}.`,who.length-o.persone_max);}}}}
     else{const have=rowsIn.reduce((z,q)=>z+q.acts.reduce((t,y)=>t+Math.max(0,inWindow(y,o,q.g)),0),0);
       if(have<o.ore_persona_min)add(L,'ATTIVITA_ORE_MANCANTI',`${o.id}|${o.giorno||'W'}`,`${lbl}: ${fmt(have)} assegnate su ${fmt(o.ore_persona_min)} richieste.${tag}`,(o.ore_persona_min-have)/60,{attivita:o.id,giorno:o.giorno,have_min:have,required_min:o.ore_persona_min});
       const bmin=num(x.blocco_min_min,0);if(bmin>0)rowsIn.forEach(z=>z.acts.forEach(y=>{if(y.b-y.a<bmin)add(warns,'ATTIVITA_BLOCCO_CORTO',`${o.id}|${z.g}|${z.r.dipendente}|${y.a}`,`${z.g} ${z.r.dipendente}: ${x.nome} ${fmt(y.b-y.a)}, blocco minimo ${fmt(bmin)}.`);}));}
