@@ -128,8 +128,11 @@ function slotFlow(spec){const P=spec.persone||[],Q=(spec.domande||[]).filter(d=>
   // presidio di vendita: persone in vendita = sotto-richieste coperte + flusso nel nodo generale. Se una sotto-richiesta
   // (reparto curva, attività di vendita) resta scoperta manca anche al presidio: si dice per entrambe, la persona è una.
   const mancanti={};Q.forEach((d,i)=>{if(qE[i].c>0)mancanti[d.id]=qE[i].c;});
-  const freeGen=P.filter((p,k)=>p.gen&&p.solo==null&&!Object.entries(pE[k]).some(([id,e])=>id!=='NEGOZIO'&&e.r.c>0)).length;
-  const served=Q.reduce((t,d,i)=>t+(d.negozio?d.need-qE[i].c:0),0)+freeGen;if(storeNeed>served)mancanti.NEGOZIO=storeNeed-served;
+  // in vendita: chi è assegnato a una sotto-richiesta di vendita (anche oltre il suo minimo) o al presidio, più chi può
+  // vendere ed è libero
+  const sub=new Set(Q.filter(d=>d.negozio).map(d=>d.id));
+  const served=P.filter((p,k)=>{const used=Object.entries(pE[k]).find(([,e])=>e.r.c>0);return used?(used[0]==='NEGOZIO'||sub.has(used[0])):(p.gen&&p.solo==null);}).length;
+  if(storeNeed>served)mancanti.NEGOZIO=storeNeed-served;
   const uso={};P.forEach((p,k)=>{uso[p.id]=null;for(const [id,e] of Object.entries(pE[k]))if(e.r.c>0){uso[p.id]=id;break;}});
   // insieme in conflitto (Hall/König): dalle richieste scoperte, le persone che potrebbero coprirle, poi le richieste a cui
   // quelle persone sono già assegnate, fino a stabilità. Richieste dell'insieme > persone dell'insieme = mancanza certa.
@@ -139,11 +142,14 @@ function slotFlow(spec){const P=spec.persone||[],Q=(spec.domande||[]).filter(d=>
      P.forEach((p,k)=>{if(N.has(p.id))return;if(!Object.keys(pE[k]).some(id=>W.has(id)))return;N.add(p.id);ch=true;const u=uso[p.id];if(u&&!W.has(u))W.add(u);});}
     return {W,N};};
    // un insieme per richiesta scoperta; insiemi che condividono richieste o persone sono uniti (stesso conflitto)
-   let C=Object.keys(mancanti).map(close);for(let merged=true;merged;){merged=false;
+   // presidio di vendita scoperto SOLO perché manca una sua sotto-richiesta (es. attività di vendita senza abilitati): non è
+   // un conflitto a sé; si mostra nello stesso gruppo della sotto-richiesta (la persona mancante è una sola)
+   const subMiss=Q.filter(d=>d.negozio).reduce((t,d)=>t+(mancanti[d.id]||0),0),derived=mancanti.NEGOZIO&&mancanti.NEGOZIO<=subMiss;
+   let C=Object.keys(mancanti).filter(id=>!(derived&&id==='NEGOZIO')).map(close);for(let merged=true;merged;){merged=false;
     for(let i=0;i<C.length&&!merged;i++)for(let j=i+1;j<C.length&&!merged;j++){const x=C[i],y=C[j];
      if([...y.W].some(v=>x.W.has(v))||[...y.N].some(v=>x.N.has(v))){for(const v of y.W)x.W.add(v);for(const v of y.N)x.N.add(v);C.splice(j,1);merged=true;}}}
    conflitti=C.map(({W,N})=>({domande:Q.filter(d=>W.has(d.id)).map(d=>d.id).concat(W.has('NEGOZIO')?['NEGOZIO']:[]),persone:P.filter(p=>N.has(p.id)).map(p=>p.id),
-    mancanti:Object.fromEntries(Object.entries(mancanti).filter(([id])=>W.has(id))),
+    mancanti:Object.fromEntries(Object.entries(mancanti).filter(([id])=>W.has(id)||(id==='NEGOZIO'&&derived&&Q.some(d=>d.negozio&&mancanti[d.id]&&W.has(d.id))))),
     persone_mancanti:Object.entries(mancanti).filter(([id])=>W.has(id)&&id!=='NEGOZIO').reduce((t,[,m])=>t+m,0)+(W.has('NEGOZIO')?Math.max(0,(mancanti.NEGOZIO||0)-Q.filter(d=>d.negozio).reduce((t,d)=>t+(mancanti[d.id]||0),0)):0)}));
    conflitto={domande:[...new Set(conflitti.flatMap(c=>c.domande))],persone:[...new Set(conflitti.flatMap(c=>c.persone))]};}
   return {got,mancanti,uso,conflitto,conflitti};};

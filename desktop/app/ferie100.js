@@ -165,7 +165,7 @@ function simDay(D,c){const {date,g,dl,nd,base,av,free,dOcc,o0,R,h,X,presM,deptM,
   if(deps.length)iv.push('abilitare un\'altra persona al reparto («Può coprire anche»)');if(store&&acts.length)iv.push('spostare l\'attività fuori da questa fascia');
   iv.push('spostare o rivedere l\'assenza');
   const tipoOf=id=>id==='NEGOZIO'?'persone':id.startsWith('ATT:')?'attivita':/^(cassa|CASSA)/.test(r.labs[r.ids.indexOf(id)]||'')||id==='REP:CASSA'?'cassa':'reparto';
-  const tipi=[...new Set(r.ids.map(tipoOf))],tipo=r.ids.length>1?'simultaneo':tipi[0];
+  const tipi=[...new Set(r.ids.concat(r.short.map(x=>x.id)).map(tipoOf))],tipo=r.ids.length>1||tipi.length>1?'simultaneo':tipi[0];
   issues.push({date,giorno:g,tipo,tipi,livello:r.lv,dal:hh(r.sl),al:hh(end),domande:r.ids,mancanti:r.short.map(s=>({richiesta:s.lab,have:s.have,need:s.need})),
    persone_mancanti:r.nMiss,ore_persona:Math.round(ph/0.6)/100,utilizzabili:r.used.map(u=>u.n),non_disponibili:r.away,simultaneo:true,
    msg:`${dl} ${band}: ${joinIt(r.labs)}. ${need===1?'Serve 1 persona':`Servono ${need} persone contemporaneamente`}; ${who}.${away} `+
