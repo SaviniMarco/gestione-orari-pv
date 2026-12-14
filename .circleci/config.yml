@@ -138,8 +138,13 @@ jobs:
       - run:
           name: Inno Setup 6
           command: |
-            choco install innosetup -y --no-progress
-            if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { throw 'Inno Setup non installato' }
+            # Versione fissa (14/12, installer 98.6.0 bloccato da Controllo intelligente delle app sul PC di Marco, 98.5.0 no):
+            # build ripetibili; la versione usata resta nel log.
+            choco install innosetup --version=6.7.1 -y --no-progress
+            $iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (!(Test-Path $iscc)) { throw 'Inno Setup non installato' }
+            Write-Host ("Inno Setup usato: " + (Get-Item $iscc).VersionInfo.ProductVersion)
+            choco list innosetup
       - run:
           name: Runtime verificato (SHA256) e compilazione installer
           command: |
