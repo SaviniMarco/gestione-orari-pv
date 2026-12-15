@@ -1,5 +1,13 @@
 # TEST_REPORT.md
 
+## Revisione UX/UI, consegna A+B (2026-12-15, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2359a16): **172 PASS, 2 FAIL, 0 SKIP**.
+  - `test_ev_excel.js`: difetto reale della correzione UX-A (accettava un codice attività inventato anche con attività già presenti). Corretto in b392ff9; il test passa, `test_ux_a_master` aggiornato con il caso.
+  - `test_stabilita91.py` (prestazioni, non bloccante; motore non modificato): 83% contro soglia 85%. Ripetuto: PASS (87%). Sulla base 265d933 nello stesso container: FAIL (79%). Intermittente per tempo di calcolo, non una regressione.
+- **Nuovi test**: test_ux_a_master (fallisce su 265d933), test_ux_a_ui (percorso Excel unico A→B; fallisce su 265d933, con ogni correzione 3.1→3.3 aggiunta fallisce al punto successivo), test_ux_grafica_ui (80 combinazioni Home e Pianificazione: 80/80).
+- **Test aggiornati solo nelle etichette** (requisito cambiato, nessuna soglia): test_ev_flusso_ui (4 fasi), test_settimane95_ui (stati senza lettere).
+- **3.5**: 28/28 test CS/CR/AU verdi. **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
 ## 98.6.0 · Audit «coerenza simultanea» del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa, primo giro, prestazioni comprese** (171 file): **170 PASS, 1 FAIL, 0 SKIP**. FAIL = `test_cs_percorso_ui.js` passo 12: difetto del test (motore lanciato in modo bloccante per 240 s, salvataggio della pagina scaduto e poi conflitto di revisione); corretto con motore asincrono, poi 18/18 PASS a tempi pieni. Nessuna soglia cambiata.
 - **Nuovi test** (6 file): test_cs_anomalie (fallisce su 98.5.0), test_cs_anomalie_ui (fallisce su 98.5.0), test_cs_fasce, test_cs_verificatore (5000 combinazioni, 85.978 quarti d'ora, 0 falsi verdi, 0 falsi rossi), test_cs_proprieta (225 negozi 5–40 persone, 66.752 verifiche, 0 anomalie), test_cs_percorso_ui (18 passi, motore reale; su 98.5.0 fallisce al passo 5).
