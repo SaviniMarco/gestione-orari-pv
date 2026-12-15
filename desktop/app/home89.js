@@ -7,6 +7,7 @@
 (function(root){
 'use strict';
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
+const DAY_LONG=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'],DAY_SHORT=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/i;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -43,8 +44,8 @@ function label(r){const what=r.code==='PRESIDIO_MINIMO'?'presidio minimo':r.code
 function model(D){
  const H=root.GOPVHours,P=root.GOPV86,names=Object.keys(D.turni_db||{}),ft=P?.fullTimeHours?P.fullTimeHours(D):40;
  let planned=0,rows=0;const worked=new Set(),absent=new Set();let absDays=0;
- const byDay=DAYS.map(g=>{let h=0;const ppl=new Set();for(const r of D.entries?.[g]||[]){const x=H?H.rowHours(r):0;if(x>0){h+=x;rows++;if(r.dipendente){ppl.add(r.dipendente);worked.add(r.dipendente);}}
-  else if(r?.dipendente&&ABS.test(String(r.causale||''))){absent.add(r.dipendente);absDays++;}}planned+=h;return {g,h,people:ppl.size};});
+ const byDay=DAYS.map(g=>{let h=0,abs=0;const ppl=new Set();for(const r of D.entries?.[g]||[]){const x=H?H.rowHours(r):0;if(x>0){h+=x;rows++;if(r.dipendente){ppl.add(r.dipendente);worked.add(r.dipendente);}}
+  else if(r?.dipendente&&ABS.test(String(r.causale||''))){absent.add(r.dipendente);absDays++;abs++;}}planned+=h;return {g,h,people:ppl.size,abs,closed:!!D.scheduler_cfg?.chiuso_gg?.[g]};});
  const contract=names.reduce((a,n)=>a+num(D.turni_db[n]?.fte),0);
  const pr=D.produttivita||{},giorni=pr.giorni||[];
  const sales=giorni.reduce((a,x)=>a+num(x?.ricavi_bdg,'itMoney'),0);
@@ -58,6 +59,7 @@ function model(D){
  const presMissing=pres.reduce((a,x)=>a+Math.max(0,num(x.required)-num(x.have)),0);
  const issues=groupPresidio([...audit.errors.map(x=>({...x,sev:'blocca'})),...audit.warnings.map(x=>({...x,sev:'avviso'}))]).map(x=>({...x,area:AREA[x.code]||'Regole',go:target(x,D)}));
  const presHours=pres.reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);
+ byDay.forEach(d=>{d.presH=pres.filter(x=>x.day===d.g).reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);});
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
   planned,due:names.reduce((a,n)=>a+num(audit.due?.[n]?.target??D.turni_db[n]?.fte),0),rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
@@ -83,12 +85,26 @@ function proposeHtml(m){const W=root.GOPVWeeks,S=state();if(!W||!S)return '';let
  if(!m.week||p===m.week)return m.week?'':`<div class="w95-propose" data-w95-propose="${esc(p)}">Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn" ${call('gopvWeeksGo',[p])}>Apri questa settimana</button></div>`;
  if(m.week>=cur&&st!=='validata'&&st!=='pubblicata')return '';
  return `<div class="w95-propose" data-w95-propose="${esc(p)}">${m.week<cur?'Stai guardando una settimana passata.':'Questa settimana è già '+esc(st)+'.'} Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn sec" ${call('gopvWeeksGo',[p])}>Apri</button> <button class="ds-btn link" ${call('gopvWeeksOpen',[])}>Altre settimane…</button></div>`;}
+// Revisione UX/UI 15/12 (blocco B, D-326): Home = scrivania del direttore. In alto la settimana, lo stato (senza lettere)
+// e UNA sola azione principale (la prossima da fare); sotto le 4 fasi, i 7 giorni a colpo d'occhio, cosa fare adesso e
+// gli indicatori in una riga. Stessi dati e stesse funzioni di prima (model/nextAction/phase): cambia solo la disposizione.
+function dayTiles(m){const W=root.GOPVWeeks;const base=m.week?new Date(m.week+'T12:00:00'):null;const early=m._early;
+ return `<div class="h-days" role="list" aria-label="I 7 giorni della settimana">${m.byDay.map((d,i)=>{const dt=base?new Date(base.getTime()+i*864e5):null;
+  const cov=d.closed?['closed','Chiuso','—']:!m.rows||early?['idle','Da pianificare','○']:d.presH>0.01?['bad',`${fmt(d.presH,1)} h scoperte`,'⚠']:['ok','Presidio coperto','✓'];
+  return `<button type="button" role="listitem" class="h-day t-${cov[0]}" ${call('v68ShowPlanning',[d.g])} title="Apri ${DAY_LONG[i]} in Pianificazione">
+   <span class="h-dn"><b>${DAY_SHORT[i]}</b> ${dt?dt.getDate():''}</span>
+   <span class="h-cov"><i aria-hidden="true">${cov[2]}</i> ${esc(cov[1])}</span>
+   <span class="h-row"><span>${fmt(d.h,1)} h</span><span>${d.people} pers.</span></span>
+   <span class="h-row"><span>${d.sales?fmt(d.sales)+' €':'budget —'}</span>${d.abs?`<span title="persone in ferie o assenti">${d.abs} ass.</span>`:'<span></span>'}</span></button>`;}).join('')}</div>`;}
 function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=root.GOPVWeeks;const date=m.week?new Date(m.week+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
- const prep=m.headcount>0&&m.sales>0,calc=m.rows>0,chk=calc&&!m.blocking,pub=m.status==='pubblicata';const st=[['Prepara',prep,'v68ShowDemand',['prod']],['Calcola',calc,'v68ShowFinal',['colab']],['Controlla',chk,'v68ShowFinal',['controls']],['Pubblica',pub,'v68ShowFinal',['controls']]];
- const cur=st.findIndex(x=>!x[1]);const show=m.issues.slice(0,12);
+ m._early=!!ph?.early;const show=m.issues.slice(0,12);const S=state();
+ const pill=ph?W.pillHtml(ph.code,W.stateText?W.stateText(S,m.week,ph.code):ph.short):`<span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`;
  return `<div class="gopv-home" data-gopv-home="1">
- <div class="head"><div><h1>${esc(m.store||'Il mio negozio')} · settimana ${esc(W&&m.week?W.label(m.week):date||'da scegliere')}</h1><p class="sub">${ph?`${W.numLabel(m.week)} · ${W.pillHtml(ph.code,ph.label)} · `:`Stato <span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`} · tempo pieno ${fmt(m.ft)} h</p></div>
+ <div class="head"><div><h1>${esc(m.store||'Il mio negozio')}</h1><p class="sub">${ph?esc(W.numLabel(m.week))+' · ':''}<b>${esc(W&&m.week?W.label(m.week):date||'settimana da scegliere')}</b> · ${pill} · tempo pieno ${fmt(m.ft)} h</p></div>
  <button class="ds-btn next" ${call(n.fn,n.args)}>${esc(n.t)} <span aria-hidden="true">→</span></button></div>
+ ${S&&root.GOPVFlusso?root.GOPVFlusso.bar(S,''):''}
+ ${proposeHtml(m)}
+ ${dayTiles(m)}
  <div class="kpis">
  ${kpi('Persone in turno',`${m.worked} / ${m.headcount}`,`${fmt(m.fte,1)} FTE a contratto`)}
  ${kpi('Ore pianificate',fmt(m.planned,1)+' h',`contratto ${fmt(m.contract,1)} h`+(m.avail?` · disponibili ${fmt(m.avail,1)} h`:''))}
@@ -97,13 +113,10 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  ${m.prod?(()=>{const pv=root.GOPVUI?.provisional?root.GOPVUI.provisional(m.planned,m.due):{incomplete:false,note:''};return kpi('Produttività pianificata'+(pv.incomplete?' <small>(provvisoria)</small>':''),fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'target non impostato')+(pv.incomplete?'<br>'+pv.note:''),pv.incomplete);})():kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
  ${m.rows&&ph&&ph.early?kpi('Presidio minimo','—','si verifica quando l’orario è generato',true):m.rows?kpi('Presidio minimo',m.presSlots?`<span class="bad">${fmt(m.presHours,1)} h scoperte</span>`:'<span class="ok">Coperto</span>',m.presSlots?`${m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').length} intervalli sotto il minimo`:'in tutte le fasce'):kpi('Presidio minimo','—','nessun turno pianificato',true)}
  ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'settimana':'non inseriti',!m.sales)}
- </div>${proposeHtml(m)}
- <div class="cols">${ph?phaseCard(ph):`<section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
+ </div>
+ <div class="cols one">${ph?phaseCard(ph):`<section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
  ${show.map(x=>`<div class="issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Risolvi <span aria-hidden="true">→</span></button></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}
- ${m.issues.length>show.length?`<div class="more">Altre ${m.issues.length-show.length} criticità: <button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri il controllo completo →</button></div>`:''}</section>`}
- <section class="card"><h2>Giorni della settimana</h2>
- <table><tr><th>Giorno</th><th class="n">Ore</th><th class="n">Persone</th><th class="n">Ricavi bdg</th><th></th></tr>
- ${m.byDay.map(d=>`<tr><td>${d.g}</td><td class="n">${fmt(d.h,1)}</td><td class="n">${d.people}</td><td class="n">${d.sales?fmt(d.sales)+' €':'—'}</td><td><button class="ds-btn link" ${call('v68ShowPlanning',[d.g])}>apri</button></td></tr>`).join('')}</table></section></div></div>`;}
+ ${m.issues.length>show.length?`<div class="more">Altre ${m.issues.length-show.length} criticità: <button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>apri il controllo completo →</button></div>`:''}</section>`}</div></div>`;}
 
 /** Fase 12: riquadro «Criticità» coerente con la fase: nelle fasi A–C l'elenco delle cose da fare; poi le criticità per tipo. */
 function phaseCard(ph){const W=root.GOPVWeeks,nb=ph.blockingShown;

@@ -59,9 +59,9 @@ function sync(){const bar=document.getElementById('gopv-top');if(!bar)return;con
  const {w,label}=weekInfo();text(bar.querySelector('#gopv-top-wk'),label);const di=bar.querySelector('#gopv-top-date');if(di&&document.activeElement!==di&&di.value!==w)di.value=w;
  const st=document.getElementById('v63-week-state'),cls=[...(st?.classList||[])].find(c=>c!=='v63-state')||'bozza',sb=bar.querySelector('#gopv-top-state');
  const lab=(st?.textContent||'Bozza').replace(/^●\s*/,'').toLowerCase();
- // Fase 12: la barra mostra la fase A–G (stessa fonte di Home e Verifica e pubblica); lo stato salvato resta nel titolo.
+ // Fase 12: la barra mostra lo stato della settimana (UX 15/12: senza lettera A–G) (stessa fonte di Home e Verifica e pubblica); lo stato salvato resta nel titolo.
  let ph=null;try{ph=root.GOPVWeeks&&S?.week_start?root.GOPVWeeks.phase(S):null;}catch(_){ph=null;}
- text(sb,ph?ph.code+' · '+ph.short:lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
+ text(sb,ph?(root.GOPVWeeks.stateText?root.GOPVWeeks.stateText(S,S.week_start,ph.code):ph.short):lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
  const ttl=ph?ph.label+' (stato salvato: '+lab+'). Apri Verifica e pubblica':'Stato della settimana: apri Verifica e pubblica';if(sb.title!==ttl)sb.title=ttl;if(ph&&sb.dataset.phase!==ph.code)sb.dataset.phase=ph.code;
  const sv=document.getElementById('v75-save-status');text(bar.querySelector('#gopv-top-save'),sv?.textContent||'');bar.querySelector('#gopv-top-save').classList.toggle('error',!!sv?.classList.contains('error'));
  for(const [id,src] of [['gopv-top-undo','btn-undo'],['gopv-top-redo','btn-redo']]){const s=document.getElementById(src),b=bar.querySelector('#'+id);const off=!s||Number(s.style.opacity||1)<.5;if(b.disabled!==off)b.disabled=off;}

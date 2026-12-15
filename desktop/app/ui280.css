@@ -35,7 +35,7 @@
 .ui90 .r280-filt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:var(--ds-fs-sm)}
 .ui90 .r280-filt select{margin-left:4px}
 .ui90 .r280-fl .nm{min-height:0}
-.ui90 .r280-mv{display:block;font-size:var(--ds-fs-xs);color:var(--ds-warn);font-weight:700;white-space:normal}
+.ui90 .r280-mv{display:block;font-size:var(--ds-fs-xs);line-height:1.25;color:var(--ds-warn);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ui90 .u-grid td.c.mvd{box-shadow:inset 3px 0 0 #e39a2f}
 .ui90 .u-bar.r280-mvbar{background:repeating-linear-gradient(135deg,#f3c27a 0 5px,#ffe3b8 5px 10px);color:#4a2c00;border:1px solid #c77700;font-weight:700}
 .ui90 .r280-week{margin-bottom:10px}

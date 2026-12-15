@@ -36,24 +36,37 @@ function prodInfo(D,m){const pr=D.produttivita||{},sales=(pr.giorni||[]).reduce(
 // UX-16: nelle fasi A–C (settimana non generata) i controlli dei turni sono «in attesa», come nel badge del menu e in Home.
 let early=null;
 function phaseInfo(D){try{const hm=root.GOPVHome?.current?.(D),ph=hm&&root.GOPVWeeks?.phase?.(D,hm);if(ph)return {early:!!ph.early,blocking:ph.early?ph.blockingShown:hm.blocking,codes:new Set((ph.shown||[]).map(x=>x.code))};if(hm)return {early:false,blocking:hm.blocking,codes:null};}catch(_){}return null;}
+// Revisione UX/UI 15/12 (blocco B, D-327): intestazione compatta. Riga 1 = 4 fasi; riga 2 = titolo, negozio/settimana/stato
+// e le DUE azioni del passo (Genera con Colab secondaria, Verifica e pubblica principale); riga 3 = viste e filtri; riga 4 =
+// indicatori su una sola riga (dettaglio nel suggerimento). Tutto lo spazio restante va alla griglia (fitGrid).
+function kpiT(label,value,detail,tone=''){return `<div class="u-kpi t ${tone}" title="${esc(String(detail||'').replace(/<[^>]+>/g,''))}"><span class="l">${label}</span> <span class="v">${value}</span>${detail?` <span class="d">${detail}</span>`:''}</div>`;}
 function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.early?pi.codes:null;const blocking=pi?pi.blocking:m.audit.errors.length,p=prodInfo(D,m);
- const d=m.planned-m.due;
+ const d=m.planned-m.due,u=ui(),pv=U.provisional(m.planned,m.due);
  return (root.GOPVFlusso?root.GOPVFlusso.bar(D,'correggi'):'')+U.head({title:'Pianificazione turni',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`,
-  actions:`${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${mode==='week'?U.seg([['ora','Orario'],['org','Organizzazione'],['cop','Copertura']],ui().lay||'ora','data-u="lay"'):''}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],ui().cov==='rep'?'rep':'gen','data-u="cov"'):''}
-
-<button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
- `<div class="u-kpis">${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
-  ${(()=>{const pv=U.provisional(m.planned,m.due);return U.kpi('Produttività pianificata'+(pv.incomplete&&p.prod?' <small>(provvisoria)</small>':''),p.prod?fmt(p.prod,1)+' €/h':'—',(p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target&&!pv.incomplete?' · <b class="bad">sotto</b>':''):'target non impostato')+(p.prod&&pv.incomplete?'<br>'+pv.note:''),p.prod&&!pv.incomplete?'':'na');})()}
-  ${U.kpi('Presidio minimo',m.presidioH>0?`<span class="bad">${fmt(m.presidioH,1)} h scoperte</span>`:'<span class="ok">coperto</span>',m.dayTotals.filter(x=>x.presidioH>0).map(x=>x.g).join(' · ')||'in tutti i giorni aperti')}
-  ${U.kpi('Persone in turno',`${m.people.filter(p=>p.planned>0).length} / ${m.people.length}`,`${m.people.reduce((a,p)=>a+p.absDays,0)} giorni di assenza`)}
-  ${U.kpi('Criticità bloccanti',blocking?`<span class="bad">${blocking}</span>`:'<span class="ok">0</span>',blocking?`<button class="ds-btn link" ${U.go('v68ShowFinal',['controls'])}>vedi elenco →</button>`:'pronta per la verifica')}</div>`;}
+  actions:`<button type="button" class="ds-btn sec u-full-btn" data-u="full" aria-pressed="${!!u.full}" title="Nasconde menu, fasi e indicatori per vedere più persone (Esc per tornare)">${u.full?'Esci da schermo intero':'Schermo intero'}</button><button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
+ `<div class="u-plan-bar">${U.seg([['week','Settimana'],['day','Giorno']],mode,'data-u="mode"')}${mode==='week'?U.seg([['ora','Orario'],['org','Organizzazione'],['cop','Copertura']],u.lay||'ora','data-u="lay"'):''}${RU()?U.seg([['gen','Presidio generale'],['rep','Presidio per reparto']],u.cov==='rep'?'rep':'gen','data-u="cov"'):''}
+  ${mode==='week'?`${RU()?RU().filterBar(D,u):''}${root.GOPVCopia&&!ctx.cp?'<button class="ds-btn sec" data-u="cp-open" title="Copia gli orari da un\'altra settimana nelle celle vuote, con anteprima">Copia…</button>':''}`:''}
+</div>`+
+ `<div class="u-kpis t">${kpiT('Ore',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
+  ${kpiT('In turno',`${m.people.filter(p=>p.planned>0).length} / ${m.people.length}`,`${m.people.reduce((a,p)=>a+p.absDays,0)} gg assenza`)}
+  ${kpiT('Presidio',m.presidioH>0?`<span class="bad">⚠ ${fmt(m.presidioH,1)} h scoperte</span>`:'<span class="ok">✓ coperto</span>','',m.presidioH>0?'':'')}
+  ${kpiT('Produttività pianificata',p.prod?fmt(p.prod,1)+' €/h':'—',(p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target&&!pv.incomplete?' · <b class="bad">sotto</b>':''):'')+(p.prod&&pv.incomplete?' '+pv.note:''),p.prod&&!pv.incomplete?'':'na')}
+  ${kpiT('Criticità bloccanti',blocking?`<button class="ds-btn link bad" ${U.go('v68ShowFinal',['controls'])}>${blocking} · vedi elenco →</button>`:'<span class="ok">0</span>','')}</div>`;}
+/** Altezza della griglia = spazio visibile restante (niente doppia barra di scorrimento della pagina). */
+function fitGrid(box){const w=box.querySelector('.u-gridwrap');if(!w)return;const top=w.getBoundingClientRect().top;const h=Math.max(260,Math.floor(innerHeight-top-8));if(w.style.maxHeight!==h+'px')w.style.maxHeight=h+'px';}
 
 // ---------- Vista settimana ----------
 function cellHtml(D,p,g,i,edit){const c=p.days[g],key=p.name+'|'+g;
  if(edit&&edit.name===p.name&&edit.g===g)return `<td class="c ed" data-key="${esc(key)}"><input class="u-cell-in" data-key="ed" aria-label="Turno di ${esc(p.name)} ${DAY_LONG[i]}" value="${esc(edit.value??W.editText(c.row))}" autocomplete="off" spellcheck="false">${ctx.err?`<div class="u-cell-err" role="alert" id="u-err">${esc(ctx.err)}</div>`:''}</td>`;
  const iss=p.issues.filter(x=>String(x.key||'').includes('|'+g)&&(!early||early.has(x.code)));
  const mv=RW&&RU()?RU().movedTags(RW.days[g]?.people?.[p.name]):'';
- return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:esc(c.text)}${cellExtra(D,p,g,c)}${mv}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+ return `<td class="c k-${c.kind}${iss.length?' iss':''}${mv?' mvd':''}" tabindex="-1" data-cell="${esc(key)}" data-key="${esc(key)}" title="${esc(iss.map(x=>x.message).join('\n')||'Clicca o premi Invio per modificare')}">${c.kind==='off'?(c.row&&c.row.riposo_esplicito?'<span class="off">riposo</span>':'<span class="off" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia (R = riposo)">—</span>'):c.kind==='abs'?`<span class="abs">${esc(c.text)}</span>`:segHtml(c.text,mv)}${cellExtra(D,p,g,c)}${iss.length?'<i class="dot" aria-label="criticità">!</i>':''}</td>`;}
+/** UX 15/12: turno spezzato su due righe (una per fascia), il reparto effettivo diverso accanto alla prima fascia.
+ *  Il testo della cella (textContent) resta «9–13 15–20» come prima: tra le righe c'è uno spazio vero. */
+function segHtml(t,mv){const [main,...rest]=String(t||'').split(' · ');const tok=main.split(' ').filter(Boolean);
+ if(tok.length<2&&!mv)return esc(t);const tail=rest.length?' · '+rest.join(' · '):'';
+ const at=tok.reduce((b,x,i)=>x.length<tok[b].length?i:b,0);// il reparto va sulla fascia più corta (meno troncamenti)
+ return tok.map((x,i)=>`<span class="sg">${esc(x)}${i===at?mv:''}${i===tok.length-1?esc(tail):''}</span>`).join(' ')||esc(t)+mv;}
 function cellExtra(D,p,g,c){const l=ui().lay||'ora';if(c.kind==='off'||c.kind==='abs')return '';
  if(l==='org')return `<span class="org">${orgHtml(D,c.row,p.name,g)}</span>`;if(l==='cop')return copHtml(D,c.row);return actTags(D,c.row);}
 function shown(D,m,days){const u=ui();if(!RW||!RU())return m.people;const f=RU().effFilter(D,u);if(!f.kind||f.kind==='all')return m.people;
@@ -61,10 +74,10 @@ function shown(D,m,days){const u=ui();if(!RW||!RU())return m.people;const f=RU()
 function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown(D,m);
  const rows=m.groups.map(gr=>{const ps=vis.filter(p=>p.group===gr);if(!ps.length&&vis!==m.people)return '';
   return `<tr class="grp"><th colspan="10">${esc(gr)} <small>${ps.length} ${ps.length===1?'persona':'persone'} · ${fmt(ps.reduce((a,p)=>a+p.planned,0),1)} h</small></th></tr>`+
-  ps.map(p=>`<tr data-person="${esc(p.name)}" data-key="${esc('r|'+p.name)}"><th class="nm" scope="row"><button class="u-name" ${U.go('gopvOpenPerson',[p.name])} title="Apri la scheda di ${esc(p.name)}">${esc(p.name)}</button><small>${fmt(p.contract,Number.isInteger(p.contract)?0:2)} h contratto${p.matricola?'':' · <b class="bad">senza matricola</b>'}</small></th>
+  ps.map(p=>`<tr data-person="${esc(p.name)}" data-key="${esc('r|'+p.name)}"><th class="nm" scope="row"><button class="u-name" ${U.go('gopvOpenPerson',[p.name])} title="Apri la scheda di ${esc(p.name)} · ${fmt(p.contract,Number.isInteger(p.contract)?0:2)} h di contratto">${esc(p.name)}</button><small class="ct">${fmt(p.contract,Number.isInteger(p.contract)?0:2)} h${p.matricola?'':' · <b class="bad">senza matricola</b>'}</small></th>
    ${DAYS.map((g,i)=>cellHtml(D,p,g,i,edit)).join('')}<td class="n">${fmt(p.planned,1)}</td><td class="n ${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}" title="Ore pianificate meno ore dovute (${fmt(p.due,1)} h, al netto di assenze)">${sgn(p.delta)}</td></tr>`).join('');}).join('');
- return `${ui().cov==='rep'&&RW&&RU()?RU().weekMatrix(D,RW):''}<div class="u-cp-row">${RU()?RU().filterBar(D,ui()):''}${root.GOPVCopia&&!ctx.cp?'<button class="ds-btn sec" data-u="cp-open" title="Copia gli orari da un\'altra settimana nelle celle vuote, con anteprima">Copia orari da un\'altra settimana…</button>':''}</div><div class="u-card u-gridwrap"><table class="u-grid" id="u-week"><colgroup><col class="nm">${DAYS.map(()=>"<col>").join("")}<col class="t"><col class="d"></colgroup><thead><tr><th class="nm">Persona</th>${DAYS.map((g,i)=>{const d=U.dayDate(D,i),t=tot[i];
-   return `<th class="${t.closed?'closed':''}"><button class="u-dayh" data-u="day" data-k="${g}" title="Apri la vista giorno di ${DAY_LONG[i]}: presidi e copertura per fascia">${DS[i]} ${d?d.getDate():''}</button><small>${t.closed?'chiuso':`${t.open}–${t.close}`}</small>${t.closed?'':`<span class="tot">${fmt(t.hours,0)} h · ${t.people} p. ${t.presidioH>0?`<button class="u-flag" data-u="day" data-k="${g}" title="Ore sotto il presidio minimo: apri il giorno">⚠ ${fmt(t.presidioH,1)} h</button>`:'<span class="ok" title="Presidio minimo coperto">✓</span>'}</span>`}</th>`;}).join('')}<th class="n">Ore</th><th class="n" title="Ore pianificate meno ore dovute">Δ</th></tr></thead>
+ return `${ui().cov==='rep'&&RW&&RU()?RU().weekMatrix(D,RW):''}<div class="u-card u-gridwrap"><table class="u-grid" id="u-week"><colgroup><col class="nm">${DAYS.map(()=>"<col>").join("")}<col class="t"><col class="d"></colgroup><thead><tr><th class="nm">Persona</th>${DAYS.map((g,i)=>{const d=U.dayDate(D,i),t=tot[i];
+   return `<th class="${t.closed?'closed':''}"><button class="u-dayh" data-u="day" data-k="${g}" title="Apri la vista giorno di ${DAY_LONG[i]}: presidi e copertura per fascia${t.closed?'':` · apertura ${t.open}–${t.close}`}">${DS[i]} ${d?d.getDate():''}</button>${t.closed?'<small>chiuso</small>':''}${t.closed?'':`<span class="tot">${fmt(t.hours,0)} h · ${t.people} p. ${t.presidioH>0?`<button class="u-flag" data-u="day" data-k="${g}" title="Ore sotto il presidio minimo: apri il giorno">⚠ ${fmt(t.presidioH,1)} h</button>`:'<span class="ok" title="Presidio minimo coperto">✓</span>'}</span>`}</th>`;}).join('')}<th class="n">Ore</th><th class="n" title="Ore pianificate meno ore dovute">Δ</th></tr></thead>
   <tbody>${rows||(m.people.length?'<tr><td colspan="10" class="u-empty">Nessun dipendente con questo filtro.</td></tr>':'')||'<tr><td colspan="10" class="u-empty">Nessun dipendente. <button class="ds-btn link" '+U.go('v68ShowPeople',['db'])+'>Inserisci i dipendenti →</button></td></tr>'}</tbody>
   <tfoot><tr><th class="nm">Totale settimana</th>${tot.map(t=>`<td class="n">${fmt(t.hours,1)}${t.abs?` <small title="assenze">· ${t.abs} ass.</small>`:''}</td>`).join('')}<td class="n"><b>${fmt(m.planned,1)}</b></td><td class="n">${sgn(m.planned-m.due)}</td></tr></tfoot></table></div>
  <p class="u-hint">Clicca una cella (o Invio) e scrivi <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>mal</kbd>, <kbd>perm</kbd>, <kbd>R</kbd> per riposo o il codice turno <kbd>A</kbd>/<kbd>B</kbd>/<kbd>C</kbd>. Invio conferma, Tab passa al giorno dopo, Esc annulla, Canc svuota.</p>`;}
@@ -97,7 +110,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
  const issues=(m.issues||[]).filter(x=>x.day===g||String(x.key||'').includes('|'+g));
  const short=cov.slots.filter(s=>s.short).length;
  return chips+`<div class="u-day${rep&&dc?' r280-big':''}">
- <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions">${SB()?`<button class="ds-btn sec" data-u="opt-open" data-k="${g}|${cov.open}|${cov.close}" title="Copre le fasce sotto il minimo con pochi cambiamenti, solo nella fascia scelta">Migliora la copertura</button>`:''}<button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button></span></div>
+ <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions">${SB()?`<button class="ds-btn sec" data-u="opt-open" data-k="${g}|${cov.open}|${cov.close}" title="Copre le fasce sotto il minimo con pochi cambiamenti, solo nella fascia scelta">Migliora la copertura</button>`:''}${U.moreActions('Altro',`<button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button>`)}</span></div>
   <div class="u-tl head"><div class="nm"></div>${axis}</div>
   ${rep&&dc?RU().dayRows(dc,{pct,w},u):`<div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>obiettivo</small></div><div class="tr cv">${bars}</div></div>`}
   ${RU()?`<div class="u-tl r280-fl" data-key="r280-fl"><div class="nm"></div><div>${RU().filterBar(D,u)}</div></div>`:''}
@@ -221,6 +234,7 @@ function neighbour(name,g,dir){const D=U.state(),names=W.model(D).people.map(p=>
 function focusCell(name,g){if(!name)return;requestAnimationFrame(()=>{const el=document.querySelector(`.ui90 [data-cell="${CSS.escape(name+'|'+g)}"]`);if(el){el.tabIndex=0;el.focus();}});}
 
 function action(a,b){const u=ui();
+ if(a==='full'){u.full=!u.full;fullScreen(u.full);U.rerender();return;}
  if(a==='mode'){u.mode=b.dataset.k;if(u.mode==='day'&&root.v68ShowPlanning&&!DAYS.includes(U.activeId()))root.v68ShowPlanning(u.day);U.rerender();return;}
  if(a==='day'){u.mode='day';u.day=b.dataset.k;ctx.edit=null;if(U.activeId()!==u.day)open(u.day);else U.rerender();return;}
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
@@ -267,7 +281,11 @@ function action(a,b){const u=ui();
 let internal=false;
 function open(g){internal=true;try{root.v68ShowPlanning(g);}finally{internal=false;}}
 
+function fullScreen(on){document.body.classList.toggle('u-full',!!on);}
 function bind(box){
+ fullScreen(box.dataset.screen==='planning'&&!!ui().full);requestAnimationFrame(()=>fitGrid(box));
+ if(!root.__u90fit){root.__u90fit=true;root.addEventListener('resize',()=>{const b=document.querySelector('#panels>.panel.on .ui90');if(b)fitGrid(b);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('u-full')&&!e.target.matches?.('input,select,textarea')){const c=U.ctxFor({id:'planning'});if(c.ui)c.ui.full=false;fullScreen(false);U.rerender();}});}
  const inp=box.querySelector('input.u-cell-in');if(inp&&document.activeElement!==inp){inp.focus();const v=inp.value;if(ctx.edit&&ctx.edit.value===undefined)inp.select();else inp.setSelectionRange(v.length,v.length);}
  if(box.__u90plan)return;box.__u90plan=true;
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.pinfo||!ctx.info)return;const [n,g]=ctx.info.split('|'),f=t.dataset.pinfo,v=String(t.value||'').trim();

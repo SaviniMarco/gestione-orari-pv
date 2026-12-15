@@ -42,13 +42,13 @@ function numLabel(w){const i=isoWeek(w);return i?`Sett. ${i.week}/${i.year}`:'';
 
 // ---------- 2. fasi A–G ----------
 const PHASES={
- A:{label:'Settimana non ancora iniziata',short:'Non iniziata',tone:'idle',text:'Non ci sono ancora turni né dati inseriti per questa settimana. I controlli dell’orario partiranno quando l’orario sarà generato.'},
- B:{label:'Settimana in compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario con Colab (o completa i turni a mano).'},
- C:{label:'Dati da completare prima della generazione',short:'Dati da completare',tone:'data',text:'Mancano dati necessari per generare l’orario. Completa le voci indicate: finché mancano, Colab non può calcolare un orario corretto.'},
- D:{label:'Orario generato da controllare',short:'Da controllare',tone:'check',text:'L’orario è completo e non ha criticità bloccanti. Controllalo e validalo.'},
- E:{label:'Orario con criticità effettive',short:'Con criticità',tone:'bad',text:'L’orario è presente ma non rispetta alcuni requisiti obbligatori. Correggi le criticità bloccanti: finché ci sono, validazione e pubblicazione restano bloccate.'},
- F:{label:'Orario validato',short:'Validato',tone:'ok',text:'L’orario è validato e consolidato nello storico. Puoi pubblicarlo ed esportarlo.'},
- G:{label:'Orario pubblicato',short:'Pubblicato',tone:'pub',text:'L’orario è pubblicato (comunicato). Una modifica lo riporta da validare.'}};
+ A:{label:'Da preparare: settimana ancora vuota',short:'Da preparare',tone:'idle',text:'Non ci sono ancora turni né dati inseriti per questa settimana. I controlli dell’orario partiranno quando l’orario sarà generato.'},
+ B:{label:'In compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario con Colab (o completa i turni a mano).'},
+ C:{label:'Da preparare: mancano dati per generare l’orario',short:'Da preparare',tone:'data',text:'Mancano dati necessari per generare l’orario. Completa le voci indicate: finché mancano, Colab non può calcolare un orario corretto.'},
+ D:{label:'Da controllare: orario completo senza criticità bloccanti',short:'Da controllare',tone:'check',text:'L’orario è completo e non ha criticità bloccanti. Controllalo e validalo.'},
+ E:{label:'Con criticità: l’orario non rispetta requisiti obbligatori',short:'Con criticità',tone:'bad',text:'L’orario è presente ma non rispetta alcuni requisiti obbligatori. Correggi le criticità bloccanti: finché ci sono, validazione e pubblicazione restano bloccate.'},
+ F:{label:'Validata: orario consolidato nello storico',short:'Validata',tone:'ok',text:'L’orario è validato e consolidato nello storico. Puoi pubblicarlo ed esportarlo.'},
+ G:{label:'Pubblicata: orario comunicato',short:'Pubblicata',tone:'pub',text:'L’orario è pubblicato (comunicato). Una modifica lo riporta da validare.'}};
 const DEC_KEYS=['coperture_forzate_v92','minimi_fascia_v92','prese_atto_v94'];
 function decisions(D,w){return DEC_KEYS.reduce((a,k)=>a+((D?.[k]||{})[w]||[]).length,0)+Object.keys((D?.riposi_v94||{})[w]||{}).length;}
 const statusOf=(D,w)=>String((D?.week_status_by_week||{})[w]||(w===D?.week_start?D?.week_status:'')||'bozza').toLowerCase();
@@ -267,7 +267,11 @@ function go(w){w=monday(w);if(!w)return false;const S=state();if(S&&S.week_start
  if(prep)root.GOPV94Prepare?.show?.();refresh();return true;}
 function refresh(){try{root.GOPVTop?.sync?.();}catch(_){}try{root.GOPVUI?.rerender?.();}catch(_){}try{root.GOPVHome?.render?.(true);}catch(_){}try{root.GOPVShell?.badges?.();}catch(_){}try{root.GOPV94Prepare?.render?.(false);}catch(_){}}
 
-function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}" data-phase="${code}" title="${esc(PHASES[code].label)}">${esc(code)} · ${esc(txt||PHASES[code].short)}</span>`;}
+// Revisione UX 15/12 (D-325): gli stati si mostrano SENZA lettere A–G (id interni invariati in data-phase).
+function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}" data-phase="${code}" title="${esc(PHASES[code].label)}">${esc(txt||PHASES[code].short)}</span>`;}
+/** Stato visibile della settimana: come la fase, ma «Modificata dopo la pubblicazione/validazione» se lo stato salvato è «modificata». */
+function stateText(D,w,code){const st=statusOf(D,w);if(st!=='modificata')return PHASES[code]?.short||'';
+ const pub=!!D?.versioni_settimana_v271?.[w]?.preventivo;return pub?'Modificata dopo la pubblicazione':'Modificata dopo la validazione';}
 function pickerHtml(D,t){const items=list(D,t),cur=currentWeek(t),nxt=nextWeek(t),prop=proposed(D,t),sel=D?.week_start||'',iw=isoWeek(sel||cur);
  const sc=(w,l,k)=>`<button type="button" class="ds-btn ${w===sel?'sec':''}" data-w95-go="${w}" data-w95-k="${k}"><b>${esc(l)}</b><small>${esc(label(w))}</small></button>`;
  return `<div class="w95-box" role="dialog" aria-label="Scegli la settimana"><div class="w95-hd"><h2>Scegli la settimana</h2><button type="button" class="ds-btn sec" data-w95-close aria-label="Chiudi">Chiudi</button></div>
@@ -303,14 +307,15 @@ function todoHtml(ph,{go}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JS
 function waitingHtml(ph){if(!ph.waiting.length)return '';const n=ph.waiting.length;
  return `<details class="w95-wait" data-w95-wait><summary>${n} ${n===1?'controllo dell’orario in attesa':'controlli dell’orario in attesa'} (coperture, chiavi, ore) — non sono errori da correggere ora</summary>
  <p>Con la settimana ${ph.code==='A'?'vuota':'non ancora generata'} questi controlli segnalano solo che mancano i turni. Diventano criticità vere quando l’orario è generato o completo. Riepilogo: ${ph.waitingGroups.map(g=>esc(g.titolo)).join(' · ')}.</p></details>`;}
-function bannerHtml(ph){return `<div class="w95-phase t-${ph.tone}" data-phase="${ph.code}"><span class="w95-letter" aria-hidden="true">${ph.code}</span><div><b>${esc(ph.label)}</b>${ph.modified?' <small>(modificata dopo la validazione: va validata di nuovo)</small>':''}<p>${esc(ph.text)}</p></div></div>`;}
-/** Sequenza delle fasi A–G con quella attuale evidenziata. */
-function stepsHtml(code){return `<ol class="w95-steps" aria-label="Fasi della settimana">${Object.entries(PHASES).map(([k,p])=>`<li class="${k===code?'cur':k<code?'done':''}" title="${esc(p.label)}"><b>${k}</b> ${esc(p.short)}</li>`).join('')}</ol>`;}
+function bannerHtml(ph){return `<div class="w95-phase t-${ph.tone}" data-phase="${ph.code}"><div><b>${esc(ph.label)}</b>${ph.modified?' <small>(modificata dopo la validazione: va validata di nuovo)</small>':''}<p>${esc(ph.text)}</p></div></div>`;}
+/** Revisione UX 15/12: la sequenza A–G non si mostra più (il percorso è la barra a 4 fasi Prepara/Pianifica/Controlla/Pubblica
+ *  di flusso100.js, in cima alla pagina). Resta la funzione per compatibilità. */
+function stepsHtml(){return '';}
 
 let css=false;function ensureCss(){if(css||typeof document==='undefined')return;css=true;if(document.querySelector('link[href="weeks95.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='weeks95.css';document.head.append(l);}
 
 const api={monday,addWeeks,today,currentWeek,nextWeek,isoWeek,weeksInYear,fromIso,label,numLabel,PHASES,TIPI,FAM,CONSEG,famOf,groups,blockMessage,phase,lightPhase,proposed,list,go,open,close,refresh,
- pillHtml,groupsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
+ pillHtml,stateText,groupsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
 root.GOPVWeeks=api;
 root.gopvWeeksOpen=open;
 root.gopvWeeksGo=go;

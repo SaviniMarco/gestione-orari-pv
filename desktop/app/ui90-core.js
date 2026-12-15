@@ -110,7 +110,7 @@ function kpi(label,value,detail='',tone=''){return `<div class="u-kpi ${tone}"><
  *  planned/due in ore; incompleta se mancano più di 0,25 h alle ore dovute. */
 function provisional(planned,due){planned=+planned||0;due=+due||0;const missing=Math.max(0,due-planned);const incomplete=due>0&&missing>0.25;
  return {incomplete,planned,due,missing,pct:due>0?Math.min(100,Math.round(planned/due*100)):0,
-  note:incomplete?`<span class="u-prov" data-u-prov="1">Provvisoria: pianificazione incompleta, ${fmt(planned,1)} h su ${fmt(due,1)} h (${due>0?Math.min(100,Math.round(planned/due*100)):0}%), mancano ${fmt(missing,1)} h</span>`:''};}
+  note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${fmt(planned,1)} h su ${fmt(due,1)} h (${due>0?Math.min(100,Math.round(planned/due*100)):0}%), mancano ${fmt(missing,1)} h</span>`:''};}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
 /** Menu contestuale «Altro» per le azioni secondarie (ripreso dalla PR #9, T-162). items: html di pulsanti. */
 function moreActions(label,html,badge){if(!html)return '';return `<details class="u-tools u-more-actions"><summary class="ds-btn sec">${esc(label)}${badge?` <span class="u-chip warn">${badge}</span>`:''} ▾</summary><div class="u-tools-m" role="menu">${html}</div></details>`;}

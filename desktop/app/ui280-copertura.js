@@ -94,7 +94,9 @@ function filterBar(D,ui){const f=ui.filt||{kind:'all',group:''};const gs=(D.grup
 function effFilter(D,ui){const f=ui.filt||{kind:'all'};if(['anag','assegnati','abilitati'].includes(f.kind)&&!f.group){const g=(D.gruppi_presidio||[])[0]?.nome;return {...f,group:g||''};}return f;}
 /** Tratti fuori dal reparto principale, per la cella della griglia settimanale. */
 function movedTags(p){if(!p)return '';const mv=p.segs.filter(s=>s.moved);if(!mv.length)return '';
- return `<small class="r280-mv" title="Reparto effettivo diverso dal principale (${esc(p.native||'—')})">${[...new Set(mv.map(s=>s.group))].map(g=>`→ ${esc(g)} ${mv.filter(s=>s.group===g).map(s=>hh(s.a).replace(':00','')+'–'+hh(s.b).replace(':00','')).join(', ')}`).join(' ')}</small>`;}
+ const txt=[...new Set(mv.map(s=>s.group))].map(g=>`→ ${g} ${mv.filter(s=>s.group===g).map(s=>hh(s.a).replace(':00','')+'–'+hh(s.b).replace(':00','')).join(', ')}`).join(' ');
+ // UX 15/12: nella cella solo il reparto (una riga); fasce orarie e reparto principale nel suggerimento e nella vista giorno.
+ return `<small class="r280-mv" title="${esc(txt+' · reparto principale '+(p.native||'—'))}" aria-label="${esc(txt)}">${esc([...new Set(mv.map(s=>s.group))].map(g=>'→ '+g).join(' '))}</small>`;}
 
 root.GOPVRepartiUI={dayRows,detail,weekMatrix,filterBar,effFilter,movedTags,CRITERIO,legend};
 })(typeof window!=='undefined'?window:globalThis);

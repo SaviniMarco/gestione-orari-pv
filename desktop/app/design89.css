@@ -12,6 +12,8 @@
  --ds-focus:0 0 0 3px #1f5fbf55;
  --gopv-nav-w:220px;
 }
+/* UX 15/12: nessun testo secondario sotto 11 px (il «small» del browser scendeva a 10,4 px su testo 12,5 px). */
+small{font-size:max(11px,.85em)}
 @media (max-width:1279px){:root{--gopv-nav-w:188px}}
 body.gopv-nav-compact{--gopv-nav-w:56px}
 @media (max-width:700px){:root{--gopv-nav-w:56px}#gopv-nav .area,#gopv-nav .lbl{display:none}#gopv-nav button.item{justify-content:center;padding:8px 0}}
@@ -21,12 +23,12 @@ body.gopv-shell #tabs{display:none!important}
 body.gopv-shell #panels{margin-left:var(--gopv-nav-w)!important;width:auto!important;min-width:0}
 #gopv-nav{position:fixed;left:0;bottom:0;top:calc(var(--v76-head,52px) + var(--v76-bar,45px));width:var(--gopv-nav-w);z-index:460;
  background:var(--ds-surface);border-right:1px solid var(--ds-line);overflow-y:auto;overflow-x:hidden;font:var(--ds-fs)/1.4 var(--ds-font);color:var(--ds-ink);padding:6px 0 16px;box-sizing:border-box}
-#gopv-nav .area{margin:10px 14px 3px;font-size:var(--ds-fs-xs);font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ds-muted);line-height:1.3}
-#gopv-nav button.item{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 14px;font:inherit;color:inherit;cursor:pointer;border-left:3px solid transparent;white-space:nowrap}
+#gopv-nav .area{margin:8px 14px 2px;font-size:var(--ds-fs-xs);font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ds-muted);line-height:1.3}
+#gopv-nav button.item{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:5px 14px;font:inherit;color:inherit;cursor:pointer;border-left:3px solid transparent;white-space:nowrap}
 #gopv-nav button.item:hover{background:var(--ds-surface-2)}
 #gopv-nav button.item:focus-visible{outline:none;box-shadow:inset var(--ds-focus)}
 #gopv-nav button.item.on{background:var(--ds-acc-bg);border-left-color:var(--ds-acc);color:var(--ds-acc);font-weight:600}
-#gopv-nav .ico{width:20px;text-align:center;flex:none;font-variant-emoji:text;font-family:"Segoe UI Symbol","Segoe UI",var(--ds-font,system-ui),sans-serif;color:var(--ds-muted,#5d6b7a)}#gopv-nav .item.on .ico{color:inherit}
+#gopv-nav .ico{width:20px;height:18px;display:inline-grid;place-items:center;text-align:center;flex:none;font-variant-emoji:text;font-family:"Segoe UI Symbol","Segoe UI",var(--ds-font,system-ui),sans-serif;color:var(--ds-muted,#5d6b7a)}#gopv-nav .item.on .ico{color:inherit}
 #gopv-nav .lbl{overflow:hidden;text-overflow:ellipsis}
 #gopv-nav .badge{margin-left:auto;background:var(--ds-bad);color:#fff;border-radius:9px;font-size:var(--ds-fs-xs);padding:0 6px;font-weight:700}
 #gopv-nav .tools{border-top:1px solid var(--ds-line);margin-top:10px;padding-top:6px}
@@ -44,20 +46,21 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .ds-pill.bozza{background:#fde68a;color:#5b3d00}.ds-pill.validata{background:#bbf7d0;color:#064e3b}.ds-pill.pubblicata{background:#bfdbfe;color:#0b2a5b}
 
 /* ---------- Home ---------- */
-.gopv-home{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:var(--ds-sp-4) var(--ds-sp-5) 40px;max-width:1500px}
-.gopv-home h1{font-size:var(--ds-fs-lg);margin:0 0 2px}
-.gopv-home .sub{color:var(--ds-muted);margin:0 0 var(--ds-sp-3)}
+.gopv-home{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:var(--ds-sp-3) var(--ds-sp-4) 32px;max-width:1600px}
+.gopv-home h1{font-size:var(--ds-fs-xl);margin:0;line-height:1.25}
+.gopv-home .sub{color:var(--ds-muted);margin:0 0 var(--ds-sp-2)}.gopv-home .sub b{color:var(--ds-ink);font-weight:600}
 .gopv-home .head{display:flex;align-items:flex-start;gap:var(--ds-sp-3);flex-wrap:wrap}
 .gopv-home .head .next{margin-left:auto}
-.gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:var(--ds-sp-3);margin-bottom:var(--ds-sp-3)}
-.gopv-home .kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:10px 12px;min-width:0}
+@media (max-width:600px){.gopv-home .head .next{margin-left:0;width:100%;white-space:normal;text-align:center}.gopv-home h1{font-size:var(--ds-fs-lg)}}
+.gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:var(--ds-sp-2);margin-bottom:var(--ds-sp-3)}
+.gopv-home .kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:7px 10px;min-width:0}
 .gopv-home .kpi .l{color:var(--ds-muted);font-size:var(--ds-fs-sm)}
-.gopv-home .kpi .v{font-size:var(--ds-fs-xl);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.gopv-home .kpi .v{font-size:var(--ds-fs-md);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
 .gopv-home .kpi .v.na{color:var(--ds-muted)}
 .gopv-home .kpi .d{font-size:var(--ds-fs-sm);color:var(--ds-muted);overflow-wrap:anywhere}
 .gopv-home .kpi .d .bad,.gopv-home .bad{color:var(--ds-bad)}.gopv-home .ok{color:var(--ds-ok)}
 .gopv-home .kpi .d button{font:inherit}
-.gopv-home .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:var(--ds-sp-3)}
+.gopv-home .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:var(--ds-sp-3)}.gopv-home .cols.one{grid-template-columns:minmax(0,1fr)}
 @media (max-width:1180px){.gopv-home .cols{grid-template-columns:1fr}}
 .gopv-home .card{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:12px 14px;min-width:0}
 .gopv-home .card h2{font-size:var(--ds-fs-md);margin:0 0 8px;display:flex;align-items:center;gap:8px}
@@ -68,9 +71,16 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .issue .t{min-width:0;overflow-wrap:anywhere}
 .gopv-home .issue .ds-btn{margin-left:auto}
 .gopv-home .more{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin-top:6px}
-.gopv-home .steps{display:flex;margin:4px 0 12px}
-.gopv-home .steps button{flex:1;border:0;border-top:4px solid #e2e7ee;background:none;padding:6px 2px;font:var(--ds-fs-sm) var(--ds-font);color:var(--ds-muted);cursor:pointer}
-.gopv-home .steps button.done{border-color:var(--ds-ok);color:var(--ds-ok)}.gopv-home .steps button.cur{border-color:var(--ds-acc);color:var(--ds-acc);font-weight:700}
+.gopv-home .h-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--ds-sp-2);margin:0 0 var(--ds-sp-3)}
+.gopv-home .h-day{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;font-size:var(--ds-fs-sm);color:var(--ds-ink);background:var(--ds-surface);border:1px solid var(--ds-line);border-top:4px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 9px;cursor:pointer;min-width:0}
+.gopv-home .h-day:hover{border-color:var(--ds-acc)}.gopv-home .h-day:focus-visible{outline:none;box-shadow:var(--ds-focus)}
+.gopv-home .h-dn{font-size:var(--ds-fs-md)}.gopv-home .h-dn b{font-weight:700}
+.gopv-home .h-cov{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gopv-home .h-cov i{font-style:normal}
+.gopv-home .h-row{display:flex;justify-content:space-between;gap:6px;color:var(--ds-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gopv-home .h-day.t-ok{border-top-color:var(--ds-ok)}.gopv-home .h-day.t-ok .h-cov{color:var(--ds-ok)}
+.gopv-home .h-day.t-bad{border-top-color:var(--ds-bad)}.gopv-home .h-day.t-bad .h-cov{color:var(--ds-bad)}
+.gopv-home .h-day.t-idle .h-cov,.gopv-home .h-day.t-closed .h-cov{color:var(--ds-muted)}.gopv-home .h-day.t-closed{background:var(--ds-surface-2)}
+@media (max-width:900px){.gopv-home .h-days{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:520px){.gopv-home .h-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gopv-home table{border-collapse:collapse;width:100%}.gopv-home th,.gopv-home td{padding:4px 6px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:nowrap}
 .gopv-home th{font-size:var(--ds-fs-sm);color:var(--ds-muted)!important;background:var(--ds-surface-2)!important;font-weight:600;border:0;border-bottom:1px solid var(--ds-line)}.gopv-home td{background:none!important;border-left:0;border-right:0}.gopv-home td.n,.gopv-home th.n{text-align:right;font-variant-numeric:tabular-nums}
 

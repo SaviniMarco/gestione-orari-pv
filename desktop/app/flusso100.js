@@ -23,13 +23,28 @@ function current(D,ph){const code=ph?.code||ph||'A';
  if(code==='G'){const w=D?.week_start;const today=root.GOPVWeeks?.today?.()||new Date().toISOString().slice(0,10);
   if(w){const d=new Date(w+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+7);if(today>=d.toISOString().slice(0,10))return 'consuntiva';}return 'pubblica';}
  return 'prepara';}
-function bar(D,here){let ph=null;try{ph=root.GOPVWeeks?.phase?.(D);}catch(_){}const cur=current(D,ph),ci=STEPS.findIndex(s=>s[0]===cur);
- return `<nav class="f100" aria-label="Flusso della settimana" data-f100="${cur}"><ol>${STEPS.map(([k,l,t,go],i)=>`<li class="${i<ci?'done':i===ci?'cur':''}${k===here?' here':''}"><button type="button" data-f100go="${esc(JSON.stringify(go))}" title="${esc(t)}" ${i===ci?'aria-current="step"':''}><b>${i+1}</b> ${esc(l)}</button></li>`).join('')}</ol></nav>`;}
+/* Revisione UX/UI 15/12 (D-325): il direttore vede 4 FASI (Prepara, Pianifica, Controlla, Pubblica) invece di 7 passi.
+ * I 7 passi interni restano (current() e i test li usano) e si raggruppano così:
+ * Prepara = configura+prepara · Pianifica = genera+correggi · Controlla = verifica · Pubblica = pubblica+consuntiva. */
+const PHASES=[
+ ['prepara','Prepara',['configura','prepara'],'Persone, ferie, budget e decisioni della settimana',['gopvFlussoGo','prepara']],
+ ['pianifica','Pianifica',['genera','correggi'],'Genera l’orario con Colab e correggi i turni',['v68ShowPlanning','LUN']],
+ ['controlla','Controlla',['verifica'],'Criticità bloccanti e prese d’atto',['v68ShowFinal','controls']],
+ ['pubblica','Pubblica',['pubblica','consuntiva'],'Valida, pubblica ed esporta; poi il consuntivo',['v68ShowFinal','controls']]];
+const phaseOf=step=>PHASES.find(p=>p[2].includes(step))?.[0]||'prepara';
+/** Testo breve sotto la fase corrente: lo stato della settimana, senza lettere. */
+function note(D,ph,k,cur){if(k!==cur)return '';const W=root.GOPVWeeks;if(!ph||!W)return '';
+ const t=W.stateText?W.stateText(D,D?.week_start,ph.code):'';const nb=ph.early?ph.blockingShown:ph.blocking??ph.blockingShown;
+ return t+(nb&&!ph.early?` · ${nb} bloccanti`:'');}
+function bar(D,here){let ph=null;try{ph=root.GOPVWeeks?.phase?.(D);}catch(_){}const step=current(D,ph),cur=phaseOf(step),ci=PHASES.findIndex(p=>p[0]===cur),hp=here?phaseOf(here):'';
+ // Pianifica porta a Colab finché la settimana non ha turni
+ const go=(k,g)=>k==='pianifica'&&step==='genera'?['v68ShowFinal','colab']:g;
+ return `<nav class="f100" aria-label="Fasi della settimana" data-f100="${step}" data-f100-fase="${cur}"><ol>${PHASES.map(([k,l,,t,g],i)=>`<li class="${i<ci?'done':i===ci?'cur':''}${k===hp?' here':''}" data-fase="${k}"><button type="button" data-f100go="${esc(JSON.stringify(go(k,g)))}" title="${esc(t)}" aria-label="Fase ${i+1}: ${esc(l)}${i<ci?' (fatta)':i===ci?' (in corso)':''}" ${i===ci?'aria-current="step"':''}><b aria-hidden="true">${i<ci?'✓':i+1}</b><span class="t">${esc(l)}</span>${i===ci?`<small>${esc(note(D,ph,k,cur))}</small>`:''}</button></li>`).join('')}</ol></nav>`;}
 function go(btn){try{const [fn,...args]=JSON.parse(btn.dataset.f100go);if(fn==='gopvFlussoGo'){root.GOPV94Prepare?.show?.();return;}
  if(fn==='gopvNav'){const b=document.querySelector(`#gopv-nav [data-nav="${args[0]}"]`);if(b){b.click();return;}}
  const f=root[fn];if(typeof f==='function')f(...args);}catch(e){console.error('flusso',e);}}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const b=e.target.closest?.('[data-f100go]');if(b){e.preventDefault();go(b);}},true);
-const api={STEPS,current,bar};
+const api={STEPS,PHASES,phaseOf,current,bar};
 root.GOPVFlusso=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

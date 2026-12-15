@@ -165,5 +165,8 @@
 "test_cs_percorso_ui.js": 450,
 "test_cs_anomalie_ui.js": 15,
 "test_cs_proprieta.js": 25,
-"test_cs_verificatore.js": 5
+"test_cs_verificatore.js": 5,
+"test_ux_a_master.js": 3,
+"test_ux_a_ui.js": 170,
+"test_ux_grafica_ui.js": 150
 }

@@ -9,7 +9,8 @@ const fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFile}=re
 const seed=require('../fixtures/ravenna_ux_seed.js');
 const OUT=path.resolve(process.argv[2]||path.join(os.tmpdir(),'ux-ravenna')),GEN=process.argv.includes('--genera');
 const delay=t=>new Promise(r=>setTimeout(r,t)),PY=process.env.GOPV_TEST_PYTHON||'python3';
-const start=(home,today='2026-12-14')=>spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..','..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:today},stdio:'ignore'});
+const kids=[];process.on('exit',()=>kids.forEach(k=>{try{k.kill();}catch{}}));
+const start=(home,today='2026-12-14')=>kids[kids.push(spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..','..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:today},stdio:'ignore'}))-1];
 async function info(home){for(let i=0;i<200;i++){await delay(100);try{return JSON.parse(fs.readFileSync(path.join(home,'GestioneOrariPV','server.json')));}catch{}}throw Error('server non avviato');}
 async function open(b,home){const inf=await info(home);const p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true});p.on('dialog',d=>d.accept());
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav')&&window.GOPVMaster&&window.GOPVCal&&window.GOPVRisorse);await p.waitForFunction(()=>performance.now()>4500);return p;}
@@ -34,9 +35,30 @@ async function open(b,home){const inf=await info(home);const p=await b.newPage({
   ore:Object.values(D.turni_db||{}).reduce((a,x)=>a+(+x.fte||0),0),attivita:(D.attivita_v100?.catalogo||[]).map(x=>x.nome),
   calendario:dates.map(d=>GOPVCal.budgetOf(D,d)),giorni:(pr.giorni||[]).map(g=>Math.round(g.ricavi_bdg||0)),fte_bdg:pr.fte_bdg};});
  const res={made,before,after,xlsx};
- if(GEN){// settimana pianificata: file per Colab → motore reale → importazione (percorso del programma)
-  const SC=Number(process.env.GOPV_TEST_TIME_SCALE||1)||1;
-  const exp=await p.evaluate(async()=>{const r=await GOPV96Runs.createFile?.();return r||null;}).catch(e=>({err:e.message}));
-  res.export=exp;}
+ if(GEN){// settimana pianificata come in produzione: file per Colab → motore reale (stesso Python del notebook) → importazione del risultato
+  const SC=Number(process.env.GOPV_TEST_TIME_SCALE||1)||1,SEC=Number(process.env.UX_ENGINE_S||Math.round(180*SC));
+  await p.evaluate(async()=>{const G=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];for(const g of G)if(!(D.entries[g]||[]).some(r=>r.dipendente))D.entries[g]=Object.keys(D.turni_db).map(n=>({dipendente:n,_grp:D.turni_db[n].gruppo_presidio,e1:'',u1:'',e2:'',u2:'',causale:''}));
+   window._v61EnsureRules?.();await gopvSaveNow('manual');});
+  await p.waitForFunction(()=>window.GOPV96Runs&&window.__GOPV72_READY__,null,{timeout:30000});
+  const e1=await p.evaluate(async()=>await _schExportJSON());const input=JSON.parse(fs.readFileSync(e1.path,'utf8'));
+  const ENGINE=`
+import sys,json,importlib.util,glob
+p=glob.glob('solver/presidio_scheduler_engine_v74_*.py')[0]
+sp=importlib.util.spec_from_file_location('e',p);e=importlib.util.module_from_spec(sp);sp.loader.exec_module(e)
+d=json.load(open(sys.argv[1]));d['config'].update(tempo_max_a_s=int(sys.argv[3]),n_workers=2)
+out=e.run_scheduler(d,allow_overtime=False,solution_label='A')
+json.dump(out,open(sys.argv[2],'w'))
+print(json.dumps({'codice':(out.get('esito_v93') or {}).get('codice')}))`;
+  const outF=path.join(OUT,'motore_out.json');fs.writeFileSync(path.join(OUT,'motore_in.json'),JSON.stringify(input));
+  const reuse=process.env.UX_MOTORE_OUT&&fs.existsSync(process.env.UX_MOTORE_OUT);if(reuse)fs.copyFileSync(process.env.UX_MOTORE_OUT,outF);
+  const r=reuse?{codice:'riuso '+process.env.UX_MOTORE_OUT}:await new Promise((ok,ko)=>execFile(PY,['-c',ENGINE,e1.path,outF,String(SEC)],{cwd:path.join(__dirname,'..','..'),maxBuffer:1<<26},(e,so,se)=>e?ko(Error(se||e.message)):ok(JSON.parse(so.trim().split('\n').pop()))));
+  const out=JSON.parse(fs.readFileSync(outF,'utf8'));const JSZip=require('../../app/jszip.min.js');const zz=new JSZip();
+  zz.file(`risultato_${input.week_start}/pianificazione_unificata.json`,JSON.stringify({schema:'v74_pianificazione_unificata',week_start:input.week_start,solver_input_id:input.solver_input_id,generated_at:new Date().toISOString().slice(0,19),scelta:'A',soluzioni:{A:out}}));
+  await p.evaluate(()=>v66ImportColabResult());await p.locator('#v711-solver-native-input').setInputFiles({name:'risultato.zip',buffer:await zz.generateAsync({type:'nodebuffer'}),mimeType:'application/zip'});
+  const applyA=p.getByRole('button',{name:/Applica A/});if(await applyA.waitFor({timeout:8000}).then(()=>true,()=>false))await applyA.click();
+  const mode=p.locator('#gopv82-import-mode');if(await mode.waitFor({timeout:5000}).then(()=>true,()=>false))await p.getByRole('button',{name:'Sostituisci tutto'}).click();
+  await p.waitForFunction(id=>D.ui_v66?.solver_runs96?.[id]?.status==='importato',input.solver_input_id,{timeout:120000}).catch(async e=>{await p.screenshot({path:path.join(OUT,'errore_import.png')});throw Error('import Colab non riuscito: '+(await p.evaluate(()=>[...document.querySelectorAll('dialog[open],.modal,[role=dialog],.toast,#v711-solver-native-status')].map(x=>x.innerText).join(' | ').slice(0,2500))));});
+  await delay(1500);await p.evaluate(()=>gopvSaveNow('manual'));
+  res.motore={codice:r.codice,secondi:SEC,turni:await p.evaluate(()=>Object.values(D.entries).flat().filter(x=>x.dipendente&&x.e1).length)};}
  fs.writeFileSync(path.join(OUT,'riepilogo.json'),JSON.stringify(res,null,1));console.log(JSON.stringify(res,null,1));
  await p.close();sB.kill();await b.close();})().catch(e=>{console.error(e);process.exit(1);});

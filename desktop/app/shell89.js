@@ -11,13 +11,28 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // [area, [id, etichetta, icona, funzione, argomenti, pannelli che la rendono attiva]]
 // T-182: icone tutte monocromatiche (prima metà emoji a colori e metà simboli); «Importa dati» sostituiva tutto il
 // database senza dirlo: ora si chiama «Apri archivio dati…» e chiede conferma (gopvImportArchive).
+// Revisione UX/UI 15/12 (blocco B, D-324): menu per AREE DI LAVORO (Home, Persone, Fabbisogno, Orari, Pubblicazione, Analisi,
+// Impostazioni, Dati e sicurezza). Gli id delle voci restano quelli di prima (scorciatoie, test, Cerca); cambiano gruppo,
+// etichetta e icona. Icone SVG monocromatiche (prima simboli Unicode che cambiavano con il font di Windows).
 const NAV=[
- ['',[['home','Settimana in corso','⌂','v68ShowHome',[],['dashboard']]]],
- ['Configurazione',[['master','Excel unico del negozio','⇅','gopvShowMaster',[],['master98']],['db','Dipendenti e contratti','☰','v68ShowPeople',['db'],['db']],['att','Attività operative','⊞','gopvShowAttivita',[],['att100']],['rules','Regole e presidi','⚙','v68ShowDemand',['rules'],['rules']],['cal330','Calendario annuale','▤','gopvShowCalendar',[],['cal330']]]],
- ['Pianificazione periodica',[['prod','Budget e produttività','€','v68ShowDemand',['prod'],['prod']],['ferie','Ferie e assenze','◷','v68ShowPeople',['ferie'],['ferie']]]],
- ['Settimana',[['planning','Pianificazione turni','▦','gopvShowWeek',[],DAYS],['colab','Genera con Colab','↯','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','✓','v68ShowFinal',['controls'],['controls']]]],
- ['Controllo di gestione',[['res99','Resoconto settimane','☷','gopvShowResoconto',[],['res99']],['report','Report e storico','↗','v68ShowFinal',['report'],['report','pda','note','riep']]]],
- ['Amministrazione',[['backup','Backup e ripristino','⟲','gopvShowBackup',[],['backup97']]]]];// UX-20: schermata normale; «Apri archivio dati» ora è «Importa da una versione precedente» dentro Backup e ripristino// P1-7 (D-349): A senza lettere (si confondevano con gli stati A–G); B «Impostazioni del negozio» tolta: resta in Regole › Negozio e in Cerca
+ ['',[['home','Home','home','v68ShowHome',[],['dashboard']]]],
+ ['Persone',[['db','Dipendenti e contratti','users','v68ShowPeople',['db'],['db']],['ferie','Ferie e assenze','away','v68ShowPeople',['ferie'],['ferie']]]],
+ ['Fabbisogno',[['prod','Budget e produttività','euro','v68ShowDemand',['prod'],['prod']],['att','Attività operative','tasks','gopvShowAttivita',[],['att100']],['cal330','Calendario annuale','calendar','gopvShowCalendar',[],['cal330']]]],
+ ['Orari',[['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['colab','Genera con Colab','cloud','v68ShowFinal',['colab'],['colab']]]],
+ ['Pubblicazione',[['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
+ ['Analisi',[['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99']],['report','Report e storico','trend','v68ShowFinal',['report'],['report','pda','note','riep']]]],
+ ['Impostazioni',[['rules','Regole e presidi','sliders','v68ShowDemand',['rules'],['rules']]]],
+ ['Dati e sicurezza',[['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
+// Icone (24×24, tratto 2, stile «linea»): disegnate qui, nessuna libreria esterna.
+const ICONS={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
+ away:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9.5 14.5l5 4M14.5 14.5l-5 4"/>',euro:'<path d="M18 6.5A7 7 0 1 0 18 17.5"/><path d="M4 10.5h10M4 13.5h10"/>',
+ tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
+ grid:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/>',cloud:'<path d="M7 18h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18z"/><path d="M12 11v5M10 14l2 2 2-2"/>',
+ check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 10"/>',ledger:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7M9 8h3"/>',trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+ sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+ sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/>',shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+ search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',side:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/>'};
+function icon(k){return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${ICONS[k]||''}</svg>`;}
 const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
 
 // T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).
@@ -29,13 +44,13 @@ function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orari
 function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav=document.createElement('nav');nav.id='gopv-nav';nav.setAttribute('aria-label','Menu principale');
- nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${ico}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
-  `<div class="tools"><button type="button" class="item" data-tool="palette" title="Cerca schermate, persone e azioni (Ctrl+K)"><span class="ico" aria-hidden="true">⌕</span><span class="lbl">Cerca… <kbd>Ctrl K</kbd></span></button><button type="button" class="item" data-tool="compact" title="Riduci o espandi il menu"><span class="ico" aria-hidden="true">⇔</span><span class="lbl">Riduci menu</span></button></div>`;
+ nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${icon(ico)}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
+  `<div class="tools"><button type="button" class="item" data-tool="palette" title="Cerca schermate, persone e azioni (Ctrl+K)"><span class="ico" aria-hidden="true">${icon('search')}</span><span class="lbl">Cerca… <kbd>Ctrl K</kbd></span></button><button type="button" class="item" data-tool="compact" title="Riduci o espandi il menu"><span class="ico" aria-hidden="true">${icon('side')}</span><span class="lbl">Riduci menu</span></button></div>`;
  nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tool==='palette')return openPalette();if(b.dataset.tool==='compact')return toggleCompact();
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
-function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();
+function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();if(!DAYS.includes(p))document.body.classList.remove('u-full');
  for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=!['gopvSettings','gopvOpenStore','gopvImportArchive'].includes(it.fn)&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
@@ -90,7 +105,7 @@ if(typeof document!=='undefined'){
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)root.__gopvUserActed=true;},true);
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('gopv-nav')){e.preventDefault();openPalette();}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();}
-const api={NAV,ITEMS,sync,badges,openPalette,openSettings,openStore,importArchive,toggleCompact,palFilter};
+const api={NAV,ITEMS,icon,sync,badges,openPalette,openSettings,openStore,importArchive,toggleCompact,palFilter};
 root.GOPVShell=api;root.gopvSettings=openSettings;root.gopvOpenStore=openStore;root.gopvImportArchive=importArchive;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
