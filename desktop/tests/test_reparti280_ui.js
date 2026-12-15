@@ -37,6 +37,13 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.ok(lun.CASSE.every((s,i)=>(by.CASSE.txt[i]||'0')===String(s.have)),'numero = persone assegnate in fascia');
  a.ok(lun.CASSE.some(s=>s.status==='bad')&&lun.ABBIGLIAMENTO.some(s=>s.status==='pref'||s.status==='warn'),'rosso per obbligatorio, arancione per preferibile');
  a.ok(!lun.ABBIGLIAMENTO.some(s=>s.status==='bad'),'minimo preferibile mai rosso');
+ // Totale negozio (Marco 15/12): persone fisiche in turno per fascia, una volta sola, = conteggio indipendente dai turni
+ const tot=await p.$$eval(R+'.r280-tot .r280-s',xs=>xs.map(x=>+x.textContent));
+ const ind=await p.evaluate(()=>{const dc=GOPVReparti.day(D,'LUN');const rows=(D.entries.LUN||[]).filter(e=>e?.dipendente);const tm=x=>x?+x.slice(0,2)*60+ +x.slice(3,5):null;
+  return dc.groups[0].slots.map(sl=>new Set(rows.filter(r=>[1,2,3,4].some(i=>{const u=tm(r['e'+i]),v=tm(r['u'+i]);return u!=null&&v!=null&&u<=sl.t&&sl.t<v;})).map(r=>r.dipendente)).size);});
+ a.deepEqual(tot,ind,'riga TOTALE NEGOZIO = persone in turno per fascia (conteggio indipendente)');
+ const sumRep=lun.CASSE.map((_,i)=>Object.values(lun).reduce((x,g)=>x+g[i].have,0));
+ a.ok(tot.every((v,i)=>v>=sumRep[i]),'totale ≥ somma dei reparti (nessun doppio conteggio)');a.ok(tot.some(v=>v>0),'totale non vuoto');
  // Coerenza: nessuna persona contata in due reparti nella stessa fascia; somma reparti ≤ presenti
  const dup=await p.evaluate(()=>{const dc=GOPVReparti.day(D,'LUN'),cov=GOPVWeekAudit.forState(D).coverage('LUN');let bad=0;
   dc.groups[0].slots.forEach((_,i)=>{const n=dc.groups.flatMap(g=>g.slots[i].names);if(new Set(n).size!==n.length||n.length>cov.slots[i].present)bad++;});return bad;});

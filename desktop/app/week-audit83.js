@@ -622,7 +622,12 @@ function deptCoverage(g){
       const last=segs[segs.length-1],end=Math.min(sl+gran,s.b);
       if(last&&last.b===sl&&last.group===grp&&last.counted===counted)last.b=end;else segs.push({a:sl,b:end,group:grp,counted,moved:!!grp&&grp!==nat,forced:!!f});}
     people[n]={native:nat,segs,excluded:isExcluded(n)};}
-  return {day:g,open:op.a,close:op.b,gran,groups,people};
+  // Totale negozio (richiesta Marco 15/12): persone fisiche in turno in ogni fascia, ognuna una volta sola; inReparti = somma
+  // delle righe reparto (chi è in pausa non è in turno; chi è in un'attività non conteggiata nei reparti è presente ma fuori).
+  const total=[];
+  for(let sl=op.a;sl<op.b;sl+=gran){const names=rows.filter(r=>validSegments(r).some(s=>s.a<=sl&&sl<s.b)).map(r=>r.dipendente);
+    total.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:new Set(names).size,names:[...new Set(names)],inReparti:groups.reduce((a,x)=>a+(x.slots.find(y=>y.t===sl)?.have||0),0)});}
+  return {day:g,open:op.a,close:op.b,gran,groups,people,total};
 }
 /** Lo spostamento di name in group nel giorno g violerebbe la regola «ripiego su altro reparto» obbligatoria? */
 function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase();if(!hard('fallback_reparto','soft')||group===nativeGroup(name,rowFor(g,name)))return false;

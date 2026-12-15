@@ -9,6 +9,7 @@ Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuov
 - **Prepara la settimana** (CS-05): la persona obbligatoria fa solo la sua attività; testo «impegnata alla stessa ora in …» al posto di «necessaria nel presidio».
 - **Copertura del direttore + assenza registrata dopo** (CS-06): conflitto «Copertura assegnata non valida» in Prepara; la copertura non va nel file per Colab ma la decisione resta salvata.
 - **Importazione Colab** (CS-07): la copertura forzata resta sulla riga bloccata (prima si perdeva).
+- **Presidio per reparto, vista Giorno**: riga **TOTALE NEGOZIO** con le persone in turno per fascia di 15 minuti, ognuna contata una volta (richiesta Marco 15/12, T-291).
 - **Import Excel della produttività** (CS-09, dal run-ci): una marca di versione riscritta dal programma nei primi secondi non conta più come «dati cambiati durante il backup».
 
 ## 98.5.0 — Audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)

@@ -62,3 +62,9 @@
 .ui90 .u-day.r280-big .r280-s{font-size:15px;line-height:32px;border-right:1px solid rgba(255,255,255,.9)}
 .ui90 .u-day.r280-big .r280-row .nm b,.ui90 .u-day.r280-big .r280-row .u-name{font-size:15px}
 .ui90 .r280-row .nm{flex-direction:column;align-items:flex-start;gap:1px}
+
+.ui90 .r280-tot{border-top:2px solid #5d6b7a}
+.ui90 .r280-tot .nm{flex-direction:column;align-items:flex-start;gap:1px}
+.ui90 .u-day.r280-big .r280-tot{min-height:40px}
+.ui90 .u-day.r280-big .r280-tot .nm b{font-size:15px}
+.ui90 .r280-s.tot{background:#dde5ef;color:#1d2b3a;cursor:default;font-weight:800}
