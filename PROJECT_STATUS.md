@@ -1,6 +1,11 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-14 · **Versione in sviluppo:** 98.6.0 (`desktop/app/version.js`, motore v98.4, notebook NB-98.4) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-15 · **Versione in sviluppo:** 98.6.0 (`desktop/app/version.js`, motore v98.4, notebook NB-98.4) · **Linea attiva:** `desktop/`
+
+## Revisione UX/UI — consegna A+B (15/12/2026, PR #26, in revisione)
+Anomalie 3.1–3.4 e UX-A corrette con test (falliscono su 265d933), 3.5 riverificata; menu per aree, 4 fasi, stati senza
+lettere, Home «scrivania», Pianificazione compatta; prova grafica 80/80. Report `docs/AUDIT_UX_UI.md`, mappa
+`docs/MAPPA_FUNZIONALITA.md`. STOP: Marco valuta le anteprime prima dei blocchi C–F. Nessun merge, run-ci o installer.
 
 ## 98.6.0 — audit «coerenza simultanea» (14/12/2026, branch `claude/coerenza-simultanea`, PR senza merge)
 Una persona conta per una sola richiesta per quarto d'ora (presidio, reparti, cassa, attività, chiavi) nella simulazione

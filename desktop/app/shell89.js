@@ -11,7 +11,7 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // [area, [id, etichetta, icona, funzione, argomenti, pannelli che la rendono attiva]]
 // T-182: icone tutte monocromatiche (prima metà emoji a colori e metà simboli); «Importa dati» sostituiva tutto il
 // database senza dirlo: ora si chiama «Apri archivio dati…» e chiede conferma (gopvImportArchive).
-// Revisione UX/UI 15/12 (blocco B, D-324): menu per AREE DI LAVORO (Home, Persone, Fabbisogno, Orari, Pubblicazione, Analisi,
+// Revisione UX/UI 15/12 (blocco B, D-360): menu per AREE DI LAVORO (Home, Persone, Fabbisogno, Orari, Pubblicazione, Analisi,
 // Impostazioni, Dati e sicurezza). Gli id delle voci restano quelli di prima (scorciatoie, test, Cerca); cambiano gruppo,
 // etichetta e icona. Icone SVG monocromatiche (prima simboli Unicode che cambiavano con il font di Windows).
 const NAV=[

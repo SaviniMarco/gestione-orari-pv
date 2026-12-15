@@ -150,3 +150,12 @@
 | D-321 | 2026-12-14 | **Copertura del direttore non più valida** (persona assente nella fascia): non va nel file per Colab, resta salvata e Prepara la segnala; nessuna modifica automatica della decisione. | Claude (§14 «non modificare decisioni del direttore») |
 | D-322 | 2026-12-14 | **Versione 98.6.0** su branch dedicato `claude/coerenza-simultanea` (PR senza merge); motore v98.4 e NB-98.4 invariati. | Marco 14/12 |
 | D-323 | 2026-12-14 | `test_spezzati344.py` (equità degli spezzati raggiunta solo con tempo sufficiente; motore v98.4 invariato, fallisce 4/4 con meno tempo) tra i test di prestazione non bloccanti di CircleCI, soglia invariata. | Marco 14/12 (scheda) |
+| D-360 | 2026-12-15 | Menu per aree di lavoro (Home, Persone, Fabbisogno, Orari, Pubblicazione, Analisi, Impostazioni, Dati e sicurezza) con icone SVG; id delle voci invariati | Revisione UX/UI di Marco §4; scelta tra 2 alternative in `docs/AUDIT_UX_UI.md` §4 | etichette e gruppi in `shell89.js` |
+| D-361 | 2026-12-15 | Percorso visibile a 4 fasi (Prepara, Pianifica, Controlla, Pubblica) e stati senza lettere A–G; 7 passi e lettere restano interni | §5 della richiesta: una sola sequenza da imparare | `flusso100.js`, `weeks95.js` |
+| D-362 | 2026-12-15 | Home = scrivania del direttore: un’azione principale, 4 fasi, 7 giorni con stato del presidio | §6 | `home89.js` |
+| D-363 | 2026-12-15 | Pianificazione compatta: ≥ 12 persone a 1366×768 e ≥ 20 a 1920×1080, turno spezzato su due righe, Schermo intero | §7 | `ui90-planning.js`, `ui90.css` |
+| D-364 | 2026-12-15 | Budget del giorno: esplicito > importato > distribuzione del solo residuo settimanale; incoerenza segnalata, mai corretta in silenzio | Anomalia 3.1 | `projectBudget` |
+| D-365 | 2026-12-15 | Reparto segnaposto «GRUPPO 1» tolto all’importazione solo se inutilizzato e assente dal file; reparti reali mai cancellati | Anomalia 3.2 | `master98.js` |
+| D-366 | 2026-12-15 | FTE budget mancante ≠ 0: messaggio dedicato, nessuna copertura prevista calcolata | Anomalia 3.3 | `index.html`, `ui90-productivity.js` |
+| D-367 | 2026-12-15 | Produttività con pianificazione incompleta = provvisoria (ore, %, mancanti); formula invariata | Anomalia 3.4 | `GOPVUI.provisional` |
+| D-368 | 2026-12-15 | Excel unico: codice attività di un’altra installazione = attività con lo stesso nome o nuova con quel codice | UX-A, trovata costruendo lo scenario | `master98.js` |

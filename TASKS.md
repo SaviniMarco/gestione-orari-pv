@@ -89,3 +89,4 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-289 | Audit coerenza risorse 14/12 sulla 98.4.0: CR-01…CR-14, modello condiviso della disponibilità, test di proprietà con seed, percorso Store Manager in 23 passi | Claude | Fatto 14/12 (98.5.0) | PR #26 |
 | T-290 | Audit «coerenza simultanea» 14/12 sulla 98.5.0: CS-01…CS-08, controllo simultaneo per quarto d'ora, verificatore per enumerazione (5000 combinazioni), proprietà 5–40 persone, percorso 18 passi | Claude | Fatto 14/12 (98.6.0) | PR da `claude/coerenza-simultanea` |
 | T-291 | Presidio per reparto, vista Giorno: riga TOTALE NEGOZIO (persone in turno per fascia, una volta sola) | Claude | Fatto 15/12 | PR #26 |
+| T-360 | Revisione UX/UI consegna 1 (blocchi A+B): anomalie 3.1–3.5 e UX-A, menu, 4 fasi, Home, Pianificazione, prova grafica 80 combinazioni | Claude | In revisione (anteprime a Marco, poi C–F) | PR #26 |

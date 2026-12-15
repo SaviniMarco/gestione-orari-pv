@@ -13,7 +13,7 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on .f100').waitFor();};
  await nav('planning');
- // Revisione UX/UI 15/12 (D-325): il direttore vede 4 fasi; i 7 passi interni restano (current) e si raggruppano.
+ // Revisione UX/UI 15/12 (D-361): il direttore vede 4 fasi; i 7 passi interni restano (current) e si raggruppano.
  const steps=await p.locator('#panels>.panel.on .f100 li .t').allInnerTexts();a.deepEqual(steps.map(s=>s.trim()),['Prepara','Pianifica','Controlla','Pubblica']);
  a.equal(await p.locator('#panels>.panel.on .f100').getAttribute('data-f100-fase'),await p.evaluate(()=>GOPVFlusso.phaseOf(GOPVFlusso.current(D,GOPVWeeks.phase(D)))),'fase dalla fase della settimana');
  a.doesNotMatch(await p.locator('#panels>.panel.on .f100').innerText(),/\b[A-G] · /,'nessuna lettera A–G');

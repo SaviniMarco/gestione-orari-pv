@@ -85,7 +85,7 @@ function proposeHtml(m){const W=root.GOPVWeeks,S=state();if(!W||!S)return '';let
  if(!m.week||p===m.week)return m.week?'':`<div class="w95-propose" data-w95-propose="${esc(p)}">Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn" ${call('gopvWeeksGo',[p])}>Apri questa settimana</button></div>`;
  if(m.week>=cur&&st!=='validata'&&st!=='pubblicata')return '';
  return `<div class="w95-propose" data-w95-propose="${esc(p)}">${m.week<cur?'Stai guardando una settimana passata.':'Questa settimana è già '+esc(st)+'.'} Prima settimana da pianificare: <b>${esc(W.label(p))}</b> ${W.pillHtml(ph)} <button class="ds-btn sec" ${call('gopvWeeksGo',[p])}>Apri</button> <button class="ds-btn link" ${call('gopvWeeksOpen',[])}>Altre settimane…</button></div>`;}
-// Revisione UX/UI 15/12 (blocco B, D-326): Home = scrivania del direttore. In alto la settimana, lo stato (senza lettere)
+// Revisione UX/UI 15/12 (blocco B, D-362): Home = scrivania del direttore. In alto la settimana, lo stato (senza lettere)
 // e UNA sola azione principale (la prossima da fare); sotto le 4 fasi, i 7 giorni a colpo d'occhio, cosa fare adesso e
 // gli indicatori in una riga. Stessi dati e stesse funzioni di prima (model/nextAction/phase): cambia solo la disposizione.
 function dayTiles(m){const W=root.GOPVWeeks;const base=m.week?new Date(m.week+'T12:00:00'):null;const early=m._early;

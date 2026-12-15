@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## In sviluppo — Revisione UX/UI, consegna A+B (15/12/2026, PR #26; versione invariata 98.6.0 fino alla consegna)
+Motore, notebook e regole invariati. Report: `docs/AUDIT_UX_UI.md`.
+- **Budget dei giorni** (3.1): il budget del calendario non è più sostituito dalla distribuzione del budget settimanale; il residuo va solo ai giorni senza budget; somma incoerente segnalata.
+- **Reparto «GRUPPO 1»** (3.2) dell’installazione tolto all’importazione dell’Excel unico solo se nessun dato lo usa.
+- **FTE budget mancante** (3.3): «Inserisci gli FTE a budget per calcolare la copertura prevista.» invece di 0.
+- **Produttività provvisoria** (3.4) finché la settimana non è pianificata del tutto.
+- **Excel unico tra installazioni** (UX-A): codici attività sconosciuti non bloccano più l’importazione.
+- **Menu per aree** con icone SVG, **4 fasi** Prepara/Pianifica/Controlla/Pubblica, **stati senza lettere**.
+- **Home** con un’azione principale e i 7 giorni; **Pianificazione** con 15 persone visibili a 1366×768 (prima 7), Schermo intero.
+- Nessun testo sotto 11 px nelle schermate della consegna.
+
 ## 98.6.0 — Audit «coerenza simultanea» (14/12/2026, branch `claude/coerenza-simultanea`, PR senza merge)
 Solo programma: motore v98.4 e notebook NB-98.4 invariati. Nessuna funzione nuova. Report: `docs/AUDIT_COERENZA_SIMULTANEA.md`.
 - **Una persona, una cosa alla volta** (CS-01…CS-04): simulazione ferie e Prepara la settimana assegnano ogni persona a una sola richiesta per quarto d'ora (presidio vendita, tutti i reparti, cassa, ogni attività, chiavi), con le stesse compatibilità del controllo finale. Prima: due attività contemporanee con un solo abilitato = VERDE; scarico contato nella vendita; solo la cassa controllata; chiavi contate anche se l'unico titolare è obbligato in un'attività senza apertura/chiusura.

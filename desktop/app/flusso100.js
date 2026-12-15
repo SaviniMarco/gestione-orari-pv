@@ -23,7 +23,7 @@ function current(D,ph){const code=ph?.code||ph||'A';
  if(code==='G'){const w=D?.week_start;const today=root.GOPVWeeks?.today?.()||new Date().toISOString().slice(0,10);
   if(w){const d=new Date(w+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+7);if(today>=d.toISOString().slice(0,10))return 'consuntiva';}return 'pubblica';}
  return 'prepara';}
-/* Revisione UX/UI 15/12 (D-325): il direttore vede 4 FASI (Prepara, Pianifica, Controlla, Pubblica) invece di 7 passi.
+/* Revisione UX/UI 15/12 (D-361): il direttore vede 4 FASI (Prepara, Pianifica, Controlla, Pubblica) invece di 7 passi.
  * I 7 passi interni restano (current() e i test li usano) e si raggruppano così:
  * Prepara = configura+prepara · Pianifica = genera+correggi · Controlla = verifica · Pubblica = pubblica+consuntiva. */
 const PHASES=[

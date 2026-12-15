@@ -36,7 +36,7 @@ function prodInfo(D,m){const pr=D.produttivita||{},sales=(pr.giorni||[]).reduce(
 // UX-16: nelle fasi A–C (settimana non generata) i controlli dei turni sono «in attesa», come nel badge del menu e in Home.
 let early=null;
 function phaseInfo(D){try{const hm=root.GOPVHome?.current?.(D),ph=hm&&root.GOPVWeeks?.phase?.(D,hm);if(ph)return {early:!!ph.early,blocking:ph.early?ph.blockingShown:hm.blocking,codes:new Set((ph.shown||[]).map(x=>x.code))};if(hm)return {early:false,blocking:hm.blocking,codes:null};}catch(_){}return null;}
-// Revisione UX/UI 15/12 (blocco B, D-327): intestazione compatta. Riga 1 = 4 fasi; riga 2 = titolo, negozio/settimana/stato
+// Revisione UX/UI 15/12 (blocco B, D-363): intestazione compatta. Riga 1 = 4 fasi; riga 2 = titolo, negozio/settimana/stato
 // e le DUE azioni del passo (Genera con Colab secondaria, Verifica e pubblica principale); riga 3 = viste e filtri; riga 4 =
 // indicatori su una sola riga (dettaglio nel suggerimento). Tutto lo spazio restante va alla griglia (fitGrid).
 function kpiT(label,value,detail,tone=''){return `<div class="u-kpi t ${tone}" title="${esc(String(detail||'').replace(/<[^>]+>/g,''))}"><span class="l">${label}</span> <span class="v">${value}</span>${detail?` <span class="d">${detail}</span>`:''}</div>`;}

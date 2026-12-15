@@ -267,7 +267,7 @@ function go(w){w=monday(w);if(!w)return false;const S=state();if(S&&S.week_start
  if(prep)root.GOPV94Prepare?.show?.();refresh();return true;}
 function refresh(){try{root.GOPVTop?.sync?.();}catch(_){}try{root.GOPVUI?.rerender?.();}catch(_){}try{root.GOPVHome?.render?.(true);}catch(_){}try{root.GOPVShell?.badges?.();}catch(_){}try{root.GOPV94Prepare?.render?.(false);}catch(_){}}
 
-// Revisione UX 15/12 (D-325): gli stati si mostrano SENZA lettere A–G (id interni invariati in data-phase).
+// Revisione UX 15/12 (D-361): gli stati si mostrano SENZA lettere A–G (id interni invariati in data-phase).
 function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}" data-phase="${code}" title="${esc(PHASES[code].label)}">${esc(txt||PHASES[code].short)}</span>`;}
 /** Stato visibile della settimana: come la fase, ma «Modificata dopo la pubblicazione/validazione» se lo stato salvato è «modificata». */
 function stateText(D,w,code){const st=statusOf(D,w);if(st!=='modificata')return PHASES[code]?.short||'';

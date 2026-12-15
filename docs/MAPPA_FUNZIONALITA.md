@@ -1,0 +1,32 @@
+# Mappa delle funzionalità (revisione UX/UI 15/12/2026)
+
+Inventario rilevato sul programma reale (`desktop/tests/ux/cattura.js --inventario`, scenario sintetico Ravenna). Per ogni voce
+del menu: schermata, schede, azioni principali e dove stava prima. Nessuna funzione è stata tolta: cambiano gruppo ed etichetta.
+
+| Area (nuova) | Voce | Schermata / pannello | Schede e sezioni | Azioni principali | Prima |
+|---|---|---|---|---|---|
+| Home | Home | `p-dashboard` | Fasi, 7 giorni, indicatori, criticità o «Cosa manca» | Azione principale contestuale (es. «Risolvi N criticità bloccanti»), apri un giorno | «Settimana in corso» |
+| Persone | Dipendenti e contratti | `p-db` | Elenco, scheda: contratto, disponibilità, competenze e chiavi, attività abilitate, pianificazione e presidio, limiti personali, turni A/B/C | Nuovo dipendente, Excel e reparti, ordina, elimina | Configurazione |
+| Persone | Ferie e assenze | `p-ferie` | Calendario mensile delle assenze | Nuova assenza, richieste e strumenti, griglia dei turni | Pianificazione periodica |
+| Fabbisogno | Budget e produttività | `p-prod` | Settimana · Ingressi e obiettivi · Obiettivi giornalieri · Archivio annuale ed Excel | Budget/FTE nel calendario, consuntivo | Pianificazione periodica |
+| Fabbisogno | Attività operative | `p-att100` | Cosa · Quando · Chi · Come conta nel presidio · Questa settimana · Bilancio ore | Duplica, sospendi, archivia, elimina, sposta, cambia da questa settimana | Configurazione |
+| Fabbisogno | Calendario annuale | `p-cal330` | Anno · Mese · Settimana; orari, budget ricavi, ingressi e Money Time, presidio generale; periodi, festività | Copia sull’anno dopo, Excel unico | Configurazione |
+| Orari | Pianificazione turni | `p-LUN…p-DOM` | Settimana / Giorno; Orario · Organizzazione · Copertura; Presidio generale / per reparto (con TOTALE NEGOZIO) | Inserimento da tastiera, Copia…, Migliora la copertura, sostituzioni, + Vincolo, Stampa giorno, Schermo intero | Settimana |
+| Orari | Genera con Colab | `p-colab` | Prepara il file · Calcola su Colab · Importa e rivedi · Calcoli della settimana | Crea il file, apri Colab, importa il risultato | Settimana |
+| Pubblicazione | Verifica e pubblica | `p-controls` | Esito del controllo, stato della settimana, Zucchetti, stampa e backup | Correggi, Valida, Pubblica, anteprima e CSV Zucchetti, Stampa/PDF | Settimana |
+| Analisi | Resoconto settimane | `p-res99` | Filtri per stato (da fare, preventivate, modificate dopo la pubblicazione, consuntivate…) | Apri settimana | Controllo di gestione |
+| Analisi | Report e storico | `p-report` | Equità e storico turni · Note della settimana · Riepilogo stampabile | Esporta, soglie del conteggio | Controllo di gestione |
+| Impostazioni | Regole e presidi | `p-rules` | Negozio, orari, presidio minimo, Money Time, reparti, durata turni, riposi, spezzati, cassa e chiavi, assenze, equità, Colab, Zucchetti | Valori consigliati, come funziona | Configurazione |
+| Dati e sicurezza | Excel unico del negozio | `p-master98` | Scarica / trascina l’Excel unico (più anni) | Anteprima e conferma | Configurazione |
+| Dati e sicurezza | Backup e ripristino | `p-backup97` | Punti di ripristino, Google Drive, copie su file, storico modifiche, zona protetta | Crea punto, ripristina, importa da versione precedente | Amministrazione |
+
+Sempre disponibili: barra in alto (settimana, stato, salva, annulla/ripeti, Altro), **Cerca… Ctrl K** (schermate, persone, giorni,
+azioni), **Riduci menu**, **Prepara la settimana** (finestra, dalla fase Prepara e dalla Home).
+
+## Percorso della settimana (4 fasi)
+| Fase | Passi interni | Schermata | Fatta quando |
+|---|---|---|---|
+| Prepara | configura, prepara | Prepara la settimana; Persone, Fabbisogno | dati e decisioni completi (stato non più «Da preparare») |
+| Pianifica | genera, correggi | Genera con Colab finché non ci sono turni, poi Pianificazione | nessuna criticità bloccante |
+| Controlla | verifica | Verifica e pubblica | settimana validata |
+| Pubblica | pubblica, consuntiva | Verifica e pubblica; Resoconto settimane | settimana pubblicata (poi consuntivo) |
