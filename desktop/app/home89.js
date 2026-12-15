@@ -60,7 +60,7 @@ function model(D){
  const presHours=pres.reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
-  planned,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
+  planned,due:names.reduce((a,n)=>a+num(audit.due?.[n]?.target??D.turni_db[n]?.fte),0),rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
   blocking:issues.filter(x=>x.sev==='blocca').length,pending:issues.filter(x=>x.area==='Assenze').length};}
 
 function nextAction(m){
@@ -94,7 +94,7 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  ${kpi('Ore pianificate',fmt(m.planned,1)+' h',`contratto ${fmt(m.contract,1)} h`+(m.avail?` · disponibili ${fmt(m.avail,1)} h`:''))}
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
  ${m.rows?kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute'):kpi('Straordinari / mancanti','—','nessun turno pianificato',true)}
- ${m.prod?kpi('Produttività pianificata',fmt(m.prod,1)+' €/h',m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget?' · <span class="bad">sotto target</span>':''):'target non impostato'):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
+ ${m.prod?(()=>{const pv=root.GOPVUI?.provisional?root.GOPVUI.provisional(m.planned,m.due):{incomplete:false,note:''};return kpi('Produttività pianificata'+(pv.incomplete?' <small>(provvisoria)</small>':''),fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'target non impostato')+(pv.incomplete?'<br>'+pv.note:''),pv.incomplete);})():kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
  ${m.rows&&ph&&ph.early?kpi('Presidio minimo','—','si verifica quando l’orario è generato',true):m.rows?kpi('Presidio minimo',m.presSlots?`<span class="bad">${fmt(m.presHours,1)} h scoperte</span>`:'<span class="ok">Coperto</span>',m.presSlots?`${m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').length} intervalli sotto il minimo`:'in tutte le fasce'):kpi('Presidio minimo','—','nessun turno pianificato',true)}
  ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'settimana':'non inseriti',!m.sales)}
  </div>${proposeHtml(m)}

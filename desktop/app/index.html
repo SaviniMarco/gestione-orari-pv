@@ -2230,7 +2230,7 @@ let D = {
   turni_db:{},
   _dipOrdine:[],
   gruppi_presidio:[
-    {nome:'GRUPPO 1', righe:5, escludi:false},
+    {nome:'GRUPPO 1', righe:5, escludi:false, _segnaposto:true},
   ],
   // Righe totale presidio configurabili: ogni riga conta i gruppi selezionati
   righe_totale_presidio:[
@@ -5081,6 +5081,9 @@ function _prod85Derived(){
   pr.giorni.forEach((day,i)=>{if(i>=GG.length)return;const h=calcOreBdgGiorno(i);day.ore_bdg=h;day.prod_bdg=h>0?Number(day.ricavi_bdg||0)/h:0;});
  });
 }
+/** FTE a budget non inserito (né nel libro annuale della settimana né come valore positivo nella settimana). */
+function _prod85FteBudgetMissing(pr){pr=pr||D.produttivita||{};let wb=null;try{wb=GOPV86.week(GOPV86.book(pr),D.week_start)?.budget||null;}catch(_){}
+ if(wb&&wb.fte!=null)return false;if(pr._fte_bdg_inserito_v101)return false;return !(Number(pr.fte_bdg)>0);}
 function _prod85Feedback(){
  const pr=D.produttivita,b=calcOreDispo(),c=calcOreDispoConsuntivo(),min=_prod85Min();
  const a=_prod85Allocation(b,min),z=_prod85Allocation(c,min,true);
@@ -5088,8 +5091,13 @@ function _prod85Feedback(){
  if(document.querySelector('#prod85-content input[aria-invalid=true]'))msgs.push('Correggi i valori non validi evidenziati: resta memorizzato l’ultimo valore valido.');
  if(a.missing)msgs.push(a.missing+' fasce aperte senza ingressi: stima provvisoria con peso medio delle fasce compilate; se non ci sono ingressi positivi, distribuzione uniforme.');
  if(!a.missing&&_prod85Slots().every(x=>!x.weight))msgs.push('Ingressi tutti a zero: distribuzione uniforme.');
+ const inc=pr._budget_incoerenza_v101;if(inc&&inc.week===D.week_start)msgs.push('Budget dei giorni '+GOPV85.format(inc.giorni)+' € '+(inc.diff>0?'superiore':'diverso')+' al budget della settimana '+GOPV85.format(inc.settimana)+' €: controlla il calendario o il budget della settimana (nessun valore modificato).');
  // UX-07: frasi in italiano operativo (prima «BDG: minimo non raggiungibile in N fasce»).
+ // UX-A 3.3 (15/12): FTE a budget mancante ≠ zero. Senza FTE non c'è una copertura «a budget» da giudicare (prima: «il minimo
+ // non si raggiunge in 76 fasce» calcolato su 0 ore). Lo zero scritto apposta resta un valore e viene giudicato.
+ const fteMissing=_prod85FteBudgetMissing(pr);
  for(const [label,h,r] of [['Con le ore a budget',b,a],['Con le ore stimate',c,z]]){
+ if(label==='Con le ore a budget'&&fteMissing){msgs.push('Inserisci gli FTE a budget per calcolare la copertura prevista.');continue;}
  if(h-r.distributed>1e-6)msgs.push(label+' restano '+GOPV85.format(h-r.distributed)+' h che non si possono distribuire: le persone disponibili non bastano.');
  if(r.minimumShort)msgs.push(label+' il minimo di presidio non si raggiunge in '+r.minimumShort+' fasce.');
  }
@@ -13416,7 +13424,7 @@ function resetDemo(){
   D.note_reparti = [];
   D.turni_db = {};
   D._dipOrdine = [];
-  D.gruppi_presidio = [{nome:'GRUPPO 1', righe:5, escludi:false}];
+  D.gruppi_presidio = [{nome:'GRUPPO 1', righe:5, escludi:false, _segnaposto:true}];
   D.righe_totale_presidio = [
     {nome:'TOT PRESIDIO',          gruppi:null, attiva:true, tipo:'presidio'},
     {nome:'PRESIDIO STIMATO CONS.',attiva:true, tipo:'stimato'},

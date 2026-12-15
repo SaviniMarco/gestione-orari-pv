@@ -198,6 +198,12 @@ function giorniLav(p){if(Number(p?.giorni_lav_contratto)>0)return Number(p.giorn
 function empId(n,p){if(p?.employee_id)return p.employee_id;let h=2166136261;for(const c of String(n||'')){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return 'emp-'+(h>>>0).toString(36);}
 
 // ---------- anteprima: applica tutto su una copia e descrive ogni modifica ----------
+/** Reparto segnaposto dell'installazione («GRUPPO 1», o marcato _segnaposto) se nessun dato lo cita; altrimenti null. */
+function placeholderGroup(S,inFile){const g=(S.gruppi_presidio||[]).find(x=>x&&(x._segnaposto||String(x.nome||'').trim().toUpperCase()==='GRUPPO 1'));
+ if(!g||(S.gruppi_presidio||[]).length<2||inFile(key(g.nome)))return null;
+ // le righe vuote della griglia (posti senza persona) non sono un uso
+ const rest={...S};delete rest.gruppi_presidio;let txt='';try{txt=JSON.stringify(rest,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)&&'dipendente' in v&&!String(v.dipendente||'').trim()?undefined:v);}catch(_){return null;}
+ const q='"'+String(g.nome).trim().toUpperCase()+'"';return txt.toUpperCase().includes(q)?null:g;}
 function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=YR();
  const err=(t,row,e)=>errors.push({tab:t,row,message:e.message||String(e)}),ch=(area,text)=>changes.push({area,text});
  let next=structuredClone(state||{});next.scheduler_cfg=next.scheduler_cfg||{};
@@ -275,7 +281,10 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
     for(const n of R.created)ch('Reparti','Nuovo reparto: '+n);
     for(const w of R.work.values())if(w.diff)for(const d of w.diff)ch('Reparti',w.name+' · '+d);
     for(const x of full.missing)ch('Reparti','Reparto creato vuoto (citato in Dipendenti): '+x.name);
-    for(const x of full.people.changes)ch('Dipendenti',(x.old?'Aggiorna: ':'Aggiungi: ')+x.name+' · '+x.person.matricola);}}}
+    for(const x of full.people.changes)ch('Dipendenti',(x.old?'Aggiorna: ':'Aggiungi: ')+x.name+' · '+x.person.matricola);
+    // UX-A 3.2 (15/12): il reparto segnaposto «GRUPPO 1» creato all'installazione sparisce alla prima configurazione reale,
+    // solo se il file crea reparti veri, non lo elenca e nessun dato lo usa (persone, turni, archivio, attività, regole, storico).
+    if(R.created.length){const ph=placeholderGroup(next,k=>R.work.has(k));if(ph){next.gruppi_presidio=next.gruppi_presidio.filter(g=>g!==ph);const pk=key(ph.nome);for(const g of Object.keys(next.entries||{}))if(Array.isArray(next.entries[g]))next.entries[g]=next.entries[g].filter(r=>String(r?.dipendente||'').trim()||key(r?._grp||r?.dept||'')!==pk);ch('Reparti','Tolto il reparto segnaposto «'+ph.nome+'» creato all’installazione (nessun dato lo usa)');}}}}}
  const pending={missing:anag&&!anag.errors.length&&anag.missing.length&&!anag.createMissing?anag.missing.map(x=>x.name):[],
   changed:anag&&!anag.errors.length&&anag.reparti.changed.length&&!anag.confirmChanges?anag.reparti.changed:[]};
  // 6) Dipendenti altro
@@ -312,14 +321,20 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
  if(na)ch('Ferie e assenze',na+' giorni di assenza inseriti o aggiornati');if(nd)ch('Ferie e assenze',nd+' giorni di assenza eliminati');
  // 7b) Attività operative (EV-12): catalogo e persone. Codice vuoto = nuova attività; nessuna attività viene eliminata
  // (per toglierla: Stato = Archiviata). Le persone non elencate mantengono il ruolo che hanno.
- if(RS()&&(filled(tab(tables,S.att))||filled(tab(tables,S.attp))||filled(tab(tables,S.attf)))){const mtx=new Set();const R=RS(),hm=(x,l)=>Math.round(numIn(x,l,0,168)*60),seenA=new Set(),byName=new Map();
+ if(RS()&&(filled(tab(tables,S.att))||filled(tab(tables,S.attp))||filled(tab(tables,S.attf)))){const mtx=new Set();const R=RS(),hm=(x,l)=>Math.round(numIn(x,l,0,168)*60),seenA=new Set(),byName=new Map(),byCode=new Map();
   for(const {row,v} of rowsOf(tables,S.att,HEAD.att,errors)||[])try{
-   const code=clean(v.Codice);let a=code?R.byId(next,code):null;
-   if(code&&!a)throw Error('Codice «'+code+'» sconosciuto: lascia vuoto il codice per una nuova attività.');
+   const code=clean(v.Codice);let a=code?R.byId(next,code):null,newCode='';
+   // UX-A (15/12): un codice che il programma non conosce (file di un'altra installazione, prima configurazione, PC nuovo)
+   // non blocca più tutto il file: stessa attività per nome se esiste, altrimenti nuova attività con quel codice, così i fogli
+   // «Attività persone» e «Attività fasce» dello stesso file restano collegati. Prima: «Codice sconosciuto» e 0 dati importati.
+   if(code&&!a){if(!/^[A-Za-z0-9][\w.-]{0,39}$/.test(code))throw Error('Codice «'+code+'» non valido: lascia vuoto il codice per una nuova attività.');
+    const same0=unset(v.Nome)?null:R.catalog(next).find(x=>key(x.nome)===key(v.Nome));
+    if(same0){a=same0;warnings.push({tab:S.att,row,message:'Codice «'+code+'» non presente: uso l’attività «'+same0.nome+'» (codice '+same0.id+') con lo stesso nome.'});byCode.set(code,same0.id);}
+    else{newCode=code;warnings.push({tab:S.att,row,message:'Codice «'+code+'» non presente nel programma: «'+clean(v.Nome)+'» sarà creata come nuova attività con questo codice.'});}}
    if(!a&&unset(v.Nome))throw Error('Nuova attività senza nome.');
    if(!a){const dup=R.catalog(next).find(x=>key(x.nome)===key(v.Nome));if(dup)throw Error('L’attività «'+clean(v.Nome)+'» esiste già (codice '+dup.id+'): scrivi il suo codice.');}
    const id=a?.id||'';if(id&&seenA.has(id))throw Error('Attività ripetuta ('+id+').');if(id)seenA.add(id);
-   const x=R.blank(clone(a||{})),did=[];const setF=(k,val,txt)=>{if(same(get(x,k),val))return;put(x,k,val);did.push(txt);};
+   const x=R.blank(clone(a||(newCode?{id:newCode}:{}))),did=[];const setF=(k,val,txt)=>{if(same(get(x,k),val))return;put(x,k,val);did.push(txt);};
    if(!unset(v.Nome)&&!del(v.Nome))setF('nome',clean(v.Nome).slice(0,80),'nome');
    if(!unset(v.Reparto))setF('reparto',del(v.Reparto)?'':clean(v.Reparto).slice(0,60),'reparto');
    if(!unset(v['Modalità'])){const k=X.pick(v['Modalità'],AMOD,'Modalità'),[m,t,per]=k.split(':');setF('modalita',m,'modalità');
@@ -354,14 +369,15 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   }catch(e){err(S.att,row,e);}
   const touched=new Map();
   for(const {row,v} of rowsOf(tables,S.attp,HEAD.attp,errors)||[])try{
-   const code=clean(v['Codice attività']);const id=code||byName.get(key(v['Attività']))||R.catalog(next).find(x=>key(x.nome)===key(v['Attività']))?.id;
+   const code=clean(v['Codice attività']);const id=(code&&(byCode.get(code)||code))||byName.get(key(v['Attività']))||R.catalog(next).find(x=>key(x.nome)===key(v['Attività']))?.id;
    const a=id?R.byId(next,id):null;if(!a)throw Error('Attività «'+(code||clean(v['Attività']))+'» non trovata: usa il codice del foglio Attività.');
    const hit=personBy(next,v.Matricola);if(!hit)throw Error('Matricola «'+clean(v.Matricola)+'» non presente nel foglio Dipendenti né nel programma.');
    const n=hit[0],P=a.persone=Object.assign({obbligatorie:[],preferenziali:[],abilitate:[],escluse:[],responsabili:[]},a.persone||{}),before=JSON.stringify(P);
    if(!unset(v.Ruolo)){for(const [k] of AROLE)P[k]=(P[k]||[]).filter(m=>m!==n);if(!del(v.Ruolo))P[X.pick(v.Ruolo,AROLE,'Ruolo')].push(n);}
    if(!unset(v.Responsabile)){const yv=!del(v.Responsabile)&&X.yesNo(v.Responsabile,'Responsabile');P.responsabili=(P.responsabili||[]).filter(m=>m!==n);if(yv)P.responsabili.push(n);}
    if(JSON.stringify(P)===before)continue;
-   const ve=R.validate(a,R.openFromCfg(next));if(ve.length)throw Error(a.nome+': '+ve.join(' '));
+   // matrice nuova: le fasce arrivano dal foglio «Attività fasce», controllato dopo (UX-A 15/12, come nel foglio Attività)
+   const ve=R.validate(a,R.openFromCfg(next)).filter(m=>!(a.modalita==='matrice'&&mtx.has(a.id)&&/^Matrice vuota/.test(m)));if(ve.length)throw Error(a.nome+': '+ve.join(' '));
    touched.set(a.id,(touched.get(a.id)||[]).concat(n));
   }catch(e){err(S.attp,row,e);}
   for(const [id,ns] of touched){const a=R.byId(next,id);R.ensure(next).rev++;ch('Attività persone',a.nome+': '+ns.join(', '));}
@@ -369,7 +385,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   // programma (una riga per fascia, anche relativa: «A-60», «C+30»); «-» in Dalle svuota il giorno; giorni assenti invariati.
   const grp=new Map();
   for(const {row,v} of rowsOf(tables,S.attf,HEAD.attf,errors)||[])try{
-   const code=clean(v['Codice attività']);const id=code||byName.get(key(v['Attività']))||R.catalog(next).find(y=>key(y.nome)===key(v['Attività']))?.id;
+   const code=clean(v['Codice attività']);const id=(code&&(byCode.get(code)||code))||byName.get(key(v['Attività']))||R.catalog(next).find(y=>key(y.nome)===key(v['Attività']))?.id;
    const a=id?R.byId(next,id):null;if(!a)throw Error('Attività «'+(code||clean(v['Attività']))+'» non trovata: usa il codice del foglio Attività.');
    if(a.modalita!=='matrice')throw Error('«'+a.nome+'» non è a matrice: nel foglio Attività scegli una modalità «Matrice: …».');
    const g=DAYS.find(d=>d===key(v.Giorno).slice(0,3));if(!g)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto (LUN … DOM).');

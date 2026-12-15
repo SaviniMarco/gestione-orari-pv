@@ -43,7 +43,7 @@ function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.earl
 
 <button class="ds-btn sec" ${U.go('v68ShowFinal',['colab'])}>Genera con Colab</button><button class="ds-btn" ${U.go('v68ShowFinal',['controls'])}>Verifica e pubblica <span aria-hidden="true">→</span></button>`})+
  `<div class="u-kpis">${U.kpi('Ore pianificate',fmt(m.planned,1)+' h',`dovute ${fmt(m.due,1)} h · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)} h</b>`)}
-  ${U.kpi('Produttività pianificata',p.prod?fmt(p.prod,1)+' €/h':'—',p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target?' · <b class="bad">sotto</b>':''):'target non impostato',p.prod?'':'na')}
+  ${(()=>{const pv=U.provisional(m.planned,m.due);return U.kpi('Produttività pianificata'+(pv.incomplete&&p.prod?' <small>(provvisoria)</small>':''),p.prod?fmt(p.prod,1)+' €/h':'—',(p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target&&!pv.incomplete?' · <b class="bad">sotto</b>':''):'target non impostato')+(p.prod&&pv.incomplete?'<br>'+pv.note:''),p.prod&&!pv.incomplete?'':'na');})()}
   ${U.kpi('Presidio minimo',m.presidioH>0?`<span class="bad">${fmt(m.presidioH,1)} h scoperte</span>`:'<span class="ok">coperto</span>',m.dayTotals.filter(x=>x.presidioH>0).map(x=>x.g).join(' · ')||'in tutti i giorni aperti')}
   ${U.kpi('Persone in turno',`${m.people.filter(p=>p.planned>0).length} / ${m.people.length}`,`${m.people.reduce((a,p)=>a+p.absDays,0)} giorni di assenza`)}
   ${U.kpi('Criticità bloccanti',blocking?`<span class="bad">${blocking}</span>`:'<span class="ok">0</span>',blocking?`<button class="ds-btn link" ${U.go('v68ShowFinal',['controls'])}>vedi elenco →</button>`:'pronta per la verifica')}</div>`;}

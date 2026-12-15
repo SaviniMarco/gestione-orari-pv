@@ -106,6 +106,11 @@ function status(D){return D.week_status_by_week?.[D.week_start]||D.week_status||
 /** Intestazione uniforme di pagina: titolo, sottotitolo, azioni a destra, eventuale sottonavigazione. */
 function head({title,sub='',actions='',tabs=''}){return `<div class="u-head"><div class="u-title"><h1>${title}</h1>${sub?`<p>${sub}</p>`:''}</div><div class="u-actions">${actions}</div></div>${tabs}`;}
 function kpi(label,value,detail='',tone=''){return `<div class="u-kpi ${tone}"><div class="l">${label}</div><div class="v">${value}</div>${detail?`<div class="d">${detail}</div>`:''}</div>`;}
+/** UX 3.4: produttività calcolata su una pianificazione incompleta = valore provvisorio (formula invariata).
+ *  planned/due in ore; incompleta se mancano più di 0,25 h alle ore dovute. */
+function provisional(planned,due){planned=+planned||0;due=+due||0;const missing=Math.max(0,due-planned);const incomplete=due>0&&missing>0.25;
+ return {incomplete,planned,due,missing,pct:due>0?Math.min(100,Math.round(planned/due*100)):0,
+  note:incomplete?`<span class="u-prov" data-u-prov="1">Provvisoria: pianificazione incompleta, ${fmt(planned,1)} h su ${fmt(due,1)} h (${due>0?Math.min(100,Math.round(planned/due*100)):0}%), mancano ${fmt(missing,1)} h</span>`:''};}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
 /** Menu contestuale «Altro» per le azioni secondarie (ripreso dalla PR #9, T-162). items: html di pulsanti. */
 function moreActions(label,html,badge){if(!html)return '';return `<details class="u-tools u-more-actions"><summary class="ds-btn sec">${esc(label)}${badge?` <span class="u-chip warn">${badge}</span>`:''} ▾</summary><div class="u-tools-m" role="menu">${html}</div></details>`;}
@@ -118,7 +123,7 @@ function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
 // UX-01: lo stato della settimana si mostra sempre con la fase A–G (come in alto e in Home), non con «bozza».
 function phasePill(D){const W=root.GOPVWeeks;try{if(W&&D?.week_start){const c=W.lightPhase(D,D.week_start);return W.pillHtml(c);}}catch(_){}return pill(status(D));}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

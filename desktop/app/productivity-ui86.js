@@ -63,10 +63,18 @@ function projectBudget(){
   const copyKeys=['fte_bdg','ferie_ore_sett','strao_bdg'], prev=(a.overrides[s]??={}).budgetBase??=Object.fromEntries([...copyKeys.map(k=>[k,pr[k]??0]),['ricavi',(pr.giorni||[]).map(g=>g.ricavi_bdg||0)],['salesEntered',!!pr._prod85SalesEntered]]);
   for(const [k,f] of [['fte_bdg','fte'],['ferie_ore_sett','vacation'],['strao_bdg','overtime']])pr[k]=b?.[f]??prev[k];
   if(b?.sales!=null){
-   const weights=A.days.map(g=>open(g)?Object.values(pr.curva_ingressi?.[g]||{}).reduce((n,x)=>n+(Number(x)||0),0):0);
+   // UX-A 3.1 (15/12): precedenza 1) budget del giorno nel calendario (inserito o importato), 2) solo il RESIDUO del budget
+   // della settimana si distribuisce sui giorni senza budget proprio (pesi ingressi, poi ore di apertura). Prima il budget della
+   // settimana veniva ridistribuito su tutti i giorni e cancellava quello del giorno (Excel: 20.822 € → 24.073 €).
+   const dates=A.days.map((_,i)=>A.day(s,i)),own=dates.map(d=>window.GOPVCal?.budgetOf?.(D,d)??null);
+   const fixed=own.reduce((n,x)=>n+(x??0),0),free=A.days.map((g,i)=>own[i]==null&&!!open(g)),rest=b.sales-fixed;
+   const weights=A.days.map((g,i)=>free[i]?Object.values(pr.curva_ingressi?.[g]||{}).reduce((n,x)=>n+(Number(x)||0),0):0);
    let count=weights.reduce((a,x)=>a+x,0);
-   if(!count){A.days.forEach((g,i)=>{const x=open(g);weights[i]=x?x[1]-x[0]:0;});count=weights.reduce((a,x)=>a+x,0);}
-   pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=count?b.sales*weights[i]/count:0;});pr._prod85SalesEntered=true;
+   if(!count){A.days.forEach((g,i)=>{const x=free[i]&&open(g);weights[i]=x?x[1]-x[0]:0;});count=weights.reduce((a,x)=>a+x,0);}
+   pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=own[i]!=null?own[i]:(count&&rest>0?rest*weights[i]/count:0);});pr._prod85SalesEntered=true;
+   // incoerenza segnalata, mai corretta in silenzio: giorni oltre la settimana, oppure tutti i giorni dati e somma diversa
+   const allOwn=own.some(x=>x!=null)&&!free.some(Boolean),diff=Math.round((fixed-b.sales)*100)/100;
+   pr._budget_incoerenza_v101=own.some(x=>x!=null)&&(diff>0.005||(allOwn&&Math.abs(diff)>0.005))?{week:s,settimana:b.sales,giorni:fixed,diff}:null;
   }else if(!b){pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=prev.ricavi[i]??0;});pr._prod85SalesEntered=prev.salesEntered;delete local.budgetBase;}
  }
 }
