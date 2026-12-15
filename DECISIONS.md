@@ -158,4 +158,4 @@
 | D-365 | 2026-12-15 | Reparto segnaposto «GRUPPO 1» tolto all’importazione solo se inutilizzato e assente dal file; reparti reali mai cancellati | Anomalia 3.2 | `master98.js` |
 | D-366 | 2026-12-15 | FTE budget mancante ≠ 0: messaggio dedicato, nessuna copertura prevista calcolata | Anomalia 3.3 | `index.html`, `ui90-productivity.js` |
 | D-367 | 2026-12-15 | Produttività con pianificazione incompleta = provvisoria (ore, %, mancanti); formula invariata | Anomalia 3.4 | `GOPVUI.provisional` |
-| D-368 | 2026-12-15 | Excel unico: codice attività di un’altra installazione = attività con lo stesso nome o nuova con quel codice | UX-A, trovata costruendo lo scenario | `master98.js` |
+| D-368 | 2026-12-15 | Excel unico: codice attività di un’altra installazione = attività con lo stesso nome, o nuova con quel codice solo se il programma non ha ancora attività; altrimenti errore «sconosciuto» come prima | UX-A, trovata costruendo lo scenario | `master98.js` |

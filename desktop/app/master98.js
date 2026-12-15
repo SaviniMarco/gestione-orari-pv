@@ -325,11 +325,15 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   for(const {row,v} of rowsOf(tables,S.att,HEAD.att,errors)||[])try{
    const code=clean(v.Codice);let a=code?R.byId(next,code):null,newCode='';
    // UX-A (15/12): un codice che il programma non conosce (file di un'altra installazione, prima configurazione, PC nuovo)
-   // non blocca più tutto il file: stessa attività per nome se esiste, altrimenti nuova attività con quel codice, così i fogli
+   // non blocca più tutto il file: stessa attività per nome se esiste, altrimenti (solo se il programma non ha ancora attività)
+   // nuova attività con quel codice, così i fogli
    // «Attività persone» e «Attività fasce» dello stesso file restano collegati. Prima: «Codice sconosciuto» e 0 dati importati.
    if(code&&!a){if(!/^[A-Za-z0-9][\w.-]{0,39}$/.test(code))throw Error('Codice «'+code+'» non valido: lascia vuoto il codice per una nuova attività.');
     const same0=unset(v.Nome)?null:R.catalog(next).find(x=>key(x.nome)===key(v.Nome));
     if(same0){a=same0;warnings.push({tab:S.att,row,message:'Codice «'+code+'» non presente: uso l’attività «'+same0.nome+'» (codice '+same0.id+') con lo stesso nome.'});byCode.set(code,same0.id);}
+    // Programma che ha già attività proprie: un codice sconosciuto con un nome nuovo resta un errore (codice inventato o
+    // sbagliato, regola EV di prima); la creazione con il codice del file vale solo per un catalogo ancora vuoto.
+    else if(R.catalog(state||{}).length)throw Error('Codice «'+code+'» sconosciuto: lascia vuoto il codice per una nuova attività.');
     else{newCode=code;warnings.push({tab:S.att,row,message:'Codice «'+code+'» non presente nel programma: «'+clean(v.Nome)+'» sarà creata come nuova attività con questo codice.'});}}
    if(!a&&unset(v.Nome))throw Error('Nuova attività senza nome.');
    if(!a){const dup=R.catalog(next).find(x=>key(x.nome)===key(v.Nome));if(dup)throw Error('L’attività «'+clean(v.Nome)+'» esiste già (codice '+dup.id+'): scrivi il suo codice.');}

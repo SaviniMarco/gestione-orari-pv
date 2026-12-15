@@ -37,6 +37,9 @@ a.ok(cat.find(x=>x.nome==='Riassortimento').matrice?.giorni?.MAR?.length,'fasce 
 // 2. stessa attività già presente con codice diverso: usa quella per nome (nessun doppione)
 const f2=fresh();R.upsert(f2,R.blank({nome:'Scarico merce',modalita:'fissa',ora_da:'07:00',ora_a:'08:00',persone_min:1,persone_desiderate:1,persone_max:1,ricorrenza:RIC(['GIO']),persone:P([])}));
 const oldId=f2.attivita_v100.catalogo[0].id;
+// programma con attività proprie: un codice sconosciuto con un nome nuovo resta un errore (regola di test_ev_excel)
+r=M.inspect(f2,T,{createMissing:true});a.ok(r.errors.some(e=>/att-002.*sconosciuto/.test(e.message))&&r.next===null,'nome nuovo + codice sconosciuto = errore: '+JSON.stringify(r.errors.slice(0,3)));
+R.upsert(f2,R.blank({nome:'Riassortimento',modalita:'fissa',ora_da:'07:00',ora_a:'08:00',persone_min:1,persone_desiderate:1,persone_max:1,ricorrenza:RIC(['MAR']),persone:P([])}));
 r=M.inspect(f2,T,{createMissing:true});a.deepEqual(r.errors,[],JSON.stringify(r.errors.slice(0,5)));
 a.equal(r.next.attivita_v100.catalogo.filter(x=>x.nome==='Scarico merce').length,1,'nessun doppione');
 a.ok(r.next.attivita_v100.catalogo.some(x=>x.id===oldId&&x.nome==='Scarico merce'),'attività esistente aggiornata');
