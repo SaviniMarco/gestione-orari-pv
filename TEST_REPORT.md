@@ -1,5 +1,10 @@
 # TEST_REPORT.md
 
+## Stampe per dipendente e per reparto (2026-12-16, stesso ambiente)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit ded0c77): **174 PASS, 0 FAIL, 0 SKIP** (test_stabilita91 verde in questo giro: resta sensibile al tempo di calcolo).
+- test_stampe98_ui: 13 documenti, anteprime «Foglio per dipendente» (una persona: attività nella sua fascia poi reparto; tutte) e «Presenze per reparto» (un giorno con «In attività»; tutti i giorni). Prima della modifica fallisce (11 documenti).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
 ## Revisione UX/UI, ciclo 2 (2026-12-16, stesso ambiente: Linux 4 CPU, Node 22, Chromium, OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2651e79): **173 PASS, 1 FAIL, 0 SKIP**.
   - `test_stabilita91.py` (prestazioni, non bloccante): 80% contro soglia 85%; ripetuto da solo: 59% (FAIL). Motore e test non modificati da 00ec1c0 (dove il secondo giro dava 87%); sulla base 265d933 FAIL 79%. Instabile per tempo di calcolo, non legato al ciclo 2 (solo interfaccia). Non nascosto, da tenere sotto osservazione.
