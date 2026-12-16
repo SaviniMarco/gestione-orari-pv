@@ -35,7 +35,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // Ciclo 2 (16/12): foglio per dipendente (orario, reparto per fascia, attività, ore) e presenze per reparto ora per ora
  const who=await p.evaluate(()=>window.__p98who),grp=await p.evaluate(n=>GOPVWeek.model(D).people.find(x=>x.name===n).group,who);
  const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- await preview('persona',new RegExp(`Orario di ${esc(who)}[\\s\\S]*reparto principale ${esc(grp)}[\\s\\S]*Lunedì[\\s\\S]*${esc(grp)}[\\s\\S]*◆ Scarico merce[\\s\\S]*Totale settimana`),who);
+ await preview('persona',new RegExp(`Orario di ${esc(who)}[\\s\\S]*reparto principale ${esc(grp)}[\\s\\S]*Lunedì[\\s\\S]*◆ Scarico merce\\n\\S+ ${esc(grp)}[\\s\\S]*Totale settimana`),who);
  await preview('persona',/Foglio per dipendente[\s\S]*ROSSI ANNA[\s\S]*BIANCHI LUCA/,'*');
  await preview('reparto',new RegExp(`Presenze per reparto · Lunedì[\\s\\S]*Totale negozio[\\s\\S]*Chi c’è e quando[\\s\\S]*In attività[\\s\\S]*${esc(who)}: Scarico merce`),'LUN');
  await preview('reparto',/Presenze per reparto[\s\S]*Lunedì[\s\S]*Domenica/,'*');
