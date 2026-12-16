@@ -73,7 +73,7 @@ function resetState(cur,blank,keep){const next=clone(blank);if(!next||!next.entr
  if(keep){for(const k of [...KEYS.persone,...KEYS.regole])if(cur[k]!==undefined)next[k]=clone(cur[k]);
   if(cur.produttivita?.annual86){next.produttivita=next.produttivita||{};next.produttivita.annual86=clone(cur.produttivita.annual86);}}
  return next;}
-function summaryText(s){if(!s)return '—';return [`${s.persone} persone`,`${s.settimane} settimane${s.settimane_validate?` (${s.settimane_validate} validate)`:''}`,`${s.assenze} giorni di assenza`].join(' · ');}
+function summaryText(s){if(!s)return '—';const pl=(n,a,b)=>`${n} ${n===1?a:b}`;return [pl(s.persone,'persona','persone'),pl(s.settimane,'settimana','settimane')+(s.settimane_validate?` (${s.settimane_validate} ${s.settimane_validate===1?'validata':'validate'})`:''),pl(s.assenze,'giorno di assenza','giorni di assenza')].join(' · ');}
 const api={SCOPES,KEYS,REASONS,weekStatus,weeks,diff,apply,clearWeek,resetState,summaryText,wLabel};
 root.GOPVSalv=api;
 if(typeof module==='object'&&module.exports)module.exports=api;

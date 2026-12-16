@@ -510,7 +510,8 @@ if(typeof document!=='undefined'&&!document.getElementById('m98-css')){const s=d
 const U=root.GOPVUI;
 if(U){const ctx=()=>U.ctxFor(U.screens.find(x=>x.id==='master98')||{id:'master98'});
  U.screen({id:'master98',title:'Excel unico del negozio',panels:['master98'],
-  render:(c,D0)=>api.panelHtml(c.y||(+String(D0.week_start||'').slice(0,4)||new Date().getFullYear())),
+  // UX ciclo 2 (16/12): schermata dentro .u-page con titolo di pagina, come le altre (prima titolo piccolo e margini assenti).
+  render:(c,D0)=>`<div class="u-page m98-page">${U.head({title:'Excel unico del negozio',sub:'Tutti i dati del negozio in un solo file: scaricalo, compilalo, trascinalo qui.'})}${api.panelHtml(c.y||(+String(D0.week_start||'').slice(0,4)||new Date().getFullYear()))}</div>`,
   bind:box=>api.delegate(box,()=>{const c=ctx();return c.y||(+String(st().week_start||'').slice(0,4)||new Date().getFullYear());},y=>{ctx().y=y;U.rerender();}),
   action:()=>false,sig:(D0,c)=>JSON.stringify([c.y,D0.week_start])});
  root.gopvShowMaster=function(){let p=document.getElementById('p-master98');const host=document.getElementById('panels');

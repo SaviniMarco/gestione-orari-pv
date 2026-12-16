@@ -24,7 +24,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  await p.getByRole('button',{name:'Crea un punto di ripristino ora'}).click();await p.locator('#p-backup97.on [data-ux21="punti"] tbody tr').first().waitFor();
  const first=await p.locator('#p-backup97.on [data-ux21="punti"] tbody tr').first().innerText();
- a.match(first,/Creato a mano/);a.match(first,/33 persone · \d+ settimane · \d+ giorni di assenza/);
+ a.match(first,/Creato a mano/);a.match(first,/33 persone · \d+ settiman[ae] · \d+ giorn[oi] di assenza/);
  const sideOk=fs.readdirSync(path.join(root,'GestioneOrariPV','backups')).filter(f=>f.endsWith('.json')).length>=1;a.ok(sideOk,'descrizione del punto accanto al file');
  console.log('PASS UX-21: punto di ripristino con data, motivo («Creato a mano») e contenuto (33 persone)');
 

@@ -354,3 +354,4 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 /* UX ciclo 2 (16/12): Valida/Pubblica «in attesa» con criticità bloccanti (restano cliccabili: mostrano cosa manca) */
 .ds-btn.u-held{opacity:.55;border-style:dashed}.ds-btn.u-held:hover{opacity:.8}
 .w95-why{margin:6px 0 2px}.w95-why>summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}
+.m98-page .a98>h2{display:none}.m98-page .a98-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
