@@ -29,7 +29,8 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 await delay(0); a.equal(pub.st,'pubblicata');a.ok(pub.ore>0);a.equal(pub.ore,pub.ref);a.equal(pub.mod,'modificata');a.ok(fake>=1,'salvataggio della pubblicazione simulato');
  console.log(`PASS pubblicazione: preventivo conservato (${pub.ore} ore); modifica successiva → settimana «modificata»`);
  await delay(1500);a.ok(await p.evaluate(()=>!!D.versioni_settimana_v271?.['2026-12-07']?.preventivo),'preventivo ancora presente dopo il salvataggio');
- await p.locator('#gopv-nav [data-nav="res99"]').click();const pg=p.locator('#p-res99 .r99');await pg.waitFor();
+ await p.locator('#gopv-nav [data-nav="report"]').click();await p.locator('#p-report [role="tab"]',{hasText:'Resoconto settimane'}).click();// D-371: scheda di Report e resoconto
+const pg=p.locator('#p-res99 .r99');await pg.waitFor();
  const row=pg.locator('tr[data-r99w="2026-12-07"]');
  a.match(await row.innerText(),/Modificata dopo la pubblicazione/);a.match(await row.innerText(),/1 persona, 1 giorno/);
  await row.locator('[data-r99d]').click();const det=pg.locator('tr.r99-det');await det.waitFor();

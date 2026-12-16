@@ -36,7 +36,7 @@ function open(){
  dlg.innerHTML=`<div class="p98-head"><h2 id="p98-title">Stampa e PDF</h2><button type="button" class="ds-btn link" data-p98x aria-label="Chiudi">Chiudi</button></div>
  <p class="p98-sub">Settimana <b>${esc(lbl)}</b>. «Apri anteprima» mostra il documento: da lì premi <b>Stampa</b>, oppure scegli <b>Salva come PDF</b> come stampante.</p>
  ${groups.map(g=>`<h3>${esc(g)}</h3><div class="p98-list">${ITEMS.filter(x=>x[1]===g).map(([id,,t,d,k])=>`<div class="p98-row" data-p98="${id}"><div class="p98-txt"><b>${esc(t)}</b><small>${esc(d)}</small></div><div class="p98-ctl">${k?control(k):''}<button type="button" class="ds-btn" data-p98go>Apri anteprima</button></div></div>`).join('')}</div>`).join('')}
- <p class="u-note p98-foot">Altre esportazioni: Report e storico › Esporta (Excel e CSV), Verifica e pubblica › CSV Zucchetti, Excel unico del negozio.</p>`;
+ <p class="u-note p98-foot">Altre esportazioni: Report e resoconto › Esporta (Excel e CSV), Verifica e pubblica › CSV Zucchetti, Excel unico del negozio.</p>`;
  document.body.append(dlg);
  dlg.addEventListener('click',e=>{if(e.target===dlg||e.target.closest('[data-p98x]')){dlg.close();dlg.remove();return;}
   const b=e.target.closest('[data-p98go]');if(!b)return;const row=b.closest('[data-p98]'),it=ITEMS.find(x=>x[0]===row.dataset.p98),v=row.querySelector('[data-p98v]')?.value;

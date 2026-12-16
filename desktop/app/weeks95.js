@@ -121,7 +121,7 @@ const FAM={
   'La riga sparisce da questo elenco dopo la modifica.',false],
  equita:['preferenze',['EQUITA_SABATI','EQUITA_DOMENICHE','EQUITA_CHIUSURE','EQUITA_SPEZZATI'],n=>`${n} ${n===1?'squilibrio':'squilibri'} di equità tra le persone`,
   'Sommando lo storico e questa settimana, alcune persone fanno molti più sabati, domeniche, chiusure o spezzati di altre.',
-  'Pianificazione turni; lo storico è in Report e storico.',
+  'Pianificazione turni; lo storico è in Report e resoconto.',
   'Scambia sabati, domeniche o chiusure tra le persone indicate.',
   'La riga sparisce da questo elenco dopo la modifica.',true],
  attesa:['dati',['RICHIESTE_IN_ATTESA','CALENDARIO_IN_ATTESA','CAMBI_TURNO_IN_ATTESA'],n=>`${n} ${n===1?'richiesta':'richieste'} ancora da decidere`,

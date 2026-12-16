@@ -14,15 +14,16 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // Revisione UX/UI 15/12 (blocco B, D-360): menu per AREE DI LAVORO (Home, Persone, Fabbisogno, Orari, Pubblicazione, Analisi,
 // Impostazioni, Dati e sicurezza). Gli id delle voci restano quelli di prima (scorciatoie, test, Cerca); cambiano gruppo,
 // etichetta e icona. Icone SVG monocromatiche (prima simboli Unicode che cambiavano con il font di Windows).
+// UX ciclo 2 (16/12, D-371): 5 aree e 13 voci (prima 7 e 14). «Verifica e pubblica» sta in Orari (è il passo dopo la
+// pianificazione); «Resoconto settimane» è una scheda di «Report e resoconto» ({menu:false}: resta in Cerca e nelle
+// scorciatoie, non nel menu); Impostazioni e Dati e sicurezza sono una sola area.
 const NAV=[
  ['',[['home','Home','home','v68ShowHome',[],['dashboard']]]],
  ['Persone',[['db','Dipendenti e contratti','users','v68ShowPeople',['db'],['db']],['ferie','Ferie e assenze','away','v68ShowPeople',['ferie'],['ferie']]]],
  ['Fabbisogno',[['prod','Budget e produttività','euro','v68ShowDemand',['prod'],['prod']],['att','Attività operative','tasks','gopvShowAttivita',[],['att100']],['cal330','Calendario annuale','calendar','gopvShowCalendar',[],['cal330']]]],
- ['Orari',[['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['colab','Genera con Colab','cloud','v68ShowFinal',['colab'],['colab']]]],
- ['Pubblicazione',[['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
- ['Analisi',[['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99']],['report','Report e storico','trend','v68ShowFinal',['report'],['report','pda','note','riep']]]],
- ['Impostazioni',[['rules','Regole e presidi','sliders','v68ShowDemand',['rules'],['rules']]]],
- ['Dati e sicurezza',[['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
+ ['Orari',[['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['colab','Genera con Colab','cloud','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
+ ['Analisi',[['report','Report e resoconto','trend','v68ShowFinal',['report'],['report','pda','note','riep','res99']],['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99'],{menu:false}]]],
+ ['Impostazioni e dati',[['rules','Regole e presidi','sliders','v68ShowDemand',['rules'],['rules']],['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
 // Icone (24×24, tratto 2, stile «linea»): disegnate qui, nessuna libreria esterna.
 const ICONS={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
  away:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9.5 14.5l5 4M14.5 14.5l-5 4"/>',euro:'<path d="M18 6.5A7 7 0 1 0 18 17.5"/><path d="M4 10.5h10M4 13.5h10"/>',
@@ -33,7 +34,7 @@ const ICONS={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
  sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/>',shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',side:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/>'};
 function icon(k){return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${ICONS[k]||''}</svg>`;}
-const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels])=>({area:a,id,label,ico,fn,args,panels})));
+const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels,o])=>({area:a,id,label,ico,fn,args,panels,menu:!(o&&o.menu===false)})));
 
 // T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).
 function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
@@ -44,7 +45,7 @@ function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orari
 function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav=document.createElement('nav');nav.id='gopv-nav';nav.setAttribute('aria-label','Menu principale');
- nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${icon(ico)}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
+ nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.filter(x=>!(x[6]&&x[6].menu===false)).map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${icon(ico)}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
   `<div class="tools"><button type="button" class="item" data-tool="palette" title="Cerca schermate, persone e azioni (Ctrl+K)"><span class="ico" aria-hidden="true">${icon('search')}</span><span class="lbl">Cerca… <kbd>Ctrl K</kbd></span></button><button type="button" class="item" data-tool="compact" title="Riduci o espandi il menu"><span class="ico" aria-hidden="true">${icon('side')}</span><span class="lbl">Riduci menu</span></button></div>`;
  nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tool==='palette')return openPalette();if(b.dataset.tool==='compact')return toggleCompact();
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});

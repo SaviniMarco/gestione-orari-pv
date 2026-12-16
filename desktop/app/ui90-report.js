@@ -9,6 +9,10 @@
 const U=root.GOPVUI;if(!U)return;
 const {esc,fmt}=U;
 const TABS=[['report','Equità e storico turni'],['note','Note della settimana'],['riep','Riepilogo stampabile']];
+// UX ciclo 2 (16/12, D-371): «Resoconto settimane» è una scheda di questa pagina (prima voce di menu a parte).
+const TABS_ALL=[...TABS,['res99','Resoconto settimane']];
+function tabsHtml(cur){return `<div class="u-tabs" role="tablist" style="margin-bottom:0">${TABS_ALL.filter(([k])=>k!=='res99'||typeof root.gopvShowResoconto==='function').map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${k==='res99'?U.go('gopvShowResoconto',[]):U.go('v68ShowFinal',[k])}>${l}</button>`).join('')}</div>`;}
+root.GOPVReportTabs=tabsHtml;
 const PER=[['settimana','Settimana aperta'],['mese','Mese'],['trimestre','Trimestre'],['anno','Anno'],['tutto','Tutto lo storico'],['personalizzato','Periodo a scelta']];
 // Funzioni e stato dello storico definiti in index.html (script classici: visibili per nome anche se non sono su window).
 const FN={_repAnalyze:()=>typeof _repAnalyze==='function'?_repAnalyze:null,_repRangeAuto:()=>typeof _repRangeAuto==='function'?_repRangeAuto:null,
@@ -38,7 +42,7 @@ function storico(c,D,people){const an=G('_repAnalyze'),st=RS()||{};if(!an)return
  <div class="u-kpis">${U.kpi('Giorni lavorati',fmt(s.giorni||0),`su ${fmt(s.range_giorni||0)} giorni del periodo`)}${U.kpi('Ore lavorate',fmt(s.ore||0,1)+' h','dai turni salvati')}
   ${U.kpi('Aperture',fmt(s.aperture||0),`inizio entro le ${esc(ap)}${pc(s.aperture)}`)}${U.kpi('Chiusure',fmt(s.chiusure||0),`fine dalle ${esc(ch)}${pc(s.chiusure)}`)}
   ${U.kpi('Mattine / pomeriggi',`${fmt(s.mattine||0)} / ${fmt(s.pomeriggi||0)}`,'inizio prima / dopo le 12:00')}${U.kpi('Spezzati lunghi',fmt(s.spezzati2h||0),`pausa di almeno ${esc(String(pa).replace('.',','))} h${pc(s.spezzati2h)}`)}
-  ${U.kpi('Weekend',fmt(s.weekend||0),`${fmt(s.sabati||0)} sabati · ${fmt(s.domeniche||0)} domeniche`)}</div>
+  ${U.kpi('Weekend',fmt(s.weekend||0),`${fmt(s.sabati||0)} ${(s.sabati||0)===1?'sabato':'sabati'} · ${fmt(s.domeniche||0)} ${(s.domeniche||0)===1?'domenica':'domeniche'}`)}</div>
  <div class="u-scroll" style="max-height:none"><table class="u-tab"><thead><tr><th>Data</th><th>Giorno</th><th>Orario</th><th class="n">Ore</th><th class="n">Pausa più lunga</th><th>Tipo di turno</th></tr></thead><tbody>
  ${rows.length?rows.map(x=>`<tr><td>${esc(it(x.data))}</td><td>${esc(DOW[x.giorno]||x.giorno)}</td><td>${esc(x.orario)}</td><td class="n">${fmt(Number(x.ore),2)}</td><td class="n">${x.maxPausa>0?fmt(x.maxPausa/60,2)+' h':''}</td>
   <td>${(x.labels||[]).map(l=>`<span class="u-chip">${esc(LAB[l]||l.toLowerCase().replace('spezzato ≥','spezzato, pausa ≥ ').replace(/(\d)\.(\d)/,'$1,$2'))}</span>`).join(' ')}</td></tr>`).join(''):'<tr><td colspan="6" class="u-empty">Nessun turno lavorato nel periodo.</td></tr>'}</tbody></table></div>
@@ -53,8 +57,8 @@ function render(c,D){const cur=c.panel==='pda'?'report':c.panel,people=Object.ke
   <label class="u-field"><span>Chiusura se finisce dalle</span><input id="rep-chiusura" data-u19="chiusura" type="time" value="${esc(st.chiusura||'19:00')}"></label>
   <label class="u-field"><span>Spezzato se la pausa è almeno (h)</span><input id="rep-pausa" data-u19="pausa" type="text" inputmode="decimal" value="${esc(String(st.pausa||'2').replace('.',','))}"></label></div></details></div>`:'';
  const exp=`<details class="u-tools" data-ux19="esporta"><summary class="ds-btn sec">Esporta ▾</summary><div class="u-tools-m">${cur==='report'?`<button class="ds-btn link" data-u="r19" data-k="print">Stampa lo storico</button><button class="ds-btn link" data-u="r19" data-k="pdf">PDF dello storico</button><button class="ds-btn link" data-u="r19" data-k="csv">CSV dello storico (Excel)</button>`:''}<button class="ds-btn link" ${U.go('apriMenuStampa')}>Stampa o PDF della settimana…</button></div></details>`;
- return `<div class="u-page">${U.head({title:'Report e storico',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))}`,actions:exp})}
- <div class="u-tabs" role="tablist" style="margin-bottom:0">${TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${U.go('v68ShowFinal',[k])}>${l}</button>`).join('')}</div>
+ return `<div class="u-page">${U.head({title:'Report e resoconto',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))}`,actions:exp})}
+ ${tabsHtml(cur)}
  ${filt}${cur==='report'&&root.GOPV96Equita?root.GOPV96Equita.reportHtml(D,{...c,noFilter:true}):''}
  ${cur==='report'?`<div class="u-card" id="report-out">${storico(c,D,people)}</div>`:''}</div>`;}
 function bind(box,c){root.GOPV96Equita?.bindReport?.(box,c,()=>U.rerender());if(box.__u19)return;box.__u19=true;
@@ -66,6 +70,6 @@ function action(a,b){if(a!=='r19')return;const k=b.dataset.k;b.closest('details'
  if(k==='print')G('_repPrint')?.();else if(k==='pdf')G('_repPdf')?.();else if(k==='csv')G('_repCsv')?.();}
 // La vecchia barra dello storico (filtri, pulsanti Analizza/Settimana/Tutto storico) non si disegna più: tutto è nella schermata.
 root.renderReport=function(){const p=document.getElementById('p-report');if(!p)return;[...p.children].forEach(x=>{if(!x.classList.contains('ui90'))x.remove();});};
-U.screen({id:'report',title:'Report e storico',panels:['report','note','riep','pda'],wrap:true,render,bind,action,
+U.screen({id:'report',title:'Report e resoconto',panels:['report','note','riep','pda'],wrap:true,render,bind,action,
  sig:(D,c)=>JSON.stringify([D.week_start,D.nome_pv,c.panel,c.eq96p,c.eq96dal,c.eq96al,c.dip,c.u19,Object.keys(D.rotazioni_history||{}).length,D.turni_db&&Object.keys(D.turni_db).length,D.entries,Object.keys(D.storico_turni||{}).length])});
 })(typeof window!=='undefined'?window:globalThis);
