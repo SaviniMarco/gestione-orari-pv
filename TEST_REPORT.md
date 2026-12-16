@@ -1,5 +1,12 @@
 # TEST_REPORT.md
 
+## Revisione UX/UI, ciclo 2 (2026-12-16, stesso ambiente: Linux 4 CPU, Node 22, Chromium, OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2651e79): **173 PASS, 1 FAIL, 0 SKIP**.
+  - `test_stabilita91.py` (prestazioni, non bloccante): 80% contro soglia 85%; ripetuto da solo: 59% (FAIL). Motore e test non modificati da 00ec1c0 (dove il secondo giro dava 87%); sulla base 265d933 FAIL 79%. Instabile per tempo di calcolo, non legato al ciclo 2 (solo interfaccia). Non nascosto, da tenere sotto osservazione.
+- **Test aggiornati** (requisito cambiato, nessuna soglia): test_shell89 (13 voci di menu), test_resoconto99_ui (Resoconto aperto dalla scheda di Report), test_salvataggi97_ui (singolare «1 settimana»).
+- **Prova grafica** test_ux_grafica_ui 80/80; misure: 0 scorrimenti orizzontali e 0 testi sotto 11 px su 14 schermate a 1366×768 e 1920×1080.
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
 ## Revisione UX/UI, consegna A+B (2026-12-15, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
 - **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2359a16): **172 PASS, 2 FAIL, 0 SKIP**.
   - `test_ev_excel.js`: difetto reale della correzione UX-A (accettava un codice attività inventato anche con attività già presenti). Corretto in b392ff9; il test passa, `test_ux_a_master` aggiornato con il caso.
