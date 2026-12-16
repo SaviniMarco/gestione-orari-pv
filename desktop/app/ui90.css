@@ -351,3 +351,6 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-cal th.n,.u-cal td.n{min-width:40px;padding:0 4px}
 /* UX ciclo 2 (16/12): elenco dipendenti su una riga per persona (matricola accanto al nome), note che vanno a capo */
 #u-people td.nmc{white-space:nowrap}#u-people td.fl{white-space:normal;line-height:1.2}#u-people td.fl .u-chip{margin:1px 2px 1px 0;white-space:nowrap;display:inline-block}#u-people th:last-child,#u-people td:last-child{width:1%;padding-left:0;padding-right:4px}#u-people td{padding-top:5px;padding-bottom:5px}#u-people th,#u-people td{padding-left:7px;padding-right:7px}
+/* UX ciclo 2 (16/12): Valida/Pubblica «in attesa» con criticità bloccanti (restano cliccabili: mostrano cosa manca) */
+.ds-btn.u-held{opacity:.55;border-style:dashed}.ds-btn.u-held:hover{opacity:.8}
+.w95-why{margin:6px 0 2px}.w95-why>summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}
