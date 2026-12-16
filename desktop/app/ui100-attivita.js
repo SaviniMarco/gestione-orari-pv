@@ -31,9 +31,10 @@ function render(ctx,D){const L=R.catalog(D).filter(a=>ctx.arch||a.stato!=='archi
    <small>${esc(freq(a))}</small><small>${a.stato!=='attiva'?`<span class="u-chip warn">${esc(a.stato)}</span> `:''}${a.obbligatoria?'obbligatoria':'facoltativa'} · questa settimana ${op(hp(a.id))}</small></button>`).join('')
   :`<p class="u-note">Nessuna attività. Il programma funziona come prima: le attività servono a togliere dal presidio vendita il tempo dedicato a scarico, visual, inventario…</p>`;
  const tpl=`<select data-u-tpl aria-label="Modello"><option value="">Nuova attività…</option>${R.ESEMPI.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="__vuota">Vuota (nome libero)</option></select>`;
- return U.head({title:'Attività operative',sub:'Scarico, visual, inventario, web… Chi è in un’attività non conta nel presidio vendita (salvo diversa scelta). Le ricorrenze valgono per tutte le settimane senza copiarle.',actions:tpl})+
+ // UX ciclo 2 (16/12): pagina dentro .u-page come le altre (margini, campi e titoli del design system).
+ return '<div class="u-page att100">'+U.head({title:'Attività operative',sub:'Scarico, visual, inventario, web… Chi è in un’attività non conta nel presidio vendita (salvo diversa scelta). Le ricorrenze valgono per tutte le settimane senza copiarle.',actions:tpl})+
  `<div class="att-wrap"><div class="att-list u-card">${list}<label class="u-note"><input type="checkbox" data-u-arch ${ctx.arch?'checked':''}> mostra archiviate</label></div>
-  <div class="att-det">${sel?detail(D,sel,ctx):''}${balanceHtml(D,occ)}</div></div>`;}
+  <div class="att-det">${sel?detail(D,sel,ctx):''}${balanceHtml(D,occ)}</div></div></div>`;}
 
 function field(label,inner,help){return `<label class="att-f"><span>${label}</span>${inner}${help?`<small>${help}</small>`:''}</label>`;}
 function inp(k,v,type='text',extra=''){return `<input type="${type}" data-f="${k}" value="${esc(v??'')}" ${extra}>`;}
@@ -226,12 +227,12 @@ function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(
   mutate(()=>{setField(a,k,v);if(k==='modalita'&&v==='matrice'){a.matrice=a.matrice||R.blankMatrix();a.ricorrenza=Object.assign({},a.ricorrenza,{tipo:['giorni','settimanale','ogni_n_settimane','periodo','giornaliera'].includes(a.ricorrenza?.tipo)?(a.ricorrenza.tipo==='ogni_n_settimane'||a.ricorrenza.tipo==='periodo'?a.ricorrenza.tipo:'settimanale'):a.ricorrenza?.tipo,giorni:[]});}});});}
 
 if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const s=document.createElement('style');s.id='att100-css';s.textContent=`
-.att-wrap{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:14px;align-items:start}.att-list{display:flex;flex-direction:column;gap:4px}
+.att-wrap{display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);gap:14px;align-items:start}.att-list{display:flex;flex-direction:column;gap:4px}
 .att-row{display:grid;grid-template-columns:14px 1fr;gap:2px 8px;text-align:left;border:1px solid #d6e2ec;border-radius:8px;background:#fff;padding:7px 9px;cursor:pointer}
-.att-row.on{border-color:#3F245D;box-shadow:0 0 0 2px #3F245D22}.att-row small{grid-column:2;color:#4a5866}.att-row .dot{width:12px;height:12px;border-radius:50%;margin-top:3px}
-.att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 12px;margin-bottom:6px}.att-f{display:flex;flex-direction:column;gap:3px;font-size:13px}.att-f small{color:#4a5866}
+.att-row.on{border-color:var(--ds-acc,#1f5fbf);box-shadow:0 0 0 2px var(--ds-acc-bg,#e8f0fb)}.att-row small{grid-column:2;color:#4a5866}.att-row .dot{width:12px;height:12px;border-radius:50%;margin-top:3px}
+.att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:6px}.att-f{display:flex;flex-direction:column;gap:3px;font-size:var(--ds-fs-sm,13px)}.att-f>span{font-weight:600}.att-f small{color:#4a5866}
 .att-c{display:flex;gap:6px;align-items:center;font-size:13px}.att-days{display:flex;gap:6px;flex-wrap:wrap}.att-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.att-card h3{margin:12px 0 6px}.att-people select{min-width:140px}.att-bal td.n{text-align:right}.att-bal tr.tot td{font-weight:700;border-top:1px solid #c9d6e2}
+.att-det{min-width:0}.att-card{min-width:0;overflow-x:auto}.att-card h3{margin:14px 0 6px;font-size:var(--ds-fs,14px);padding-top:10px;border-top:1px solid var(--ds-line,#e3e8ef)}.att-card h3:first-of-type{border-top:0;padding-top:0}.att-head-sel select{font-weight:600}.att-people select{min-width:140px}.att-bal td.n{text-align:right}.att-bal tr.tot td{font-weight:700;border-top:1px solid #c9d6e2}
 .mx-box{margin:6px 0 10px}.mx-bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0;font-size:13px}.mx-bar input,.mx-bar select{font-size:13px}
 .mx-wrap{max-height:520px;overflow:auto;border:1px solid #d6e2ec;border-radius:8px;background:#fff}
 .mx{border-collapse:separate;border-spacing:0;font-size:12px;user-select:none;outline:none;min-width:100%}.mx:focus{box-shadow:inset 0 0 0 2px #3F245D55}
