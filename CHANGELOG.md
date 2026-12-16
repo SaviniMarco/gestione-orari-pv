@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## In sviluppo — Revisione UX/UI, ciclo 2 (16/12/2026, PR #26; versione invariata 98.6.0)
+Motore, notebook, regole e calcoli invariati. Dettagli: `docs/AUDIT_UX_UI.md` §11.
+- **Home**: criticità bloccanti in alto con «Correggi»; sintesi della settimana su una riga invece di 7 riquadri.
+- **Pianificazione**: comandi su una riga, Schermo intero a icona; cella con i soli orari (↔ reparto diverso, attività su riga compatta, dettaglio al passaggio del mouse); vista giorno con filtro in barra e orari non più coperti.
+- **Menu**: 5 aree e 13 voci (Resoconto settimane dentro «Report e resoconto»).
+- **Dipendenti** 15 righe visibili (prima 10); **Ferie** mese intero senza scorrimento; **Attività operative** e **Excel unico** nel design system; **Budget**: «—» al posto di 0,0 senza FTE a budget.
+- **Verifica e pubblica**: «Correggi» prima della spiegazione; Valida/Pubblica in attesa con motivo se ci sono bloccanti.
+- Nessun testo sotto 11 px in nessuna schermata (anche Calendario annuale).
+
 ## In sviluppo — Revisione UX/UI, consegna A+B (15/12/2026, PR #26; versione invariata 98.6.0 fino alla consegna)
 Motore, notebook e regole invariati. Report: `docs/AUDIT_UX_UI.md`.
 - **Budget dei giorni** (3.1): il budget del calendario non è più sostituito dalla distribuzione del budget settimanale; il residuo va solo ai giorni senza budget; somma incoerente segnalata.

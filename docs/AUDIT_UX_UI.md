@@ -124,3 +124,25 @@ E: aggiornamenti senza ridisegni completi (§16) e prove A–F (§19); F: diagno
 12. Suite completa: vedi `TEST_REPORT.md`.
 13. Motore, notebook, regole, database: invariati. Nessun merge, run-ci o installer.
 14. Prossimo passo: valutazione delle anteprime da parte di Marco, poi C–F.
+
+## 11. Ciclo 2 (16/12): correzione pagina per pagina
+Richiesta di Marco: «correggi pagina per pagina, funzione per funzione, layout per layout, in base alla soluzione migliore».
+Anteprime prima (fine ciclo 1) / dopo: `/mnt/project-files/ux-revisione-1512/ciclo2/` (12 schermate a 1366×768).
+
+| Schermata | Problema | Correzione | Misura |
+|---|---|---|---|
+| Home | 7 riquadri ripetevano i dati dei giorni; criticità in fondo con solo un link | criticità in cima, «Correggi» per tipo; sintesi su una riga (D-369) | 1 riga di indicatori a 1366 |
+| Pianificazione | 3 righe di comandi | 1 riga; Schermo intero a icona (D-370) | 15 persone a 1366×768, 23 a 1920×1080 |
+| Cella turno | «9-12:45 → CASSA 15:45-20…» illeggibile | solo orari, ↔ / attività compatta, dettaglio nel suggerimento (D-372) | — |
+| Menu | 7 aree, 14 voci | 5 aree, 13 voci (D-371) | — |
+| Vista giorno | reparto copriva l’orario; filtro su una riga | fascia sotto la barra; filtro in barra | 12 persone visibili a 1366 |
+| Dipendenti | 2 righe per persona, note tagliate | 1 riga, chiavi A+C unite | 15 righe (prima 10) |
+| Ferie e assenze | totali fuori schermo a 1366 | colonne compatte | nessuno scorrimento orizzontale |
+| Attività operative | fuori dal design system, scorrimento orizzontale | dentro .u-page, colonne flessibili | — |
+| Budget e produttività | «Ore budget 0,0» e Δ = tutte le ore senza FTE | «—» (come 3.3) | — |
+| Verifica e pubblica | spiegazione di 8 voci prima delle azioni; Valida/Pubblica sembravano attivi | «Correggi» e casi prima; spiegazione chiusa; pulsanti in attesa con motivo (D-373) | — |
+| Excel unico, Backup | titolo piccolo / «1 settimane» | titolo di pagina; singolare corretto | — |
+| Calendario annuale | 5 testi a 10 px | 11 px | 0 testi sotto 11 px in tutte le schermate |
+
+Punti §8 risolti: 2, 3, 4, 6 (Calendario). Restano: 1 (nome «Verifica e pubblica» vs fasi), 5 (stato due volte: tenuto perché
+richiesto da UX 10/12), Regole e presidi (già coerente, non ridisegnata), blocchi E–F.

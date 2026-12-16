@@ -71,8 +71,8 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .issue .t{min-width:0;overflow-wrap:anywhere}
 .gopv-home .issue .ds-btn{margin-left:auto}
 .gopv-home .more{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin-top:6px}
-.gopv-home .kpis.line{display:flex;flex-wrap:wrap;gap:4px 14px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 12px;margin:0 0 var(--ds-sp-3)}
-.gopv-home .kpis.line .kpi{border:0;padding:0;background:none;display:flex;align-items:baseline;gap:5px;white-space:nowrap;min-width:0;flex:none}.gopv-home .kpis.line>.kpi{background:none;box-shadow:none;border-radius:0}.gopv-home .kpis.line .kpi .d{display:none}
+.gopv-home .kpis.line{display:flex;flex-wrap:wrap;gap:4px 12px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 12px;margin:0 0 var(--ds-sp-3)}
+.gopv-home .kpis.line .kpi{border:0;padding:0;background:none;display:flex;align-items:baseline;gap:4px;white-space:nowrap;min-width:0;flex:none}.gopv-home .kpis.line>.kpi{background:none;box-shadow:none;border-radius:0}.gopv-home .kpis.line .kpi .d{display:none}
 .gopv-home .kpis.line .kpi .v{font-size:var(--ds-fs)}.gopv-home .kpis.line .kpi .l,.gopv-home .kpis.line .kpi .d{font-size:var(--ds-fs-sm)}
 @media (max-width:700px){.gopv-home .kpis.line{flex-wrap:wrap}.gopv-home .kpis.line .kpi{white-space:normal;flex-wrap:wrap}}
 .gopv-home .card.crit,.gopv-home .card.todo,.gopv-home .card.ok{margin:0 0 var(--ds-sp-3)}

@@ -39,7 +39,7 @@
 .ui90 .u-grid td.c.mvd{box-shadow:inset 3px 0 0 #e39a2f}
 .ui90 .u-bar.r280-mvbar{background:repeating-linear-gradient(135deg,#f3c27a 0 5px,#ffe3b8 5px 10px);color:#4a2c00;border:1px solid #c77700;font-weight:700}
 /* UX ciclo 2 (16/12): nella vista giorno il reparto diverso è una fascia sotto la barra (non copre più l'orario); nome del reparto nel suggerimento */
-.ui90 .u-bar.r280-mvbar{top:21px;height:6px;padding:0;font-size:0;line-height:0;border:0;border-radius:0 0 4px 4px;background:repeating-linear-gradient(135deg,#e39a2f 0 4px,#f3c27a 4px 7px)}
+.ui90 .u-bar.r280-mvbar{top:21px;height:6px;padding:0;border:0;border-radius:0 0 4px 4px;background:repeating-linear-gradient(135deg,#e39a2f 0 4px,#f3c27a 4px 7px)}
 .ui90 .r280-week{margin-bottom:10px}
 .ui90 .r280-wt th small{display:block;font-weight:400;color:var(--ds-muted);font-size:var(--ds-fs-xs)}
 .ui90 .r280-wt td.r280-w{text-align:center;padding:2px}
