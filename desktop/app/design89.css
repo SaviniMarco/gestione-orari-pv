@@ -71,6 +71,19 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .issue .t{min-width:0;overflow-wrap:anywhere}
 .gopv-home .issue .ds-btn{margin-left:auto}
 .gopv-home .more{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin-top:6px}
+.gopv-home .kpis.line{display:flex;flex-wrap:wrap;gap:4px 14px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 12px;margin:0 0 var(--ds-sp-3)}
+.gopv-home .kpis.line .kpi{border:0;padding:0;background:none;display:flex;align-items:baseline;gap:5px;white-space:nowrap;min-width:0;flex:none}.gopv-home .kpis.line>.kpi{background:none;box-shadow:none;border-radius:0}.gopv-home .kpis.line .kpi .d{display:none}
+.gopv-home .kpis.line .kpi .v{font-size:var(--ds-fs)}.gopv-home .kpis.line .kpi .l,.gopv-home .kpis.line .kpi .d{font-size:var(--ds-fs-sm)}
+@media (max-width:700px){.gopv-home .kpis.line{flex-wrap:wrap}.gopv-home .kpis.line .kpi{white-space:normal;flex-wrap:wrap}}
+.gopv-home .card.crit,.gopv-home .card.todo,.gopv-home .card.ok{margin:0 0 var(--ds-sp-3)}
+.gopv-home .card h2 .ds-btn.link{margin-left:auto;font-size:var(--ds-fs-sm);font-weight:400}
+.w95-rows{display:flex;flex-direction:column;gap:6px}
+.w95-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 8px;border:1px solid var(--ds-line);border-left:4px solid var(--ds-warn);border-radius:var(--ds-radius)}
+.w95-row.blk{border-left-color:var(--ds-bad)}
+.w95-row .w95-rt{min-width:0}.w95-row .w95-rt b{display:block}.w95-row .w95-rt small{display:block;color:var(--ds-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w95-row .sev{font-size:var(--ds-fs-xs);font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.w95-row .w95-rd{grid-column:1/-1}.w95-row .w95-rd summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}
+@media (max-width:600px){.w95-row{grid-template-columns:minmax(0,1fr)}.w95-row .ds-btn{justify-self:start}}
 .gopv-home .h-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--ds-sp-2);margin:0 0 var(--ds-sp-3)}
 .gopv-home .h-day{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;font-size:var(--ds-fs-sm);color:var(--ds-ink);background:var(--ds-surface);border:1px solid var(--ds-line);border-top:4px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 9px;cursor:pointer;min-width:0}
 .gopv-home .h-day:hover{border-color:var(--ds-acc)}.gopv-home .h-day:focus-visible{outline:none;box-shadow:var(--ds-focus)}

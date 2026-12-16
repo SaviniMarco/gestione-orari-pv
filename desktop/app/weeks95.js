@@ -302,6 +302,15 @@ function groupsHtml(gs,{go,limit=8,open:openFirst=false}={}){const call=go||((fn
  <div class="w95-acts">${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}${g.extra?`<button type="button" class="ds-btn sec" ${call(g.extra.fn,g.extra.args)}>${esc(g.extra.label)}</button>`:''}</div>
  <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}
  ${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo: si risolvono allo stesso modo.</p>`:''}</div></details>`).join('');}
+/** UX ciclo 2 (16/12): elenco compatto per la Home. Una riga per tipo di criticità: cosa, quanti, «Correggi» subito visibile;
+ *  spiegazione completa e casi singoli in «Dettagli» (stesso contenuto di groupsHtml). */
+function rowsHtml(gs,{go,limit=6}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
+ return `<div class="w95-rows">${gs.map(g=>`<div class="w95-row t-${g.tipo}${g.blocking?' blk':''}" data-w95-grp="${esc(g.fam)}">
+  <span class="sev ${g.blocking?'blocca':'avviso'}">${g.blocking?`${g.blocking} ${g.blocking===1?'bloccante':'bloccanti'}`:'avviso'}</span>
+  <span class="w95-rt"><b>${esc(g.titolo)}</b><small>${esc(g.items.slice(0,2).map(x=>x.message).join(' · '))}${g.items.length>2?` e altri ${g.items.length-2}`:''}</small></span>
+  ${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}
+  <details class="w95-rd"><summary>Dettagli</summary><dl class="w95-help"><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Se resta così</dt><dd>${esc(CONSEG[g.fam]||CONSEG.altro)}</dd></dl>
+  <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo.</p>`:''}</div></details></div>`).join('')}</div>`;}
 function todoHtml(ph,{go}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
  return `<ol class="w95-todo">${ph.todo.map(x=>`<li class="${x.ok?'ok':''}" data-todo="${x.k}"><span class="ck" aria-hidden="true">${x.ok?'✓':'○'}</span><span class="t">${esc(x.t)}${x.note&&!x.ok?` <small>(${esc(x.note)})</small>`:''}</span>${x.ok?'':`<button type="button" class="ds-btn sec" ${call(x.fn,x.args)}>Apri</button>`}</li>`).join('')}</ol>`;}
 function waitingHtml(ph){if(!ph.waiting.length)return '';const n=ph.waiting.length;
@@ -315,7 +324,7 @@ function stepsHtml(){return '';}
 let css=false;function ensureCss(){if(css||typeof document==='undefined')return;css=true;if(document.querySelector('link[href="weeks95.css"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='weeks95.css';document.head.append(l);}
 
 const api={monday,addWeeks,today,currentWeek,nextWeek,isoWeek,weeksInYear,fromIso,label,numLabel,PHASES,TIPI,FAM,CONSEG,famOf,groups,blockMessage,phase,lightPhase,proposed,list,go,open,close,refresh,
- pillHtml,stateText,groupsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
+ pillHtml,stateText,groupsHtml,rowsHtml,todoHtml,waitingHtml,bannerHtml,stepsHtml,generated,decisions};
 root.GOPVWeeks=api;
 root.gopvWeeksOpen=open;
 root.gopvWeeksGo=go;

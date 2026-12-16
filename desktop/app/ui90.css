@@ -49,6 +49,7 @@
 @media (max-width:900px){.u-kpis.t{flex-wrap:wrap}}
 .u-kpi.t .l,.u-kpi.t .d{font-size:var(--ds-fs-sm)}.u-kpi.t .v{font-size:var(--ds-fs)}.u-kpi.t .d{overflow:hidden;text-overflow:ellipsis}.u-kpi.t .u-prov{color:var(--ds-warn)}
 .u-plan-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.u-plan-bar .r280-filt select{max-width:170px}.u-plan-bar .r280-filt .u-muted:empty{display:none}
+.u-plan-bar .u-bl{font-size:12px;color:var(--ds-muted,#5b6472);margin-left:4px}.u-plan-bar .u-bar-sp{flex:1 1 0}.u-plan-bar .ds-btn.sm{padding:4px 10px}
 .u-plan .u-head{margin-bottom:6px;align-items:center}.u-plan .u-head h1{font-size:var(--ds-fs-xl);margin:0}.u-plan .u-head .u-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.u-plan .u-head .u-title p{margin:0}
 .u-plan .u-cp-row{margin:0 0 6px}
 body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!important}body.u-full .u-plan .f100,body.u-full .u-plan .u-kpis.t,body.u-full .u-plan .u-head .u-title p{display:none}
@@ -130,11 +131,12 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-grid td.c{cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;position:relative;padding:1px 2px;font-size:var(--ds-fs-sm);letter-spacing:-.01em}
 .u-grid td.c:hover{background:#f4f8fe}
 .u-grid td.c:focus{outline:2px solid var(--ds-acc);outline-offset:-2px;background:#f4f8fe}
-.u-grid td.c .sg{display:block;line-height:14px;overflow:hidden;text-overflow:ellipsis}.u-grid td.c .sg .r280-mv{display:inline-block;max-width:58%;margin-left:4px;vertical-align:top;line-height:14px}
+.u-grid td.c .sg{display:block;line-height:15px;overflow:hidden;text-overflow:ellipsis;font-size:var(--ds-fs)}.u-grid td.c .sg .r280-mv{display:inline-block;max-width:58%;margin-left:4px;vertical-align:top;line-height:14px}
 .u-grid td.c .off{color:#9aa6b3;font-size:var(--ds-fs-sm)}
 .u-grid td.c.k-abs .abs,.u-absbar{background:var(--ds-warn-bg);color:var(--ds-warn);border-radius:4px;padding:1px 6px;font-size:var(--ds-fs-sm);font-weight:700}
 .u-grid td.c.k-bad{background:var(--ds-bad-bg)}
-.u-grid td.c .dot{position:absolute;top:2px;right:3px;font:700 11px/13px var(--ds-font);width:13px;height:13px;border-radius:50%;background:var(--ds-bad);color:#fff;font-style:normal}
+.u-grid td.c .mks{position:absolute;top:2px;right:2px;display:flex;gap:2px}.u-grid td.c .mk{font:700 11px/13px var(--ds-font);font-style:normal;width:13px;height:13px;text-align:center;border-radius:3px}.u-grid td.c .mk.mv{color:#8a5200;background:var(--ds-warn-bg)}.u-grid td.c .mk.act{color:#6a4bb0;background:#f1ecfa}
+.u-grid td.c .dot{position:static;font:700 11px/13px var(--ds-font);width:13px;height:13px;border-radius:50%;background:var(--ds-bad);color:#fff;font-style:normal}
 .u-grid td.c.ed{padding:2px;background:#fff;overflow:visible}
 .u-cell-in{width:100%;min-width:0;border:2px solid var(--ds-acc)!important;border-radius:4px;padding:4px 6px!important;font:var(--ds-fs) ui-monospace,Consolas,monospace!important}
 .u-cell-err{position:absolute;left:0;top:100%;z-index:6;background:var(--ds-bad);color:#fff;font-size:var(--ds-fs-sm);padding:4px 8px;border-radius:4px;white-space:normal;width:max(220px,100%);text-align:left;box-shadow:0 4px 12px #0003}
@@ -341,3 +343,6 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .f100 li.cur small{color:var(--ds-ink)}
 .f100 li.here button{box-shadow:inset 0 -3px 0 var(--ds-acc)}
 @media (max-width:900px){.f100 small{display:none}}@media (max-width:560px){.f100 ol{flex-wrap:wrap}.f100 li{flex:1 1 45%}}
+
+/* UX ciclo 2 (16/12): attività nella vista Orario = una riga compatta troncata, dettaglio nel suggerimento */
+.u-grid td.c .u-acts{display:block;white-space:nowrap;overflow:hidden;line-height:14px}.u-grid td.c .u-acts .att-tag{font-size:11px;line-height:13px;margin:0 2px 0 0}
