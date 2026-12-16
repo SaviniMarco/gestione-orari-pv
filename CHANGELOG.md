@@ -8,6 +8,7 @@ Motore, notebook, regole e calcoli invariati. Dettagli: `docs/AUDIT_UX_UI.md` §
 - **Dipendenti** 15 righe visibili (prima 10); **Ferie** mese intero senza scorrimento; **Attività operative** e **Excel unico** nel design system; **Budget**: «—» al posto di 0,0 senza FTE a budget.
 - **Verifica e pubblica**: «Correggi» prima della spiegazione; Valida/Pubblica in attesa con motivo se ci sono bloccanti.
 - Nessun testo sotto 11 px in nessuna schermata (anche Calendario annuale).
+- **Stampe nuove** (Stampa e PDF): **Foglio per dipendente** (cosa fa e dove, fascia per fascia, con attività) e **Presenze per reparto** (reparto × ora rispetto al minimo, chi c'è e da quale reparto arriva). Corretto il colore delle intestazioni delle tabelle nelle stampe Attività e Copertura (testo bianco su fondo chiaro).
 
 ## In sviluppo — Revisione UX/UI, consegna A+B (15/12/2026, PR #26; versione invariata 98.6.0 fino alla consegna)
 Motore, notebook e regole invariati. Report: `docs/AUDIT_UX_UI.md`.

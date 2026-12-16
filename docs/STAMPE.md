@@ -13,6 +13,8 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 | | Riepilogo della settimana (ore per persona e giorno) | — | `stampaRiepilogo` |
 | | Organizzazione delle attività (per giorno: attività, chi, orario) — EV-29 | — | `stampaAttivita98` (stampe98.js) |
 | | Copertura per fascia (minimo, presenti in vendita, in attività, obiettivo, reparti sotto il minimo) — EV-29 | — | `stampaCopertura98` (stampe98.js) |
+| | **Foglio per dipendente** (ciclo 2, 16/12): giornata fascia per fascia con reparto (↔ se non è il principale) e ◆ attività al loro posto, orario, ore e totale; una persona o tutte (un foglio a testa) | persona o «tutte» | `stampaPersona98` (stampe98.js) |
+| | **Presenze per reparto** (ciclo 2, 16/12): per giorno, tabella reparto × ora (presenti per tutta l'ora / minimo, in rosso se sotto), totale negozio, chi c'è e quando in ogni reparto («da X» se arriva da un altro reparto), chi è in attività | giorno o «tutti» | `stampaReparti98` (stampe98.js) |
 | | Note dei turni | — | `stampaNoteTab` |
 | | Produttività | — | `stampaProd` |
 | Persone | Calendario ferie e assenze (periodo, negozio o persona, tipi) | nella sua finestra | `apriStampaCalendarioAvanzata` |
@@ -30,4 +32,6 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 - **Dipendenti e contratti › Excel e reparti**: anagrafica in Excel.
 - **Backup e ripristino**: copia completa su file.
 
-Test: `tests/test_stampe98_ui.js`.
+Fonti delle due stampe nuove (nessun calcolo nuovo): orari = `GOPVWeek.model` (griglia), reparto per fascia = `GOPVWeekAudit.deptCoverage` (Presidio per reparto), attività = `GOPVRisorse.rowActivities`. Anteprime sullo scenario Ravenna: `node tests/ux/stampe.js <home> <uscita> persona:* reparto:LUN`.
+
+Test: `tests/test_stampe98_ui.js` (13 documenti).

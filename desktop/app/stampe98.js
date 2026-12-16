@@ -18,6 +18,8 @@ const ITEMS=[
  ['riepilogo','Orario della settimana','Riepilogo della settimana','Ore per persona e per giorno, totali e differenze dalle ore dovute.',null,()=>call('stampaRiepilogo')],
  ['attivita','Orario della settimana','Organizzazione delle attività','Per giorno: attività operative, chi le fa e in che orario (EV-29).',null,()=>stampaAttivita()],
  ['copertura','Orario della settimana','Copertura per fascia','Per giorno e ora: minimo, presenti in vendita, in attività, obiettivo e reparti sotto il minimo (EV-29).',null,()=>stampaCopertura()],
+ ['persona','Orario della settimana','Foglio per dipendente','La settimana di ogni persona: orari, reparto fascia per fascia, attività e ore (un foglio a testa).','person-all',v=>stampaPersona(v)],
+ ['reparto','Orario della settimana','Presenze per reparto','Per giorno: persone in ogni reparto ora per ora rispetto al minimo, chi c\u2019è e da quale reparto arriva.','day-all',v=>stampaReparti(v)],
  ['note','Orario della settimana','Note dei turni','Le note scritte nei turni della settimana.',null,()=>call('stampaNoteTab')],
  ['prod','Orario della settimana','Produttività','Budget, ore, produttività €/h e presidio della settimana.',null,()=>call('stampaProd')],
  ['cal','Persone','Calendario ferie e assenze','Periodo a scelta, tutto il negozio o una persona, tipi di assenza da includere.',null,()=>call('apriStampaCalendarioAvanzata')],
@@ -26,6 +28,8 @@ const ITEMS=[
  ['db','Persone','Anagrafica dipendenti','Elenco con contratto, reparto e impostazioni di ogni persona.',null,()=>call('stampaDB')]];
 function control(kind){const S=st()||{};
  if(kind==='day'){const wd=new Date().getDay(),i=wd===0?6:wd-1;return `<select data-p98v aria-label="Giorno da stampare">${DAYS.map((g,j)=>`<option value="${g}"${j===i?' selected':''}>${DAY_LONG[j]}</option>`).join('')}</select>`;}
+ if(kind==='day-all'){return `<select data-p98v aria-label="Giorni da stampare"><option value="*">Tutti i giorni</option>${DAYS.map((g,j)=>`<option value="${g}">${DAY_LONG[j]}</option>`).join('')}</select>`;}
+ if(kind==='person-all'){const ns=(root.GOPVWeek?.order?root.GOPVWeek.order(S):Object.keys(S.turni_db||{}));return ns.length?`<select data-p98v aria-label="Persona"><option value="*">Tutte le persone (un foglio a testa)</option>${ns.map(n=>`<option>${esc(n)}</option>`).join('')}</select>`:'<span class="u-muted">nessuna persona</span>';}
  if(kind==='person'){const ns=Object.keys(S.turni_db||{}).sort((a,b)=>a.localeCompare(b,'it'));return ns.length?`<select data-p98v aria-label="Persona">${ns.map(n=>`<option>${esc(n)}</option>`).join('')}</select>`:'<span class="u-muted">nessuna persona</span>';}
  return '';}
 function open(){
@@ -52,7 +56,7 @@ function stampaAnagrafica(){const S=st()||{},db=S.turni_db||{};
   const note=[t.indennita_cassa?'cassa':'',t.chiavi_apertura?'chiavi apertura':'',t.chiavi_chiusura?'chiavi chiusura':'',(t.off_days_fissi||[]).length?'riposo fisso '+(t.off_days_fissi||[]).join(', '):'',t.wk_disponibile===false?'no weekend':''].filter(Boolean).join(' · ');
   return `<tr><td>${esc(t.matricola||'—')}</td><td><b>${esc(t.cognome||t.nome||n)}</b></td><td>${esc(t.nome_dip||'')}</td><td>${esc(t.gruppo_presidio||'da assegnare')}</td><td class="n">${h(t.fte)} h</td><td class="n">${gl}</td><td class="n">${t.riposi_min??2}</td><td>${t.fless?'flessibile':'fisso'}</td><td>${esc(note)||'—'}</td></tr>`;}).join('');
  const causali=(S.causali||[]).map(c=>{const CB=typeof CAUSALE_BEHAVIOR!=="undefined"?CAUSALE_BEHAVIOR:{};const b=CB[c]||{ore:true,presidio:true};return `<tr><td>${esc(c)}</td><td>${b.ore?'sì':'no'}</td><td>${b.presidio?'sì':'no'}</td><td>${esc(b.tipo||'—')}</td></tr>`;}).join('');
- const css='<style>.p98t{border-collapse:collapse;width:100%;font-size:11px;margin:0 0 6mm}.p98t th,.p98t td{border:1px solid #c9d6e2;padding:3px 5px;text-align:left}.p98t th{background:#eef3f8}.p98t .n{text-align:right}</style>';
+ const css='<style>.p98t{border-collapse:collapse;width:100%;font-size:11px;margin:0 0 6mm}.p98t th,.p98t td{border:1px solid #c9d6e2;padding:3px 5px;text-align:left}.p98t th{background:#eef3f8;color:#18324a;font-weight:700}.p98t .n{text-align:right}</style>';
  const body=(root._printToolbar?root._printToolbar('Anagrafica dipendenti'):'')+css
   +`<div class="ptitle">Anagrafica dipendenti <span class="psubtitle">${ord.length} persone</span></div><div style="padding:0 8mm">`
   +`<table class="p98t"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Reparto</th><th>Ore contratto</th><th>Giorni/sett.</th><th>Riposi min.</th><th>Orario</th><th>Note</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessuna persona</td></tr>'}</tbody></table>`
@@ -61,7 +65,7 @@ function stampaAnagrafica(){const S=st()||{},db=S.turni_db||{};
 /* EV-29: organizzazione delle attività e copertura per fascia. Solo stampa: nessun codice attività nei flussi aziendali
  * (CSV Zucchetti invariato). Dati dalla settimana aperta, stesse fonti del controllo finale. */
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const PCSS='<style>.p98t{border-collapse:collapse;width:100%;font-size:11px;margin:0 0 5mm}.p98t th,.p98t td{border:1px solid #c9d6e2;padding:3px 5px;text-align:left}.p98t th{background:#eef3f8}.p98t .n{text-align:right}.p98t .bad{color:#b71c1c;font-weight:600}.p98d{font-size:13px;margin:4mm 0 2mm}</style>';
+const PCSS='<style>.p98t{border-collapse:collapse;width:100%;font-size:11px;margin:0 0 5mm}.p98t th,.p98t td{border:1px solid #c9d6e2;padding:3px 5px;text-align:left}.p98t th{background:#eef3f8;color:#18324a;font-weight:700}.p98t .n{text-align:right}.p98t .bad{color:#b71c1c;font-weight:600}.p98d{font-size:13px;margin:4mm 0 2mm}</style>';
 function doc(title,sub,inner){return call('_openWin',title,(root._printToolbar?root._printToolbar(title):'')+PCSS+`<div class="ptitle">${esc(title)} <span class="psubtitle">${esc(sub)}</span></div><div style="padding:0 8mm">${inner}</div>`);}
 function stampaAttivita(){const S=st()||{},R=root.GOPVRisorse;const wk=document.getElementById('wklbl')?.textContent||S.week_start||'';
  let html='';
@@ -78,6 +82,57 @@ function stampaCopertura(){const S=st()||{},A=root.GOPVWeekAudit;const wk=docume
    rows.push(`<tr><td>${hm(Math.max(h,c.open))}–${hm(Math.min(h+60,c.close))}</td><td class="n">${mn}</td><td class="n ${hv<mn?'bad':''}">${hv}</td><td class="n">${act||''}</td><td class="n">${tg.length?Math.max(...tg):'—'}</td><td class="${deps.length?'bad':''}">${deps.length?esc(deps.join(', ')):'—'}</td></tr>`);}
   html+=`<div class="p98d"><b>${DAY_LONG[i]}</b> · apertura ${hm(c.open)}–${hm(c.close)}</div><table class="p98t"><thead><tr><th>Ora</th><th>Minimo</th><th>Presenti in vendita (min. nell'ora)</th><th>In attività</th><th>Obiettivo</th><th>Reparti sotto il minimo</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;});
  return doc('Copertura per fascia','Settimana '+wk,html);}
+/* Ciclo 2 (16/12, richiesta Marco): «cosa deve fare e quando» per dipendente e per reparto. Solo stampa, nessun dato nuovo:
+ * orari = GOPVWeek.model (come la griglia), reparto per fascia = GOPVWeekAudit.deptCoverage (come «Presidio per reparto»),
+ * attività = GOPVRisorse.rowActivities (come il controllo finale). */
+const fh=h=>(Math.round(h*10)/10).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+const span=(a,b)=>hm(a)+'–'+hm(b);
+// fasce contigue nello stesso reparto = una sola (il dettaglio «conta/non conta nel presidio» non serve sul foglio)
+const mergeSegs=segs=>{const o=[];for(const x of segs){const l=o[o.length-1];if(l&&l.b===x.a&&l.group===x.group)l.b=x.b;else o.push({...x});}return o;};
+// giornata di una persona: fasce di reparto con le attività tolte e messe al loro posto (chi è allo scarico non è in reparto)
+function timeline(segs,acts){const A=acts.filter(x=>x.a!=null&&x.b>x.a),out=[];
+ for(const x of mergeSegs(segs.filter(y=>y.group))){let parts=[[x.a,x.b]];for(const t of A)parts=parts.flatMap(([a,b])=>t.b<=a||t.a>=b?[[a,b]]:[[a,Math.min(b,t.a)],[Math.max(a,t.b),b]].filter(([u,v])=>v>u));
+  for(const [a,b] of parts)out.push({...x,a,b});}
+ for(const t of A)out.push({a:t.a,b:t.b,act:t.nome});return mergeSegs(out.sort((u,v)=>u.a-v.a));}
+function actsOf(S,row){const R=root.GOPVRisorse;if(!row)return [];return (R?R.rowActivities(row):(row.attivita||[])).map(x=>{const d=R?.byId?.(S,x.id);
+ const a=typeof x.a==='number'?x.a:null,b=typeof x.b==='number'?x.b:null;return {nome:d?.nome||x.id,a,b,txt:(d?.nome||x.id)+' '+(a!=null?span(a,b):(x.da||'')+'–'+(x.a||''))};});}
+function weekDocs(S){const A=root.GOPVWeekAudit,au=A?A.forState(S):null,dc={};for(const g of DAYS){try{dc[g]=au?au.deptCoverage(g):null;}catch(_){dc[g]=null;}}return dc;}
+function wkLabel(S){return document.getElementById('wklbl')?.textContent||S.week_start||'';}
+function stampaPersona(sel){const S=st()||{},W=root.GOPVWeek;if(!W)return;const m=W.model(S),dc=weekDocs(S);
+ const ppl=m.people.filter(p=>!sel||sel==='*'||p.name===sel);if(!ppl.length)return;
+ const sheet=(p,first)=>{const rows=DAYS.map((g,i)=>{const c=p.days[g]||{},pd=dc[g]?.people?.[p.name],acts=actsOf(S,c.row);
+   let orario,dove='';
+   if(c.kind==='abs')orario=`<i>${esc(c.text||'assenza')}</i>`;
+   else if(!c.hours&&!(pd&&pd.segs.length))orario=c.row&&c.row.riposo_esplicito?'riposo':'—';
+   else{orario=esc(c.text||'');
+    const tl=timeline(pd?.segs||[],acts);
+    dove=tl.length?tl.map(x=>x.act?`${span(x.a,x.b)} <span class="act">◆ ${esc(x.act)}</span>`:`${span(x.a,x.b)} <b>${esc(x.group)}</b>${x.moved?' <span class="mv" title="non è il reparto principale">↔</span>':''}`).join('<br>'):esc(p.group||'');
+    const lost=acts.filter(x=>x.a==null);if(lost.length)dove+=(dove?'<br>':'')+lost.map(x=>'<span class="act">◆ '+esc(x.txt)+'</span>').join('<br>');}
+   return `<tr><td><b>${DAY_LONG[i]}</b></td><td>${orario}</td><td>${dove}</td><td class="n">${c.hours?fh(c.hours):''}</td></tr>`;}).join('');
+  return `<div class="${first?'':'pg'}" style="${first?'':'page-break-before:always'}"><div class="p98d"><b style="font-size:16px">${esc(p.name)}</b> · reparto principale ${esc(p.group||'—')} · contratto ${fh(p.contract)} h · settimana ${esc(wkLabel(S))}</div>
+  <table class="p98t p98p"><thead><tr><th style="width:13%">Giorno</th><th style="width:22%">Orario</th><th>Cosa fa e dove, fascia per fascia (reparto o ◆ attività)</th><th class="n" style="width:8%">Ore</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><th colspan="3">Totale settimana<span style="font-weight:400;float:right">↔ = reparto diverso dal principale</span>${Math.abs(p.planned-p.due)>.05?` (dovute ${fh(p.due)} h)`:''}</th><th class="n">${fh(p.planned)}</th></tr></tfoot></table></div>`;};
+ const title=ppl.length===1?'Orario di '+ppl[0].name:'Foglio per dipendente';
+ return doc(title,'Settimana '+wkLabel(S),'<style>.p98p td{vertical-align:top;font-size:12px;padding:5px 6px}.p98p .mv{color:#b26a00;font-weight:700}.p98p .act{color:#5b2a86;font-weight:600}</style>'+ppl.map((p,i)=>sheet(p,i===0)).join(''));}
+function stampaReparti(sel){const S=st()||{},dc=weekDocs(S);const days=DAYS.map((g,i)=>[g,i]).filter(([g])=>!sel||sel==='*'||g===sel);let html='',first=true;
+ for(const [g,i] of days){const c=dc[g];const brk=first?'':' style="page-break-before:always"';first=false;
+  if(!c){html+=`<div class="p98d"${brk}><b>${DAY_LONG[i]}</b> · chiuso</div>`;continue;}
+  const hours=[];for(let h=Math.floor(c.open/60)*60;h<c.close;h+=60)hours.push(h);
+  const grid=c.groups.filter(gr=>gr.kind!=='escluso').map(gr=>{const cells=hours.map(h=>{const sl=gr.slots.filter(x=>x.t>=h&&x.t<h+60);if(!sl.length)return '<td></td>';
+    const hv=Math.min(...sl.map(x=>x.have)),mn=Math.max(...sl.map(x=>x.min));return `<td class="n ${mn&&hv<mn?'bad':''}">${hv}${mn?`<small>/${mn}</small>`:''}</td>`;}).join('');
+   return `<tr><th>${esc(gr.label||gr.name)}</th>${cells}</tr>`;}).join('');
+  const tot=hours.map(h=>{const sl=(c.total||[]).filter(x=>x.t>=h&&x.t<h+60);return `<td class="n"><b>${sl.length?Math.min(...sl.map(x=>x.have)):''}</b></td>`;}).join('');
+  const lists=c.groups.filter(gr=>gr.kind!=='escluso').map(gr=>{const L=Object.entries(c.people).map(([n,pp])=>({n,segs:timeline(pp.segs,actsOf(S,(S.entries?.[g]||[]).find(r=>r?.dipendente===n))).filter(x=>!x.act&&x.group===gr.name),pp})).filter(x=>x.segs.length)
+    .sort((x,y)=>x.segs[0].a-y.segs[0].a||x.n.localeCompare(y.n,'it'));
+   return `<tr><th>${esc(gr.label||gr.name)}</th><td>${L.length?L.map(x=>`${esc(x.n)} <span class="t">${x.segs.map(s2=>span(s2.a,s2.b)).join(', ')}</span>${x.pp.native&&x.pp.native!==gr.name?` <small>(da ${esc(x.pp.native)})</small>`:''}`).join(' · '):'<small>nessuno</small>'}</td></tr>`;}).join('');
+  const acts=[];for(const r of S.entries?.[g]||[]){if(!r?.dipendente)continue;for(const x of actsOf(S,r))acts.push(`${esc(r.dipendente)}: ${esc(x.txt)}`);}
+  html+=`<div class="p98d"${brk}><b>${DAY_LONG[i]}</b> · apertura ${span(c.open,c.close)} · ogni cella = persone presenti nel reparto per tutta l’ora / minimo richiesto</div>
+  <table class="p98t p98r"><thead><tr><th>Reparto</th>${hours.map(h=>`<th class="n">${hm(Math.max(h,c.open)).slice(0,2)}</th>`).join('')}</tr></thead><tbody>${grid}<tr class="tot"><th>Totale negozio</th>${tot}</tr></tbody></table>
+  <table class="p98t p98l"><thead><tr><th style="width:14%">Reparto</th><th>Chi c’è e quando</th></tr></thead><tbody>${lists}</tbody></table>
+  ${acts.length?`<p style="font-size:11px;margin:0 0 4mm"><b>In attività</b> (non in reparto): ${acts.join(' · ')}</p>`:''}`;}
+ return doc(days.length===1?'Presenze per reparto · '+DAY_LONG[days[0][1]]:'Presenze per reparto','Settimana '+wkLabel(S),
+  '<style>.p98r td small{color:#55697d;font-size:9px}.p98r tr.tot th,.p98r tr.tot td{background:#eef3f8}.p98l td{font-size:11px;line-height:1.5}.p98l .t{color:#1f4e8c;font-weight:600}.p98l small{color:#7a4a00}</style>'+html);}
+root.stampaPersona98=stampaPersona;root.stampaReparti98=stampaReparti;
 root.stampaAttivita98=stampaAttivita;root.stampaCopertura98=stampaCopertura;
 root.stampaDB=stampaAnagrafica;
 root.apriMenuStampa=open;
