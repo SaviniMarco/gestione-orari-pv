@@ -18061,7 +18061,8 @@ async function offerRecovery(){
     (changed?'Attenzione: dopo quel momento il database è stato modificato da un\'altra sessione; ripristinando, quelle modifiche verranno sostituite (resta un backup).\n\n':'')+
     'OK = ripristina le modifiche e salvale ora (prima viene fatto un backup).\nAnnulla = scartale e tieni i dati del database.';
   if(!confirm(msg)){await GOPVDesktop.recovery.clear().catch(()=>{});notify?.('Modifiche non salvate scartate.');return;}
-  try{await GOPVDesktop.createBackup('prima_recupero_modifiche',false);}catch(e){console.warn('Backup prima del recupero',e);}
+  // RS-10: senza punto di ripristino il recupero (che sostituisce i dati) non parte; la copia di recupero resta.
+  try{await GOPVDesktop.createBackup('prima_recupero_modifiche',false);}catch(e){console.warn('Backup prima del recupero',e);alert('Recupero non eseguito: il punto di ripristino non è stato creato ('+e.message+'). I dati del database sono invariati e la copia delle modifiche resta: riapri il programma per riprovare.');return;}
   Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,data);refreshViews();
   const r=await saveNow('recupero_modifiche');
   if(r){await GOPVDesktop.recovery.clear().catch(()=>{});alert('Modifiche ripristinate e salvate nel database.');}

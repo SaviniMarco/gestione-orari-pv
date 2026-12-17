@@ -52,6 +52,25 @@ function solution(input,ot){
  a.equal(due?.straordinario_autorizzato_h,1,'02: il controllo della settimana 1 usa ancora lo straordinario autorizzato');
  console.log('PASS 02 straordinari Colab per settimana: importare la settimana 2 non cambia quelli della settimana 1 (SQLite e controllo)');
 
+ // ── RS-10: salvataggio preliminare fallito = operazione distruttiva annullata; salvataggio finale fallito = tutto com'era ──
+ await p.evaluate(()=>gopvShowBackup());await p.locator('[data-ux04="zona"]').waitFor();
+ const zona=async()=>{await p.evaluate(()=>{document.querySelector('[data-ux04="zona"]').open=true;});await p.locator('select[data-b97="cw"]').selectOption(W1);await p.locator('input[data-b97="cwtxt"]').fill('07/12/2026');};
+ const before10=await p.evaluate(()=>JSON.stringify(D)),db10=JSON.stringify(stored());
+ await p.evaluate(()=>{window.__realSave=window.gopvSaveNow;window.gopvSaveNow=async()=>null;});
+ await zona();await p.locator('[data-u="b97clear"]').click();await p.locator('.b97-danger [role="alert"]').waitFor();
+ a.match(await p.locator('.b97-danger [role="alert"]').innerText(),/salvataggio preliminare nel database non è riuscito/);
+ a.equal(await p.evaluate(()=>JSON.stringify(D)),before10,'RS-10: dati in finestra invariati');a.equal(JSON.stringify(stored()),db10,'RS-10: database invariato');
+ // primo salvataggio (preliminare) riuscito, quello finale no: la finestra torna com'era
+ await p.evaluate(()=>{let n=0;window.gopvSaveNow=async r=>++n===1?window.__realSave(r):null;});
+ await zona();await p.locator('[data-u="b97clear"]').click();
+ await p.waitForFunction(()=>/annullata: i dati sono come prima/.test(document.querySelector('.b97-danger [role="alert"]')?.textContent||''));
+ a.equal(await p.evaluate(()=>JSON.stringify(D.straordinari_v375)),JSON.stringify(JSON.parse(before10).straordinari_v375),'RS-10: modifica annullata in finestra');
+ a.ok(await p.evaluate(w=>!!D.week_archive?.[w]||D.week_start===w,W1),'RS-10: la settimana c’è ancora');
+ a.equal(await p.evaluate(()=>GOPVDesktop.hasUnsaved()),false,'RS-10: nessuna copia di recupero con la modifica non confermata');
+ await p.evaluate(()=>{window.gopvSaveNow=window.__realSave;});
+ a.ok(stored().straordinari_v375?.[W1],'RS-10: database con la settimana intatta');
+ console.log('PASS RS-10 Cancella settimana: salvataggio preliminare fallito = niente cambiato; salvataggio finale fallito = tutto come prima');
+
  // ── 03: Cancella settimana dalla Zona pericolosa ──
  await p.evaluate(()=>gopvShowBackup());await p.locator('[data-ux04="zona"]').waitFor();
  await p.evaluate(()=>{document.querySelector('[data-ux04="zona"]').open=true;});

@@ -111,3 +111,4 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | RS-07 | P2 | Budget settimana: falso «non quadra −20.000» con giorno chiuso a 0 e giorno da stimare | Risolta (17/12, 4c4fe90) · `test_rs_anomalie.js` |
 | RS-08 | P1 | Settimana pubblicata e poi cancellata mostrata di nuovo «Preventivo pubblicato» | Risolta (17/12, a53e5b7) · `test_rs_anomalie.js` |
 | RS-09 | P1 | Ripristino regole e budget da punto senza libro annuale lascia il budget attuale | Risolta (17/12, d25ce8b) · `test_rs_anomalie.js` |
+| RS-10 | P0 | Operazioni distruttive (ripristino, cancella settimana, reset, recupero modifiche) proseguivano anche se il salvataggio preliminare o il punto di ripristino fallivano; un salvataggio finale fallito lasciava i dati modificati a metà in finestra (e nella copia di recupero) | Risolta (17/12) · `test_rs_anomalie_ui.js` |

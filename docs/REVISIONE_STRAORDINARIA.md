@@ -22,6 +22,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 | RS-07 | `weekBudget` falso allarme −20.000 | P2 | 0 del giorno chiuso contato come ufficiale; completezza errata | completezza sui giorni aperti; quadra/scarto solo a settimana completa; `incoerente` | PASS (node) |
 | RS-08 | Settimana cancellata torna «pubblicata» nel resoconto | P1 | archivio assente letto come «uguale al preventivo» | griglia vuota = «modificata», flag `cancellata`, preventivo conservato | PASS (node) |
 | RS-09 | Ripristino budget senza `annual86` lascia i dati | P1 | copiato solo se presente nel punto | assente nel punto = tolto anche ora, con avviso in anteprima | PASS (node) |
+| RS-10 | (trovata in revisione, §10) `before()` ignorava il salvataggio fallito (`gopvSaveNow` = null); errore del salvataggio finale non gestito | P0 | risultato del salvataggio non controllato; `return saveAndReload` senza `await` | `before` si ferma se salvataggio o punto di ripristino falliscono; ritorno allo stato di prima e copia di recupero tolta; recupero modifiche non parte senza punto di ripristino | PASS (programma reale; FAIL sul codice precedente) |
 
 ## 2. Decisioni prese (da confermare a Marco dove indicato)
 - **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. *Da confermare a Marco.*

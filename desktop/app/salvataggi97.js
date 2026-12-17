@@ -152,31 +152,38 @@ function storicoHtml(c,D){const S=root.GOPVStorico;if(!S)return '';const f={sett
    :'<p class="u-muted">Nessuna modifica registrata con questi filtri.</p>'}</section>`;}
 
 const typed=(a,b)=>String(a||'').trim().toUpperCase()===String(b||'').trim().toUpperCase();
-async function before(reason){const d=DK();if(!d?.createBackup)throw new Error('Disponibile solo nel programma installato sul PC.');await root.gopvSaveNow?.('manual');return d.createBackup(reason,false);}
+// RS-10 (revisione straordinaria, §10): prima di ogni operazione distruttiva il salvataggio preliminare DEVE riuscire.
+// gopvSaveNow restituisce null quando il database non conferma: prima veniva ignorato e l'operazione proseguiva.
+async function before(reason){const d=DK();if(!d?.createBackup)throw new Error('Disponibile solo nel programma installato sul PC.');
+ const r=await root.gopvSaveNow?.('manual');if(!r)throw new Error('Operazione annullata: il salvataggio preliminare nel database non è riuscito, quindi niente è stato cambiato. Aspetta che la barra di salvataggio torni verde (o premi «Riprova ora») e ripeti.');
+ const bk=await d.createBackup(reason,false);if(!bk||bk.error)throw new Error('Operazione annullata: il punto di ripristino non è stato creato'+(bk?.error?' ('+bk.error+')':'')+'. Niente è stato cambiato.');return bk;}
+// RS-10: se dopo la modifica il salvataggio fallisce, la finestra torna allo stato di prima (già salvato da before):
+// niente dati cambiati a metà, niente copia di recupero con la modifica non confermata.
+function rollback(D,snap){if(!snap)return;const prev=JSON.parse(snap);Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,prev);try{DK()?.replaceUnsaved?.(null);}catch(_){}}
 async function saveAndReload(reason,msg){const r=await root.gopvSaveNow?.(reason);if(!r)throw new Error('Salvataggio non riuscito: nessuna modifica confermata. Controlla la barra di salvataggio e riprova.');root.alert?.(msg);DK().reload();}
-async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))return;c.ok='';
+async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))return;c.ok='';let snap=null;
  try{
   if(a==='b97all'){c.all=!c.all;return U.rerender();}
   if(a==='b97stmore'){c.stn=(c.stn||50)+100;return U.rerender();}
   if(a==='b97strest'){const id=+b.dataset.k;const o=U.commit(D=>root.GOPVStorico.restore(D,id),{origine:id});c.ok=`Ripristinato: ${o.persona} · ${o.giorno} com'era prima della modifica n. ${id}.`;return U.rerender();}
   if(a==='b97sel'){c.sel=b.dataset.k||null;c.rerr='';c.scope=c.scope||'settimana';c.week='';U.rerender();if(c.sel){await payloadOf(c,c.sel);const ws=weeks(c.cache[c.sel]);c.week=ws.includes(D.week_start)?D.week_start:ws[0]||'';U.rerender();}return;}
   if(a==='b97new'){b.disabled=true;await before('manuale');c.ok='Punto di ripristino creato.';c.loaded=false;return U.rerender();}
-  if(a==='b97copy'){b.disabled=true;await root.gopvSaveNow?.('manual');const p=await DK().exportFullCopy();c.ok='Copia completa salvata: '+p;return U.rerender();}
+  if(a==='b97copy'){b.disabled=true;if(!await root.gopvSaveNow?.('manual'))throw new Error('Copia non creata: il salvataggio nel database non è riuscito, la copia non avrebbe le ultime modifiche. Riprova quando la barra di salvataggio è verde.');const p=await DK().exportFullCopy();c.ok='Copia completa salvata: '+p;return U.rerender();}
   if(a==='b97do'){const p=(c.points||[]).find(x=>x.name===c.sel);if(!p)return;const scope=c.scope||'settimana',lab=(SCOPES.find(x=>x[0]===scope)||[])[1];
    if(scope==='tutto'){if(root.confirm&&!root.confirm(`Ripristinare TUTTO com’era il ${when(p.at)}? Quello fatto dopo resta solo nel punto di ripristino creato adesso.`))return;
     b.disabled=true;await before('prima_del_ripristino');await DK().restorePoint(p.name);root.alert?.('Ripristino completato. Il programma si riapre.');return DK().reload();}
    const old=await payloadOf(c,p.name);apply(clone(D),old,scope,c.week);// prova su una copia: se c'è un errore non cambia niente
    if(root.confirm&&!root.confirm(`Ripristinare «${lab}»${scope==='settimana'?' del '+wLabel(c.week):''} com’era il ${when(p.at)}?`))return;
-   b.disabled=true;await before('prima_del_ripristino');apply(D,old,scope,c.week);
-   return saveAndReload('ripristino',`Ripristinato: ${lab}${scope==='settimana'?' del '+wLabel(c.week):''}. Il programma si riapre.`);}
+   b.disabled=true;await before('prima_del_ripristino');snap=JSON.stringify(D);apply(D,old,scope,c.week);
+   return await saveAndReload('ripristino',`Ripristinato: ${lab}${scope==='settimana'?' del '+wLabel(c.week):''}. Il programma si riapre.`);}
   if(a==='b97clear'){const w=c.cw||D.week_start;if(!typed(c.cwtxt,wLabel(w))){c.derr=`Per confermare scrivi la data della settimana: ${wLabel(w)}.`;return U.rerender();}
-   clearWeek(clone(D),w);b.disabled=true;await before('prima_cancella_settimana');clearWeek(D,w);if(D.week_start===w)DAYS.forEach(g=>{try{root.ensureGroupRows?.(g);}catch(_){}});
-   return saveAndReload('cancella_settimana',`Turni della settimana del ${wLabel(w)} cancellati. Il programma si riapre.`);}
+   clearWeek(clone(D),w);b.disabled=true;await before('prima_cancella_settimana');snap=JSON.stringify(D);clearWeek(D,w);if(D.week_start===w)DAYS.forEach(g=>{try{root.ensureGroupRows?.(g);}catch(_){}});
+   return await saveAndReload('cancella_settimana',`Turni della settimana del ${wLabel(w)} cancellati. Il programma si riapre.`);}
   if(a==='b97reset'){if(!typed(c.rtxt,'RESET')){c.derr='Per confermare scrivi RESET.';return U.rerender();}const keep=c.rkeep!==false;
-   const next=resetState(D,JSON.parse(root.__GOPV_BLANK_D__||'null'),keep);b.disabled=true;await before('prima_del_reset');
+   const next=resetState(D,JSON.parse(root.__GOPV_BLANK_D__||'null'),keep);b.disabled=true;await before('prima_del_reset');snap=JSON.stringify(D);
    Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);
-   return saveAndReload('reset',keep?'Reset fatto: restano persone, regole, calendario e budget. Il programma si riapre.':'Reset totale fatto. Il programma si riapre.');}
- }catch(e){if(a==='b97do'||a==='b97sel')c.rerr=e.message;else if(a==='b97clear'||a==='b97reset')c.derr=e.message;else c.err=e.message;b.disabled=false;U.rerender();}}
+   return await saveAndReload('reset',keep?'Reset fatto: restano persone, regole, calendario e budget. Il programma si riapre.':'Reset totale fatto. Il programma si riapre.');}
+ }catch(e){if(snap){rollback(D,snap);e=new Error(e.message+' La modifica è stata annullata: i dati sono come prima.');}if(a==='b97do'||a==='b97sel')c.rerr=e.message;else if(a==='b97clear'||a==='b97reset')c.derr=e.message;else c.err=e.message;b.disabled=false;U.rerender();}}
 function bind(box){if(box.__b97)return;box.__b97=true;
  box.addEventListener('change',e=>{const t=e.target,c=ctx(),k=t.dataset?.b97;if(!k)return;
   if(k==='scope'){c.scope=t.value;c.rerr='';}else if(k==='week')c.week=t.value;else if(k==='cw'){c.cw=t.value;c.cwtxt='';c.derr='';}else if(k==='rkeep')c.rkeep=t.value==='1';else if(k==='stw')c.stw=t.value;else if(k==='stt')c.stt=t.value;else if(k==='stp'){c.stp=t.value;}else return;U.rerender();});
