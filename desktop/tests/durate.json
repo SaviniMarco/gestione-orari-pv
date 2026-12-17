@@ -147,6 +147,7 @@
 "test_rs12_cronologia.js": 3,
 "test_rs16_preferiti.py": 116,
 "test_rs17_giorni.js": 2,
+"test_rs18_annulla_ui.js": 120,
 "test_rs_anomalie.js": 1,
 "test_rs_anomalie_ui.js": 77,
 "test_rs_pacchetto.js": 2,

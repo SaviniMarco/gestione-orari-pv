@@ -159,7 +159,7 @@ async function before(reason){const d=DK();if(!d?.createBackup)throw new Error('
  const bk=await d.createBackup(reason,false);if(!bk||bk.error)throw new Error('Operazione annullata: il punto di ripristino non è stato creato'+(bk?.error?' ('+bk.error+')':'')+'. Niente è stato cambiato.');return bk;}
 // RS-10: se dopo la modifica il salvataggio fallisce, la finestra torna allo stato di prima (già salvato da before):
 // niente dati cambiati a metà, niente copia di recupero con la modifica non confermata.
-function rollback(D,snap){if(!snap)return;const prev=JSON.parse(snap);Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,prev);try{DK()?.replaceUnsaved?.(null);}catch(_){}}
+function rollback(D,snap){if(!snap)return;const prev=JSON.parse(snap);Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,prev);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/try{DK()?.replaceUnsaved?.(null);}catch(_){}}
 async function saveAndReload(reason,msg){const r=await root.gopvSaveNow?.(reason);if(!r)throw new Error('Salvataggio non riuscito: nessuna modifica confermata. Controlla la barra di salvataggio e riprova.');root.alert?.(msg);DK().reload();}
 async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))return;c.ok='';let snap=null;
  try{
@@ -181,7 +181,7 @@ async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))ret
    return await saveAndReload('cancella_settimana',`Turni della settimana del ${wLabel(w)} cancellati. Il programma si riapre.`);}
   if(a==='b97reset'){if(!typed(c.rtxt,'RESET')){c.derr='Per confermare scrivi RESET.';return U.rerender();}const keep=c.rkeep!==false;
    const next=resetState(D,JSON.parse(root.__GOPV_BLANK_D__||'null'),keep);b.disabled=true;await before('prima_del_reset');snap=JSON.stringify(D);
-   Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);
+   Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
    return await saveAndReload('reset',keep?'Reset fatto: restano persone, regole, calendario e budget. Il programma si riapre.':'Reset totale fatto. Il programma si riapre.');}
  }catch(e){if(snap){rollback(D,snap);e=new Error(e.message+' La modifica è stata annullata: i dati sono come prima.');}if(a==='b97do'||a==='b97sel')c.rerr=e.message;else if(a==='b97clear'||a==='b97reset')c.derr=e.message;else c.err=e.message;b.disabled=false;U.rerender();}}
 function bind(box){if(box.__b97)return;box.__b97=true;

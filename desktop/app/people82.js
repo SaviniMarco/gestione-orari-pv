@@ -321,7 +321,7 @@ function open(){
         throw Error('I dati sono cambiati dall’anteprima. Controlla nuovamente prima di salvare.');
       const next=A?A.stageAll(D,report):stage(D,report);
       await GOPVDesktop.saveState(JSON.stringify(next),'import_dipendenti_excel');
-      Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);
+      Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,next);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
     }catch(e){
       running=false;file.disabled=close.disabled=false;apply.disabled=false;show('Importazione non riuscita: '+e.message);return;
     }

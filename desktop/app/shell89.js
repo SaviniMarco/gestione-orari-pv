@@ -48,6 +48,7 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav.innerHTML=NAV.map(([a,it])=>(a?`<div class="area">${esc(a)}</div>`:'')+it.filter(x=>!(x[6]&&x[6].menu===false)).map(([id,l,ico])=>`<button type="button" class="item" data-nav="${id}" title="${esc(l)}"><span class="ico" aria-hidden="true">${icon(ico)}</span><span class="lbl">${esc(l)}</span></button>`).join('')).join('')+
   `<div class="tools"><button type="button" class="item" data-tool="palette" title="Cerca schermate, persone e azioni (Ctrl+K)"><span class="ico" aria-hidden="true">${icon('search')}</span><span class="lbl">Cerca… <kbd>Ctrl K</kbd></span></button><button type="button" class="item" data-tool="compact" title="Riduci o espandi il menu"><span class="ico" aria-hidden="true">${icon('side')}</span><span class="lbl">Riduci menu</span></button></div>`;
  nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tool==='palette')return openPalette();if(b.dataset.tool==='compact')return toggleCompact();
+  try{root.gopvHistorySync?.('nav');}catch(_){}// RS-18: cambi non tracciati (importazioni, ricalcoli) mai dentro l'Annulla successivo
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}

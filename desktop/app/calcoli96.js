@@ -370,7 +370,7 @@ async function atomic(fn,D=cur()){
  const snap=JSON.stringify(D);
  try{return await fn();}
  catch(e){
-  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);
+  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
   try{root.GOPVUI?.rerender?.();}catch(_){}
   throw e;
  }

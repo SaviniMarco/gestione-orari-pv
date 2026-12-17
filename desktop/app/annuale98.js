@@ -286,7 +286,7 @@ api.importFile=async function(file,done){
    try{if(JSON.stringify(D)!==before)throw Error('I dati sono cambiati durante l’anteprima: ricarica il file.');
     const Dk=root.GOPVDesktop;msg.textContent='Punto di ripristino e salvataggio…';
     if(Dk){await Dk.saveState(before,'manual');await Dk.createBackup('prima_excel_anno',false);await Dk.saveState(JSON.stringify(rep.next),'import_excel_anno');}
-    Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,rep.next);
+    Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,rep.next);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
     try{root.GOPVCal?.syncWeekBudget?.(D);root.GOPV86UI?.applyWeek?.();root._prod85Derived?.();}catch(_){}
     running=false;close();root.notify?.('Excel dell’anno '+rep.year+' importato: '+rep.changes.length+' modifiche.');root.GOPVUI?.rerender?.();done?.(rep);
    }catch(e){running=false;b.disabled=false;msg.textContent='Importazione non riuscita: '+e.message;}};

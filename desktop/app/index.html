@@ -17963,6 +17963,7 @@ function fmtDate(v){if(!v)return '—';try{return new Date(v).toLocaleString('it
 function serialize(){if(typeof D==='undefined')throw new Error('Dati applicazione non disponibili');if(typeof ensure63==='function')ensure63();return JSON.stringify(D);}
 function updateSaveLabel(ok=true,msg=''){const el=document.getElementById('autosave-lbl');if(el){el.textContent=msg||(ok?'Salvato':'Errore salvataggio');el.style.color=ok?'#A5D6A7':'#FF8A80';}const st=document.getElementById('savest');if(st){st.className=ok?'sok':'serr';st.textContent=ok?'✓ DB':'⚠ DB';}}
 async function saveNow(reason='autosave'){
+  try{window.gopvHistorySync?.('save');}catch(_){}// RS-18
   if(!desktop()||loadingDesktop||loadFailed)return null;
   try{
     const payload=serialize();if(reason==='autosave'&&payload===lastSavedPayload){updateSaveLabel(true,'Database aggiornato');return {savedAt:lastSaveAt,unchanged:true};}
@@ -17988,7 +17989,7 @@ async function loadDesktopState(){
     const row=await GOPVDesktop.loadState();
     if(row?.payload){
       const loaded=JSON.parse(row.payload);
-      Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,loaded);
+      Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,loaded);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
       refreshViews();lastSavedPayload=serialize();lastSaveAt=row.updated_at;updateSaveLabel(!row.warning,row.warning||('Salvato '+fmtDate(row.updated_at)));
     }else{
       await GOPVDesktop.saveState(serialize(),'migrazione_iniziale');
@@ -18066,7 +18067,7 @@ async function offerRecovery(){
   if(!confirm(msg)){await GOPVDesktop.recovery.clear().catch(()=>{});notify?.('Modifiche non salvate scartate.');return;}
   // RS-10: senza punto di ripristino il recupero (che sostituisce i dati) non parte; la copia di recupero resta.
   try{await GOPVDesktop.createBackup('prima_recupero_modifiche',false);}catch(e){console.warn('Backup prima del recupero',e);alert('Recupero non eseguito: il punto di ripristino non è stato creato ('+e.message+'). I dati del database sono invariati e la copia delle modifiche resta: riapri il programma per riprovare.');return;}
-  Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,data);refreshViews();
+  Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,data);refreshViews();try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
   const r=await saveNow('recupero_modifiche');
   if(r){await GOPVDesktop.recovery.clear().catch(()=>{});alert('Modifiche ripristinate e salvate nel database.');}
   else alert('Le modifiche sono state ripristinate nella finestra ma il salvataggio non è riuscito: la copia di recupero resta disponibile.');
@@ -19208,6 +19209,18 @@ function installWeeks71(){
 }
 let lastHistorySnapshot71='';
 window.v85ResetWeekHistory=()=>{lastHistorySnapshot71=JSON.stringify(D);_history=[];_future=[];_updateUndoRedoBtns();};
+// RS-18 (17/12, P0): modifiche fatte SENZA setMod (importazione Excel unico, caricamenti, ricalcoli) lasciavano come base
+// dell'Annulla lo stato di prima: il primo Annulla dopo una modifica normale riportava indietro anche loro (es. anagrafica
+// importata → 0 dipendenti, poi salvato). Prima di ogni modifica tracciata e di ogni salvataggio la base si riallinea allo
+// stato attuale; se il cambiamento non tracciato tocca settimana, anagrafica o reparti, la cronologia di Annulla/Ripeti si
+// azzera (barriera): non si torna mai a uno stato precedente a un'importazione per errore.
+window.gopvHistorySync=function(reason){
+  const now=JSON.stringify(D);if(now===lastHistorySnapshot71)return false;
+  let big=true;try{const B=JSON.parse(lastHistorySnapshot71||'{}'),k=x=>JSON.stringify(Object.keys(x||{}).sort());
+    big=B.week_start!==D.week_start||k(B.turni_db)!==k(D.turni_db)||JSON.stringify((B.gruppi_presidio||[]).map(g=>g&&g.nome))!==JSON.stringify((D.gruppi_presidio||[]).map(g=>g&&g.nome));}catch(_){big=true;}
+  if(big){_history=[];_future=[];}
+  lastHistorySnapshot71=now;_updateUndoRedoBtns();return big?'barriera':'riallineata';
+};
 function installHistory71(){
   if(window.setMod?.__v71)return;
   lastHistorySnapshot71=typeof _snapshot==='function'?_snapshot():JSON.stringify(D);
