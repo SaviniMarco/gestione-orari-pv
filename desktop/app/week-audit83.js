@@ -549,7 +549,12 @@ function auditSchedule(){
     if(hard('equita_spezzati','soft'))fairnessCheck('spezzati','EQUITA_SPEZZATI','Equità spezzati');
   }
   // v97 (P1-2, D-325): massimo di chiusure/aperture/mattine/pomeriggi per persona nella settimana (stessa definizione del motore).
-  const tyMode=mode('tipologie_settimana','soft'),RT=root.GOPV93Rotation;
+  // Anomalia 10 (revisione 17/12): sul server (Node) il classificatore non era caricato → controllo saltato in silenzio
+  // e pubblicazione accettata con aperture oltre il massimo obbligatorio. Ora si carica anche su Node (come equita96);
+  // se manca e la regola è obbligatoria, la settimana non si certifica.
+  let RT=root.GOPV93Rotation;if(!RT&&typeof require==='function'){try{RT=require('./rotation93.js');}catch(_){RT=null;}}
+  const tyMode=mode('tipologie_settimana','soft');
+  if(tyMode==='hard'&&!RT)pushUnique(errors,makeIssue('TIPOLOGIA_NON_VERIFICABILE','tipologie','Massimo di aperture/chiusure/mattine/pomeriggi: controllo non disponibile (modulo rotation93 mancante). La settimana non si può certificare.',1,{}));
   if(tyMode!=='off'&&RT){const LAB={chiusure:'chiusure',aperture:'aperture',mattine:'mattine',pomeriggi:'pomeriggi'};
     activePeople.forEach(name=>{const p=perPerson[name];if(!p)return;const cnt={chiusure:0,aperture:0,mattine:0,pomeriggi:0},man={chiusure:0,aperture:0,mattine:0,pomeriggi:0};
       DAYS70.forEach(g=>{const d=p.day?.[g],op=opening(g);if(!d||!op)return;const row={};d.segs.forEach((x,i)=>{row['e'+(i+1)]=hh(x.a);row['u'+(i+1)]=hh(x.b);});
@@ -650,7 +655,13 @@ return {auditSchedule,coverage,deptCoverage,contractDays,rowFor,canCover:enabled
  *  unico delle versioni precedenti (last_solver_import_v70) vale solo se è della stessa settimana e la mappa non c'è. */
 function overtimeOf(D,w,name){const m=D?.straordinari_v375?.[w];const src=m?m.per_dipendente:(D?.last_solver_import_v70?.week_start===w?D.last_solver_import_v70.overtime_per_employee:null);
  const v=Number(src?.[name]);return Number.isFinite(v)&&v>0?v:0;}
-const api={overtimeOf,sundayLedger,contractSnapshot,contractFor,CONTRACT_FIELDS,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
+// Anomalia 02 (pacchetto 17/12): database di prima di RS-02 con gli straordinari solo nel record unico
+// last_solver_import_v70. Prima di sovrascriverlo (nuova importazione) e all'apertura si copia nella mappa per settimana,
+// solo se quella settimana non ha già la sua voce (record con settimana dichiarata = attribuzione univoca).
+function migrateOvertime(D){const l=D?.last_solver_import_v70,w=l?.week_start;if(!w||!l.overtime_per_employee)return false;
+ D.straordinari_v375=D.straordinari_v375||{};if(D.straordinari_v375[w])return false;
+ D.straordinari_v375[w]={input_id:l.input_id||'',soluzione:l.mode||'',stato:l.status||'',at:'',per_dipendente:JSON.parse(JSON.stringify(l.overtime_per_employee)),migrato:true};return true;}
+const api={overtimeOf,migrateOvertime,sundayLedger,contractSnapshot,contractFor,CONTRACT_FIELDS,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.GOPVWeekAudit=api;
 })(globalThis);

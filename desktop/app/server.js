@@ -113,9 +113,11 @@ function saveState(payload,reason='autosave',expectedRevision){
    return{conflict:true,error:error+' Copia locale di recupero: '+draft+'. Riapri la finestra per vedere i dati più recenti.'};
   }catch(e){log('Bozza in conflitto non salvata',e.message);return{conflict:true,error:error+' Impossibile salvare la copia di recupero. Mantieni aperta questa finestra per copiare le modifiche.'};}
  }
+ const hv0=JSON.stringify(st.hard_validation_v70??null);
  const denied=validateApproval(st,previous?JSON.parse(previous.payload):null,reason);
  if(denied)return denied;
- if(['validata','pubblicata'].includes(reason))payload=JSON.stringify(st);
+ // anomalia 01: anche il ricontrollo del server (certificazione aggiornata) va salvato
+ if(['validata','pubblicata'].includes(reason)||JSON.stringify(st.hard_validation_v70??null)!==hv0)payload=JSON.stringify(st);
  const revision=crypto.randomUUID();
  let warning=null;const ids=new Set(),matricole=new Set();for(const x of Object.values(st.turni_db)){const id=x?.employee_id||x?.matricola;if(id&&ids.has(String(id)))warning='Dati salvati. Sono presenti identificativi dipendente duplicati: correggi le matricole in anagrafica.';if(id)ids.add(String(id));if(x?.matricola){if(matricole.has(String(x.matricola)))warning='Dati salvati. Sono presenti matricole duplicate: correggile in anagrafica.';matricole.add(String(x.matricola));}}
  tx(()=>{

@@ -14091,6 +14091,7 @@ function _cancellaSett(){
 
 function _prod85RefreshNow(){renderProd();window.v85DemandRefresh?.();}
 window.addEventListener('gopv-ready',()=>{if(window.__GOPV_READY__)window.GOPV86UI?.applyWeek({legacyTraffic:true});});
+window.addEventListener('gopv-ready',()=>{if(window.__GOPV_READY__)try{window.GOPVWeekAudit?.migrateOvertime(D);}catch(_){}});
 let _prod85Frame=0;
 function _prod85Request(){
  if(_prod85Frame)return;
@@ -16441,6 +16442,7 @@ function _schApplyTurni(data,mode='replace'){
     false
   );
 
+  try{window.GOPVWeekAudit?.migrateOvertime(D);}catch(_){}
   D.last_solver_import_v70={week_start:data.week_start||D.week_start,status:data.solver_status||'',mode:data.solver_solution_mode||'',overtime_per_employee:structuredClone(data.straordinario_per_dipendente_h||{})};
   // RS-02 (D-375): straordinari autorizzati salvati per settimana (id calcolo e soluzione); il record unico resta per compatibilità.
   {const w=data.week_start||D.week_start;if(w){D.straordinari_v375=D.straordinari_v375||{};D.straordinari_v375[w]={input_id:data.solver_input_id||'',soluzione:data.solver_solution_mode||'',stato:data.solver_status||'',at:new Date().toISOString(),per_dipendente:structuredClone(data.straordinario_per_dipendente_h||{})};}}
@@ -19006,7 +19008,7 @@ function install(){
   try{v63BuildMaster=window.v63BuildMaster;}catch(_){}
 
   const oldApplyMaster=window.v63ApplyMaster;
-  window.v63ApplyMaster=function(m){const out=oldApplyMaster.apply(this,arguments);D.hard_validation_v70=clone(m?.hard_validation_v70||null);D.last_solver_import_v70=clone(m?.last_solver_import_v70||null);if(m?.straordinari_v375)D.straordinari_v375=clone(m.straordinari_v375);else delete D.straordinari_v375;return out;};
+  window.v63ApplyMaster=function(m){const out=oldApplyMaster.apply(this,arguments);D.hard_validation_v70=clone(m?.hard_validation_v70||null);D.last_solver_import_v70=clone(m?.last_solver_import_v70||null);if(m?.straordinari_v375)D.straordinari_v375=clone(m.straordinari_v375);else delete D.straordinari_v375;try{window.GOPVWeekAudit?.migrateOvertime(D);}catch(_){}return out;};
   window.v63ApplyMaster.__v69=true;
   try{v63ApplyMaster=window.v63ApplyMaster;}catch(_){}
 

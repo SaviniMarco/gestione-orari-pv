@@ -65,7 +65,7 @@ function validateApproval(st,previous,reason){
   if(finalStatus(status)&&archive&&!finalStatus(archive.status)&&!sameEntries(archive.entries,oldArchive?.entries))
    return reject('Archivio e stato finale non coerenti per la settimana '+w+'.');
  }
- if(!approving)return null;
+ if(!approving){recheck(st,nextStatus);return null;}
  if(!Object.keys(st.turni_db).length)return reject('Inserisci almeno un dipendente prima di confermare l’orario.');
  let audit;
  try{audit=forState(st).auditSchedule();}
@@ -75,4 +75,16 @@ function validateApproval(st,previous,reason){
  st.hard_validation_v70={...audit,source:'server',status:nextStatus,fingerprint:createHash('sha256').update(JSON.stringify(st.entries)).digest('hex')};
  return null;
 }
-module.exports={validateApproval,validateVersions,romeToday,RESET_REASONS};
+// Anomalia 01 (revisione 17/12): settimana validata/pubblicata salvata senza cambiare turni, ma con dati da cui dipende
+// cambiati (ripristino «Persone» senza chiavi, regole, calendario…). Prima il server teneva la certificazione positiva della
+// pubblicazione. Ora ricontrolla: con violazioni bloccanti la certificazione diventa negativa (ricontrollo:true, data della
+// certificazione originale conservata). Lo stato resta «pubblicata» e il preventivo non cambia (D-376: «da ricontrollare»,
+// Zucchetti bloccato); tornata valida, la certificazione torna positiva. Nessun salvataggio respinto: i dati restano dell'utente.
+function recheck(st,nextStatus){
+ if(!finalStatus(nextStatus)||!st?.week_start||!st.turni_db||!Object.keys(st.turni_db).length)return;
+ let audit;try{audit=forState(st).auditSchedule();}catch{audit={ok:false,errors:[{code:'CONTROLLO_NON_ESEGUITO',message:'Dati orario non validi: impossibile completare il controllo.'}],warnings:[]};}
+ const old=st.hard_validation_v70,fp=createHash('sha256').update(JSON.stringify(st.entries)).digest('hex');
+ if(audit.ok&&old?.ok&&old.fingerprint===fp)return;
+ st.hard_validation_v70={...audit,source:'server',status:nextStatus,fingerprint:fp,ricontrollo:!audit.ok,certificata_il:old?.certificata_il||old?.checked_at||''};
+}
+module.exports={validateApproval,recheck,validateVersions,romeToday,RESET_REASONS};
