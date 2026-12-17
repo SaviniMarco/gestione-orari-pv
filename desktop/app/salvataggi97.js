@@ -39,7 +39,9 @@ function diff(cur,old,scope,w){const out=[];
  if(scope==='tutto'||scope==='persone'){const c=count(cur?.turni_db,old?.turni_db),t=cnt(c,['persona','persone']);out.push('Persone e contratti: '+(t||'nessuna differenza'));}
  if(scope==='tutto'||scope==='assenze'){const c=count(absMap(cur),absMap(old)),r=count(Object.fromEntries((cur?.richieste_ferie||[]).map((x,i)=>[x?.id||i,x])),Object.fromEntries((old?.richieste_ferie||[]).map((x,i)=>[x?.id||i,x])));
   const t=cnt(c,['giorno di assenza','giorni di assenza']);out.push('Ferie e assenze: '+(t||'nessuna differenza')+(r.add+r.del+r.chg?` · richieste: ${r.add+r.del+r.chg} diverse`:''));}
- if(scope==='tutto'||scope==='regole'){const k=KEYS.regole.filter(k=>!same(cur?.[k],old?.[k])).map(k=>RLAB[k]);if(!same(cur?.produttivita?.annual86,old?.produttivita?.annual86))k.push(RLAB.annual86);
+ if(scope==='tutto'||scope==='regole'){const k=KEYS.regole.filter(k=>!same(cur?.[k],old?.[k])).map(k=>RLAB[k]);const ca=cur?.produttivita?.annual86,oa=old?.produttivita?.annual86;if(!same(ca,oa))k.push(RLAB.annual86);
+  // RS-09: punto creato prima del libro annuale (campo assente) ≠ libro vuoto ≠ valori a zero: l'anteprima lo dice.
+  if(ca!==undefined&&oa===undefined)out.push('Budget e ingressi (libro annuale): il punto non ce l’ha (creato prima di questa funzione o dopo una cancellazione): quelli di ora verranno cancellati.');
   out.push('Regole, calendario e budget: '+(k.length?'diversi '+[...new Set(k)].join(', '):'nessuna differenza'));}
  if(scope==='settimana'){const a=weekEntries(cur,w),b=weekEntries(old,w);
   if(!b)out.push(`La settimana del ${wLabel(w)} non c’è in questo punto.`);
@@ -59,7 +61,8 @@ function apply(cur,old,scope,w){
   cur.week_status_by_week[w]='bozza';return cur;}
  const keys=KEYS[scope];if(!keys)throw new Error('Ambito non valido: '+scope);
  for(const k of keys){if(old[k]===undefined)delete cur[k];else cur[k]=clone(old[k]);}
- if(scope==='regole'&&old.produttivita?.annual86){cur.produttivita=cur.produttivita||{};cur.produttivita.annual86=clone(old.produttivita.annual86);}
+ // RS-09: il libro annuale segue il punto anche quando il punto non ce l'ha (prima restava quello attuale).
+ if(scope==='regole'){const oa=old.produttivita?.annual86;if(oa!==undefined){cur.produttivita=cur.produttivita||{};cur.produttivita.annual86=clone(oa);}else if(cur.produttivita)delete cur.produttivita.annual86;}
  return cur;}
 /** Cancella i turni di una settimana (non validata né pubblicata). */
 function clearWeek(cur,w){if(!w)throw new Error('Scegli la settimana.');
