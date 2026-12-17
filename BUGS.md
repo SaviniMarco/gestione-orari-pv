@@ -102,3 +102,12 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | CS-07 | P0 | Importazione Colab: copertura forzata persa sulla riga bloccata | Risolta (98.6.0, 445d02c) · `test_cs_percorso_ui.js` |
 | CS-08 | P2 | Codice nuovo (prima del commit): chi è in un'attività di vendita oltre il minimo non contato in vendita (falso rosso), trovato dal verificatore | Risolta (98.6.0, 5dc095a) · `test_cs_verificatore.js` |
 | CS-09 | P2 | Import Excel produttività fermato da «dati cambiati durante il backup» se nei primi secondi dopo l'avvio i livelli storici riscrivono la marca di versione (branding74); su CPU lenta (run-ci 98.6.0, test_browser86; già esistente in 98.5.0, prima rilevato come attesa di 20 s in 97) | Risolta (98.6.0) · `test_browser86.js` (riscrittura forzata durante il backup: fallisce prima) |
+| RS-01 | P0 | Settimana pubblicata «valida» dopo ripristino di persone senza chiavi; Zucchetti esportabile | Risolta (17/12, 27cb9de) · `test_rs_anomalie.js`, `test_rs_anomalie_ui.js`, `test_zucchetti95.js` |
+| RS-02 | P0 | Straordinari Colab in un record unico: importare un'altra settimana li perde | Risolta (17/12, a21d345) · `test_rs_anomalie.js`, `test_rs_anomalie_ui.js` |
+| RS-03 | P1 | Dopo cancellazione/ripristino della settimana il controllo chiede ancora gli straordinari del calcolo vecchio | Risolta (17/12, a21d345) · idem |
+| RS-04 | P1 | Settimana pubblicata controllata con le regole generali cambiate dopo (fotografia mancante a calendario vuoto) | Risolta (17/12, 3aaaf0d) · `test_rs_anomalie.js` |
+| RS-05 | P0 | Registro versioni: una settimana pubblicata rimovibile con un salvataggio normale | Risolta (17/12, 8bf4c0e) · `test_rs_anomalie.js`, `test_resoconto99.js` |
+| RS-06 | P2 | Confronto preventivo/attuale ignora reparto, fasce e attività | Risolta (17/12, a53e5b7) · `test_rs_anomalie.js` |
+| RS-07 | P2 | Budget settimana: falso «non quadra −20.000» con giorno chiuso a 0 e giorno da stimare | Risolta (17/12, 4c4fe90) · `test_rs_anomalie.js` |
+| RS-08 | P1 | Settimana pubblicata e poi cancellata mostrata di nuovo «Preventivo pubblicato» | Risolta (17/12, a53e5b7) · `test_rs_anomalie.js` |
+| RS-09 | P1 | Ripristino regole e budget da punto senza libro annuale lascia il budget attuale | Risolta (17/12, d25ce8b) · `test_rs_anomalie.js` |

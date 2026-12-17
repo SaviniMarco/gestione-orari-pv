@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## In sviluppo — Revisione straordinaria, blocchi A–B (17/12/2026, PR #26; versione invariata 98.6.0)
+Motore e notebook invariati. Dettagli: `docs/REVISIONE_STRAORDINARIA.md`.
+- Settimana pubblicata che ora ha violazioni bloccanti: «Pubblicata · da ricontrollare», CSV Zucchetti bloccato, pubblicato conservato.
+- Straordinari del calcolo Colab salvati per settimana e usati come margine (non più ore obbligatorie); cancellare, ripristinare o copiare i turni toglie quelli del calcolo vecchio.
+- Fotografia completa delle settimane definitive (orari, presidio, Money Time, eventi anche se venivano dalle regole generali).
+- Registro versioni protetto: una settimana pubblicata non si perde con un salvataggio normale.
+- Resoconto: differenze organizzative (reparto, fasce, attività) separate da quelle di ore; settimana cancellata dopo la pubblicazione mostrata come tale.
+- Budget settimana: niente falso «non quadra» con giorni chiusi o ancora da stimare.
+- Ripristino «Regole, calendario e budget»: il libro annuale segue il punto di ripristino, con avviso in anteprima.
+
 ## In sviluppo — Revisione UX/UI, ciclo 2 (16/12/2026, PR #26; versione invariata 98.6.0)
 Motore, notebook, regole e calcoli invariati. Dettagli: `docs/AUDIT_UX_UI.md` §11.
 - **Home**: criticità bloccanti in alto con «Correggi»; sintesi della settimana su una riga invece di 7 riquadri.

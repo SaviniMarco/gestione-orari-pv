@@ -91,3 +91,4 @@ Owner: `Claude` · `Codex` · `—` (libera). Stato: Da fare · In corso · In r
 | T-291 | Presidio per reparto, vista Giorno: riga TOTALE NEGOZIO (persone in turno per fascia, una volta sola) | Claude | Fatto 15/12 | PR #26 |
 | T-360 | Revisione UX/UI consegna 1 (blocchi A+B): anomalie 3.1–3.5 e UX-A, menu, 4 fasi, Home, Pianificazione, prova grafica 80 combinazioni | Claude | In revisione (anteprime a Marco, poi C–F) | PR #26 |
 | T-361 | Revisione UX/UI ciclo 2 (16/12): Home, barra Pianificazione, celle, menu, pagine Persone/Fabbisogno/Verifica/Excel/Backup/vista giorno | Claude | In revisione (anteprime a Marco) | PR #26 |
+| T-362 | Revisione straordinaria 17/12 (blocchi A–F, anomalie RS-01…RS-09): `docs/REVISIONE_STRAORDINARIA.md` | Claude | In corso (A–B fatti) | PR #26 |
