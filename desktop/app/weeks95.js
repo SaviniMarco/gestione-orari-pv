@@ -114,7 +114,7 @@ const FAM={
   'Pianificazione turni; i vincoli sono nella scheda della persona.',
   'Sposta il turno su un altro giorno o aggiorna il vincolo nella scheda.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
- tipologie:['regole',['TIPOLOGIA_OLTRE_MASSIMO'],n=>`${n} ${n===1?'persona':'persone'} oltre il massimo di chiusure, aperture, mattine o pomeriggi`,
+ tipologie:['regole',['TIPOLOGIA_OLTRE_MASSIMO','TIPOLOGIA_NON_VERIFICABILE'],n=>`${n} ${n===1?'persona':'persone'} oltre il massimo di chiusure, aperture, mattine o pomeriggi`,
   'Nella settimana la persona fa più chiusure, aperture, mattine o pomeriggi del massimo impostato (regola generale o scheda della persona).',
   'Pianificazione turni della persona; il massimo è in Regole e presidi › Spezzati e tipologie o nella scheda della persona.',
   'Scambia un turno con un collega (es. una chiusura con un’apertura) oppure alza il massimo.',
