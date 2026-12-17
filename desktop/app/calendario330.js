@@ -113,25 +113,35 @@ function resolveWeek(D,week,base){week=week||D?.week_start;if(!iso(week))return 
  *  Restituisce base invariata (stesso oggetto) se nessuno strato del calendario tocca la settimana. */
 function patchConfig(D,base=D?.scheduler_cfg||{}){const week=D?.week_start;if(!iso(week))return base;
  const c=store(D);if(empty(c)&&!c?.congelate?.[week])return base;
- const w=resolveWeek(D,week,base);if(!w||w.days.every(d=>FIELDS.every(f=>d[f].src==='G')))return base;
+ const w=resolveWeek(D,week,base);if(!w)return base;
+ // RS-04: settimana definitiva con fotografia = si applicano TUTTI i valori fotografati, anche quelli che allora venivano
+ // dalle regole generali (src 'G'), perché le regole generali di oggi possono essere cambiate.
+ const all=!!w.snapshot,use=x=>all||x.src!=='G';
+ if(!all&&w.days.every(d=>FIELDS.every(f=>d[f].src==='G')))return base;
  const r={...base,apertura_gg:{...base.apertura_gg},chiusura_gg:{...base.chiusura_gg},chiuso_gg:{...base.chiuso_gg},presidio_min_fasce:{...base.presidio_min_fasce}};
  const source={};
  for(const d of w.days){const g=d.g;source[g]={};for(const f of FIELDS)source[g][f]=d[f].src;
-  if(d.orari.src!=='G'){const o=d.orari.v;if(o.chiuso)r.chiuso_gg[g]=true;else{r.chiuso_gg[g]=false;r.apertura_gg[g]=o.a;r.chiusura_gg[g]=o.b;}}
-  if(d.presidio_min.src!=='G'||d.presidio_fasce.src!=='G'){
+  if(use(d.orari)){const o=d.orari.v;if(o.chiuso)r.chiuso_gg[g]=true;else{r.chiuso_gg[g]=false;r.apertura_gg[g]=o.a;r.chiusura_gg[g]=o.b;}}
+  if(use(d.presidio_min)||use(d.presidio_fasce)){
    const o=d.orari.v,a=tm(o.a),b=tm(o.b),fasce={};
    if(!o.chiuso&&a!=null&&b!=null)for(let h=Math.floor(a/60);h<Math.ceil(b/60);h++){const k=String(h).padStart(2,'0')+':00';fasce[k]=d.presidio_fasce.v?.[k]??d.presidio_min.v;}
    r.presidio_min_fasce[g]=fasce;}}
  const des=Object.fromEntries(w.days.filter(d=>d.presidio_des.v!=null).map(d=>[d.g,d.presidio_des.v]));
  if(Object.keys(des).length)r.presidio_des_gg_v330=des;
- const mt=Object.fromEntries(w.days.filter(d=>d.mt.src!=='G').map(d=>[d.g,d.mt.v]));
+ const mt=Object.fromEntries(w.days.filter(d=>use(d.mt)).map(d=>[d.g,d.mt.v]));
  if(Object.keys(mt).length)r.money_time_gg_v330=mt;
- r._calendario_v330={week,frozen:w.frozen,source};
+ r._calendario_v330={week,frozen:w.frozen,snapshot:all,source};
  return r;}
 
 /** Fotografia dei valori risolti al momento della validazione/pubblicazione. */
-function freeze(D,week=D?.week_start){if(!iso(week))return null;const c=store(D);if(empty(c))return null;
- const days=weekDates(week).map(d=>resolveDay(D,d));c.congelate[week]={at:new Date().toISOString(),days};return c.congelate[week];}
+// RS-04: la fotografia si crea SEMPRE (anche senza periodi o eccezioni): contiene i valori in uso, comprese le regole
+// generali ereditate (orari, giorni chiusi, presidio minimo/desiderato/per fascia, Money Time) e gli eventi del libro
+// annuale della settimana. Prima, con il calendario vuoto, non si salvava nulla e la settimana pubblicata seguiva le
+// regole generali cambiate dopo.
+function weekEvents(D,week){const a=D?.produttivita?.annual86;const out={};weekDates(week).forEach((date,i)=>{const g=DAYS[i],y=+date.slice(0,4);
+  const e=a?.overrides?.[week]?.events?.[g]??a?.years?.[y]?.events?.[date];out[g]=e?copy(e):null;});return out;}
+function freeze(D,week=D?.week_start){if(!iso(week))return null;const c=ensure(D);
+ const days=weekDates(week).map(d=>resolveDay(D,d));c.congelate[week]={at:new Date().toISOString(),days,eventi:weekEvents(D,week),v:2};return c.congelate[week];}
 function unfreeze(D,week){const c=store(D);if(c?.congelate?.[week]){delete c.congelate[week];return true;}return false;}
 
 // ───────────────────────── Modifiche (unico punto di scrittura) ─────────────────────────
@@ -237,7 +247,7 @@ function summary(D){const c=store(D);if(empty(c)&&!Object.keys(c?.budget||{}).le
  const p=c.periodi.length,s=Object.keys(c.settimane).length,g=Object.keys(c.giorni).length,f=Object.keys(c.festivita).length,b=Object.keys(c.budget).length;
  return [p&&`${p} periodi`,f&&`${f} festività`,s&&`${s} eccezioni di settimana`,g&&`${g} eccezioni di giorno`,b&&`budget su ${b} giorni`].filter(Boolean).join(' · ');}
 
-const api={DAYS,DAY_LONG,FIELDS,SRC,iso,add,dow,monday,weekDates,store,ensure,clean,layers,resolveDay,resolveWeek,patchConfig,frozen,freeze,unfreeze,
+const api={weekEvents,DAYS,DAY_LONG,FIELDS,SRC,iso,add,dow,monday,weekDates,store,ensure,clean,layers,resolveDay,resolveWeek,patchConfig,frozen,freeze,unfreeze,
  savePeriod,removePeriod,movePeriod,setWeek,setDay,setHoliday,setDayOpening,setBudget,budgetOf,parsePaste,applyPaste,weeklyBook,weekBudget,monthTotal,yearTotal,
  syncWeekBudget,copyYearPreview,copyYearApply,summary,fmtO,covering};
 root.GOPVCal=api;

@@ -24,6 +24,12 @@ run('04',()=>{
  const cfg=W.effectiveConfig(D);
  a.equal(cfg.apertura_gg.LUN,'09:00','04: la settimana pubblicata resta con l’apertura delle 09:00 usata alla pubblicazione');
  a.equal(O.effective(D,'MAR').a,'09:00','04: stessa apertura per opening90');
+ // presidio generale e Money Time cambiati dopo: la settimana pubblicata tiene quelli di allora
+ D.scheduler_cfg.presidio_min_default=5;D.scheduler_cfg.money_time_v100={mode:'manuale',soglia:60};
+ const c2=W.effectiveConfig(D);a.equal(c2.presidio_min_fasce.LUN['10:00'],3,'04: presidio minimo di allora');a.equal(c2.money_time_gg_v330.LUN.soglia,80,'04: Money Time di allora');
+ // evento (chiusura) aggiunto nel libro annuale dopo la pubblicazione: non cambia la settimana pubblicata
+ D.produttivita.annual86={version:1,years:{2026:{events:{'2026-12-08':{type:'Chiusura'}},weeks:{},traffic:{}}},overrides:{},audit:[]};
+ a.notEqual(W.effectiveConfig(D).chiuso_gg.MAR,true,'04: eventi di allora');
  // una settimana NON definitiva usa le regole nuove
  const B={...clone(D),week_start:'2026-12-14',week_status:'bozza',week_status_by_week:{'2026-12-07':'pubblicata'}};
  a.equal(W.effectiveConfig(B).apertura_gg.LUN,'10:00','04: le settimane in bozza usano le regole attuali');

@@ -104,11 +104,13 @@ function validSegments(row){return rawSegments(row).filter(s=>s.a>=0&&s.b>s.a).s
 function effectiveConfig(D,base=D.scheduler_cfg||{}){
  try{const C=CAL();if(C)base=C.patchConfig(D,base);}catch(e){if(typeof console!=='undefined')console.warn('Calendario annuale',e);}
  const a=D.produttivita?.annual86,week=D.week_start;
- if(!a||!/^\d{4}-\d{2}-\d{2}$/.test(week||'')||!Number.isFinite(Date.parse(week)))return base;
+ let snapEv=null;try{const C=CAL();if(C&&C.frozen(D,week))snapEv=C.store(D)?.congelate?.[week]?.eventi||null;}catch(_){}
+ if(!a&&!snapEv||!/^\d{4}-\d{2}-\d{2}$/.test(week||'')||!Number.isFinite(Date.parse(week)))return base;
  let result=base;
  DAYS70.forEach((g,i)=>{
   const date=new Date(Date.parse(week)+i*86400000).toISOString().slice(0,10),y=+date.slice(0,4);
-  const event=a.overrides?.[week]?.events?.[g]??a.years?.[y]?.events?.[date];
+  // RS-04: settimana definitiva con fotografia degli eventi = eventi di allora, non quelli modificati dopo.
+  const event=snapEv?snapEv[g]:a.overrides?.[week]?.events?.[g]??a.years?.[y]?.events?.[date];
   const closed=event?.type==='Chiusura', extended=pt(event?.from)>=0&&endTime(event?.to)>pt(event?.from);
   if(!closed&&!extended)return;
   if(result===base)result={...base,chiuso_gg:{...base.chiuso_gg},apertura_gg:{...base.apertura_gg},chiusura_gg:{...base.chiusura_gg}};
