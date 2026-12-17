@@ -8,6 +8,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 - **Blocchi A–E fatti** (17/12), **F in corso**: collaudo per dimensione fatto (§6), RS-10 (P0) e RS-11 (P1) trovate e corrette.
 - **FATTA 17/12** (8eb014e, 98.7.0): resoconto §6. Pacchetto 17/12 e confronto open source in `docs/CONFRONTO_OPEN_SOURCE.md`. Prossimo: decisioni di Marco (D-375, D-380, proposte) e run-ci.
 - Proposte da approvare (non fatte): `docs/PROPOSTE_RS.md`.
+- **17/12 pomeriggio** (Marco: «sistema tutto», run-ci dopo): D-375/D-380 confermate, RS-12 risolta (8187563), RS-17 risolta (caso 30 persone). Aggiornamenti al resoconto in §7.
 
 ## 1. Classificazione
 
@@ -29,6 +30,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 | RS-14 | (pacchetto, anomalia 01 lato server) certificazione positiva tenuta dopo un ripristino che rompe la settimana | P1 | il server ricontrollava solo cambi di stato o di turni | `approval83.recheck`: settimana definitiva salvata senza nuovi turni = ricontrollo; con violazioni certificazione negativa (`ricontrollo:true`, data originale conservata), stato e preventivo invariati (D-376, D-380) | PASS (prova del pacchetto: CHECK = esito atteso con D-380) |
 | RS-15 | (pacchetto, anomalia 02) straordinari dei database di prima di RS-02 | P2 | record unico sovrascritto | `migrateOvertime` per settimana prima dell'import, all'apertura e da DB Master | PASS |
 | RS-16 | (confronto open source) stabilità e preferiti a mano mescolati nel motore | P2 | una sola lista `turni_manual_preferred` con modalità unica (hard se una delle due regole è hard) | l'app scrive `fonte_stabilita` (pubblicata/manuale), il motore applica a ogni fonte la sua regola; righe senza fonte = comportamento di prima | PASS (controprova = comportamento vecchio IMPOSSIBILE) |
+| RS-17 | (collaudo 30 persone) Prepara «nessuna impossibilità», Colab nessuna soluzione | P1 | Prepara controllava ore per fascia, giorno e settimana ma non il numero di turni: 11 h di presidio con massimo 8 h a persona = 2 persone al giorno | controllo «Giorni di lavoro insufficienti» per reparto in `feasibility92` (condizione necessaria, solo con max ore/giorno e riposi obbligatori), riga dedicata in Prepara | PASS |
 
 ## 2. Decisioni prese (D-375 e D-380 confermate da Marco il 17/12)
 - **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. **Confermata da Marco 17/12.**
@@ -75,3 +77,9 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 16. **Non eseguiti**: Colab reale, EXE Windows/installer, zoom 125/150 % reali (emulati), Zucchetti importato nel gestionale paghe, esperimenti con tempi lunghi (300 s+).
 17. **Da approvare**: D-375 (straordinari = margine), D-380 (pubblicata con dati cambiati = certificazione negativa, stato invariato), proposte `docs/PROPOSTE_RS.md` (UI-1…4, ST-1…3, MO-1…3).
 18. **Idoneità**: nessun P0/P1 aperto e test essenziali verdi → **pronta per run-ci e collaudo**, non per la distribuzione finché mancano run-ci, prova dell'installer su Windows e un calcolo reale su Colab con NB-98.5.
+
+## 7. Aggiornamento dopo il resoconto (17/12 pomeriggio)
+- **D-375 e D-380** confermate da Marco.
+- **RS-12 risolta**: cronologia interna compressa (799 kB → 12 kB a copia; database di prova 25 → 2 MB), compattazione automatica dei database esistenti all'avvio. `tests/test_rs12_cronologia.js`.
+- **RS-17 risolta** (P1): il caso dei 30 persone ora è segnalato prima del calcolo. Prepara: «Settimana · Magazzino · Servono almeno 14 turni (massimo 8 h a persona al giorno) · Le persone abilitate hanno al massimo 13 giorni di lavoro · Manca almeno 1 turno». Collaudo ripetuto: 30 e 40 persone «Mancanza certa», 7/10/13/15/20/25 «Nessuna impossibilità evidente» (nessun falso allarme). Test `tests/test_rs17_giorni.js` (fallisce sul codice precedente) + controprove (una persona in più, 4 giorni di contratto, 11 h al giorno, regole preferenziali).
+- Il controllo resta **necessario, non sufficiente**: Prepara non può dimostrare che ogni settimana senza segnalazioni abbia una soluzione (lo fa il motore).

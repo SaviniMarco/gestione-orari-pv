@@ -46,6 +46,7 @@ function rowText(p){
   return `${DAY_NAME[p.giorno]} ${range(p.dal,p.al)} · ${repName(p.reparto)} · Minimo ${p.minimo} · Al massimo ${p.utilizzabili} disponibil${p.utilizzabili===1?'e':'i'} · Manca ${plural(miss,'persona','persone')}`;}
  if(p.ore_mancanti!=null){const where=p.settimana?'Settimana':DAY_NAME[p.giorno]||p.giorno;
   return `${where} · ${repName(p.reparto)} · Servono ${h1(p.ore_richieste)} h-persona · Utilizzabili al massimo ${h1(p.ore_utilizzabili)} h · Mancano almeno ${h1(p.ore_mancanti)} h`;}
+ if(p.turni_richiesti!=null)return `Settimana · ${repName(p.reparto)} · Servono almeno ${p.turni_richiesti} turni (massimo ${h1(p.max_ore_giorno||8)} h a persona al giorno) · Le persone abilitate hanno al massimo ${p.giorni_utilizzabili} giorni di lavoro · Manca almeno ${plural(p.turni_richiesti-p.giorni_utilizzabili,'turno','turni')}`;// RS-17
  if(/^Chiavi/.test(p.tipo))return `${DAY_NAME[p.giorno]||''} · ${p.tipo.replace(' impossibili','')} · ${p.perche}`;
  if(p.persona)return `${p.persona} · ${p.tipo} · ${p.perche}`;
  return `${p.tipo} · ${p.dove}`;
@@ -354,6 +355,7 @@ function groupOf(r){
  if(r.manuale){const lab={BLOCCO_OLTRE_6H:'più di 6 h di fila senza pausa',PAUSA_MANCANTE:'pausa mancante',PAUSA_CORTA:'pausa troppo corta',PAUSA_LUNGA:'pausa troppo lunga',PARTE_CORTA:'parte di spezzato troppo corta',SPEZZATO_SOTTO_6H:'spezzato con totale fino a 6 h',TURNO_SOPRA_MASSIMO:'oltre le ore massime al giorno',TURNO_SOTTO_MINIMO:'sotto le ore minime del turno',RIPOSO_TRA_TURNI:'riposo insufficiente tra due turni'}[r.regola_tipo]||r.regola;
   return{k:'man|'+(r.regola_tipo||r.regola),t:`Turni inseriti a mano da correggere · ${lab}`};}
  if(r.tipo_base==='Ore di contratto non pianificabili')return{k:'ore_contratto',t:'Ore di contratto non pianificabili con i turni e le assenze inseriti'};
+ if(/^Giorni di lavoro insufficienti/.test(r.tipo_base||r.tipo||''))return{k:'giorni_settimana',t:'Turni dei reparti non coperti: le persone abilitate non hanno abbastanza giorni di lavoro'};// RS-17
  if(r.settimana)return{k:'ore_settimana',t:'Ore settimanali dei reparti non coperte'};
  return null;
 }

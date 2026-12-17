@@ -233,13 +233,14 @@ function analyze(payload,opt={}){
  const general=e=>!M.gdefs[up(e.gruppo_presidio)];
  const slotRows=[],keySlots={};// per raggruppare le fasce con lo stesso problema; fasce di apertura/chiusura per le chiavi
  const dayNeed={};// d -> {g: minuti, NEGOZIO: minuti}
+ const dayPeak={};// RS-17: d -> {g: persone contemporanee massime}
  for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d);
   for(let sl=op[0];sl<op[1];sl+=gran){
    const fx=fixedAt(M,payload,d,sl);const need={};let curveMin=0;
    for(const g of groups){const m=deptOn(g)?M.groupMin(g,d,sl):0;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];}
    const an=actNeed(d,sl);for(const g of actG){need[g]=an[g]||0;if(curveX.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,fxGen=fx.filter(x=>x.general).length;const extra=Math.max(0,sm-fxGen-curveMin);
-   for(const g of allG)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
+   for(const g of allG){dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;const pk=dayPeak[d]||(dayPeak[d]={});if(need[g]>(pk[g]||0))pk[g]=need[g];}dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
    // CS (98.6.0): persona obbligatoria in un'attività presente in questa fascia = solo quell'attività (non copre altro)
    const avail=pool(d,sl);const obAt=e=>actG.find(g=>need[g]>0&&(actBy[g].obbligatori||[]).includes(e.nome));
    const people=avail.map(e=>{const ob=obAt(e);return {id:e.nome,cap:1,groups:ob?[ob]:grpsOf(e),solo:ob||null};});
@@ -306,6 +307,22 @@ function analyze(payload,opt={}){
    g==='CASSA'?`${P_PERSONE} -> «Abilitato alla cassa» / «Massimo ore in cassa a settimana»; ${P_REGOLE} -> Presidio minimo (cassa)`
     :`${P_PERSONE} -> «Ore settimanali di contratto» / «Può coprire anche»; ${P_REGOLE} -> Presidio minimo / Reparti; ${P_FERIE}: assenze`,
    {reparto:g==='NEGOZIO'?'':g,ore_richieste:Math.round(need/0.6)/100,ore_utilizzabili:Math.round((need-miss)/0.6)/100,ore_mancanti:Math.round(miss/0.6)/100,settimana:true});}
+ // RS-17 (17/12): giorni di lavoro. Le ore possono bastare ma non i turni: con un massimo di X h a persona al giorno,
+ // un reparto presidiato dall'apertura alla chiusura richiede ogni giorno almeno ceil(minuti/X) persone diverse (mai
+ // meno del picco di persone contemporanee). Le persone abilitate lavorano al massimo i loro giorni lavorabili (riposi
+ // di contratto/regola, assenze, chiusure, turni fissati: come il motore). Condizione necessaria per singolo reparto,
+ // applicata solo con «Max ore al giorno» e «Riposi minimi» obbligatori.
+ if(M.mode('max_ore_giorno')==='hard'&&M.mode('riposi_minimi','riposi_minimi')==='hard')for(const g of groups){if(!deptOn(g))continue;
+  const L={};let need=0;for(const d in dayNeed){const m=dayNeed[d][g]||0;if(m<=0)continue;L[d]=Math.max((dayPeak[d]||{})[g]||0,Math.ceil(m/M.maxDay));need+=L[d];}
+  if(!need||probs.some(p=>p.reparto===g))continue;// già segnalato (fascia, giorno o settimana)
+  const ds=Object.keys(L),busy=(e,d)=>!!M.fixed[e.nome]?.[d]||forcedNames(d).has(e.nome)||!!M.absence(e,d,null);
+  const rows=avail.filter(e=>M.canCover(e,g)).map(e=>({e,gg:Math.min(reachOf(e).giorni,ds.filter(d=>!busy(e,d)).length)}));
+  const have=rows.reduce((a,r)=>a+r.gg,0);if(have>=need)continue;
+  add(`Giorni di lavoro insufficienti · ${g}`,`settimana · ${g}`,
+   `per coprire il minimo di ${g} servono almeno ${need} turni nella settimana (${ds.map(d=>`${d} ${L[d]}`).join(', ')}): con massimo ${h1(M.maxDay/60)} h a persona al giorno `+
+   `una sola persona non copre tutta la fascia. Le persone abilitate possono lavorare in tutto ${have} giorni (${rows.map(r=>`${r.e.nome} ${r.gg}`).join('; ')||'nessuna'}; già tolti riposi, assenze e turni fissati): manca almeno ${need-have} turno/i`,
+   `${P_PERSONE} -> «Può coprire anche» (${g}) / «Giorni lavorativi a settimana»; ${P_REGOLE} -> Reparti -> minimo ${g} (fasce); ${P_REGOLE} -> Max ore al giorno; ${P_FERIE}: assenze`,
+   {reparto:g,turni_richiesti:need,giorni_utilizzabili:have,max_ore_giorno:M.maxDay/60,settimana:true});}
  // ore di contratto non pianificabili
  for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
   if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
