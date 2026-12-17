@@ -5,9 +5,9 @@ Vincoli: nessun merge, nessuna run-ci, nessun installer senza autorizzazione; so
 esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; compatibilità con i database esistenti.
 
 ## Punto di ripresa
-- **Blocco A–B: fatti** (17/12). 9 anomalie riprodotte con test che falliscono sul codice di partenza, poi corrette.
-- **Prossimo: blocco C** (gestione settimanale e fonti dati: archivio settimanale unico versionato), poi D, E, F.
-- Test mirati collegati: elenco e risultati in §4 (log in `/tmp/rs/` durante il lavoro).
+- **Blocchi A–E fatti** (17/12), **F in corso**: collaudo per dimensione fatto (§6), RS-10 (P0) e RS-11 (P1) trovate e corrette.
+- Restano: simulazione anno 53 settimane (`tests/collaudo_rs53.js`), suite completa, resoconto in 18 punti a Marco.
+- Proposte da approvare (non fatte): `docs/PROPOSTE_RS.md`.
 
 ## 1. Classificazione
 
@@ -24,6 +24,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 | RS-09 | Ripristino budget senza `annual86` lascia i dati | P1 | copiato solo se presente nel punto | assente nel punto = tolto anche ora, con avviso in anteprima | PASS (node) |
 | RS-10 | (trovata in revisione, §10) `before()` ignorava il salvataggio fallito (`gopvSaveNow` = null); errore del salvataggio finale non gestito | P0 | risultato del salvataggio non controllato; `return saveAndReload` senza `await` | `before` si ferma se salvataggio o punto di ripristino falliscono; ritorno allo stato di prima e copia di recupero tolta; recupero modifiche non parte senza punto di ripristino | PASS (programma reale; FAIL sul codice precedente) |
 | RS-11 | (trovata nel collaudo F, 7 persone) motore COMPLETO ma controllo finale bloccante: part time 24 h/4 gg con 1 giorno di ferie pianificato 16 h, dovute 18 h | P1 | il motore ricalcola `ore_assenza_per_giorno` dagli eventi di `calendar_v62/v63` («ore» = 8) e ignora quelle inviate; il controllo usa la quota giornaliera (6 h, RC-09) | all'esportazione le ore di assenza e le «ore» degli eventi della settimana in una COPIA del calendario sono quelle del controllo (`assenze_giorni`); motore e calendario del programma invariati | PASS (FAIL sul codice precedente; collaudo 7 persone 12/12 passi) |
+| RS-12 | (trovata nella simulazione dell'anno, F) database 138 MB dopo un anno con 10 persone; salvataggio da 0,8 a 3,9 s | P2 | 30 punti automatici = 30 copie intere dello stato (5 MB); stato cresce con archivio e versioni di ogni settimana | NON corretta: cambia il modello dei punti di ripristino approvato (UX-21) → proposta ST-3 | OPEN (misurata) |
 
 ## 2. Decisioni prese (da confermare a Marco dove indicato)
 - **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. *Da confermare a Marco.*

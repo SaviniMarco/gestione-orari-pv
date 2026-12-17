@@ -15,7 +15,7 @@ const ENGINE=`
 import sys,json,importlib.util,glob
 p=glob.glob('solver/presidio_scheduler_engine_v74_*.py')[0]
 sp=importlib.util.spec_from_file_location('e',p);e=importlib.util.module_from_spec(sp);sp.loader.exec_module(e)
-d=json.load(open(sys.argv[1]));d['config'].update(tempo_max_a_s=int(sys.argv[3]),n_workers=2)
+d=json.load(open(sys.argv[1]));d['config'].update(tempo_max_a_s=int(sys.argv[3]),n_workers=int(__import__('os').environ.get('GOPV_SOLVER_MAX_THREADS','2')))
 out=e.run_scheduler(d,allow_overtime=False,solution_label='A')
 json.dump(out,open(sys.argv[2],'w'))
 es=out.get('esito_v93') or {};print(json.dumps({'codice':es.get('codice'),'build':out.get('solver_engine_build'),'stato':es.get('stato_ricerca_completa'),'tempo':es.get('tempo_totale_s'),'primo':es.get('primo_orario_completo_s'),'importabile':es.get('importabile')}))`;
