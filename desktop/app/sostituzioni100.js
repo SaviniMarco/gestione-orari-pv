@@ -65,6 +65,7 @@ function ensureRow(D,g,n){D.entries[g]=D.entries[g]||[];let row=rowFor(D,g,n);
 
 /** Applica una proposta a uno stato (copia o stato vero). */
 function applyTo(D,p){const row=ensureRow(D,p.giorno,p.nome);writeSegs(row,p.segs);
+ if(p.riposo?.giorno){const r2=rowFor(D,p.riposo.giorno,p.nome);if(r2){writeSegs(r2,[]);delete r2.attivita;r2.note=String(r2.note?r2.note+' · ':'')+`riposo spostato da ${p.giorno}`;}}// MO-2: scambio del riposo
  if(p.attivita?.length){row.attivita=[...(row.attivita||[]).filter(x=>!p.attivita.some(y=>y.id===x.id&&y.da===x.da)),...p.attivita.map(x=>({...x}))];}
  if(p.nota)row.note=String(row.note?row.note+' · ':'')+p.nota;return row;}
 
@@ -96,6 +97,11 @@ function propose(D,assente,g,lost,opt={}){
    after=shortage(sim,g);auSim=A().forState(sim).auditSchedule();iss=personIssues(sim,c.nome,auSim);
    const bad=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
    if(!bad.length)break;why=why||bad.map(x=>x.message||x.code).join('; ');}
+  // MO-2 (17/12): chi è libero quel giorno ma non può aggiungere un giorno di lavoro (riposi, giorni di fila, ore): si prova
+  // a SPOSTARE il suo riposo, cioè lavora il giorno scoperto e riposa in uno dei suoi giorni di lavoro successivi, solo se
+  // togliere quel turno non apre nessuna scopertura (controllo finale). Cambiano 2 celle, il resto della settimana no.
+  if(c0.tipo==='chiama'&&opt.scambi!==false){const sw0=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
+   if(sw0.length){const sw=swapFor(D,c0,g,lost,base,baseAudit,opt);if(sw){({c,p,sim,after,auSim,iss}=sw);}}}
   // Ore oltre il contratto: conseguenza attesa di una sostituzione (ore aggiuntive), non un motivo per scartarla.
   // La regola non cambia: finché restano, il controllo finale le segnala e il direttore le compensa in un altro giorno.
   const isHours=x=>x.code==='ORE_CONTRATTUALI'&&x.direction==='eccedenti',isOC=x=>x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA';
@@ -109,7 +115,7 @@ function propose(D,assente,g,lost,opt={}){
   // è l'unico in Calzature; un'attività resta senza persona; le chiavi). Le scoperture nuove del controllo finale si mostrano.
   const nuove=newGaps(baseAudit,auSim,D);
   const due=dueOf(D,c.nome,baseAudit),planned=plannedOf(sim,c.nome);
-  out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round(c.aggiunti/0.6)/100,
+  out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round((c.aggiunti-(p.riposo?p.riposo.segs.reduce((z,x)=>z+x.b-x.a,0):0))/0.6)/100,
    oltre_contratto:Math.max(0,Math.round((planned-due)*100)/100),avvisi:newWarn.map(x=>x.message||x.code),
    attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length,nuove_scoperture:nuove});}
  out.proposte.sort((x,y)=>(x.nuove_scoperture.length-y.nuove_scoperture.length)||(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
@@ -132,7 +138,7 @@ function dueOf(D,n,r){try{const d=(r||A().forState(D).auditSchedule()).due?.[n];
 function plannedOf(D,n){let h=0;for(const g of DAYS){const r=rowFor(D,g,n);if(r&&!isAbs(r))h+=H().rowHours(r);}return h;}
 const fmtMin=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${pad(r)}`:`${h} h`;};
 function consequences(p,before){const c=[];
- c.push(p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)}${p.parziale?', solo una parte':''})`);
+ c.push(p.tipo==='scambia'?`${p.nome} lavora ${p.giorno} (${fmtMin(p.aggiunti)}) e riposa ${p.riposo.giorno} al posto del turno ${p.riposo.segs.map(x=>hh(x.a)+'–'+hh(x.b)).join(' ')}: cambiano solo queste 2 giornate`:p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)}${p.parziale?', solo una parte':''})`);
  c.push(p.scoperto_dopo?`presidio mancante: da ${fmtMin(before.tot)} a ${fmtMin(p.scoperto_dopo)}`:'presidio minimo coperto');
  if(p.oltre_contratto>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
  if(p.attivita_perse>0)c.push(`${p.attivita_perse} attività del turno perso restano da riassegnare`);
@@ -154,7 +160,7 @@ function optimize(D,g,sel={},opt={}){
  const start=shortage(D,g),startIn=inside(start,a0,b0);let last=null,conAvvisi=false;
  for(let k=0;k<max;k++){const cur=shortage(sim,g);const win=mergeSlots(cur.slots.filter(x=>x.t>=a0&&x.t<b0),cur.gran||15).map(inSel).filter(s=>s.b>s.a);
   if(!win.length)break;
-  const r=propose(sim,null,g,{segs:win,attivita:[]},{gap:0,names:sel.names});last=r;
+  const r=propose(sim,null,g,{segs:win,attivita:[]},{gap:0,names:sel.names,scambi:false});last=r;
   // prima i cambiamenti senza avvisi (turni regolari), poi gli altri: meno copertura per passo ma orari puliti
   const best=r.proposte.find(p=>p.recuperati>0&&!p.avvisi.length)||(opt.soloPuliti===false?r.proposte.find(p=>p.recuperati>0):null);
   if(!best&&r.proposte.some(p=>p.recuperati>0))conAvvisi=true;
@@ -170,7 +176,22 @@ function inside(sh,a,b){return sh.slots.filter(x=>x.t>=a&&x.t<b).reduce((z,x)=>z
 /** Applica gli stessi passi allo stato vero (dentro GOPVUI.commit): solo le righe cambiate. */
 function applyOptimize(D,res){for(const p of res.passi||[])applyTo(D,{...p,giorno:res.giorno,attivita:[],nota:'ottimizzazione'});}
 
-const api={newGaps,lostShift,propose,apply,shortage,extendSegs,mergeSlots,optimize,applyOptimize};
+/** MO-2: variante «sposta il riposo» per chi viene chiamato nel giorno libero. Prova i suoi giorni di lavoro futuri (mai giorni
+ *  passati, mai turni bloccati «🔒», mai il giorno dell'assenza): toglie quel turno e tiene la prima combinazione senza nuovi
+ *  errori bloccanti per la persona e senza nuove scoperture altrove; a parità, la più vicina alle ore di contratto. */
+function swapFor(D,c0,g,lost,base,baseAudit,opt){const n=c0.nome,today=opt.oggi||localToday(),best=[];
+ for(const h of DAYS){if(h===g)continue;const r=rowFor(D,h,n);if(!r||isAbs(r)||!H().rowMinutes(r)||String(r.solver_mode||'')==='locked'||r.riposo_esplicito)continue;
+  const iso=D.week_start?new Date(Date.parse(D.week_start+'T00:00:00Z')+DAYS.indexOf(h)*864e5).toISOString().slice(0,10):'';if(iso&&iso<=today)continue;
+  const prima=segsOf(r),hBefore=shortage(D,h).tot;
+  for(const v of (c0.varianti||[c0])){const c={...c0,...v};delete c.varianti;const sim=clone(D);
+   const p={...c,giorno:g,tipo:'scambia',attivita:actsFor(D,n,lost,c.segs),riposo:{giorno:h,segs:prima}};applyTo(sim,p);
+   const auSim=A().forState(sim).auditSchedule(),iss=personIssues(sim,n,auSim);
+   const bad=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
+   if(bad.length)continue;if(newGaps(baseAudit,auSim,D).length||shortage(sim,h).tot>hBefore)continue;
+   const after=shortage(sim,g);const diff=Math.abs(plannedOf(sim,n)-dueOf(D,n,baseAudit));best.push({c,p,sim,after,auSim,iss,diff,k:DAYS.indexOf(h)});break;}}
+ best.sort((x,y)=>x.after.tot-y.after.tot||x.diff-y.diff||x.k-y.k);return best[0]||null;}
+function localToday(){const t=new Date();return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;}
+const api={swapFor,newGaps,lostShift,propose,apply,shortage,extendSegs,mergeSlots,optimize,applyOptimize};
 root.GOPVSostituzioni=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

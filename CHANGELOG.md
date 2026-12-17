@@ -9,6 +9,7 @@ Dettagli: `docs/REVISIONE_STRAORDINARIA.md`, `docs/CONFRONTO_OPEN_SOURCE.md`, pr
 - Motore: turni pubblicati e turni preferiti a mano seguono ciascuno la propria regola (RS-16).
 - Archivio settimana unico (`settimane375.js`) per cancellare/ripristinare e controllare la coerenza.
 - Cronologia interna del database compressa; i database esistenti si compattano da soli all'avvio (RS-12).
+- Sostituzione dopo una malattia: se chi è libero non può aggiungere un giorno di lavoro, il programma propone di spostargli il riposo su un suo giorno futuro dove non serve (cambiano 2 celle, il resto della settimana resta com'è) (MO-2).
 - Prepara segnala i reparti dove le persone abilitate non hanno abbastanza giorni di lavoro per coprire l'orario, anche se le ore bastano (RS-17).
 
 ## In sviluppo — Revisione straordinaria, blocchi A–B (17/12/2026, PR #26; versione invariata 98.6.0)

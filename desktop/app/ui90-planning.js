@@ -207,14 +207,14 @@ function runOpt(D){const o=ctx.opt;const names=o.rep?Object.keys(D.turni_db||{})
  o.sig=JSON.stringify([D.week_start||'',D.entries?.[o.g]||[]]);try{o.res=SB().optimize(D,o.g,{a:o.a,b:o.b,names});delete o.res.stato;}catch(e){o.res={migliorato:false,prima:0,passi:[],scartate:[{nome:'',motivo:e.message}]};}}
 function subCard(D){const s=ctx.sub;if(!s||!SB())return '';if(s.week!=null&&s.week!==(D.week_start||'')){ctx.sub=null;return '';}// audit 13/12 scenario S
  const g=s.g,i=DAYS.indexOf(g);
- const sig=JSON.stringify([D.week_start||'',s.name,g,D.entries?.[g]||[],D.scheduler_cfg?.rules_v61||null]);
+ const sig=JSON.stringify([D.week_start||'',s.name,g,D.entries||{},D.scheduler_cfg?.rules_v61||null]);// MO-2: lo scambio del riposo tocca un altro giorno
  if(!s.res||s.sig!==sig){try{s.res=SB().propose(D,s.name,g,s.lost);s.err='';}catch(e){s.res=null;s.err=e.message;}s.sig=sig;}
  const r=s.res,pub=/pubblicata|validata/i.test(String(D.week_status||''));
  const head=`<h2>Sostituzione · ${esc(s.name)} · ${DAY_LONG[i]} <button type="button" class="ds-btn link" data-u="sub-close" style="margin-left:auto">Chiudi</button></h2>`;
  if(s.done)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-ok" data-sub-done>${esc(s.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (Annulla).${pub?' La settimana era pubblicata: dopo la modifica va validata e ripubblicata.':''}</p></div>`;
  if(!r)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-err">Proposte non disponibili: ${esc(s.err||'')}</p></div>`;
  const lostTxt=r.turno_perso?r.turno_perso.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' '):'non noto: considero le fasce scoperte del giorno';
- const rows=r.proposte.slice(0,6).map((p,k)=>`<tr data-sub="${esc(p.nome)}"><td><button type="button" class="ds-btn sec" data-u="sub-apply" data-k="${k}">Applica ${esc(p.lettera)}</button></td><td>${esc(p.nome)}</td><td>${p.tipo==='estendi'?'allunga il turno':'chiamata nel giorno libero'}</td><td>${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')}</td><td>+${String(p.ore_aggiuntive).replace('.',',')} h</td><td>${p.scoperto_dopo?fmtH(p.scoperto_dopo):'nessuno'}</td><td class="u-sub-c"><small>${p.conseguenze.slice(1).map(esc).join('<br>')}</small></td></tr>`).join('');
+ const rows=r.proposte.slice(0,6).map((p,k)=>`<tr data-sub="${esc(p.nome)}"><td><button type="button" class="ds-btn sec" data-u="sub-apply" data-k="${k}">Applica ${esc(p.lettera)}</button></td><td>${esc(p.nome)}</td><td>${p.tipo==='estendi'?'allunga il turno':p.tipo==='scambia'?`lavora qui e riposa ${esc(p.riposo.giorno)}`:'chiamata nel giorno libero'}</td><td>${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')}</td><td>${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h</td><td>${p.scoperto_dopo?fmtH(p.scoperto_dopo):'nessuno'}</td><td class="u-sub-c"><small>${p.conseguenze.slice(1).map(esc).join('<br>')}</small></td></tr>`).join('');
  return `<div class="u-card u-sub" data-key="sub">${head}${s.note?`<p class="u-warn" data-sub-note>${esc(s.note)}</p>`:''}
   <p>Turno perso: <b>${esc(lostTxt)}</b>${r.turno_perso?.attivita?.length?` · attività: ${r.turno_perso.attivita.map(x=>esc((RS()?.byId(D,x.id)||{}).nome||x.id)).join(', ')}`:''}. Presidio minimo mancante nel giorno: <b data-sub-before>${r.scoperto.tot?fmtH(r.scoperto.tot):'nessuno'}</b> (ore × persone).</p>
   ${r.proposte.length?`<table class="u-tab u-sub-t"><thead><tr><th></th><th>Chi</th><th>Come</th><th>Nuovo turno</th><th>Ore in più</th><th>Presidio mancante dopo</th><th>Conseguenze</th></tr></thead><tbody>${rows}</tbody></table>`
@@ -266,11 +266,11 @@ function action(a,b){const u=ui();
   {const D0=U.state();if(s.week!=null&&s.week!==(D0.week_start||'')){ctx.sub=null;U.rerender();return;}// settimana cambiata: proposta scartata
    // dati cambiati dopo il calcolo delle proposte: si ricalcola e si applica la STESSA proposta solo se è ancora valida;
    // altrimenti si dice perché (audit 14/12: prima il clic veniva scartato in silenzio, CircleCI test_ev_sostituzioni_ui)
-   const sig=JSON.stringify([D0.week_start||'',s.name,s.g,D0.entries?.[s.g]||[],D0.scheduler_cfg?.rules_v61||null]);
+   const sig=JSON.stringify([D0.week_start||'',s.name,s.g,D0.entries||{},D0.scheduler_cfg?.rules_v61||null]);
    if(s.sig!==sig){let res=null;try{res=SB().propose(D0,s.name,s.g,s.lost);}catch(_){res=null;}s.res=res;s.sig=sig;
     const same=x=>x&&x.nome===p.nome&&x.tipo===p.tipo&&JSON.stringify(x.segs)===JSON.stringify(p.segs);const q=(res?.proposte||[]).find(same);
     if(!q){s.note='I dati del giorno sono cambiati: proposte ricalcolate, scegli di nuovo.';U.rerender();return;}p=q;}}
-  s.note='';U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (+${String(p.ore_aggiuntive).replace('.',',')} h).`;U.rerender();return;}
+  s.note='';U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h)${p.riposo?`, riposo spostato a ${p.riposo.giorno}`:''}.`;U.rerender();return;}
  // EV-13: assegna / togli un'attività operativa nella riga della persona (stesse ore, cambia solo l'impiego)
  if(a==='att-add'||a==='att-rm'){if(!ctx.info)return;const [n,g]=ctx.info.split('|'),card=b.closest('[data-key="info"]');
   if(a==='att-rm'){const i=+b.dataset.i;U.commit(D=>{const r=W.rowFor(D,g,n);if(r?.attivita){r.attivita.splice(i,1);if(!r.attivita.length)delete r.attivita;}});return;}

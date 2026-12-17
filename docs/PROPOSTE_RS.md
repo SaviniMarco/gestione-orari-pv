@@ -12,7 +12,7 @@ Restano scelte di presentazione:
 |---|----------|-----------|-----------------|---|
 | UI-1 | Un solo nome per la schermata «Verifica e pubblica» (oggi le fasi dicono «Controlla / Pubblica») | meno ambiguità al primo uso | cambia etichette e 2 test | P3 |
 | UI-2 | Stato settimana mostrato una volta sola (oggi barra in alto + titolo; il titolo è tenuto per UX 10/12) | meno ripetizioni | va contro una decisione UX già approvata | P3 |
-| UI-3 | Turno spezzato lungo con reparto a 1366 px: seconda riga nella cella invece del troncamento | orario leggibile senza passare il mouse | celle più alte, meno persone per schermata | P2 |
+| UI-3 | ~~GIÀ RISOLTA~~ (verificata 17/12 su Ravenna pianificata: 101 turni spezzati su due righe, 0 troncati a 1280×720, 1366×768 al 100% e 125%, 1920×1080; il reparto è il segno ↔ dal ciclo 2 UX) | — | — | — |
 | UI-4 | Ridisegno Regole/Persone con lo stesso schema delle pagine nuove | coerenza | lavoro grafico ampio, nuovi test di aspetto | P3 |
 
 ## Struttura del codice (blocco A, `docs/MAPPA_DIPENDENZE.md`)
@@ -26,5 +26,7 @@ Restano scelte di presentazione:
 | # | Proposta | Beneficio | Costo / rischio | P |
 |---|----------|-----------|-----------------|---|
 | MO-1 | Il motore usa le ore di assenza inviate dal programma (`ore_assenza_per_giorno`) invece di ricalcolarle dal calendario | una sola regola (oggi allineata dal programma all'esportazione, RS-11) | nuova build motore + notebook, collaudo Colab | P2 |
-| MO-2 | Ricalcolo dopo malattia «a modifiche minime»: congelare i giorni non toccati dall'assenza (`freeze_mode` esiste già nel motore) e ricalcolare solo i giorni interessati, con scelta esplicita del direttore | turni comunicati stabili (oggi un ricalcolo completo cambia quasi tutti) | serve provarlo; le sostituzioni locali restano la via normale | P2 |
+| MO-2 | ~~FATTA 17/12 (D-382)~~ nella Sostituzione: proposta «lavora il giorno scoperto e riposa in un tuo giorno di lavoro futuro» quando togliere quel turno non apre scoperture; 2 celle cambiate, mai giorni passati né turni bloccati. Ricalcolo nel motore con gli altri giorni bloccati: provato, nessuna soluzione (13 persone, malattia 2 giorni, anche con straordinario) | turni comunicati stabili | — | — |
 | MO-3 | Esperimenti spenti nel motore (partenza dalla curva, stabilità in coda/prima del fabbisogno): toglierli o lasciarli spenti | codice più semplice | nessuno (spenti) | P3 |
+
+**Decisione 17/12 (D-382, delega di Marco):** non fatte UI-1, UI-2 (contraddice una scelta approvata), UI-4, ST-1, ST-2 (rischio regressioni senza beneficio operativo), MO-1 (già coperta da RS-11), MO-3 (alla prossima build del motore).
