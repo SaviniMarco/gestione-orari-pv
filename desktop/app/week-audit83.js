@@ -158,7 +158,11 @@ function sundayLedger(d,name,w=d.week_start){
   // settimane passate senza fotografia, lette con il contratto attuale: incerte solo se oggi la domenica è esclusa dal contratto
   senza_fotografia:[...new Set(noSnapshot)].sort(),incerto:risky&&noSnapshot.length>0};
 }
-function forState(D){
+// RS-04 (blocco C): una settimana definitiva con fotografia si controlla con le regole di reparto di allora
+// (minimi e fasce per reparto in gruppi_presidio), non con quelle cambiate dopo. Vista in sola lettura: D non cambia.
+function frozenView(D){try{const C=CAL();if(!C||!D?.week_start||!C.frozen(D,D.week_start))return D;const r=C.store(D)?.congelate?.[D.week_start]?.reparti;
+ return Array.isArray(r)?{...D,gruppi_presidio:r}:D;}catch(_){return D;}}
+function forState(D){D=frozenView(D);
 const currentCfg=effectiveConfig(D);
 function cfg(){return currentCfg;}
 function role(row,sl){const R=row?.attivita?.length?RS():null;return R?R.slotRole(D,row,sl):null;}

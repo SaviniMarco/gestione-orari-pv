@@ -141,7 +141,7 @@ function patchConfig(D,base=D?.scheduler_cfg||{}){const week=D?.week_start;if(!i
 function weekEvents(D,week){const a=D?.produttivita?.annual86;const out={};weekDates(week).forEach((date,i)=>{const g=DAYS[i],y=+date.slice(0,4);
   const e=a?.overrides?.[week]?.events?.[g]??a?.years?.[y]?.events?.[date];out[g]=e?copy(e):null;});return out;}
 function freeze(D,week=D?.week_start){if(!iso(week))return null;const c=ensure(D);
- const days=weekDates(week).map(d=>resolveDay(D,d));c.congelate[week]={at:new Date().toISOString(),days,eventi:weekEvents(D,week),v:2};return c.congelate[week];}
+ const days=weekDates(week).map(d=>resolveDay(D,d));c.congelate[week]={at:new Date().toISOString(),days,eventi:weekEvents(D,week),reparti:copy(D.gruppi_presidio||[]),v:2};return c.congelate[week];}
 function unfreeze(D,week){const c=store(D);if(c?.congelate?.[week]){delete c.congelate[week];return true;}return false;}
 
 // ───────────────────────── Modifiche (unico punto di scrittura) ─────────────────────────

@@ -31,6 +31,14 @@ run('04',()=>{
  // evento (chiusura) aggiunto nel libro annuale dopo la pubblicazione: non cambia la settimana pubblicata
  D.produttivita.annual86={version:1,years:{2026:{events:{'2026-12-08':{type:'Chiusura'}},weeks:{},traffic:{}}},overrides:{},audit:[]};
  a.notEqual(W.effectiveConfig(D).chiuso_gg.MAR,true,'04: eventi di allora');
+ // regole di reparto: il minimo di un reparto alzato dopo la pubblicazione non cambia il controllo della settimana pubblicata
+ const R0={...st03(),week_start:'2027-03-01',week_status:'bozza',week_status_by_week:{}};R0.gruppi_presidio=[{nome:'V',min:1}];
+ R0.scheduler_cfg.chiusura='13:00';R0.scheduler_cfg.chiuso_gg={MAR:true,MER:true,GIO:true,VEN:true,SAB:true,DOM:true};R0.scheduler_cfg.chiusura_policy='riposo_tutti';R0.turni_db.A.fte=4;
+ R0.entries.LUN=[{dipendente:'A',_grp:'V',dept:'V',e1:'09:00',u1:'13:00'}];
+ const base=W.forState(R0).auditSchedule().errors.length;
+ R0.week_status='pubblicata';R0.week_status_by_week={'2027-03-01':'pubblicata'};C.freeze(R0,'2027-03-01');
+ R0.gruppi_presidio=[{nome:'V',min_persone:3}];a.ok(W.forState({...R0,week_status:'bozza',week_status_by_week:{}}).auditSchedule().errors.length>base,'04: (controprova) con il minimo nuovo ci sarebbero violazioni');
+ a.equal(W.forState(R0).auditSchedule().errors.length,base,'04: regole di reparto di allora');
  // una settimana NON definitiva usa le regole nuove
  const B={...clone(D),week_start:'2026-12-14',week_status:'bozza',week_status_by_week:{'2026-12-07':'pubblicata'}};
  a.equal(W.effectiveConfig(B).apertura_gg.LUN,'10:00','04: le settimane in bozza usano le regole attuali');
