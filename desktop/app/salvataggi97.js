@@ -14,6 +14,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 const FINAL=new Set(['validata','pubblicata']);
+const WD=()=>root.GOPVWeekData||(typeof require==='function'?require('./settimane375.js'):null);// blocco C: catalogo dei dati di settimana
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const REASONS={giornaliero:'Apertura del giorno',manuale:'Creato a mano',validata:'Settimana validata',pubblicata:'Settimana pubblicata',
  prima_del_ripristino:'Prima di un ripristino',prima_recupero_modifiche:'Prima del recupero di modifiche',prima_cancella_settimana:'Prima di cancellare una settimana',
@@ -46,7 +47,8 @@ function diff(cur,old,scope,w){const out=[];
  if(scope==='settimana'){const a=weekEntries(cur,w),b=weekEntries(old,w);
   if(!b)out.push(`La settimana del ${wLabel(w)} non c’è in questo punto.`);
   else{let rows=0;for(const g of DAYS)if(!same(a?.[g],b?.[g]))rows++;out.push(`Settimana del ${wLabel(w)}: ${shifts(a)} turni e assenze ora, ${shifts(b)} nel punto · ${rows?pl(rows,'giorno diverso','giorni diversi'):'nessuna differenza'}`);
-   if(FINAL.has(weekStatus(old,w)))out.push(`Nel punto era ${weekStatus(old,w)}: tornerà in bozza e andrà validata di nuovo.`);}}
+   if(FINAL.has(weekStatus(old,w)))out.push(`Nel punto era ${weekStatus(old,w)}: tornerà in bozza e andrà validata di nuovo.`);
+   for(const t of WD().restoreDiff(cur,old,w))out.push('Settimana del '+wLabel(w)+' · '+t);}}
  if(scope==='tutto'){const a=weeks(cur),b=weeks(old);const only=b.filter(x=>!a.includes(x)).length,gone=a.filter(x=>!b.includes(x)).length;
   out.push(`Settimane: ${a.length} ora, ${b.length} nel punto${only?` (${only} solo nel punto)`:''}${gone?` (${gone} create dopo: verranno perse)`:''}`);}
  return out;}
@@ -59,9 +61,8 @@ function apply(cur,old,scope,w){
   if(cur.week_start===w){cur.entries=e;cur.week_status='bozza';}
   if(cur.week_start!==w||cur.week_archive?.[w]){cur.week_archive=cur.week_archive||{};cur.week_archive[w]={...(cur.week_archive[w]||clone(old.week_archive?.[w])||{schema:'v63_week',week_start:w}),entries:clone(e),status:'bozza',saved_at:new Date().toISOString()};}
   cur.week_status_by_week[w]='bozza';
-  // RS-03: la settimana ripristinata riprende gli straordinari del calcolo SOLO se il punto li aveva per quella settimana.
-  const ot=old?.straordinari_v375?.[w];if(ot){cur.straordinari_v375=cur.straordinari_v375||{};cur.straordinari_v375[w]=clone(ot);}else if(cur.straordinari_v375)delete cur.straordinari_v375[w];
-  if(cur.last_solver_import_v70?.week_start===w&&!same(cur.last_solver_import_v70,old?.last_solver_import_v70))cur.last_solver_import_v70={...cur.last_solver_import_v70,overtime_per_employee:{}};
+  // RS-03 / blocco C: con i turni tornano com'erano nel punto anche calcolo (straordinari), decisioni e bozze della settimana.
+  WD().restore(cur,old,w);
   return cur;}
  const keys=KEYS[scope];if(!keys)throw new Error('Ambito non valido: '+scope);
  for(const k of keys){if(old[k]===undefined)delete cur[k];else cur[k]=clone(old[k]);}
@@ -72,10 +73,8 @@ function apply(cur,old,scope,w){
 function clearWeek(cur,w){if(!w)throw new Error('Scegli la settimana.');
  if(FINAL.has(weekStatus(cur,w)))throw new Error(`La settimana del ${wLabel(w)} è ${weekStatus(cur,w)}: riaprila prima di cancellarla.`);
  if(cur.week_start===w){cur.entries=Object.fromEntries(DAYS.map(g=>[g,[]]));cur.week_status='bozza';}
- if(cur.last_solver_import_v70?.week_start===w)cur.last_solver_import_v70={...cur.last_solver_import_v70,overtime_per_employee:{}};
- if(cur.week_archive)delete cur.week_archive[w];if(cur.week_status_by_week)delete cur.week_status_by_week[w];
- // RS-03: con i turni se ne vanno anche gli straordinari autorizzati dal calcolo che li aveva prodotti.
- for(const k of ['rotazioni_draft','straordinari_v375']){if(cur[k])delete cur[k][w];}
+ // RS-03 / blocco C: piano, stato, calcolo (straordinari) e bozze; restano decisioni, storico protetto e calendario.
+ WD().clear(cur,w);
  return cur;}
 /** Stato dopo il reset: programma appena installato; con keep restano persone, regole, calendario e budget. */
 function resetState(cur,blank,keep){const next=clone(blank);if(!next||!next.entries||!next.turni_db)throw new Error('Stato iniziale non disponibile: riapri il programma e riprova.');
