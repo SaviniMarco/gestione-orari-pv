@@ -15,7 +15,7 @@ async function until(pred,what,n=200){for(let i=0;i<n;i++){try{if(await pred())r
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],W1='2026-12-07',W2='2026-12-14';
 function solution(input,ot){
  const turni=Object.fromEntries(DAYS.map((d,i)=>[d,input.dipendenti.map((e,k)=>(k+i)%7<5?{nome:e.nome,e1:'09:00',u1:'13:00',e2:'14:00',u2:'18:00',gruppo:e.gruppo_presidio||''}:{nome:e.nome,tipo:'riposo'})]));
- return {week_start:input.week_start,solver_input_id:input.solver_input_id,solver_engine_version:'v80_COPERTURA_REPARTI',solver_engine_build:'v98.4',solver_status:'FEASIBLE',solver_solution_mode:'A_COMPLETA',
+ return {week_start:input.week_start,solver_input_id:input.solver_input_id,solver_engine_version:'v80_COPERTURA_REPARTI',solver_engine_build:'v98.5',solver_status:'FEASIBLE',solver_solution_mode:'A_COMPLETA',
   esito_v93:{codice:'COMPLETO',importabile:true,messaggio:'Orario completo.',persone_con_turno:input.dipendenti.length,ore_assegnate:400,scoperture:{fasce_sotto_minimo_negozio:0},primo_orario_completo_s:28.2,tempo_totale_s:300},
   straordinario_per_dipendente_h:ot,turni};
 }

@@ -26,3 +26,5 @@ Restano scelte di presentazione:
 | # | Proposta | Beneficio | Costo / rischio | P |
 |---|----------|-----------|-----------------|---|
 | MO-1 | Il motore usa le ore di assenza inviate dal programma (`ore_assenza_per_giorno`) invece di ricalcolarle dal calendario | una sola regola (oggi allineata dal programma all'esportazione, RS-11) | nuova build motore + notebook, collaudo Colab | P2 |
+| MO-2 | Ricalcolo dopo malattia «a modifiche minime»: congelare i giorni non toccati dall'assenza (`freeze_mode` esiste già nel motore) e ricalcolare solo i giorni interessati, con scelta esplicita del direttore | turni comunicati stabili (oggi un ricalcolo completo cambia quasi tutti) | serve provarlo; le sostituzioni locali restano la via normale | P2 |
+| MO-3 | Esperimenti spenti nel motore (partenza dalla curva, stabilità in coda/prima del fabbisogno): toglierli o lasciarli spenti | codice più semplice | nessuno (spenti) | P3 |

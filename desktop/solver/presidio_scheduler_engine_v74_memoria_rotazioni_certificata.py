@@ -48,8 +48,8 @@ def _apply_solver_strategy_params(solver, cfg):
 # Livello 3 «qualita'»: equita' rotazioni, continuita' reparti, spezzati, stabilita', modelli A/B/C, riposi consecutivi.
 # Ogni livello e' ottimizzato tenendo fermo il risultato dei livelli precedenti, ripartendo dalla soluzione trovata.
 # Con solver_strategy.obiettivo = 'pesato' si torna alla somma pesata unica delle versioni precedenti.
-_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25}
-_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita'}
+_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10}
+_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita'}
 # v96 (D-143): livello «equita'» tra fabbisogno e qualita'. Con il fabbisogno gia' fissato decide CHI lavora sabato,
 # domenica, mattina, pomeriggio, spezzato a parita' di copertura: prima questi termini erano pochi punti in un obiettivo
 # da decine di migliaia e il solver li trascurava.
@@ -1513,6 +1513,93 @@ def _preferred_slot_map(data, slots, frozen_days=None):
                 out[(nome, d)].add(sl)
     return out
 
+
+
+def _v99_preferred_rows_by_source(data, slots, frozen_days=None):
+    """RS-16: turni da conservare con la loro fonte. 'pubblicata' = copia della settimana gia' pubblicata (regola
+    stabilita_post_pubblicazione); 'manuale' = turni segnati «preferito» dal direttore (regola turni_manual_preferred);
+    '' = file di versioni precedenti senza fonte (comportamento storico: modalita' unica)."""
+    frozen_days = frozen_days or set()
+    out = defaultdict(lambda: defaultdict(set))  # fonte -> (name,d) -> slots
+    for d, rows in _manual_rows(data, 'turni_manual_preferred').items():
+        if d in frozen_days:
+            continue
+        for row in rows:
+            nome = row.get('nome')
+            if not nome:
+                continue
+            fonte = str(row.get('fonte_stabilita') or '').strip().lower()
+            fonte = fonte if fonte in ('pubblicata', 'manuale') else ''
+            for sl in _row_slots(row, slots):
+                out[fonte][(nome, d)].add(sl)
+    return out
+
+
+def _v99_curve_hints(model, data, x, slots, hard_min, curve, active, cfg, gran):
+    """Esperimento B (spento di default, cfg['sperimentale_partenza_curva']): punto di partenza dai quarti d'ora con piu'
+    domanda residua (curva, gia' al netto dei turni bloccati). Solo AddHint: nessun vincolo, nessuna regola cambiata.
+    Idea ispirata a Staffjoy Chomp (finestre di domanda, MIT); codice originale."""
+    days_open = [d for d in DAYS if any(float(curve[d][sl]) > 0 for sl in slots)]
+    if not days_open:
+        return 0
+    res = {d: {sl: float(curve[d][sl]) for sl in slots} for d in DAYS}
+    max_day_h = float(cfg.get('max_ore_giorno', 8) or 8)
+    def free(name, d, sl):
+        var = x.get((name, d, sl))
+        if var is None or not hasattr(var, 'Index'):
+            return None
+        try:
+            if list(model.Proto().variables[var.Index()].domain) in ([0, 0], [1, 1]):
+                return None
+        except Exception:
+            return None
+        return var
+    people = []
+    for e in active:
+        name = e.get('nome')
+        if not name:
+            continue
+        try:
+            fte = float(e.get('fte', 0) or 0)
+        except Exception:
+            fte = 0.0
+        ndays = max(1, _contract_base_days(e))
+        per_day = min(max_day_h, fte / ndays if fte > 0 else 0.0)
+        length = int(round(per_day * 60 / gran))
+        avail = {d: [sl for sl in slots if free(name, d, sl) is not None] for d in days_open}
+        avail = {d: v for d, v in avail.items() if len(v) >= max(1, length)}
+        if length <= 0 or not avail:
+            continue
+        people.append((len(avail), name, ndays, length, avail))
+    people.sort()
+    hinted = 0
+    for _, name, ndays, length, avail in people:
+        best = []
+        for d, av in avail.items():
+            avs = set(av)
+            top, top_v = None, -1.0
+            for i, sl in enumerate(slots):
+                win = slots[i:i + length]
+                if len(win) < length or any(w not in avs for w in win):
+                    continue
+                v = sum(max(0.0, res[d][w]) for w in win)
+                if v > top_v:
+                    top, top_v = win, v
+            if top is not None and top_v > 0:
+                best.append((top_v, d, top))
+        best.sort(reverse=True)
+        chosen = {d: win for _, d, win in best[:ndays]}
+        for d in avail:
+            win = set(chosen.get(d, []))
+            for sl in slots:
+                var = free(name, d, sl)
+                if var is None:
+                    continue
+                model.AddHint(var, 1 if sl in win else 0)
+                hinted += 1
+            for w in win:
+                res[d][w] -= 1.0
+    return hinted
 
 
 def _blocked_reason_map(e, blocked_reasons=None):
@@ -3153,6 +3240,26 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     effective_pref_mode = 'off' if manual_preferred_mode_v63 == 'off' and stabilita_mode_v63 == 'off' else (
         'hard' if manual_preferred_mode_v63 == 'hard' or stabilita_mode_v63 == 'hard' else 'soft'
     )
+    # RS-16 (pacchetto 17/12, esperimento A): ogni fonte con la SUA regola. Prima una sola modalita' per tutte le righe:
+    # «stabilita' dopo la pubblicazione» obbligatoria rendeva obbligatori anche i turni «preferiti» a mano (e viceversa),
+    # e «turni preferiti» spenta non spegneva nulla. Le righe senza fonte (file di versioni precedenti) restano come prima.
+    _by_src = _v99_preferred_rows_by_source(data, slots, frozen_days)
+    if any(_by_src.get(k) for k in ('pubblicata', 'manuale')):
+        v91_rules_used['preferiti_per_fonte'] = {'pubblicata': stabilita_mode_v63, 'manuale': manual_preferred_mode_v63}
+        active_names = {e['nome'] for e in active}
+        for fonte, fmode in (('pubblicata', stabilita_mode_v63), ('manuale', manual_preferred_mode_v63), ('', effective_pref_mode)):
+            if fmode == 'off':
+                continue
+            for (name, d), pref_slots in (_by_src.get(fonte) or {}).items():
+                if name not in active_names:
+                    continue
+                for sl in pref_slots:
+                    if (name, d, sl) in x:
+                        if fmode == 'hard':
+                            model.Add(x[(name, d, sl)] == 1)
+                        elif pref_weight > 0:
+                            obj_t2.append(pref_weight * x[(name, d, sl)])
+        effective_pref_mode = 'off'  # gia' applicato per fonte
     if effective_pref_mode != 'off':
         active_names = {e['nome'] for e in active}
         for (name, d), pref_slots in manual_pref.items():
@@ -3628,6 +3735,34 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
 
     # v91: punto di partenza (stessa settimana gia' pianificata o soluzione A per la B).
     _hinted = _v91_add_warm_start(model, data, x, slots)
+    # Esperimento B (spento): partenza dalla curva solo se non c'e' gia' un punto di partenza.
+    if not _hinted and bool(cfg.get('sperimentale_partenza_curva', False)):
+        try:
+            _hinted = _v99_curve_hints(model, data, x, slots, hard_min, curve, active, cfg, gran)
+            v91_rules_used['partenza_curva_slot'] = _hinted
+        except Exception as _exc:
+            v91_rules_used['partenza_curva_errore'] = str(_exc)[:200]
+    # Esperimento A (spento): ultimo livello = conservare i turni pubblicati, solo tra soluzioni gia' equivalenti per
+    # obblighi, fabbisogno, equita' e qualita' (non scavalca nessuna priorita' approvata). Variante R1b (spenta, solo per
+    # misurare): stesso livello subito dopo gli obblighi, come StaffScheduler (MIT) — cambierebbe le priorita' approvate,
+    # quindi serve la decisione di Marco prima di qualsiasi uso.
+    obj_t5 = []
+    _stab_prima = bool(cfg.get('sperimentale_stabilita_prima_del_fabbisogno', False))
+    if (bool(cfg.get('sperimentale_stabilita_livello', False)) or _stab_prima) and stabilita_mode_v63 != 'off':
+        _pub = (_v99_preferred_rows_by_source(data, slots, frozen_days).get('pubblicata') or {})
+        _pub_names = {n for (n, _d) in _pub}
+        for e in active:
+            n = e.get('nome')
+            if n not in _pub_names:
+                continue
+            for d in DAYS:
+                keep = _pub.get((n, d), set())
+                for sl in slots:
+                    v = x.get((n, d, sl))
+                    if v is None or not hasattr(v, 'Index'):
+                        continue
+                    obj_t5.append(v if sl in keep else -v)
+        v91_rules_used['stabilita_livello_termini'] = len(obj_t5)
 
     _limit_key = 'tempo_max_b_s' if allow_overtime else 'tempo_max_a_s'
     _limit_default = 180 if allow_overtime else 900
@@ -3637,7 +3772,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     except Exception:
         pass  # il monitoraggio non deve mai impedire il calcolo
     solver, status_name, lex_report = _v91_lex_solve(
-        model, [(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3)], cfg, _time_limit_s,
+        model, ([(1, obj_t1), (5, obj_t5), (2, obj_t2), (4, obj_eq), (3, obj_t3)] if _stab_prima else
+                [(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
@@ -7194,7 +7330,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.4'  # v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.5'  # v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

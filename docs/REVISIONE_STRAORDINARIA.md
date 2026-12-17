@@ -28,6 +28,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 | RS-13 | (pacchetto, anomalia 10) massimo aperture obbligatorio non controllato dal server | P1 | `week-audit83` usava solo `root.GOPV93Rotation`, assente su Node → blocco saltato | caricamento anche su Node (come equita96); regola obbligatoria senza classificatore = errore «non verificabile»; eccezione turni a mano invariata | PASS (FAIL sul codice precedente; HTTP 422) |
 | RS-14 | (pacchetto, anomalia 01 lato server) certificazione positiva tenuta dopo un ripristino che rompe la settimana | P1 | il server ricontrollava solo cambi di stato o di turni | `approval83.recheck`: settimana definitiva salvata senza nuovi turni = ricontrollo; con violazioni certificazione negativa (`ricontrollo:true`, data originale conservata), stato e preventivo invariati (D-376, D-380) | PASS (prova del pacchetto: CHECK = esito atteso con D-380) |
 | RS-15 | (pacchetto, anomalia 02) straordinari dei database di prima di RS-02 | P2 | record unico sovrascritto | `migrateOvertime` per settimana prima dell'import, all'apertura e da DB Master | PASS |
+| RS-16 | (confronto open source) stabilità e preferiti a mano mescolati nel motore | P2 | una sola lista `turni_manual_preferred` con modalità unica (hard se una delle due regole è hard) | l'app scrive `fonte_stabilita` (pubblicata/manuale), il motore applica a ogni fonte la sua regola; righe senza fonte = comportamento di prima | PASS (controprova = comportamento vecchio IMPOSSIBILE) |
 
 ## 2. Decisioni prese (da confermare a Marco dove indicato)
 - **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. *Da confermare a Marco.*
@@ -37,6 +38,8 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 - **D-379** Ripristino «Regole, calendario e budget»: il libro annuale segue il punto (assente = tolto, vuoto = vuoto, zero = zero).
 
 - **D-380** Settimana definitiva i cui dati cambiano dopo la certificazione (persone, regole, calendario): il server **non respinge** il salvataggio (i dati sono dell'utente) e **non toglie** lo stato «pubblicata» (preventivo e documento comunicato restano), ma salva una certificazione negativa; Zucchetti resta bloccato finché la settimana non torna valida. Il pacchetto del 17/12 ipotizzava in alternativa il ritorno a uno stato non definitivo: *da confermare a Marco*.
+
+- **D-381** Versione 98.7.0, motore v98.5 / notebook NB-98.5 (RS-16 + opzioni sperimentali spente). Il notebook va ricaricato su Colab insieme al nuovo programma.
 
 ## 3. Limiti dichiarati
 - Le settimane già pubblicate prima di RS-04 non hanno la fotografia delle regole generali: non è ricostruibile.

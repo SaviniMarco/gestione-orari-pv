@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## 98.7.0 — Revisione straordinaria completa e confronto open source (17/12/2026, PR #26; motore v98.5, NB-98.5)
+Dettagli: `docs/REVISIONE_STRAORDINARIA.md`, `docs/CONFRONTO_OPEN_SOURCE.md`, proposte da approvare `docs/PROPOSTE_RS.md`.
+- Salvataggio fallito prima di ripristino/cancellazione/reset: operazione annullata e dati come prima (RS-10).
+- Ore di ferie/assenza al motore uguali a quelle del controllo finale (RS-11).
+- Il server controlla il massimo di aperture/chiusure/mattine/pomeriggi (RS-13) e ricontrolla le settimane pubblicate quando cambiano persone o regole (RS-14).
+- Straordinari dei database precedenti conservati per settimana (RS-15).
+- Motore: turni pubblicati e turni preferiti a mano seguono ciascuno la propria regola (RS-16).
+- Archivio settimana unico (`settimane375.js`) per cancellare/ripristinare e controllare la coerenza.
+
 ## In sviluppo — Revisione straordinaria, blocchi A–B (17/12/2026, PR #26; versione invariata 98.6.0)
 Motore e notebook invariati. Dettagli: `docs/REVISIONE_STRAORDINARIA.md`.
 - Settimana pubblicata che ora ha violazioni bloccanti: «Pubblicata · da ricontrollare», CSV Zucchetti bloccato, pubblicato conservato.

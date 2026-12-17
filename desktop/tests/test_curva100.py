@@ -60,7 +60,7 @@ assert out['esito_v93']['importabile'], out['esito_v93']
 iv = out['indicatori_v100']
 assert iv['obiettivo_commerciale_significativo'] and iv['pct_curva'] is not None and iv['pct_mt'] is not None, iv
 assert 'peso_giorno_v100' not in (out.get('ottimizzazione_v91') or {}).get('regole_applicate', {})  # opzione spenta (D-106)
-assert out['solver_engine_build'] == 'v98.4'
+assert out['solver_engine_build'] == 'v98.5'
 # BUG-351: mai piu' thread CP-SAT delle CPU disponibili (CircleCI 2 CPU con n_workers=4: minimi 0%, primo orario completo
 # mai trovato in 120 s; con 2 thread trovato in ~45 s)
 th = out['thread_cpu_v97']

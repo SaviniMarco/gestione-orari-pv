@@ -16003,7 +16003,8 @@ function _schExportJSON(){
     autoLockedManualCount += locked.filter(r=>(r.solver_mode||'auto')!=='locked').length;
     if(replanMalattiaMode) autoPreferredReplanCount += preferred.filter(r=>(r.solver_mode||'auto')!=='preferred').length;
     if(locked.length) turniManualLocked[g]=locked;
-    if(preferred.length) turniManualPreferred[g]=preferred;
+    // RS-16: fonte di ogni turno da conservare (il motore applica la regola giusta a ciascuna fonte)
+    if(preferred.length) turniManualPreferred[g]=preferred.map(r=>(r.solver_mode||'auto')==='preferred'?{...r,fonte_stabilita:'manuale'}:r);
   });
   // Se la settimana era già stata pubblicata, la sua copia consolidata è la
   // baseline di stabilità. In SOFT il solver prova a conservarla; in HARD la
@@ -16018,7 +16019,7 @@ function _schExportJSON(){
       const existingNames=new Set((turniManualPreferred[g]||[]).map(x=>x.nome));
       const baseline=(publishedEntries[g]||[])
         .filter(e=>e?.dipendente&&!lockedNames.has(e.dipendente)&&!existingNames.has(e.dipendente)&&(e.e1||e.e2||e.e3||e.e4)&&!e.causale)
-        .map(e=>_mkManualRow({...e,solver_mode:'preferred'},dataGiorno));
+        .map(e=>({..._mkManualRow({...e,solver_mode:'preferred'},dataGiorno),fonte_stabilita:'pubblicata'}));
       if(baseline.length)turniManualPreferred[g]=[...(turniManualPreferred[g]||[]),...baseline];
     });
   }
