@@ -96,6 +96,22 @@ function solution(input,ot){
  const csv=fs.readdirSync(root,{recursive:true}).filter(f=>/zucchetti_presenze_.*\.csv$/.test(path.basename(String(f))));a.equal(csv.length,0,'01: nessun CSV finale scritto');
  console.log('PASS 01 pubblicata con violazioni attuali: «Pubblicata · da ricontrollare» e CSV Zucchetti bloccato');
 
+ // ── RS-11: ore di assenza al motore = ore del controllo finale (part time 24 h su 4 giorni, ferie 8 h → 6 h) ──
+ await openWeek(W2);
+ const pt=await p.evaluate(w=>{const n=Object.keys(D.turni_db)[1];Object.assign(D.turni_db[n],{fte:24,giorni_lav_contratto:4});
+  const day='2026-12-16';D.ferie_annuali=D.ferie_annuali||{};D.ferie_annuali['2026']=D.ferie_annuali['2026']||{};
+  D.ferie_annuali['2026'][n]={...(D.ferie_annuali['2026'][n]||{}),[day]:{tipo:'ferie',ore:8,stato:'approvato'}};return n;},W2);
+ const audit11=await p.evaluate(n=>GOPVWeekAudit.forState(D).auditSchedule().due?.[n]?.assenze_giorni,pt);
+ a.ok(audit11&&Math.abs(audit11.MER-6)<1e-6,'RS-11: il controllo vale 6 h il giorno di ferie: '+JSON.stringify(audit11));
+ const e11=await p.evaluate(async()=>await _schExportJSON());const in11=JSON.parse(fs.readFileSync(e11.path,'utf8'));
+ const map11=await p.evaluate(()=>D.ui_v66.solver_by_week[D.week_start].identity_map||{});
+ const pid=(Object.entries(map11.names||{}).find(([,v])=>v===pt)||[])[0];a.ok(pid,'RS-11: pseudonimo trovato');
+ for(const k of ['calendar_v62','calendar_v63']){const ev=in11[k]?.ferie_annuali?.['2026']?.[pid]?.['2026-12-16'];
+  a.ok(ev,'RS-11: evento nel file per il motore ('+k+')');a.equal(ev.ore,6,'RS-11: '+k+' manda 6 h, non 8');}
+ const emp11=in11.dipendenti.find(e=>e.nome===pid);a.equal(emp11?.ore_assenza_per_giorno?.MER,6,'RS-11: ore_assenza_per_giorno 6 h');
+ a.equal(await p.evaluate(n=>D.ferie_annuali['2026'][n]['2026-12-16'].ore,pt),8,'RS-11: il calendario del programma non cambia');
+ console.log('PASS RS-11 al motore le ore di assenza del controllo finale (6 h), calendario del programma invariato (8 h)');
+
  a.deepEqual(errors,[],'nessun errore JavaScript');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();fs.rmSync(root,{recursive:true,force:true});
 })().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

@@ -470,7 +470,7 @@ function auditSchedule(){
     }
     const ocMode=mode('ore_contrattuali');// RC-02: in modalità preferenziale lo scostamento resta visibile come avviso
     if(ocMode!=='off'){
-      const daily=num(db.fte,0)/Math.max(1,baseDays);let absPub=0,absDays=0,partialAbs=0,outside=0,closureScale=0;
+      const daily=num(db.fte,0)/Math.max(1,baseDays);let absPub=0,absDays=0,partialAbs=0,outside=0,closureScale=0;const absByDay={};
       DAYS70.forEach((g,di)=>{
         const row=rowFor(g,name),ev=calendarEvent(name,di),cause=String(row?.causale||row?.turno||'').toUpperCase(),et=eventType(ev);
         const activeEvent=ev&&!eventRejected(ev)&&!eventPending(ev);const paidPartial=activeEvent&&(['permesso_ore','permesso_parziale'].includes(et)||(['permesso','perm.richies.'].includes(et)&&eventRanges(ev).length>0));
@@ -479,7 +479,7 @@ function auditSchedule(){
           // RC-09 (decisione Marco 12/12): assenza su un giorno che nel preventivo pubblicato era un turno di lavoro =
           // vale le ore di quel turno, non la quota giornaliera del contratto. Negli altri casi resta la quota.
           const pr=pubRow(g,name),pm=pr&&!isAbsRow(pr)?validSegments(pr).reduce((z,s)=>z+s.b-s.a,0):0;
-          if(pm>0)absPub+=pm/60;else absDays++;
+          if(pm>0){absPub+=pm/60;absByDay[g]=pm/60;}else{absDays++;absByDay[g]=daily;}
         }
         // CR-01 (audit 14/12): minuti del permesso dal modello condiviso (fasce unite: due permessi sovrapposti non contano due
         // volte); giorno chiuso = nessun effetto, come il motore (lo governa la chiusura); settimana pubblicata = solo la parte
@@ -504,7 +504,7 @@ function auditSchedule(){
       // solo come margine: dovute = contratto; fino a contratto + straordinario autorizzato è corretto, oltre è eccedenza.
       // Prima: record unico last_solver_import_v70 (perso importando un'altra settimana) sommato come ore obbligatorie.
       const ot=overtimeOf(D,D.week_start,name);
-      due[name]={planned:p.hours,target,straordinario_autorizzato_h:ot||undefined,contratto_h:wch.fte,contratto_ridotto:wch.ridotte||undefined,assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
+      due[name]={planned:p.hours,target,straordinario_autorizzato_h:ot||undefined,contratto_h:wch.fte,contratto_ridotto:wch.ridotte||undefined,assenze_h:absDays*daily+absPub,assenze_giorni:absByDay,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
       // RC-02: prima una tolleranza fissa di 0,26 h accettava in silenzio fino a 15 minuti di differenza.
       // Ora il confronto è in minuti interi. Il dovuto viene portato al passo degli slot con la stessa regola del motore
       // (round di Python, metà al pari): solo questo resto, dovuto alla granularità, è ammesso ed è mostrato come avviso.

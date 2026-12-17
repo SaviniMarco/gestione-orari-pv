@@ -19362,10 +19362,33 @@ function safetyPlanning72(){
 window.v72SafetyPlanning=safetyPlanning72;
 function absenceHours72(payload){
   payload.ore_assenza_per_giorno=payload.ore_assenza_per_giorno||{};
+  // RS-11: al motore le stesse ore di assenza del controllo finale (RC-09: ore del turno pubblicato, altrimenti quota
+  // giornaliera del contratto). Prima si mandava «ore» del calendario (es. 8 h di ferie a un part time da 6 h al giorno):
+  // il motore pianificava 16 h e il controllo ne chiedeva 18.
+  let due=null;try{due=window.GOPVWeekAudit?.forState(D).auditSchedule().due||null;}catch(_){due=null;}
+  const r2a=x=>Math.round(x*100)/100;
   (payload.dipendenti||[]).forEach(emp=>{
-    const map=typeof _oreAssenzaNormalizzateSettimana==='function'?_oreAssenzaNormalizzateSettimana(emp.nome):{};
+    const fromAudit=due?.[emp.nome]?.assenze_giorni;
+    const map=fromAudit?Object.fromEntries(Object.entries(fromAudit).map(([g,h])=>[g,r2a(h)])):(typeof _oreAssenzaNormalizzateSettimana==='function'?_oreAssenzaNormalizzateSettimana(emp.nome):{});
     emp.ore_assenza_per_giorno=clone72(map)||{};
     payload.ore_assenza_per_giorno[emp.nome]=clone72(map)||{};
+  });
+  // RS-11: il motore ricalcola le ore di assenza dagli eventi del calendario («ore» dell'evento, altrimenti quota
+  // giornaliera). Copia del calendario (mai D) con «ore» allineate al controllo finale per i giorni della settimana.
+  if(!due)return;
+  const ws=String(payload.week_start||D.week_start||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(ws))return;
+  const dateOf=i=>{const d=new Date(ws+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);};
+  ['calendar_v62','calendar_v63'].forEach(k=>{
+    const cal=payload[k];if(!cal||!cal.ferie_annuali)return;
+    const years=clone72(cal.ferie_annuali)||{};let touched=false;
+    Object.entries(due).forEach(([name,d])=>{
+      Object.entries(d?.assenze_giorni||{}).forEach(([g,h])=>{
+        const i=DAYS72.indexOf(g);if(i<0)return;const key=dateOf(i);
+        const ev=years?.[key.slice(0,4)]?.[name]?.[key];
+        if(ev&&typeof ev==='object'&&Math.abs(Number(ev.ore??-1)-r2a(h))>1e-6){ev.ore_calendario_originali=ev.ore;ev.ore=r2a(h);touched=true;}
+      });
+    });
+    if(touched)payload[k]={...cal,ferie_annuali:years};
   });
 }
 function makeInputId72(){
