@@ -35,22 +35,37 @@ const sgnH=n=>(n>0?'+':n<0?'−':'')+fmtH(Math.abs(n));
 function shiftText(rows){const parts=[];for(const r of rows||[]){const seg=[1,2,3,4].map(k=>r?.['e'+k]&&r?.['u'+k]?`${r['e'+k]}–${r['u'+k]}`:'').filter(Boolean);
   if(r?.causale)parts.push(String(r.causale)+(seg.length?' '+seg.join(' '):''));else if(seg.length)parts.push(seg.join(' '));}
  return parts.join(' · ')||'—';}
-/** {persona:{LUN:{txt,min},…}} */
+/** RS-06: parte organizzativa del turno (reparto, fasce in altri reparti, attività), separata da orari e ore.
+ * I campi tecnici di impaginazione (_slot, ordine delle righe) non contano. */
+const up=v=>String(v??'').trim().toUpperCase();
+const hm=(a,b)=>a||b?`${a||''}–${b||''}`:'';
+function orgText(rows){const parts=[];for(const r of rows||[]){if(r?.causale&&!r.e1)continue;const dep=up(r?.dept||r?._grp);
+  const fas=(r?.reparti_assegnati||[]).filter(x=>x&&x.gruppo).map(x=>`${up(x.gruppo)} ${hm(x.da,x.a)}`.trim()).sort();
+  const att=(r?.attivita||[]).filter(x=>x&&(x.id||x.nome)).map(x=>`${x.nome||x.id} ${hm(x.da,x.a)}`.trim()).sort();
+  const cas=r?.cassa||r?.in_cassa?['cassa']:[];
+  const t=[dep&&`reparto ${dep}`,fas.length&&`in ${fas.join(', ')}`,att.length&&`attività ${att.join(', ')}`,...cas].filter(Boolean).join(' · ');if(t)parts.push(t);}
+ return parts.join(' | ');}
+/** {persona:{LUN:{txt,org,min},…}} */
 function byPerson(entries){const out={};for(const g of DAYS)for(const r of entries?.[g]||[]){const n=r?.dipendente;if(!n)continue;
   ((out[n]??={})[g]??={rows:[]}).rows.push(r);}
- for(const p of Object.values(out))for(const g of Object.keys(p)){const c=p[g];c.txt=shiftText(c.rows);c.min=c.rows.reduce((a,r)=>a+(r.causale?0:rowMinutes(r)),0);delete c.rows;}
+ for(const p of Object.values(out))for(const g of Object.keys(p)){const c=p[g];c.txt=shiftText(c.rows);c.org=orgText(c.rows);c.min=c.rows.reduce((a,r)=>a+(r.causale?0:rowMinutes(r)),0);delete c.rows;}
  return out;}
 function minutes(entries){let m=0;for(const g of DAYS)for(const r of entries?.[g]||[])if(r?.dipendente&&!r.causale)m+=rowMinutes(r);return m;}
 function hours(entries){return minutes(entries)/60;}
 function hasShifts(entries){return DAYS.some(g=>(entries?.[g]||[]).some(r=>r?.dipendente&&(r.causale||rowMinutes(r)>0)));}
-/** Differenze tra due versioni: elenco per persona e giorno, ore per persona. */
+/** Differenze tra due versioni: elenco per persona e giorno, ore per persona.
+ * RS-06: ogni giorno diverso ha tipo «quantitativa» (orari, ore, causali/assenze) o «organizzativa» (stesso orario, ma
+ * reparto, fascia in altro reparto, attività o cassa diversi). Totali separati: quantitative / organizzative. */
 function diff(a,b){const A=byPerson(a),B=byPerson(b),names=[...new Set([...Object.keys(A),...Object.keys(B)])].sort((x,y)=>x.localeCompare(y,'it'));
- const rows=[];let cells=0;
+ const rows=[];let cells=0,qn=0,on=0;
  for(const n of names){const days=[];let dm=0;
-  for(const g of DAYS){const x=A[n]?.[g],y=B[n]?.[g],tx=x?.txt||'—',ty=y?.txt||'—';if(tx===ty)continue;const dmin=(y?.min||0)-(x?.min||0);days.push({g,prima:tx,dopo:ty,min:dmin,ore:dmin/60});dm+=(y?.min||0)-(x?.min||0);}
+  for(const g of DAYS){const x=A[n]?.[g],y=B[n]?.[g],tx=x?.txt||'—',ty=y?.txt||'—',ox=x?.org||'',oy=y?.org||'';
+   if(tx===ty&&ox===oy)continue;const dmin=(y?.min||0)-(x?.min||0);const tipo=tx===ty?'organizzativa':'quantitativa';
+   const lab=(t,o)=>o&&ox!==oy?`${t} (${o})`:t;
+   days.push({g,tipo,prima:lab(tx,ox),dopo:lab(ty,oy),min:dmin,ore:dmin/60});dm+=dmin;if(tipo==='organizzativa')on++;else qn++;}
   if(days.length){rows.push({nome:n,giorni:days,min:dm,ore:dm/60});cells+=days.length;}}
  const tot=minutes(b)-minutes(a);
- return {persone:rows.length,giorni:cells,min:tot,ore:tot/60,rows};}
+ return {persone:rows.length,giorni:cells,quantitative:qn,organizzative:on,min:tot,ore:tot/60,rows};}
 const same=(a,b)=>diff(a,b).giorni===0;
 const statusOf=(S,w)=>String(S?.week_status_by_week?.[w]||(S?.week_start===w?S.week_status:'')||S?.week_archive?.[w]?.status||'bozza').toLowerCase();
 function current(S,w){return S?.week_start===w?S.entries:S?.week_archive?.[w]?.entries;}
@@ -75,7 +90,10 @@ function canConfirm(S,w,t=today()){if(!w)return {ok:false,msg:'Apri prima la set
  return {ok:true};}
 const addDays=(w,n)=>{const [y,m,d]=w.split('-').map(Number),x=new Date(y,m-1,d+n,12);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 /** Riga del resoconto per una settimana. */
-function week(S,w,t=today()){const cur=current(S,w),v=versions(S,w),status=statusOf(S,w),has=hasShifts(cur);
+// RS-08: una settimana pubblicata e poi cancellata (archivio tolto da «Cancella settimana») non torna «Preventivo
+// pubblicato»: lo stato operativo è la griglia vuota (modificata dopo la pubblicazione); il preventivo resta conservato.
+const EMPTY=Object.freeze(Object.fromEntries(DAYS.map(g=>[g,[]])));
+function week(S,w,t=today()){const v=versions(S,w),raw=current(S,w),cancellata=!raw&&!!v.preventivo,cur=cancellata?EMPTY:raw,status=statusOf(S,w),has=hasShifts(cur);
  let code='dafare';
  if(v.consuntivo&&cur&&same(v.consuntivo.entries,cur))code='cons';
  else if(v.preventivo){code=cur&&!same(v.preventivo.entries,cur)?'mod':'prev';}
@@ -86,7 +104,7 @@ function week(S,w,t=today()){const cur=current(S,w),v=versions(S,w),status=statu
   min_preventivo:v.preventivo?minutes(v.preventivo.entries):null,ore_preventivo:v.preventivo?minutes(v.preventivo.entries)/60:null,min_attuali:has?minutes(cur):0,ore_attuali:has?hours(cur):0,diff:d,
   pubblicata_il:v.preventivo?.at||'',ricostruito:!!v.preventivo?.ricostruito,ripubblicata_il:v.ultima?.at&&v.ultima.at!==v.preventivo?.at?v.ultima.at:'',
   consuntivo_il:v.consuntivo?.at||'',consuntivo_superato:!!(v.consuntivo&&code!=='cons'),
-  finita:addDays(w,6)<t,aperta:S?.week_start===w,iniziata:w<=t};}
+  finita:addDays(w,6)<t,aperta:S?.week_start===w,iniziata:w<=t,cancellata};}
 function yearWeeks(y){const W=root.GOPVWeeks;if(W?.fromIso&&W?.weeksInYear){const n=W.weeksInYear(y),out=[];for(let i=1;i<=n;i++)out.push(W.fromIso(y,i));return out;}
  const out=[];let d=new Date(y,0,4,12);d.setDate(d.getDate()-((d.getDay()+6)%7));while(true){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const th=new Date(d);th.setDate(th.getDate()+3);if(th.getFullYear()!==y)break;out.push(k);d.setDate(d.getDate()+7);}return out;}
 function summary(S,y,t=today()){const rows=yearWeeks(y).map(w=>week(S,w,t));const n={dafare:0,prep:0,prev:0,mod:0,cons:0};rows.forEach(r=>n[r.code]++);
@@ -115,7 +133,7 @@ const dt=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?esc(s):d.toLoca
 const wl=w=>root.GOPVWeeks?.label?.(w)||w,wn=w=>root.GOPVWeeks?.isoWeek?.(w)?.week||'';
 const FILTERS=[['tutte','Tutte'],['dafare','Da fare'],['prep','In preparazione'],['prev','Preventivate'],['mod','Modificate dopo la pubblicazione'],['cons','Consuntivate'],['dacons','Da consuntivare']];
 function diffHtml(r){const d=r.diff;if(!d||!d.giorni)return '<p class="u-note">Nessuna differenza tra la versione pubblicata e l’orario attuale.</p>';
- return `<table class="u-tab r99-diff"><thead><tr><th>Persona</th><th>Giorno</th><th>Pubblicato (preventivo)</th><th>${r.code==='cons'?'Consuntivo':'Attuale'}</th><th class="n">Ore</th></tr></thead><tbody>${d.rows.map(p=>p.giorni.map((x,i)=>`<tr>${i?'':`<td rowspan="${p.giorni.length}"><b>${esc(p.nome)}</b><br><small>${sgnH(p.ore)} h</small></td>`}<td>${DAY_LONG[DAYS.indexOf(x.g)]}</td><td>${esc(x.prima)}</td><td>${esc(x.dopo)}</td><td class="n">${x.ore?sgnH(x.ore):''}</td></tr>`).join('')).join('')}</tbody></table>`;}
+ return `${r.cancellata?'<p class="u-alert warn" data-rs08>I turni di questa settimana sono stati cancellati dopo la pubblicazione: la versione pubblicata resta conservata qui sotto.</p>':''}<p class="u-note" data-rs06>${d.quantitative} ${d.quantitative===1?'differenza':'differenze'} di orario o assenza · ${d.organizzative} ${d.organizzative===1?'differenza organizzativa':'differenze organizzative'} (stesso orario, reparto o attività diversi)</p><table class="u-tab r99-diff"><thead><tr><th>Persona</th><th>Giorno</th><th>Pubblicato (preventivo)</th><th>${r.code==='cons'?'Consuntivo':'Attuale'}</th><th class="n">Ore</th></tr></thead><tbody>${d.rows.map(p=>p.giorni.map((x,i)=>`<tr>${i?'':`<td rowspan="${p.giorni.length}"><b>${esc(p.nome)}</b><br><small>${sgnH(p.ore)} h</small></td>`}<td>${DAY_LONG[DAYS.indexOf(x.g)]}</td><td>${esc(x.prima)}</td><td>${esc(x.dopo)}</td><td class="n">${x.ore?sgnH(x.ore):x.tipo==='organizzativa'?'<small>organizzativa</small>':''}</td></tr>`).join('')).join('')}</tbody></table>`;}
 function panelHtml(c,S){const y=c.y||(+String(S.week_start||'').slice(0,4)||new Date().getFullYear()),f=c.f||'tutte',sum=summary(S,y);
  const pick=r=>f==='tutte'||(f==='dacons'?r.finita&&(r.code==='prev'||r.code==='mod'):r.code===f);
  const first=sum.rows.find(r=>r.code!=='dafare')?.w||'9999',hide=r=>f==='tutte'&&r.code==='dafare'&&r.finita&&r.w<first;

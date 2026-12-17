@@ -20,7 +20,7 @@ console.log('PASS da fare → in preparazione → preventivo pubblicato (26 ore)
 S.week_status='modificata';S.week_status_by_week[W]='modificata';
 S.entries.MAR=[{dipendente:'A',causale:'MALATTIA'}];S.entries.LUN[1].u1='21:00';
 r=R.week(S,W,T);a.equal(r.code,'mod');a.equal(r.diff.persone,2);a.equal(r.diff.giorni,2);a.equal(r.diff.ore,-7);
-const ra=r.diff.rows.find(x=>x.nome==='A');a.deepEqual(ra.giorni[0],{g:'MAR',prima:'09:00–17:00',dopo:'MALATTIA',min:-480,ore:-8});
+const ra=r.diff.rows.find(x=>x.nome==='A');a.deepEqual(ra.giorni[0],{g:'MAR',tipo:'quantitativa',prima:'09:00–17:00',dopo:'MALATTIA',min:-480,ore:-8});
 a.equal(r.ore_preventivo,26,'il preventivo resta quello pubblicato');
 console.log('PASS modificata dopo la pubblicazione: 2 persone, 2 giorni, −7 ore, dettaglio per giorno');
 // ripubblicazione: il preventivo non cambia
