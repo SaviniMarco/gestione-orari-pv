@@ -6,7 +6,7 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 
 ## Punto di ripresa
 - **Blocchi A–E fatti** (17/12), **F in corso**: collaudo per dimensione fatto (§6), RS-10 (P0) e RS-11 (P1) trovate e corrette.
-- Restano: simulazione anno 53 settimane (`tests/collaudo_rs53.js`), suite completa, resoconto in 18 punti a Marco.
+- **FATTA 17/12** (8eb014e, 98.7.0): resoconto §6. Pacchetto 17/12 e confronto open source in `docs/CONFRONTO_OPEN_SOURCE.md`. Prossimo: decisioni di Marco (D-375, D-380, proposte) e run-ci.
 - Proposte da approvare (non fatte): `docs/PROPOSTE_RS.md`.
 
 ## 1. Classificazione
@@ -55,3 +55,23 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 ## 5. Registro di avanzamento
 - 17/12 mattina: blocco A (lettura codice, cause, test di riproduzione).
 - 17/12: blocco B, commit 4d98edd (test), 8bf4c0e (RS-05), a53e5b7 (RS-06/08), 4c4fe90 (RS-07), d25ce8b (RS-09), a21d345 (RS-02/03), 3aaaf0d (RS-04), 27cb9de (RS-01), test UI.
+
+## 6. Resoconto finale in 18 punti (17/12, commit 8eb014e)
+1. **Versioni**: partenza 98.6.0 (46a5bf1, motore v98.4 / NB-98.4) → arrivo **98.7.0, motore v98.5 / NB-98.5** (8eb014e). Nessun merge, run-ci o installer.
+2. **Anomalie**: RS-01…RS-16 (tabella §1). P0: RS-10. P1: RS-01…05, RS-11, RS-13, RS-14. P2: RS-06…09, RS-12, RS-15, RS-16.
+3. **Già risolte prima**: nessuna delle 9 iniziali (tutte riprodotte con test che fallisce su 46a5bf1). Del pacchetto 17/12, i casi 03–09 erano già corretti da questa revisione: prova `verifica_pv.cjs` → PASS.
+4. **Risolte ora** (verificate, test che fallisce sul codice precedente): RS-01…RS-11, RS-13…RS-16. **Aperta**: RS-12 (P2, crescita database, proposta ST-3).
+5. **Trovate in autonomia**: RS-10 (P0), RS-11, RS-12, RS-16; limite di Prepara (30 persone: motore dimostra impossibile con 4 CPU, Prepara «nessuna impossibilità evidente» = controllo solo necessario, non sufficiente).
+6. **Cause tecniche**: colonna «causa» della tabella §1.
+7. **File modificati**: 17 moduli app (approval83, calendario330, home89, index.html, resoconto99, salvataggi97, server, settimane375 nuovo, ui330-calendario, ui90-colab/core/publish/week-model, version, week-audit83, weeks95, zucchetti95), motore + notebook, 20 test (8 nuovi), documenti.
+8. **Funzioni consolidate**: cancella/ripristina settimana in un solo modulo (`GOPVWeekData`, prima tre percorsi); ore di assenza da una sola fonte (controllo finale → file per il motore); classificatore aperture/chiusure caricato allo stesso modo su server e app; straordinari per settimana (`overtimeOf`/`migrateOvertime`).
+9. **Funzioni rimosse**: nessuna. Le 13 funzioni ridefinite a strati (`docs/MAPPA_DIPENDENZE.md`) non sono state toccate: consolidarle richiede prova di equivalenza (proposta ST-1).
+10. **Test**: suite completa su ffb7328 **180/181**; l'unico FAIL (test_messaggi323: codice nuovo senza spiegazione) corretto e ripassato. Dopo il motore v98.5: rieseguiti tutti i test del motore e del notebook (motore91, pilota91, regole91, copertura180, curva100, colab200, rs16, rc_ciclo_ui, calcoli96_ui, versioni260, rs_anomalie_ui, rs_pacchetto, matrice): PASS. Non rieseguiti dopo v98.5: i test di prestazione non bloccanti (stabilita91, equita96) — percorso senza fonte invariato.
+11. **Simulazioni**: negozi 7/10/13/15/20/25 persone percorso 12/12 PASS col motore reale; 30 persone impossibile (dimostrato); 40 persone «Mancanza certa» prevista e validazione bloccata; anno 2026 con 53 settimane (archivi coerenti, ripubblicazione senza doppioni, settimana 53 pubblicata e consuntivata). Simulazione logica: stessa settimana copiata 52 volte, quindi 28 settimane bloccate correttamente dalla regola «massimo 2 domeniche di riposo al mese».
+12. **Tempi** (container, 2 thread): prima soluzione completa 7 p. 6–12 s, 13 p. 10–11 s, 20 p. 18 s, 25 p. 22–36 s; import 9,6 s; validazione/pubblicazione < 0,6 s; riapertura 5,2 s; salvataggio a fine anno 3,9 s (10 persone).
+13. **Database**: nessuna migrazione irreversibile; campi nuovi facoltativi (`straordinari_v375`, `congelate[w].v:2`, `fonte_stabilita`, certificazione con `ricontrollo`); database vecchi: straordinari migrati in automatico; archivio v0.15 e migrazioni esistenti PASS.
+14. **Colab**: protocollo dati PD-3 invariato. Il notebook NB-98.5 va caricato insieme a 98.7.0; con il notebook NB-98.4 il calcolo funziona ma avvisa della versione e ignora la fonte dei turni (comportamento di prima). Colab reale: **BLOCKED** qui (stesso codice Python eseguito in locale).
+15. **Rischi residui**: RS-12 crescita database (P2); ricalcolo dopo malattia cambia quasi tutti i turni (usare Sostituzione; proposta MO-2); D-375, D-380 da confermare; prestazioni motore a 30+ persone su PC lento.
+16. **Non eseguiti**: Colab reale, EXE Windows/installer, zoom 125/150 % reali (emulati), Zucchetti importato nel gestionale paghe, esperimenti con tempi lunghi (300 s+).
+17. **Da approvare**: D-375 (straordinari = margine), D-380 (pubblicata con dati cambiati = certificazione negativa, stato invariato), proposte `docs/PROPOSTE_RS.md` (UI-1…4, ST-1…3, MO-1…3).
+18. **Idoneità**: nessun P0/P1 aperto e test essenziali verdi → **pronta per run-ci e collaudo**, non per la distribuzione finché mancano run-ci, prova dell'installer su Windows e un calcolo reale su Colab con NB-98.5.
