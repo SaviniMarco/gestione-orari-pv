@@ -74,5 +74,5 @@ console.log('PASS settimane già pubblicate (archivio), riepilogo dell’anno (5
  process.env.GOPV_TEST_TODAY='2026-12-14';a.equal(A.validateVersions(early,prev),null,'dal lunedì successivo accettato');
  a.ok(A.validateVersions({versioni_settimana_v271:{[W]:{consuntivo:{at:'y',entries:base()}}}},{})?.approvalRejected,'senza preventivo rifiutato');
  const changed={versioni_settimana_v271:{[W]:{preventivo:{at:'x',min:61,entries:base()}}}};a.ok(A.validateVersions(changed,prev)?.approvalRejected,'preventivo modificato rifiutato');
- a.equal(A.validateVersions({},prev),null,'reset completo ammesso');delete process.env.GOPV_TEST_TODAY;
+ a.ok(A.validateVersions({},prev)?.approvalRejected,'RS-05: registro tolto con un salvataggio normale rifiutato');a.equal(A.validateVersions({},prev,{reset:true}),null,'reset esplicito ammesso');delete process.env.GOPV_TEST_TODAY;
  console.log('PASS RC-04 server: consuntivo anticipato o senza preventivo rifiutato, preventivo non modificabile');}

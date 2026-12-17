@@ -7800,7 +7800,7 @@ function loadFile(input){
       for(const person of Object.values(parsed.turni_db))if(!person||typeof person!=='object'||Array.isArray(person))throw new Error('Anagrafica non valida.');
       if(window.GOPVDesktop){await GOPVDesktop.saveState(JSON.stringify(D),'manual');await GOPVDesktop.createBackup('prima_import_json',false);}
       loadState(parsed);
-      if(window.GOPVDesktop)await GOPVDesktop.saveState(JSON.stringify(D),'manual');
+      if(window.GOPVDesktop)await GOPVDesktop.saveState(JSON.stringify(D),'import_archivio');
       notify('File caricato e salvato');
     }catch(err){alert('Errore file: '+err.message);}
   };
