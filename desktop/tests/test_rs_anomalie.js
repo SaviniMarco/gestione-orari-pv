@@ -10,6 +10,7 @@ const C=require('../app/calendario330.js'),W=require('../app/week-audit83.js');g
 const O=require('../app/opening90.js'),AP=require('../app/approval83.js'),R=require('../app/resoconto99.js'),SV=require('../app/salvataggi97.js');
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],clone=x=>JSON.parse(JSON.stringify(x));
 const all=v=>Object.fromEntries(DAYS.map(g=>[g,v]));
+const _si=globalThis.setInterval;globalThis.setInterval=()=>0;const Z=require('../app/zucchetti95.js');globalThis.setInterval=_si;
 const only=process.argv[2];const run=(id,f)=>{if(only&&only!==id)return;f();};
 
 // ── 04 · Fotografia della settimana pubblicata vs nuove regole generali ──
@@ -159,4 +160,25 @@ run('03',()=>{
  const r=clone(s);SV.apply(r,{week_archive:{'2027-03-01':{entries:clone(s.entries)}}},'settimana','2027-03-01');
  a.equal(r.straordinari_v375?.['2027-03-01'],undefined,'03: ripristinare la settimana toglie gli straordinari del calcolo');
  console.log('PASS 03 straordinari del calcolo = margine massimo; cancellazione e ripristino della settimana li tolgono');
+});
+
+// ── 01 · Settimana pubblicata e ripristino di «Persone e contratti» senza chiavi ──
+run('01',()=>{
+ const s=st03();s.turni_db.A.fte=4;s.scheduler_cfg.rules_v61.limiti.apertura_min_chiavi=1;s.scheduler_cfg.rules_v61.vincoli.apertura_chiavi='hard';
+ s.scheduler_cfg.chiusura='13:00';s.scheduler_cfg.chiuso_gg={MAR:true,MER:true,GIO:true,VEN:true,SAB:true,DOM:true};s.scheduler_cfg.chiusura_policy='riposo_tutti';
+ s.entries.LUN=[{dipendente:'A',_grp:'V',dept:'V',e1:'09:00',u1:'13:00'}];
+ const ok=W.forState(s).auditSchedule();a.ok(ok.ok,'01: prima del ripristino la settimana è valida: '+JSON.stringify(ok.errors.map(x=>x.message)));
+ s.week_status='pubblicata';s.week_status_by_week={'2027-03-01':'pubblicata'};
+ s.versioni_settimana_v271={'2027-03-01':{preventivo:{at:'x',entries:clone(s.entries)}}};
+ a.equal(Z.exportBlock(s),null,'01: settimana pubblicata e valida = esportabile');
+ // punto di ripristino con la persona senza chiavi
+ const old={turni_db:clone(s.turni_db)};old.turni_db.A.chiavi_apertura=false;old.turni_db.A.chiavi_chiusura=false;
+ SV.apply(s,old,'persone');
+ const now=W.forState(s).auditSchedule();a.equal(now.ok,false,'01: dopo il ripristino il controllo di adesso non è valido');
+ const msg=Z.exportBlock(s);a.ok(msg,'01: esportazione Zucchetti bloccata');a.match(msg,/ricontrollata/);
+ a.ok(s.versioni_settimana_v271['2027-03-01'].preventivo,'01: il documento pubblicato resta conservato');
+ // il server accetta il salvataggio (stato non definitivo cambiato? no) ma non certifica: la validazione salvata non è più la prova
+ const prev={...clone(s),turni_db:clone(st03().turni_db)};
+ a.equal(AP.validateApproval(clone(s),prev,'ripristino'),null,'01: il ripristino si salva');
+ console.log('PASS 01 settimana pubblicata e ripristino persone senza chiavi: «da ricontrollare», Zucchetti bloccato, pubblicato conservato');
 });

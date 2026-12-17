@@ -236,7 +236,13 @@ function phaseCalc(D,m,w,withPrep){
  else if(code==='D')next={t:'Controlla e valida la settimana',fn:'v68ShowFinal',args:['controls']};
  else if(code==='F')next={t:'Pubblica ed esporta',fn:'v68ShowFinal',args:['controls']};
  else next={t:'Apri l’orario pubblicato',fn:'gopvShowWeek',args:[]};
- return {code,key:code,...P,week:w,status:st,modified:st==='modificata',todo,missing,started,early,shown,waiting,blockingShown,next,groups:groups(shown),waitingGroups:groups(waiting),prep};}
+ // RS-01: settimana validata/pubblicata che OGGI ha criticità bloccanti (dati cambiati dopo, es. ripristino di persone):
+ // stato esplicito «da ricontrollare», il documento pubblicato resta com'è.
+ const review=(code==='F'||code==='G')&&(m.blocking||0)>0;let PP=P;
+ if(review){PP={...P,label:P.short+' · da ricontrollare: dopo la '+(code==='G'?'pubblicazione':'validazione')+' sono cambiati dati da cui dipende il controllo',short:P.short+' · da ricontrollare',tone:'bad',
+  text:`Ora ci sono ${m.blocking} ${m.blocking===1?'criticità bloccante':'criticità bloccanti'} (per esempio dopo un ripristino di persone e contratti). La versione pubblicata resta conservata; l’esportazione Zucchetti è bloccata finché la settimana non è di nuovo valida.`};
+  const f=shown.find(x=>x.sev==='blocca');next={t:`Ricontrolla: ${m.blocking} ${m.blocking===1?'criticità bloccante':'criticità bloccanti'}`,fn:f?.go?.fn||'v68ShowFinal',args:f?.go?.args||['controls']};}
+ return {code,key:code,...PP,review,week:w,status:st,modified:st==='modificata',todo,missing,started,early,shown,waiting,blockingShown,next,groups:groups(shown),waitingGroups:groups(waiting),prep};}
 
 /** Fase «leggera» per l'elenco: le settimane non selezionate non vengono ricalcolate (dati archiviati). */
 function lightPhase(D,w){D=D||state();if(w===D?.week_start){try{return phase(D).code;}catch(_){}}
@@ -268,9 +274,9 @@ function go(w){w=monday(w);if(!w)return false;const S=state();if(S&&S.week_start
 function refresh(){try{root.GOPVTop?.sync?.();}catch(_){}try{root.GOPVUI?.rerender?.();}catch(_){}try{root.GOPVHome?.render?.(true);}catch(_){}try{root.GOPVShell?.badges?.();}catch(_){}try{root.GOPV94Prepare?.render?.(false);}catch(_){}}
 
 // Revisione UX 15/12 (D-361): gli stati si mostrano SENZA lettere A–G (id interni invariati in data-phase).
-function pillHtml(code,txt){return `<span class="w95-pill t-${PHASES[code].tone}" data-phase="${code}" title="${esc(PHASES[code].label)}">${esc(txt||PHASES[code].short)}</span>`;}
+function pillHtml(code,txt){const rv=/da ricontrollare/.test(txt||'');return `<span class="w95-pill t-${rv?'bad':PHASES[code].tone}" data-phase="${code}"${rv?' data-rs01="ricontrollare"':''} title="${esc(rv?txt:PHASES[code].label)}">${esc(txt||PHASES[code].short)}</span>`;}
 /** Stato visibile della settimana: come la fase, ma «Modificata dopo la pubblicazione/validazione» se lo stato salvato è «modificata». */
-function stateText(D,w,code){const st=statusOf(D,w);if(st!=='modificata')return PHASES[code]?.short||'';
+function stateText(D,w,code){const st=statusOf(D,w);if(st!=='modificata'){const r=pcache.r;return r&&r.review&&r.week===w&&r.code===code?r.short:PHASES[code]?.short||'';}
  const pub=!!D?.versioni_settimana_v271?.[w]?.preventivo;return pub?'Modificata dopo la pubblicazione':'Modificata dopo la validazione';}
 function pickerHtml(D,t){const items=list(D,t),cur=currentWeek(t),nxt=nextWeek(t),prop=proposed(D,t),sel=D?.week_start||'',iw=isoWeek(sel||cur);
  const sc=(w,l,k)=>`<button type="button" class="ds-btn ${w===sel?'sec':''}" data-w95-go="${w}" data-w95-k="${k}"><b>${esc(l)}</b><small>${esc(label(w))}</small></button>`;
