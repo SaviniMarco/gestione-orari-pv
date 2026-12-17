@@ -5,8 +5,12 @@ const app=p=>path.join(__dirname,'..','app',p);
 const G=require(app('gerarchia100.js'));const I=require(app('indicatori340.js'));const audit=require(app('week-audit83.js'));
 // 1. ordine dei livelli nel motore = ordine della gerarchia
 const src=fs.readFileSync(path.join(__dirname,'..','solver','presidio_scheduler_engine_v74_memoria_rotazioni_certificata.py'),'utf8');
-const m=src.match(/_v91_lex_solve\(\s*model,\s*\[([^\]]+)\]/);a.ok(m,'chiamata _v91_lex_solve trovata');
-const order=[...m[1].matchAll(/\(\s*\d+\s*,\s*(obj_\w+)\s*\)/g)].map(x=>x[1]);a.deepEqual(order,G.ENGINE_ORDER);
+// v98.5 (RS-16, esperimento A spento): la chiamata ha due liste; quella usata di norma è la seconda (dopo «else»), con
+// in coda il livello 5 «stabilità» vuoto finché le opzioni sperimentali sono spente (i livelli vuoti sono scartati).
+const m=src.match(/_v91_lex_solve\(\s*model,\s*(?:\(\[[^\]]+\]\s*if\s+_stab_prima\s+else\s*)?\[([^\]]+)\]/);a.ok(m,'chiamata _v91_lex_solve trovata');
+a.ok(/tiers = \[\(k, terms\) for k, terms in tiers if terms\]/.test(src),'livelli vuoti scartati');
+a.ok(/obj_t5 = \[\]\n\s+_stab_prima = bool\(cfg\.get\('sperimentale_stabilita_prima_del_fabbisogno', False\)\)\n\s+if \(bool\(cfg\.get\('sperimentale_stabilita_livello', False\)\) or _stab_prima\)/.test(src),'livello 5 vuoto con le opzioni sperimentali spente');
+const order=[...m[1].matchAll(/\(\s*\d+\s*,\s*(obj_\w+)\s*\)/g)].map(x=>x[1]).filter(x=>x!=='obj_t5');a.deepEqual(order,G.ENGINE_ORDER);
 const nb=fs.readFileSync(path.join(__dirname,'..','solver','1_APRI_QUESTO_SU_COLAB.ipynb'),'utf8');a.ok(nb.includes('(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3)'),'notebook con lo stesso ordine');
 console.log('PASS EV-21 motore e notebook: livelli risolti in ordine',order.join(' → '),'= obbligatorie → fabbisogno → equità → qualità');
 // 2. esito COMPLETO solo senza mancanze obbligatorie (motore)
