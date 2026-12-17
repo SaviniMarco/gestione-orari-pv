@@ -30,14 +30,14 @@ esterno (nessun OR-Tools nel programma Windows); regole aziendali invariate; com
 | RS-15 | (pacchetto, anomalia 02) straordinari dei database di prima di RS-02 | P2 | record unico sovrascritto | `migrateOvertime` per settimana prima dell'import, all'apertura e da DB Master | PASS |
 | RS-16 | (confronto open source) stabilità e preferiti a mano mescolati nel motore | P2 | una sola lista `turni_manual_preferred` con modalità unica (hard se una delle due regole è hard) | l'app scrive `fonte_stabilita` (pubblicata/manuale), il motore applica a ogni fonte la sua regola; righe senza fonte = comportamento di prima | PASS (controprova = comportamento vecchio IMPOSSIBILE) |
 
-## 2. Decisioni prese (da confermare a Marco dove indicato)
-- **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. *Da confermare a Marco.*
+## 2. Decisioni prese (D-375 e D-380 confermate da Marco il 17/12)
+- **D-375** Straordinari del calcolo Colab = **margine autorizzato**, non ore obbligatorie: dovute = contratto; corretto fino a contratto + straordinario autorizzato; oltre = eccedenza. Prima il controllo pretendeva le ore di straordinario anche dopo modifiche a mano o ripristini. **Confermata da Marco 17/12.**
 - **D-376** Settimana validata/pubblicata con violazioni bloccanti **attuali** = «da ricontrollare»: il documento pubblicato resta com'era, l'esportazione Zucchetti è bloccata finché non torna valida.
 - **D-377** Registro versioni: preventivo, ultima pubblicazione e consuntivo non si cancellano con un salvataggio normale; solo «Reset» e «Importa da una versione precedente» (conferma + punto di ripristino) passano come reset esplicito.
 - **D-378** Fotografia di settimana definitiva sempre creata (anche a calendario vuoto) con i valori in uso, compresi quelli generali, e gli eventi del libro annuale. Le settimane pubblicate **prima** di questa versione senza fotografia continuano a usare le regole attuali (non si inventa la storia).
 - **D-379** Ripristino «Regole, calendario e budget»: il libro annuale segue il punto (assente = tolto, vuoto = vuoto, zero = zero).
 
-- **D-380** Settimana definitiva i cui dati cambiano dopo la certificazione (persone, regole, calendario): il server **non respinge** il salvataggio (i dati sono dell'utente) e **non toglie** lo stato «pubblicata» (preventivo e documento comunicato restano), ma salva una certificazione negativa; Zucchetti resta bloccato finché la settimana non torna valida. Il pacchetto del 17/12 ipotizzava in alternativa il ritorno a uno stato non definitivo: *da confermare a Marco*.
+- **D-380** Settimana definitiva i cui dati cambiano dopo la certificazione (persone, regole, calendario): il server **non respinge** il salvataggio (i dati sono dell'utente) e **non toglie** lo stato «pubblicata» (preventivo e documento comunicato restano), ma salva una certificazione negativa; Zucchetti resta bloccato finché la settimana non torna valida. Il pacchetto del 17/12 ipotizzava in alternativa il ritorno a uno stato non definitivo: **confermata da Marco 17/12**.
 
 - **D-381** Versione 98.7.0, motore v98.5 / notebook NB-98.5 (RS-16 + opzioni sperimentali spente). Il notebook va ricaricato su Colab insieme al nuovo programma.
 
