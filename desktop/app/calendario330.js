@@ -196,8 +196,13 @@ function weekBudget(D,week,criterio){week=week||D?.week_start;if(!iso(week))retu
  let rest=weekly!=null?Math.max(0,weekly-uff):null;const free=days.filter(d=>d.uff==null);const wt=weights(D,free,criterio),tot=wt.reduce((a,b)=>a+b,0);
  free.forEach((d,i)=>{d.stim=rest!=null&&tot>0?rest*wt[i]/tot:null;});
  const out=days.map(d=>({date:d.date,g:d.g,chiuso:d.chiuso,v:d.uff??d.stim??null,tipo:d.uff!=null?'ufficiale':d.stim!=null?'stimato':null}));
+ // RS-07: completezza = ogni giorno APERTO ha un budget ufficiale (anche 0 deciso). Un giorno chiuso non manca mai e il suo
+ // 0 non è un dato mancante. Quadratura e scarto solo a settimana completa; ufficiale oltre il settimanale = incoerente
+ // (segnalato anche a settimana incompleta), senza cambiare alcun valore ufficiale.
+ const chiusi=days.filter(d=>d.chiuso).length,mancanti=days.filter(d=>!d.chiuso&&d.uff==null).length,completo=mancanti===0;
  return {week,days:out,ufficiale:uff,giorni_ufficiali:nUff,settimanale:weekly,totale:out.reduce((s,d)=>s+(d.v||0),0),
-  quadra:weekly==null||nUff<7-days.filter(d=>d.chiuso).length?null:Math.abs(weekly-uff)<0.5,scarto:weekly!=null&&nUff?uff-weekly:null};}
+  completo,giorni_mancanti:mancanti,giorni_chiusi:chiusi,incoerente:weekly!=null&&uff-weekly>0.5,
+  quadra:weekly==null||!completo?null:Math.abs(weekly-uff)<0.5,scarto:weekly!=null&&completo?uff-weekly:null};}
 /** Totali per mese solare (date del mese) o commerciale (settimane del mese commerciale: GOPV86.weeks). Solo valori ufficiali. */
 function monthTotal(D,y,m,mode='solare'){const b=store(D)?.budget||{};
  if(mode==='solare'){const p=`${y}-${String(m).padStart(2,'0')}-`;let s=0,n=0;for(const [d,x] of Object.entries(b))if(d.startsWith(p)&&Number.isFinite(x?.v)){s+=x.v;n++;}return {totale:s,giorni:n};}
