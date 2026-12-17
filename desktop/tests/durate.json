@@ -102,6 +102,7 @@
 "test_memoria260_ui.js": 433,
 "test_messaggi323.js": 2,
 "test_mo2_scambio.js": 2,
+"test_mo2_scambio_ui.js": 25,
 "test_metrics79.js": 2,
 "test_migration015.js": 4,
 "test_migration86.js": 2,
