@@ -57,5 +57,5 @@ function action(a,b){
   Promise.resolve(root.v63SetWeekStatus?.(k)).catch(()=>{}).finally(()=>{U.rerender();root.GOPVShell?.badges?.();});return;}
  if(a==='backup'){if(root.v64Backup)root.v64Backup(true);else root.salvaMaster?.();}}
 U.screen({id:'publish',title:'Verifica e pubblica',panels:['controls'],render,action,
- sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,D.last_solver_import_v70,D.coperture_forzate_v92,D.minimi_fascia_v92,D.prese_atto_v94,D.riposi_v94,c.all])});
+ sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,D.last_solver_import_v70,D.straordinari_v375,D.coperture_forzate_v92,D.minimi_fascia_v92,D.prese_atto_v94,D.riposi_v94,c.all])});
 })(typeof window!=='undefined'?window:globalThis);

@@ -83,7 +83,7 @@ function model(D){
  const people=names.map(n=>{const db=D.turni_db[n]||{};let planned=0,absDays=0,workDays=0;const days={};
   DAYS.forEach(g=>{const row=rowFor(D,g,n),h=row?H().rowHours(row):0,k=kindOf(row);planned+=h;if(h>0)workDays++;if(k==='abs'||k==='mix')absDays++;days[g]={row,hours:h,kind:k,text:text(row)};});
   const contract=Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;
-  const due=audit.due?.[n]?.target??contract;
+  const due=audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??contract;
   return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
  const groups=[...new Set(people.map(p=>p.group))];
  const cfg=root.GOPVWeekAudit?.effectiveConfig?root.GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{});

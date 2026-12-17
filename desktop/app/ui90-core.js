@@ -75,7 +75,7 @@ function draw0(s,box,ctx){const t0=performance.now();let html;
  if(!box.__u90bound){box.__u90bound=true;box.addEventListener('click',e=>onClick(e,box));}
  try{s.bind?.(box,ctx);}catch(e){console.error(e);}
  root.__gopv90LastRenderMs=performance.now()-t0;}
-const baseSig=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D._dipOrdine,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.colab_v66,D.last_solver_import_v70,D.hard_validation_v70]);
+const baseSig=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D._dipOrdine,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.colab_v66,D.last_solver_import_v70,D.straordinari_v375,D.hard_validation_v70]);
 /** Ridisegna la schermata attiva solo se i dati sono cambiati (chiamato dalla shell dopo ogni modifica e ogni 1,5 s). */
 function refresh(){mount(false);}
 function rerender(){mount(true);}

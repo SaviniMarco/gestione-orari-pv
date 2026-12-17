@@ -58,7 +58,11 @@ function apply(cur,old,scope,w){
   cur.week_status_by_week=cur.week_status_by_week||{};
   if(cur.week_start===w){cur.entries=e;cur.week_status='bozza';}
   if(cur.week_start!==w||cur.week_archive?.[w]){cur.week_archive=cur.week_archive||{};cur.week_archive[w]={...(cur.week_archive[w]||clone(old.week_archive?.[w])||{schema:'v63_week',week_start:w}),entries:clone(e),status:'bozza',saved_at:new Date().toISOString()};}
-  cur.week_status_by_week[w]='bozza';return cur;}
+  cur.week_status_by_week[w]='bozza';
+  // RS-03: la settimana ripristinata riprende gli straordinari del calcolo SOLO se il punto li aveva per quella settimana.
+  const ot=old?.straordinari_v375?.[w];if(ot){cur.straordinari_v375=cur.straordinari_v375||{};cur.straordinari_v375[w]=clone(ot);}else if(cur.straordinari_v375)delete cur.straordinari_v375[w];
+  if(cur.last_solver_import_v70?.week_start===w&&!same(cur.last_solver_import_v70,old?.last_solver_import_v70))cur.last_solver_import_v70={...cur.last_solver_import_v70,overtime_per_employee:{}};
+  return cur;}
  const keys=KEYS[scope];if(!keys)throw new Error('Ambito non valido: '+scope);
  for(const k of keys){if(old[k]===undefined)delete cur[k];else cur[k]=clone(old[k]);}
  // RS-09: il libro annuale segue il punto anche quando il punto non ce l'ha (prima restava quello attuale).
@@ -68,8 +72,10 @@ function apply(cur,old,scope,w){
 function clearWeek(cur,w){if(!w)throw new Error('Scegli la settimana.');
  if(FINAL.has(weekStatus(cur,w)))throw new Error(`La settimana del ${wLabel(w)} è ${weekStatus(cur,w)}: riaprila prima di cancellarla.`);
  if(cur.week_start===w){cur.entries=Object.fromEntries(DAYS.map(g=>[g,[]]));cur.week_status='bozza';}
+ if(cur.last_solver_import_v70?.week_start===w)cur.last_solver_import_v70={...cur.last_solver_import_v70,overtime_per_employee:{}};
  if(cur.week_archive)delete cur.week_archive[w];if(cur.week_status_by_week)delete cur.week_status_by_week[w];
- for(const k of ['rotazioni_draft']){if(cur[k])delete cur[k][w];}
+ // RS-03: con i turni se ne vanno anche gli straordinari autorizzati dal calcolo che li aveva prodotti.
+ for(const k of ['rotazioni_draft','straordinari_v375']){if(cur[k])delete cur[k][w];}
  return cur;}
 /** Stato dopo il reset: programma appena installato; con keep restano persone, regole, calendario e budget. */
 function resetState(cur,blank,keep){const next=clone(blank);if(!next||!next.entries||!next.turni_db)throw new Error('Stato iniziale non disponibile: riapri il programma e riprova.');

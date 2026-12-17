@@ -62,7 +62,7 @@ function model(D){
  byDay.forEach(d=>{d.presH=pres.filter(x=>x.day===d.g).reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);});
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
-  planned,due:names.reduce((a,n)=>a+num(audit.due?.[n]?.target??D.turni_db[n]?.fte),0),rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
+  planned,due:names.reduce((a,n)=>a+num(audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??D.turni_db[n]?.fte),0),rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
   blocking:issues.filter(x=>x.sev==='blocca').length,pending:issues.filter(x=>x.area==='Assenze').length};}
 
 function nextAction(m){
@@ -128,7 +128,7 @@ function phaseCard(ph){const W=root.GOPVWeeks,nb=ph.blockingShown;
  if(!ph.groups.length)return `<section class="card ok" data-w95-home="${ph.code}"><h2>Criticità <span class="ds-pill validata">0 bloccanti</span></h2><p class="ok">Nessuna criticità: la settimana si può controllare e pubblicare.</p></section>`;
  return `<section class="card crit" data-w95-home="${ph.code}"><h2>Criticità <span class="ds-pill ${nb?'bozza':'validata'}">${nb} bloccanti</span><button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>tutte in Verifica e pubblica →</button></h2>${W.rowsHtml(ph.groups,{limit:4})}</section>`;}
 let lastSig='',cache={sig:null,m:null};
-const sigOf=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.last_solver_import_v70]);
+const sigOf=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.last_solver_import_v70,D.straordinari_v375]);
 /** Modello calcolato una sola volta per stato dei dati (condiviso da Home e menu). */
 function current(D){const sig=sigOf(D);if(cache.sig!==sig)cache={sig,m:model(D)};return cache.m;}
 /** Disegna la Home nel pannello #p-dashboard se visibile. Idempotente: ridisegna solo se i dati cambiano. */

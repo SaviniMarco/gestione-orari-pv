@@ -55,6 +55,6 @@ if(U)U.screen({id:'colab',title:'Genera con Colab',panels:['colab'],render,
  action:(a,b,e,ctx,box)=>{root.GOPVColabFiles?.action(a,b,e,box);},bind:box=>{root.GOPVColabFiles?.bind(box);if(box.__ux03)return;box.__ux03=true;
   box.addEventListener('change',e=>root.GOPVCalcSettings?.change(e));
   box.addEventListener('toggle',e=>{if(e.target?.dataset?.ux03==='calcolo')U.ctxFor({id:'colab'}).calcOpen=e.target.open;},true);},
- sig:(D,c)=>JSON.stringify([c&&c.calcOpen,D.scheduler_cfg?.solver_strategy,D.scheduler_cfg?.freeze_mode,D.week_start,D.turni_db,D.ui_v66,D.scheduler_cfg?.arresto_v96,root.GOPV96Runs?.fingerprint(D).hash,D.last_solver_import_file_v711,D.last_solver_import_v70,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
+ sig:(D,c)=>JSON.stringify([c&&c.calcOpen,D.scheduler_cfg?.solver_strategy,D.scheduler_cfg?.freeze_mode,D.week_start,D.turni_db,D.ui_v66,D.scheduler_cfg?.arresto_v96,root.GOPV96Runs?.fingerprint(D).hash,D.last_solver_import_file_v711,D.last_solver_import_v70,D.straordinari_v375,D.ferie_annuali,D.richieste_ferie,D.scheduler_cfg?.tempo_max_a_min,Object.values(D.entries||{}).flat().length,D.produttivita?.curva_ingressi,D.scheduler_cfg?.presidio_bdg,D.scheduler_cfg?.money_time_v100,D.gruppi_presidio])});
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

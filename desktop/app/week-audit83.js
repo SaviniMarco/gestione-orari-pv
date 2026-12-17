@@ -494,16 +494,20 @@ function auditSchedule(){
       // AU-06: assunto/cessato in settimana = quota giornaliera × giorni in contratto (stessa funzione dell'export per Colab)
       const wch=RS()?.weekContractHours?RS().weekContractHours(db,D.week_start,g=>opening(g)):{fte:num(db.fte,0),ridotte:false};
       let target=Math.max(0,wch.fte-absDays*daily-absPub-partialAbs-outside-closureScale);
-      const imp=D.last_solver_import_v70;
-      if(imp?.week_start===D.week_start)target+=Math.max(0,num(imp.overtime_per_employee?.[name],0));
-      due[name]={planned:p.hours,target,contratto_h:wch.fte,contratto_ridotto:wch.ridotte||undefined,assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
+      // RS-02/RS-03 (D-375): straordinari autorizzati dal calcolo Colab, salvati PER SETTIMANA (straordinari_v375) e letti
+      // solo come margine: dovute = contratto; fino a contratto + straordinario autorizzato è corretto, oltre è eccedenza.
+      // Prima: record unico last_solver_import_v70 (perso importando un'altra settimana) sommato come ore obbligatorie.
+      const ot=overtimeOf(D,D.week_start,name);
+      due[name]={planned:p.hours,target,straordinario_autorizzato_h:ot||undefined,contratto_h:wch.fte,contratto_ridotto:wch.ridotte||undefined,assenze_h:absDays*daily+absPub,permessi_h:partialAbs,formazione_h:outside,chiusure_h:closureScale};
       // RC-02: prima una tolleranza fissa di 0,26 h accettava in silenzio fino a 15 minuti di differenza.
       // Ora il confronto è in minuti interi. Il dovuto viene portato al passo degli slot con la stessa regola del motore
       // (round di Python, metà al pari): solo questo resto, dovuto alla granularità, è ammesso ed è mostrato come avviso.
       const plannedMin=Math.round(p.hours*60),targetMin=target*60,dueMin=pyRound(targetMin/gran)*gran,rest=Math.round((dueMin-targetMin)*100)/100;
-      const diff=plannedMin-dueMin,fm=m=>fmtMin(Math.abs(m));
+      const otMin=Math.round(ot*60),diff=plannedMin<dueMin?plannedMin-dueMin:Math.max(0,plannedMin-dueMin-otMin),fm=m=>fmtMin(Math.abs(m));
       due[name].planned_min=plannedMin;due[name].due_min=dueMin;due[name].granularity_rest_min=rest;
-      if(diff!==0)pushUnique(ocMode==='hard'?errors:warnings,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${fmtMin(plannedMin)} pianificate, dovute ${fmtMin(dueMin)}: ${diff<0?'mancano '+fm(diff):fm(diff)+' in più'}.`,Math.abs(diff)/60,{employee:name,planned:p.hours,target,planned_min:plannedMin,due_min:dueMin,delta_min:diff,direction:diff<0?'mancanti':'eccedenti'}));
+      // ore dovute «effettive» per i riepiloghi: contratto più la parte di straordinario autorizzato davvero pianificata
+      due[name].dovute_h=(dueMin+Math.min(otMin,Math.max(0,plannedMin-dueMin)))/60;
+      if(diff!==0)pushUnique(ocMode==='hard'?errors:warnings,makeIssue('ORE_CONTRATTUALI',name,`${name}: ${fmtMin(plannedMin)} pianificate, dovute ${fmtMin(dueMin)}${otMin?` (+ fino a ${fmtMin(otMin)} di straordinario autorizzato dal calcolo)`:''}: ${diff<0?'mancano '+fm(diff):fm(diff)+' in più'}.`,Math.abs(diff)/60,{employee:name,planned:p.hours,target,planned_min:plannedMin,due_min:dueMin,delta_min:diff,direction:diff<0?'mancanti':'eccedenti'}));
       else if(Math.abs(rest)>=.5)pushUnique(warnings,makeIssue('ORE_CONTRATTUALI_GRANULARITA',name,`${name}: dovute ${fmtMin(Math.round(targetMin))}, pianificabili a passi di ${gran} minuti: ${fmtMin(dueMin)} (${rest>0?'+':'−'}${fmtMin(Math.round(Math.abs(rest)))}).`,0,{employee:name,target,due_min:dueMin,rest_min:rest}));
     }
     if(hard('zucchetti_matricola')&&!String(db.matricola||'').trim())pushUnique(errors,makeIssue('MATRICOLA_MANCANTE',name,`${name}: matricola Zucchetti mancante.`));
@@ -635,7 +639,12 @@ function fallbackBlocks(name,g,group){group=String(group||'').trim().toUpperCase
 function enabledFor(name,group){return !isExcluded(name)&&canCover(name,group);}
 return {auditSchedule,coverage,deptCoverage,contractDays,rowFor,canCover:enabledFor,fallbackBlocks,nativeGroup:n=>nativeGroup(n,null),isExcluded};
 }
-const api={sundayLedger,contractSnapshot,contractFor,CONTRACT_FIELDS,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
+/** RS-02 (D-375): ore di straordinario autorizzate dal calcolo per quella settimana e persona.
+ *  Fonte: D.straordinari_v375[settimana] (una voce per settimana: id calcolo, soluzione, persone). Compatibilità: il record
+ *  unico delle versioni precedenti (last_solver_import_v70) vale solo se è della stessa settimana e la mappa non c'è. */
+function overtimeOf(D,w,name){const m=D?.straordinari_v375?.[w];const src=m?m.per_dipendente:(D?.last_solver_import_v70?.week_start===w?D.last_solver_import_v70.overtime_per_employee:null);
+ const v=Number(src?.[name]);return Number.isFinite(v)&&v>0?v:0;}
+const api={overtimeOf,sundayLedger,contractSnapshot,contractFor,CONTRACT_FIELDS,effectiveConfig,forState,pendingPermits,normalizePermitStatus:_normStatoPermesso,validSegments,hh};
 if(typeof module==='object'&&module.exports)module.exports=api;
 else root.GOPVWeekAudit=api;
 })(globalThis);

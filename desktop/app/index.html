@@ -16442,6 +16442,8 @@ function _schApplyTurni(data,mode='replace'){
   );
 
   D.last_solver_import_v70={week_start:data.week_start||D.week_start,status:data.solver_status||'',mode:data.solver_solution_mode||'',overtime_per_employee:structuredClone(data.straordinario_per_dipendente_h||{})};
+  // RS-02 (D-375): straordinari autorizzati salvati per settimana (id calcolo e soluzione); il record unico resta per compatibilità.
+  {const w=data.week_start||D.week_start;if(w){D.straordinari_v375=D.straordinari_v375||{};D.straordinari_v375[w]={input_id:data.solver_input_id||'',soluzione:data.solver_solution_mode||'',stato:data.solver_status||'',at:new Date().toISOString(),per_dipendente:structuredClone(data.straordinario_per_dipendente_h||{})};}}
   D.hard_validation_v70=null;
   markSolverApplied81(data);
   // L’importazione apre l’orario subito, senza spostare l’utente dopo che ha cambiato scheda.
@@ -18998,12 +19000,12 @@ function install(){
   try{_v62PrepareExportData=window._v62PrepareExportData;}catch(_){}
 
   const oldMaster=window.v63BuildMaster;
-  window.v63BuildMaster=function(){const m=oldMaster.apply(this,arguments);m._versione=V;m._schema_version=5;m.hard_validation_v70=clone(D.hard_validation_v70);m.last_solver_import_v70=clone(D.last_solver_import_v70);return m;};
+  window.v63BuildMaster=function(){const m=oldMaster.apply(this,arguments);m._versione=V;m._schema_version=5;m.hard_validation_v70=clone(D.hard_validation_v70);m.last_solver_import_v70=clone(D.last_solver_import_v70);m.straordinari_v375=clone(D.straordinari_v375||null);return m;};
   window.v63BuildMaster.__v69=true;
   try{v63BuildMaster=window.v63BuildMaster;}catch(_){}
 
   const oldApplyMaster=window.v63ApplyMaster;
-  window.v63ApplyMaster=function(m){const out=oldApplyMaster.apply(this,arguments);D.hard_validation_v70=clone(m?.hard_validation_v70||null);D.last_solver_import_v70=clone(m?.last_solver_import_v70||null);return out;};
+  window.v63ApplyMaster=function(m){const out=oldApplyMaster.apply(this,arguments);D.hard_validation_v70=clone(m?.hard_validation_v70||null);D.last_solver_import_v70=clone(m?.last_solver_import_v70||null);if(m?.straordinari_v375)D.straordinari_v375=clone(m.straordinari_v375);else delete D.straordinari_v375;return out;};
   window.v63ApplyMaster.__v69=true;
   try{v63ApplyMaster=window.v63ApplyMaster;}catch(_){}
 
@@ -19169,6 +19171,8 @@ function copyWeek71(btn){
   return (promo?flags.promo:flags.events)?[[g,clone71(e)]]:[];
  }));
  const input=document.getElementById('wkstart');input.value=to;modal.remove();window.onWkChange();
+ // RS-03: i turni copiati non vengono dal calcolo Colab della destinazione: i suoi straordinari autorizzati non valgono più.
+ if(flags.turni&&D.straordinari_v375)delete D.straordinari_v375[to];
  for(const g of DAYS71)for(const src of prev[g]||[]){
   if(!src.dipendente||!D.turni_db[src.dipendente])continue;
   const ty=tipoOre(src), permit=String(ty).includes('perm'), holiday=ty==='ferie', absence=ty!=='effettive'&&ty!=='formazione';
