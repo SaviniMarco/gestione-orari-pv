@@ -7,7 +7,13 @@
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFileSync,spawnSync}=require('child_process'),{chromium}=require('playwright');
 const {DatabaseSync}=require('node:sqlite');const seed=require('./fixtures/ui90_seed.js');const Zip=require('../app/jszip.min');
 const PY=process.env.GOPV_TEST_PYTHON||'python3';
-if(spawnSync(PY,['-c','import ortools']).status!==0){console.log('SKIP importazione attività: serve Python con ortools (GOPV_TEST_PYTHON)');process.exit(0);}
+// 17/12 (run-ci e5cc429): sulla CPU lenta di CircleCI il motore vero, in 180 s, a volte non trova nessun orario e il test
+// falliva prima di arrivare all'importazione. Due modalità: «registrato» (predefinita, bloccante) usa il risultato del motore
+// vero salvato in tests/fixtures/cr_import_attivita_out.json (motore v98.5, COMPLETO, 1 attività; stesso file per Colab di
+// questo test, rigenerabile con GOPV_CR_SALVA_RISULTATO=1) e controlla l'importazione in modo deterministico; «reale»
+// (test_cr_import_attivita_motore_ui.js, tra le prestazioni) ricalcola col motore.
+const MODE=process.env.GOPV_CR_MOTORE==='reale'?'reale':'registrato';const FIX=path.join(__dirname,'fixtures','cr_import_attivita_out.json');
+if(MODE==='reale'&&spawnSync(PY,['-c','import ortools']).status!==0){console.log('SKIP importazione attività: serve Python con ortools (GOPV_TEST_PYTHON)');process.exit(0);}
 const SCALE=Number(process.env.GOPV_TEST_TIME_SCALE||1)||1;
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'cr-imp-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));let b;
 const dataDir=path.join(root,'GestioneOrariPV');
@@ -33,7 +39,12 @@ print(json.dumps({'codice':(out.get('esito_v93') or {}).get('codice')}))`;
   return D.entries.MAR.filter(r=>r.dipendente).length;});
  a.equal(pre,12,'settimana vuota con una riga (senza orario) per ogni persona, come dopo le schermate Ferie e Griglia');
  const e1=await p.evaluate(async()=>await _schExportJSON());const input=JSON.parse(fs.readFileSync(e1.path,'utf8'));
- const outF=path.join(root,'out.json');const r=JSON.parse(execFileSync(PY,['-c',ENGINE,e1.path,outF,String(Math.round(90*SCALE))],{cwd:path.join(__dirname,'..'),maxBuffer:1<<26}).toString().trim().split('\n').pop());
+ const outF=path.join(root,'out.json');let r;
+ if(MODE==='reale'){r=JSON.parse(execFileSync(PY,['-c',ENGINE,e1.path,outF,String(Math.round(90*SCALE))],{cwd:path.join(__dirname,'..'),maxBuffer:1<<26}).toString().trim().split('\n').pop());
+  if(process.env.GOPV_CR_SALVA_RISULTATO==='1')fs.copyFileSync(outF,FIX);}
+ else{const rec=JSON.parse(fs.readFileSync(FIX,'utf8'));const oldId=rec.solver_input_id||(JSON.stringify(rec).match(/solver-\d{4}-\d\d-\d\d-[a-z0-9]+-[a-z0-9]+/)||[''])[0];
+  a.deepEqual(input.dipendenti.map(d=>d.nome),Object.keys(Object.fromEntries(input.dipendenti.map(d=>[d.nome,1]))),'pseudonimi');
+  fs.writeFileSync(outF,oldId?JSON.stringify(rec).split(oldId).join(input.solver_input_id):JSON.stringify(rec));r={codice:(rec.esito_v93||{}).codice};}
  const out=JSON.parse(fs.readFileSync(outF,'utf8'));const pseudo=Object.fromEntries(input.dipendenti.map(d=>[d.nome,d]));
  const fromEngine=Object.entries(out.turni).flatMap(([g,L])=>L.filter(x=>x.attivita?.length).map(x=>({g,nome:x.nome,att:x.attivita.map(y=>y.id+' '+y.da+'-'+y.a).join(',')})));
  a.ok(fromEngine.length>0,'il motore assegna lo scarico ('+r.codice+')');
@@ -49,5 +60,5 @@ print(json.dumps({'codice':(out.get('esito_v93') or {}).get('codice')}))`;
  if(r.codice==='COMPLETO')a.deepEqual(err,[],'motore COMPLETO = nessuna attività scoperta nel controllo finale');
  await until(()=>Object.values(stored().entries).flat().filter(x=>x.attivita?.length).length===fromEngine.length,'attività in SQLite');
  a.deepEqual(errors,[]);
- console.log(`PASS motore ${r.codice}: ${fromEngine.length} assegnazioni di attività su righe già esistenti, importate tutte (anche in SQLite); controllo finale ${err.length?'con '+err.join(' | '):'senza attività scoperte'}`);
+ console.log(`PASS motore ${r.codice} (${MODE}): ${fromEngine.length} assegnazioni di attività su righe già esistenti, importate tutte (anche in SQLite); controllo finale ${err.length?'con '+err.join(' | '):'senza attività scoperte'}`);
  await b.close();srv.kill();})().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});
