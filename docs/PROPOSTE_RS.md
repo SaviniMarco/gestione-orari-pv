@@ -19,7 +19,7 @@ Restano scelte di presentazione:
 | # | Proposta | Beneficio | Costo / rischio | P |
 |---|----------|-----------|-----------------|---|
 | ST-1 | Consolidare le funzioni ridefinite a strati (buildTabs 10 livelli, `_v62PrepareExportData` 8, switchTab 7, v63BuildMaster 7…) in una sola definizione per funzione, una alla volta, con prova di equivalenza (stesso output su 30 stati sintetici) | meno dipendenze dall'ordine di caricamento, correzioni più sicure | rischio di regressione alto se fatto in blocco; da fare dopo il collaudo, una funzione per commit | P3 |
-| ST-3 | Punti di ripristino automatici compressi (gzip nel database) e anni chiusi spostati in un archivio a parte, letto solo quando serve (RS-12) | database ~5–10 volte più piccolo, salvataggi più veloci a fine anno | cambia il formato dei punti di ripristino (compatibilità in lettura con i vecchi da garantire) | P2 |
+| ST-3 | ~~FATTA 17/12 (RS-12) per la cronologia interna~~ Punti di ripristino automatici compressi (gzip nel database) e anni chiusi spostati in un archivio a parte, letto solo quando serve (RS-12) | database ~5–10 volte più piccolo, salvataggi più veloci a fine anno | cambia il formato dei punti di ripristino (compatibilità in lettura con i vecchi da garantire) | P2 |
 | ST-2 | Ridurre i 215 `catch` vuoti: almeno registro dell'errore nel diagnostico | errori silenziosi visibili | molte righe toccate | P3 |
 
 ## Motore (nessuna modifica fatta: richiede nuovo notebook e nuova build)

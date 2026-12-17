@@ -5,6 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const zlib = require('zlib');
+// RS-12 (revisione 17/12): la cronologia interna «snapshots» (30 copie intere dello stato) faceva crescere il database di
+// ~2,6 MB a settimana (138 MB dopo un anno con 10 persone) e con lui ogni punto di ripristino. Ora ogni copia è compressa
+// (gzip, testo «gz1:» + base64, circa 10 volte più piccola). Stessa tabella e stesse colonne: compatibile all'indietro.
+const SNAP_GZ='gz1:';
+function packSnapshot(text){return SNAP_GZ+zlib.gzipSync(Buffer.from(String(text),'utf8'),{level:6}).toString('base64');}
+function unpackSnapshot(text){const s=String(text||'');return s.startsWith(SNAP_GZ)?zlib.gunzipSync(Buffer.from(s.slice(SNAP_GZ.length),'base64')).toString('utf8'):s;}
 const { spawn, execFileSync } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
 
@@ -77,6 +84,19 @@ function openDb(){
   CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,event_type TEXT NOT NULL,week_start TEXT,payload TEXT,created_at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_cal_date ON calendar_events(event_date);CREATE INDEX IF NOT EXISTS idx_snap_date ON snapshots(created_at);`);
   db.prepare(`INSERT INTO meta(key,value,updated_at) VALUES('app_version',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).run(VERSION,nowIso());
+  compactSnapshots();
+}
+// RS-12: database di versioni precedenti: comprime una volta le copie non compresse e recupera lo spazio (VACUUM).
+// Se qualcosa va storto il database resta com'era (transazione) e il programma parte comunque.
+function compactSnapshots(){
+  try{
+    const rows=db.prepare(`SELECT id,payload FROM snapshots WHERE substr(payload,1,4)<>'${SNAP_GZ}'`).all();
+    if(!rows.length)return 0;
+    const up=db.prepare('UPDATE snapshots SET payload=? WHERE id=?');
+    db.exec('BEGIN');try{for(const r of rows)up.run(packSnapshot(r.payload),r.id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+    try{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');db.exec('VACUUM');}catch(e){log('VACUUM non eseguito',e.message);}
+    log('Cronologia compressa',rows.length+' copie');return rows.length;
+  }catch(e){log('Compressione cronologia non eseguita',e.message);return 0;}
 }
 function setting(k,f=null){const r=db.prepare('SELECT value FROM settings WHERE key=?').get(k);return r?jsonParse(r.value,r.value):f;}
 function setSetting(k,v){if(JSON.stringify(setting(k))===JSON.stringify(v))return;db.prepare(`INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).run(k,JSON.stringify(v),nowIso());}
@@ -123,7 +143,7 @@ function saveState(payload,reason='autosave',expectedRevision){
  tx(()=>{
  db.prepare(`INSERT INTO app_state VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,app_version=excluded.app_version,schema_version=excluded.schema_version,updated_at=excluded.updated_at`).run(payload,VERSION,schema,at);
  if(reason!=='autosave')db.prepare('INSERT INTO audit_log(event_type,week_start,payload,created_at) VALUES(?,?,?,?)').run(reason,st.week_start||'',JSON.stringify({status:st.week_status_by_week?.[st.week_start]||st.week_status||'',...(['validata','pubblicata'].includes(reason)?{validation:st.hard_validation_v70}:{})}),at);
- if(['manual','validata','pubblicata','import_solver','import_dipendenti_excel','before_restore','import_archivio'].includes(reason)&&previous?.payload!==payload)db.prepare('INSERT INTO snapshots(kind,week_start,status,payload,created_at) VALUES(?,?,?,?,?)').run(reason,st.week_start||'',st.week_status_by_week?.[st.week_start]||st.week_status||'bozza',payload,at);
+ if(['manual','validata','pubblicata','import_solver','import_dipendenti_excel','before_restore','import_archivio'].includes(reason)&&previous?.payload!==payload)db.prepare('INSERT INTO snapshots(kind,week_start,status,payload,created_at) VALUES(?,?,?,?,?)').run(reason,st.week_start||'',st.week_status_by_week?.[st.week_start]||st.week_status||'bozza',packSnapshot(payload),at);
  db.exec('SAVEPOINT derived');try{syncState(st);db.exec('RELEASE derived');}catch(e){db.exec('ROLLBACK TO derived;RELEASE derived');warning='Dati salvati; riepiloghi non aggiornati: '+e.message;log('Indici non aggiornati',e.message);}
  setSetting('index_warning',warning);
  db.prepare("INSERT INTO meta(key,value,updated_at) VALUES('state_revision',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").run(revision,at);
