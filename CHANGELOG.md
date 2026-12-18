@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## 98.7.0 (aggiornamento 18/12/2026) — Verifica esterna: errori d'uso (PR #26; motore e notebook invariati)
+- Guida riscritta: F1 o «Guida» = guida della pagina aperta; Informazioni = guida completa con primo avvio e domande frequenti (V18-01/02).
+- Verifica e pubblica: niente più «0 bloccanti» accanto a «correggi le N criticità bloccanti» prima della generazione (V18-03).
+- Primo avvio senza dipendenti: nessuna «mancanza certa» (V18-04).
+- Produttività provvisoria leggibile: «provvisoria · 0,4% delle ore» e stima a orario completo (V18-05).
+- La barra superiore resta visibile scorrendo (V18-06); barra delle fasi con «sei qui» (V18-07); indicatori di Pianificazione non tagliati (V18-08).
+- «Genera con Colab» si chiama «Genera orario».
+
 ## 98.7.0 — Revisione straordinaria completa e confronto open source (17/12/2026, PR #26; motore v98.5, NB-98.5)
 Dettagli: `docs/REVISIONE_STRAORDINARIA.md`, `docs/CONFRONTO_OPEN_SOURCE.md`, proposte da approvare `docs/PROPOSTE_RS.md`.
 - Salvataggio fallito prima di ripristino/cancellazione/reset: operazione annullata e dati come prima (RS-10).

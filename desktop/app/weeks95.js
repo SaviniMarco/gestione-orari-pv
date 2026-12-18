@@ -43,7 +43,7 @@ function numLabel(w){const i=isoWeek(w);return i?`Sett. ${i.week}/${i.year}`:'';
 // ---------- 2. fasi A–G ----------
 const PHASES={
  A:{label:'Da preparare: settimana ancora vuota',short:'Da preparare',tone:'idle',text:'Non ci sono ancora turni né dati inseriti per questa settimana. I controlli dell’orario partiranno quando l’orario sarà generato.'},
- B:{label:'In compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario con Colab (o completa i turni a mano).'},
+ B:{label:'In compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario (o completa i turni a mano).'},
  C:{label:'Da preparare: mancano dati per generare l’orario',short:'Da preparare',tone:'data',text:'Mancano dati necessari per generare l’orario. Completa le voci indicate: finché mancano, Colab non può calcolare un orario corretto.'},
  D:{label:'Da controllare: orario completo senza criticità bloccanti',short:'Da controllare',tone:'check',text:'L’orario è completo e non ha criticità bloccanti. Controllalo e validalo.'},
  E:{label:'Con criticità: l’orario non rispetta requisiti obbligatori',short:'Con criticità',tone:'bad',text:'L’orario è presente ma non rispetta alcuni requisiti obbligatori. Correggi le criticità bloccanti: finché ci sono, validazione e pubblicazione restano bloccate.'},
@@ -211,8 +211,8 @@ function phaseCalc(D,m,w,withPrep){
  // L'analisi di «Prepara la settimana» crea in memoria il file per Colab e inizializza alcune chiavi della settimana:
  // solo quando una schermata visibile la chiede (Home, Verifica e pubblica), mai dai controlli periodici (barra, menu).
  let prep=null;if(withPrep){try{prep=root.GOPV94Prepare?.compute?.().analisi||null;}catch(_){prep=null;}}
- if(prep)todo.push({k:'prepara',a:'Apri Prepara la settimana',t:'Prepara la settimana: nessuna mancanza da decidere',ok:!prep.mancanze_aperte&&!prep.manuali,fn:'gopvPrepare94',args:[],note:prep.stato});
- todo.push({k:'orario',a:'Genera l’orario con Colab',t:'Orario generato con Colab (o completato a mano)',ok:false,fn:'v68ShowFinal',args:['colab']});
+ if(prep)todo.push({k:'prepara',a:'Apri Prepara la settimana',t:'Prepara la settimana: nessuna mancanza da decidere',ok:(m.headcount||0)>0&&!prep.mancanze_aperte&&!prep.manuali,fn:'gopvPrepare94',args:[],note:prep.stato});
+ todo.push({k:'orario',a:'Genera l’orario',t:'Orario generato (o completato a mano)',ok:false,fn:'v68ShowFinal',args:['colab']});
  const started=(m.rows||0)>0||(m.sales||0)>0||decisions(D,w)>0;
  const missing=todo.filter(x=>['negozio','persone','ricavi'].includes(x.k)&&!x.ok);
  let code;
@@ -231,7 +231,7 @@ function phaseCalc(D,m,w,withPrep){
  let next;
  if(!w)next={t:'Scegli la settimana',fn:'gopvWeeksOpen',args:[]};
  else if(code==='A'||code==='C'){const f=missing[0]||todo.find(x=>!x.ok);next={t:f.a,fn:f.fn,args:f.args};}
- else if(code==='B'){const f=todo.find(x=>!x.ok&&x.k!=='orario');next=f?{t:f.a,fn:f.fn,args:f.args}:{t:(m.rows>0?'Completa i turni o genera con Colab':'Genera l’orario con Colab'),fn:'v68ShowFinal',args:['colab']};}
+ else if(code==='B'){const f=todo.find(x=>!x.ok&&x.k!=='orario');next=f?{t:f.a,fn:f.fn,args:f.args}:{t:(m.rows>0?'Completa i turni o genera l’orario':'Genera l’orario'),fn:'v68ShowFinal',args:['colab']};}
  else if(code==='E'){const f=shown.find(x=>x.sev==='blocca');next={t:`Risolvi ${m.blocking} ${m.blocking===1?'criticità bloccante':'criticità bloccanti'}`,fn:f?.go?.fn||'v68ShowFinal',args:f?.go?.args||['controls']};}
  else if(code==='D')next={t:'Controlla e valida la settimana',fn:'v68ShowFinal',args:['controls']};
  else if(code==='F')next={t:'Pubblica ed esporta',fn:'v68ShowFinal',args:['controls']};

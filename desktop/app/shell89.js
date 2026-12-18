@@ -21,7 +21,7 @@ const NAV=[
  ['',[['home','Home','home','v68ShowHome',[],['dashboard']]]],
  ['Persone',[['db','Dipendenti e contratti','users','v68ShowPeople',['db'],['db']],['ferie','Ferie e assenze','away','v68ShowPeople',['ferie'],['ferie']]]],
  ['Fabbisogno',[['prod','Budget e produttività','euro','v68ShowDemand',['prod'],['prod']],['att','Attività operative','tasks','gopvShowAttivita',[],['att100']],['cal330','Calendario annuale','calendar','gopvShowCalendar',[],['cal330']]]],
- ['Orari',[['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['colab','Genera con Colab','cloud','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
+ ['Orari',[['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['colab','Genera orario','cloud','v68ShowFinal',['colab'],['colab']],['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
  ['Analisi',[['report','Report e resoconto','trend','v68ShowFinal',['report'],['report','pda','note','riep','res99']],['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99'],{menu:false}]]],
  ['Impostazioni e dati',[['rules','Regole e presidi','sliders','v68ShowDemand',['rules'],['rules']],['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
 // Icone (24×24, tratto 2, stile «linea»): disegnate qui, nessuna libreria esterna.
@@ -40,7 +40,7 @@ const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels,o])=>({ar
 function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
 /** T-182: apre un archivio (.orario, .json, .pvdb) che SOSTITUISCE tutti i dati: prima lo spiega e chiede conferma.
  * Il caricamento resta loadFile (index.html), che crea un backup «prima_import_json» prima di sostituire. */
-function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera con Colab › Importa il risultato.\n\nContinuare?';
+function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera orario › Importa il risultato.\n\nContinuare?';
  if(root.confirm&&!root.confirm(msg))return false;(root.v76ImportData||(()=>document.getElementById('fin')?.click()))();return true;}
 function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;

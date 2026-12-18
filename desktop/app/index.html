@@ -243,6 +243,9 @@ html, body{
   max-width:100vw;
   min-width:0;
   overflow-x:hidden;
+  /* V18-06 (verifica 18/12): «clip» taglia come «hidden» ma non rende body un contenitore di scorrimento,
+     così la barra superiore (position:sticky) resta visibile scorrendo la pagina. */
+  overflow-x:clip;
 }
 
 body{
@@ -8200,325 +8203,10 @@ new MutationObserver(()=>{
 //  INFO PROGRAMMA
 // ═══════════════════════════════════════════
 function apriInfo(){
-  const div=document.createElement('div');
-  div.className='mbg open';
-  const modal=document.createElement('div');
-  modal.className='modal';
-  modal.style.cssText='width:min(1120px,96vw);max-height:92vh;overflow-y:auto;text-align:left;padding:0;background:#F5F7FA';
-  modal.innerHTML=`<style>
-.info-wrap{font-family:'IBM Plex Sans',Arial,sans-serif;color:#263238}.info-head{background:linear-gradient(135deg,#0B3D91,#1565C0);color:#fff;padding:18px 22px;border-radius:10px 10px 0 0;position:sticky;top:0;z-index:5}.info-title{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}.info-title h2{font-size:20px;margin:0;font-weight:800;line-height:1.2}.info-title p{font-size:12px;margin:5px 0 0;color:rgba(255,255,255,.82);line-height:1.45}.info-author{margin-top:9px;display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);border-radius:999px;padding:4px 10px;font-size:11px;font-weight:700}.info-close{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:20px;flex:0 0 auto}.info-body{padding:16px 18px 20px}.info-grid{display:grid;grid-template-columns:270px 1fr;gap:14px;align-items:start}.info-nav{position:sticky;top:92px;background:#fff;border-radius:10px;box-shadow:0 1px 8px rgba(0,0,0,.08);padding:10px;border:1px solid #E0E6EF}.info-nav .nav-title{font-size:11px;font-weight:800;color:#455A64;margin:0 0 6px;padding:0 4px;text-transform:uppercase;letter-spacing:.35px}.info-nav a{display:block;text-decoration:none;color:#1565C0;font-size:12px;font-weight:700;padding:7px 8px;border-radius:7px;margin-bottom:2px}.info-nav a:hover{background:#E3F2FD}.info-content{display:flex;flex-direction:column;gap:12px}.info-card{background:#fff;border-radius:10px;box-shadow:0 1px 8px rgba(0,0,0,.08);border:1px solid #E0E6EF;overflow:hidden}.info-card h3{margin:0;background:#263C4A;color:#fff;padding:10px 13px;font-size:14px;font-weight:800}.info-card .in{padding:13px 15px;font-size:12px;line-height:1.7;color:#37474F}.info-card h4{font-size:12px;color:#0D47A1;margin:10px 0 4px}.info-card ul{margin:5px 0 8px 18px;padding:0}.info-card li{margin:4px 0}.info-step{background:#F8FAFD;border:1px solid #E0E6EF;border-radius:8px;padding:8px 10px;margin:7px 0}.info-good{background:#E8F5E9;border-left:4px solid #2E7D32;border-radius:8px;padding:9px 10px;margin:7px 0;font-size:12px;color:#1B5E20}.info-warn{background:#FFF3E0;border-left:4px solid #E65100;border-radius:8px;padding:9px 10px;margin:7px 0;font-size:12px;color:#6D3D00}.info-bad{background:#FFEBEE;border-left:4px solid #C62828;border-radius:8px;padding:9px 10px;margin:7px 0;font-size:12px;color:#7F1D1D}.info-mini{display:inline-block;background:#EEF2F7;border:1px solid #DDE5EF;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;color:#0D47A1;margin:2px 4px 2px 0}.info-table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px}.info-table th{position:static;background:#1565C0;color:#fff;height:auto;text-align:left;padding:7px;border:1px solid #DDE5EF;font-size:11px}.info-table td{white-space:normal;text-align:left;height:auto;padding:7px;border:1px solid #E0E6EF;font-size:12px;line-height:1.45}.info-foot{padding:12px 18px;border-top:1px solid #E0E6EF;background:#fff;display:flex;justify-content:space-between;gap:8px;position:sticky;bottom:0}.info-foot .creator{font-size:11px;color:#546E7A;display:flex;align-items:center;font-weight:700}@media(max-width:920px){.info-grid{grid-template-columns:1fr}.info-nav,.info-head{position:static}.info-title{align-items:flex-start}.info-foot{position:static;flex-direction:column}.info-table{font-size:11px}}
-</style>
-<div class="info-wrap">
-  <div class="info-head">
-    <div class="info-title">
-      <div>
-        <h2>📅 Gestione Orari PV v60 PV — guida completa all'utilizzo</h2>
-        <p>Guida pratica per usare il programma senza conoscenze tecniche: cosa compilare, cosa controllare, quando esportare al solver e come leggere il risultato.</p>
-        <span class="info-author">Creatore del programma: Savini Marco</span>
-      </div>
-      <button class="info-close" onclick="this.closest('div.mbg').remove()">×</button>
-    </div>
-  </div>
-
-  <div class="info-body">
-    <div class="info-grid">
-      <div class="info-nav">
-        <div class="nav-title">Indice rapido</div>
-        <a href="#info0">1. Prima regola</a>
-        <a href="#info1">2. Flusso di lavoro</a>
-        <a href="#info2">3. Barra superiore</a>
-        <a href="#info3">4. DB dipendenti</a>
-        <a href="#info4">5. Fogli giorno</a>
-        <a href="#info5">6. Turni manuali</a>
-        <a href="#info6">7. Calendario e causali</a>
-        <a href="#info7">8. Formazione</a>
-        <a href="#info8">9. Giorni chiusi</a>
-        <a href="#info9">10. Produttività</a>
-        <a href="#info10">11. Riepilogo</a>
-        <a href="#info11">12. Report storico</a>
-        <a href="#info12">13. Note</a>
-        <a href="#info13">14. PDA</a>
-        <a href="#info14">15. Scheduler</a>
-        <a href="#info15">16. Export solver</a>
-        <a href="#info16">17. Colab e output</a>
-        <a href="#info17">18. Import turni</a>
-        <a href="#info18">19. Controlli finali</a>
-        <a href="#info19">20. Errori frequenti</a>
-      </div>
-
-      <div class="info-content">
-        <div class="info-good"><b>Idea base:</b> il programma serve a costruire una settimana corretta, leggibile e controllabile. Il solver aiuta a proporre i turni, ma il controllo finale resta del responsabile.</div>
-
-        <section class="info-card" id="info0"><h3>1. Prima regola: non partire dal solver</h3><div class="in">
-          Prima di esportare al solver devi sistemare i dati di base. Se il DB dipendenti, il calendario o i vincoli sono sbagliati, il solver non può inventarsi una soluzione corretta.
-          <div class="info-step"><b>Ordine corretto:</b> DB dipendenti → calendario assenze/vincoli → impostazioni Scheduler → controllo settimana → export JSON → Colab → import risultato → controllo finale.</div>
-          <div class="info-warn"><b>Attenzione:</b> FEASIBLE non è un errore. Significa che il solver ha trovato una soluzione valida, ma non ha avuto tempo di dimostrare che sia la migliore possibile.</div>
-        </div></section>
-
-        <section class="info-card" id="info1"><h3>2. Flusso di lavoro consigliato</h3><div class="in">
-          <table class="info-table"><tr><th>Fase</th><th>Cosa fare</th><th>Perché è importante</th></tr>
-          <tr><td>1</td><td>Apri la settimana corretta dal selettore data.</td><td>Tutto il planning lavora da lunedì a domenica.</td></tr>
-          <tr><td>2</td><td>Controlla DB dipendenti, reparti, FTE, chiavi e cassa.</td><td>Questi dati guidano il solver.</td></tr>
-          <tr><td>3</td><td>Inserisci ferie, malattie, permessi, formazione e indisponibilità nel Calendario.</td><td>Le causali bloccano o riducono le ore in modo corretto.</td></tr>
-          <tr><td>4</td><td>Imposta presidio minimo, cassa, chiavi e vincoli di reparto nello Scheduler.</td><td>Sono i fabbisogni reali del punto vendita.</td></tr>
-          <tr><td>5</td><td>Esporta il file JSON per Colab.</td><td>È il file che il solver usa per calcolare i turni.</td></tr>
-          <tr><td>6</td><td>Carica il JSON nel notebook Colab e scarica gli output.</td><td>Ottieni turni, report e diagnostica.</td></tr>
-          <tr><td>7</td><td>Importa turni_output.json nell'HTML.</td><td>La griglia viene compilata con i turni proposti.</td></tr>
-          <tr><td>8</td><td>Controlla Riepilogo, Note, PDA, Report e alert.</td><td>Serve il controllo operativo finale prima della pubblicazione.</td></tr></table>
-        </div></section>
-
-        <section class="info-card" id="info2"><h3>3. Barra superiore: cosa fanno i pulsanti principali</h3><div class="in">
-          <span class="info-mini">Settimana</span> cambia la settimana di lavoro. Il programma ragiona sempre da lunedì a domenica.<br>
-          <span class="info-mini">💾 Salva</span> salva la settimana attuale.<br>
-          <span class="info-mini">💼 DB</span> salva dati più stabili: dipendenti, configurazioni, calendario e impostazioni generali.<br>
-          <span class="info-mini">📆 Sett.</span> contiene azioni sulla settimana, come copia, pulizia o gestione settimana.<br>
-          <span class="info-mini">👁 Vista</span> cambia visualizzazione, zoom e griglia.<br>
-          <span class="info-mini">📤 Output</span> serve per stampa, esportazioni e file da usare fuori dal programma.<br>
-          <span class="info-mini">🚫 Vincolo</span> inserisce un vincolo di pianificazione senza passare da una richiesta ferie/permessi.
-          <div class="info-warn"><b>Regola pratica:</b> dopo modifiche importanti usa sempre Salva e DB prima di esportare al solver.</div>
-        </div></section>
-
-        <section class="info-card" id="info3"><h3>4. DB dipendenti</h3><div class="in">
-          Il DB è la base di tutto. Ogni dipendente deve avere dati coerenti, altrimenti il solver può produrre turni sbagliati o non trovare soluzione.
-          <h4>Campi principali</h4>
-          <ul>
-            <li><b>Nome e cognome:</b> devono essere scritti sempre nello stesso modo.</li>
-            <li><b>FTE ore settimanali:</b> esempio 40, 32, 30, 24, 20.</li>
-            <li><b>Giorni lavorativi contratto:</b> quanti giorni deve lavorare normalmente nella settimana.</li>
-            <li><b>Gruppo presidio:</b> reparto principale del dipendente, esempio CASSA, UOMO, DONNA, CALZATURE, REGIA.</li>
-            <li><b>Flessibile o fisso:</b> flessibile = il solver può costruire l'orario; fisso = il solver sceglie esclusivamente tra i template A/B/C del DB.</li>
-            <li><b>Riposi minimi:</b> di solito 2 per un full time 5 giorni.</li>
-            <li><b>OFF fissi:</b> giorni in cui il dipendente non deve essere pianificato.</li>
-            <li><b>Weekend disponibile:</b> se NO, il solver evita sabato e domenica.</li>
-            <li><b>Chiavi apertura/chiusura:</b> indica chi può aprire o chiudere il negozio.</li>
-            <li><b>Indennità cassa:</b> indica chi può coprire la cassa.</li>
-            <li><b>Max ore cassa:</b> limite massimo di ore settimanali in cassa, se necessario.</li>
-            <li><b>Escludi presidio:</b> per figure come Direttore/REGIA se non devono contare nella copertura vendita.</li>
-            <li><b>Reparti aggiuntivi:</b> reparti che il dipendente può coprire oltre al suo reparto principale.</li>
-          </ul>
-          <div class="info-bad"><b>Errore tipico:</b> dipendente segnato come fisso ma senza template A/B/C validi compilati. Questo può bloccare il solver.</div>
-        </div></section>
-
-        <section class="info-card" id="info4"><h3>5. Fogli giorno: LUN, MAR, MER, GIO, VEN, SAB, DOM</h3><div class="in">
-          Ogni foglio giorno rappresenta una giornata del punto vendita. Le righe sono i dipendenti, divisi per reparto. Le colonne mostrano orari, causale, note, PDA, ore e copertura.
-          <h4>Come si leggono</h4>
-          <ul>
-            <li>Una riga vuota non conta ore e non conta presidio.</li>
-            <li>Un turno con orari conta come ore lavorate e come presidio, salvo esclusione presidio.</li>
-            <li>Una causale blocca o modifica il comportamento del giorno.</li>
-            <li>Le note servono per istruzioni operative.</li>
-            <li>Il PDA serve per attività operative separate dalle note.</li>
-          </ul>
-          <div class="info-warn"><b>Importante:</b> se metti una causale sopra un turno già presente, il turno può restare visibile come riferimento, ma non deve sporcare i conteggi se quel giorno è bloccato.</div>
-        </div></section>
-
-        <section class="info-card" id="info5"><h3>6. Turni manuali: modificabile, bloccato o preferito</h3><div class="in">
-          Quando inserisci un turno a mano puoi decidere come il solver deve trattarlo.
-          <table class="info-table"><tr><th>Tipo</th><th>Cosa significa</th><th>Quando usarlo</th></tr>
-          <tr><td>Modificabile</td><td>Il solver può cambiare il turno.</td><td>Quando stai solo facendo una bozza.</td></tr>
-          <tr><td>🔒 Bloccato</td><td>Il solver non può cambiarlo. Conta ore, presidio, cassa e chiavi.</td><td>Quando quel turno è già deciso o obbligatorio.</td></tr>
-          <tr><td>☆ Preferito</td><td>Il solver prova a mantenerlo, ma può cambiarlo se serve.</td><td>Quando è una preferenza forte ma non obbligatoria.</td></tr></table>
-          <div class="info-step"><b>Esempio:</b> inserisci Mario 09:00-15:00 e lo metti 🔒 Bloccato. Il solver considera quelle 6 ore già assegnate e pianifica solo le ore residue.</div>
-        </div></section>
-
-        <section class="info-card" id="info6"><h3>7. Calendario e causali</h3><div class="in">
-          Il Calendario serve per tutto ciò che non è un normale turno di lavoro in negozio.
-          <h4>Causali gestite</h4>
-          <ul>
-            <li><b>Ferie:</b> assenza programmata.</li>
-            <li><b>Malattia:</b> blocca il giorno e non genera presidio.</li>
-            <li><b>Permesso:</b> scala le ore secondo quanto inserito.</li>
-            <li><b>Congedo / aspettativa / assenza non retribuita:</b> blocca o riduce disponibilità.</li>
-            <li><b>Indisponibilità giornata intera:</b> il dipendente non può lavorare quel giorno.</li>
-            <li><b>Indisponibilità fascia oraria:</b> il dipendente non può lavorare solo in quella fascia.</li>
-            <li><b>Ricorrenza settimanale:</b> ripete il vincolo sul giorno scelto fino alla data impostata.</li>
-          </ul>
-          <div class="info-good"><b>Esempio ricorrenza:</b> indisponibile ogni mercoledì 14:00-18:00 fino al 30/06. Il programma crea solo i mercoledì, non tutto il periodo continuo.</div>
-        </div></section>
-
-        <section class="info-card" id="info7"><h3>8. Formazione / corso</h3><div class="in">
-          La formazione è lavoro fuori punto vendita. Esempio: corso in sede, formazione esterna, giornata formativa edito.
-          <h4>Come viene conteggiata</h4>
-          <ul>
-            <li>Blocca il dipendente nel giorno indicato.</li>
-            <li>Non genera presidio in negozio.</li>
-            <li>Conta come ore lavorate.</li>
-            <li>Scala dal monte ore settimanale.</li>
-          </ul>
-          <div class="info-step"><b>Esempio:</b> contratto 40 ore, martedì formazione 8 ore. Il solver considera già lavorate 8 ore e pianifica 32 ore sugli altri giorni, rispettando riposi e vincoli.</div>
-        </div></section>
-
-        <section class="info-card" id="info8"><h3>9. Giorni chiusi</h3><div class="in">
-          Se il negozio è chiuso in un giorno specifico, puoi indicare come trattare quel giorno per tutti o per singolo dipendente.
-          <h4>Scelte possibili</h4>
-          <ul>
-            <li><b>Riposo per tutti:</b> il giorno viene trattato come riposo.</li>
-            <li><b>Scala ore per tutti:</b> il giorno riduce le ore da pianificare.</li>
-            <li><b>Gestione per singolo dipendente:</b> puoi decidere caso per caso.</li>
-          </ul>
-          <div class="info-step"><b>Priorità:</b> prima vale la scelta sul singolo dipendente e giorno, poi la scelta del giorno, poi la regola generale, poi il flag nel DB dipendente.</div>
-        </div></section>
-
-        <section class="info-card" id="info9"><h3>10. Produttività</h3><div class="in">
-          La pagina Produttività serve a capire quante persone servono nei vari momenti della giornata.
-          <h4>Dati principali</h4>
-          <ul>
-            <li><b>Presidio minimo:</b> numero minimo di persone sotto cui non si deve scendere. È un vincolo forte.</li>
-            <li><b>Presidio target / BDG:</b> curva ideale da seguire. È un obiettivo di qualità.</li>
-            <li><b>Ingressi / ricavi / produttività:</b> aiutano a costruire una curva più sensata.</li>
-          </ul>
-          <div class="info-warn"><b>Differenza importante:</b> se manca il presidio minimo è un problema hard. Se manca il target, può essere solo qualità migliorabile.</div>
-        </div></section>
-
-        <section class="info-card" id="info10"><h3>11. Riepilogo</h3><div class="in">
-          Il Riepilogo serve a controllare velocemente se la settimana ha senso.
-          <h4>Controlla sempre</h4>
-          <ul>
-            <li>Ore assegnate per dipendente.</li>
-            <li>Delta rispetto al contratto.</li>
-            <li>Riposi minimi.</li>
-            <li>Eventuali straordinari.</li>
-            <li>Aperture e chiusure.</li>
-            <li>Distribuzione dei turni sui giorni forti e deboli.</li>
-          </ul>
-          <div class="info-good"><b>Uso pratico:</b> dopo import solver, questa è la prima pagina da guardare.</div>
-        </div></section>
-
-        <section class="info-card" id="info11"><h3>12. Report storico</h3><div class="in">
-          Il Report permette di analizzare un dipendente su un periodo scelto.
-          <h4>Cosa calcola</h4>
-          <ul>
-            <li>Giorni lavorati.</li>
-            <li>Ore lavorate.</li>
-            <li>Aperture, mattine, pomeriggi e chiusure.</li>
-            <li>Spezzati lunghi.</li>
-            <li>Sabati, domeniche e weekend.</li>
-          </ul>
-          Puoi stampare, esportare PDF o esportare CSV. È utile per controllare equità, rotazioni e distribuzione del disagio.
-        </div></section>
-
-        <section class="info-card" id="info12"><h3>13. Note</h3><div class="in">
-          La pagina Note raccoglie informazioni operative leggibili per giorno e dipendente.
-          <h4>Cosa può comparire</h4>
-          <ul>
-            <li>Note manuali scritte nei turni.</li>
-            <li>Apertura o chiusura.</li>
-            <li>Fasce reparto generate dal solver.</li>
-          </ul>
-          <div class="info-step"><b>Esempio:</b> un dipendente del reparto UOMO può essere assegnato alla CASSA dalle 15:00 alle 21:00. Nelle Note vedrai: 📍 15:00-21:00 CASSA.</div>
-          <div class="info-warn"><b>Nota:</b> la pagina Note non serve per ferie, malattia o vincoli. Quelli vanno nel Calendario.</div>
-        </div></section>
-
-        <section class="info-card" id="info13"><h3>14. PDA</h3><div class="in">
-          Il PDA è separato dalle Note. Serve per attività operative, promemoria, controlli e azioni da far fare in negozio.
-          <h4>Quando usarlo</h4>
-          <ul>
-            <li>Attività commerciali da seguire.</li>
-            <li>Priorità operative della giornata.</li>
-            <li>Controlli di cassa, magazzino, esposizione o vendita.</li>
-          </ul>
-          <div class="info-good"><b>Regola:</b> Note = istruzioni legate al turno. PDA = attività operative da presidiare.</div>
-        </div></section>
-
-        <section class="info-card" id="info14"><h3>15. Scheduler</h3><div class="in">
-          La pagina Scheduler contiene i vincoli che guidano il solver.
-          <h4>Impostazioni principali</h4>
-          <ul>
-            <li><b>Apertura e chiusura:</b> orari del punto vendita per ogni giorno.</li>
-            <li><b>Presidio minimo generale:</b> persone minime sempre presenti.</li>
-            <li><b>Cassa:</b> copertura richiesta e persone abilitate.</li>
-            <li><b>Chiavi:</b> almeno una persona abilitata per apertura e chiusura, se configurato.</li>
-            <li><b>Gruppi/reparti:</b> CASSA, UOMO, DONNA, CALZATURE, REGIA o altri che creerai.</li>
-            <li><b>Compattezza reparto:</b> evita che un reparto venga spezzettato su troppe persone.</li>
-          </ul>
-          <div class="info-step"><b>Esempio cassa:</b> se il negozio apre 09:00-21:00, il solver deve preferire blocchi puliti tipo 09:00-15:00 e 15:00-21:00 invece di dividere la cassa tra 5 persone diverse.</div>
-        </div></section>
-
-        <section class="info-card" id="info15"><h3>16. Export per solver</h3><div class="in">
-          L'export crea il file JSON da caricare in Colab. Questo file contiene dipendenti, orari, vincoli, calendario, giorni chiusi, turni bloccati/preferiti, modalità export, reparto, cassa, chiavi e parametri solver.
-          <h4>Prima di esportare</h4>
-          <ul>
-            <li>Salva la settimana.</li>
-            <li>Salva il DB.</li>
-            <li>Controlla che la settimana sia quella giusta.</li>
-            <li>Controlla che assenze e formazione siano nel Calendario.</li>
-            <li>Controlla che i turni manuali obbligatori siano 🔒 Bloccati.</li>
-          </ul>
-          <div class="info-bad"><b>Errore da evitare:</b> scrivere un turno a mano pensando che sia obbligatorio, ma lasciarlo modificabile. In quel caso il solver può cambiarlo.</div>
-        </div></section>
-
-        <section class="info-card" id="info16"><h3>17. Colab e file prodotti dal solver</h3><div class="in">
-          In Colab carichi il JSON esportato dall'HTML e avvii il notebook.
-          <h4>Stati possibili</h4>
-          <table class="info-table"><tr><th>Stato</th><th>Significato</th><th>Cosa fare</th></tr>
-          <tr><td>OPTIMAL</td><td>Soluzione valida e ottima dimostrata.</td><td>Importa e controlla.</td></tr>
-          <tr><td>FEASIBLE</td><td>Soluzione valida, ma non provata ottimale.</td><td>Importa, ma controlla qualità e report.</td></tr>
-          <tr><td>INFEASIBLE</td><td>Nessuna soluzione con quei vincoli.</td><td>Leggi diagnostica e allenta il vincolo che blocca.</td></tr></table>
-          <h4>File principali</h4>
-          <ul>
-            <li><b>turni_output.json:</b> turni da importare nell'HTML.</li>
-            <li><b>solver_report.pdf:</b> report leggibile con problemi e qualità soluzione.</li>
-            <li><b>solver_diagnostics.json:</b> diagnostica tecnica dettagliata.</li>
-            <li><b>turni_output_B.json:</b> scenario B, se generato.</li>
-            <li><b>confronto_soluzioni_A_B.json:</b> confronto tra scenario A e B.</li>
-          </ul>
-        </div></section>
-
-        <section class="info-card" id="info17"><h3>18. Import del risultato</h3><div class="in">
-          Dopo il solver importa il file turni_output.json. Se hai generato lo scenario B e vuoi usare quello, importa turni_output_B.json.
-          <h4>Dopo import controlla</h4>
-          <ul>
-            <li>Le ore per dipendente nel Riepilogo.</li>
-            <li>Le Note reparto con fasce orarie.</li>
-            <li>La copertura cassa.</li>
-            <li>Aperture e chiusure.</li>
-            <li>Eventuali warning nel report.</li>
-            <li>Che i turni 🔒 Bloccati non siano stati sovrascritti.</li>
-          </ul>
-          <div class="info-good"><b>Regola pratica:</b> non pubblicare mai un planning appena importato senza controllo visivo.</div>
-        </div></section>
-
-        <section class="info-card" id="info18"><h3>19. Controlli finali prima di pubblicare</h3><div class="in">
-          <table class="info-table"><tr><th>Controllo</th><th>Domanda da farsi</th></tr>
-          <tr><td>Ore</td><td>Tutti rispettano il contratto o gli scostamenti sono giustificati?</td></tr>
-          <tr><td>Riposi</td><td>Sono rispettati riposi minimi e rotazioni?</td></tr>
-          <tr><td>11 ore</td><td>Tra chiusura e giorno dopo ci sono almeno 11 ore?</td></tr>
-          <tr><td>Cassa</td><td>C'è copertura nelle fasce richieste?</td></tr>
-          <tr><td>Chiavi</td><td>Chi apre e chi chiude sono abilitati?</td></tr>
-          <tr><td>Reparti</td><td>Le persone sono nei reparti corretti o le Note spiegano gli spostamenti?</td></tr>
-          <tr><td>Weekend</td><td>Sabato/domenica sono distribuiti in modo sostenibile?</td></tr>
-          <tr><td>Qualità commerciale</td><td>Le persone sono concentrate nei momenti di maggior traffico?</td></tr></table>
-        </div></section>
-
-        <section class="info-card" id="info19"><h3>20. Errori frequenti e come leggerli</h3><div class="in">
-          <h4>Il solver non trova soluzione</h4>
-          Possibili cause: troppe assenze, pochi dipendenti abilitati cassa/chiavi, presidio minimo troppo alto, turni bloccati incompatibili, dipendenti fissi senza template A/B/C.
-          <h4>La soluzione è valida ma non bella</h4>
-          Se lo stato è FEASIBLE, il solver ha trovato una soluzione valida ma può non essere rifinita. Puoi aumentare il tempo massimo, ridurre vincoli soft troppo aggressivi o provare la Soluzione B.
-          <h4>La cassa è coperta da troppe persone</h4>
-          Controlla i vincoli di compattezza reparto e chi è abilitato a coprire CASSA.
-          <h4>Mancano fasce reparto nelle Note</h4>
-          Reimporta l'output con la versione aggiornata dell'HTML. Le fasce arrivano dal campo reparto assegnato dal solver.
-          <h4>Ore strane o conteggi doppi</h4>
-          Controlla se ci sono causali sovrapposte a turni manuali o eventi duplicati nel calendario.
-          <div class="info-bad"><b>Regola finale:</b> se qualcosa non torna, non correggere a caso. Controlla prima DB, Calendario, Scheduler, poi export e report solver.</div>
-        </div></section>
-
-        <section class="info-card"><h3>Nota autore</h3><div class="in">
-          Programma ideato e creato da <b>Savini Marco</b>. Questa guida è pensata per uso operativo in punto vendita: deve aiutare chi compila i turni a capire cosa fare, senza dover conoscere programmazione, JSON, Colab o logiche tecniche del solver.
-        </div></section>
-      </div>
-    </div>
-  </div>
-
-  <div class="info-foot">
-    <div class="creator">Creatore del programma: Savini Marco</div>
-    <div><button class="btn" onclick="this.closest('div.mbg').querySelector('.info-body').scrollTo({top:0,behavior:'smooth'})">↑ Torna su</button><button class="btn blu" onclick="this.closest('div.mbg').remove()" style="padding:6px 24px;margin-left:6px">Chiudi</button></div>
-  </div>
-</div>`;
-  div.appendChild(modal);
-  div.addEventListener('click',e=>{if(e.target===div)div.remove();});
-  document.body.appendChild(div);
+  // V18-01 (verifica 18/12): la vecchia «guida completa» v60 (DB dipendenti, Fogli giorno, PDA, Scheduler…) è stata
+  // sostituita dalla guida riscritta sui nomi attuali (guida101.js).
+  if(window.GOPVGuida)return window.GOPVGuida.openFull();
+  alert('Guida non disponibile: riavvia il programma.');
 }
 
 // ═══════════════════════════════════════════
@@ -18050,7 +17738,7 @@ window.v64OpenDesktop=async function(refresh=false){
     <div class="v64-card"><h4>Database locale SQLite</h4><div class="v64-kv"><b>Stato</b><span class="v64-ok">Operativo</span><b>Ultimo salvataggio</b><span>${esc(fmtDate(st.lastStateSave))}</span><b>Dimensione DB</b><span>${esc(bytes(st.dbBytes))}</span><b>Dipendenti salvati nel database</b><span>${esc(st.employeeCount)}</span><b>Settimane</b><span>${esc(st.weekCount)}</span><b>Eventi calendario</b><span>${esc(st.calendarCount)}</span></div><div class="v64-path">${esc(st.dbPath)}</div><div class="v64-actions"><button class="primary" onclick="v64SaveNow()">💾 Salva ora</button><button onclick="v64OpenPath('data')">Apri dati</button></div><div class="v64-note">Il database attivo rimane esclusivamente sul PC. Nessun dato viene inviato a server.</div></div>
     <div class="v64-card"><h4>Backup automatici</h4><div class="v64-kv"><b>Ultimo backup</b><span>${esc(fmtDate(last.at))}</span><b>Motivo</b><span>${esc(last.reason||'—')}</span><b>Copie mantenute</b><span><input type="number" min="5" max="365" value="${esc(st.retention)}" style="width:65px" onchange="v64SetRetention(this.value)"></span><b>Backup locale</b><span>${last.localTarget?'✓':'—'}</span></div><div class="v64-actions"><button class="green" onclick="v64Backup(true)">🛡 Backup ora</button><button onclick="v64OpenPath('localBackups')">Apri backup</button><button class="danger" onclick="v64Restore()">Ripristina</button></div></div>
     <div class="v64-card"><h4>Backup secondario Google Drive</h4><div class="v64-kv"><b>Stato</b><span class="${st.driveEnabled?'v64-ok':'v64-warn'}">${st.driveEnabled?'ATTIVO':'NON CONFIGURATO'}</span><b>Cartella</b><span>${esc(st.drivePath||'—')}</span><b>Ultima copia</b><span>${esc(last.driveTarget||'—')}</span>${last.driveError?`<b>Errore</b><span class="v64-warn">${esc(last.driveError)}</span>`:''}</div><div class="v64-actions"><button class="primary" onclick="v64ConfigureDrive()">Seleziona cartella Drive</button>${st.driveEnabled?'<button class="danger" onclick="v64DisableDrive()">Disattiva</button>':''}</div><div class="v64-note">Viene usata una normale cartella sincronizzata da Google Drive per desktop. Il database attivo non viene mai eseguito direttamente dentro Drive.</div></div>
-    <div class="v64-card"><h4>Calcolo su Google Colab</h4><div class="v64-kv"><b>File per Colab</b><span>creati da «Genera con Colab»</span><b>Risultati</b><span>ZIP scaricati da Colab</span></div><div class="v64-path">${esc(st.paths.solver)}</div><div class="v64-actions"><button onclick="v64OpenPath('solver')">Apri cartella dei file</button><button class="primary" onclick="document.getElementById('v64-modal').remove();(window.v68ShowFinal?v68ShowFinal('colab'):switchTab('scheduler'))">Vai a Genera con Colab</button><button class="green" onclick="v64ImportSolverOutput()">📥 Importa risultato</button></div><div class="v64-note">Il calcolo pesante resta su Colab. Il PC gestisce solo dati, validazioni, esportazione e importazione.</div></div>
+    <div class="v64-card"><h4>Calcolo su Google Colab</h4><div class="v64-kv"><b>File per Colab</b><span>creati da «Genera orario»</span><b>Risultati</b><span>ZIP scaricati da Colab</span></div><div class="v64-path">${esc(st.paths.solver)}</div><div class="v64-actions"><button onclick="v64OpenPath('solver')">Apri cartella dei file</button><button class="primary" onclick="document.getElementById('v64-modal').remove();(window.v68ShowFinal?v68ShowFinal('colab'):switchTab('scheduler'))">Vai a Genera con Colab</button><button class="green" onclick="v64ImportSolverOutput()">📥 Importa risultato</button></div><div class="v64-note">Il calcolo pesante resta su Colab. Il PC gestisce solo dati, validazioni, esportazione e importazione.</div></div>
     <div class="v64-card"><h4>Esportazioni</h4><div class="v64-kv"><b>Generali</b><span>${esc(st.paths.exports)}</span><b>Zucchetti</b><span>${esc(st.paths.zucchetti)}</span></div><div class="v64-actions"><button onclick="v64OpenPath('exports')">Apri export</button><button onclick="apriMenuSalva()" title="P1-7 (D-349): spostato qui dal menu Altro">Esporta settimana (file JSON)…</button><button onclick="salvaMaster()" title="P1-7 (D-349): spostato qui dal menu Altro">Esporta anagrafica e impostazioni</button><button onclick="v64OpenPath('zucchetti')">Apri Zucchetti</button></div><div class="v64-note">I download dell’app vengono ordinati automaticamente nelle rispettive cartelle.</div></div>
   </div></div></div>`;document.body.appendChild(bg);
 };
@@ -20051,7 +19739,7 @@ function decorateImportButtons(){
       btn.title='Scegli il file ZIP risultato scaricato da Colab, oppure pianificazione_unificata.json';
     }else if(oc.includes('v64ImportSolverOutput')&&/import/i.test(btn.textContent||'')){
       if(btn.textContent!=='Importa risultato Colab')btn.textContent='Importa risultato Colab';// T-182: prima «📥 SCEGLI FILE SOLVER E IMPORTA»
-      btn.title='Scegli lo ZIP scaricato da Colab (stessa importazione di Genera con Colab › Importa il risultato)';
+      btn.title='Scegli lo ZIP scaricato da Colab (stessa importazione di Genera orario › Importa il risultato)';
     }
   });
 }
@@ -20077,7 +19765,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 'use strict';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function dialog(title,html){document.getElementById('v75-dialog')?.remove();const el=document.createElement('div');el.id='v75-dialog';el.className='v75-overlay';el.innerHTML='<section class="v75-dialog" role="dialog" aria-modal="true" aria-labelledby="v75-modal-title"><button class="v68-btn" style="float:right" onclick="document.getElementById(\'v75-dialog\').remove()">Chiudi</button><h2 id="v75-modal-title">'+esc(title)+'</h2>'+html+'</section>';el.addEventListener('click',e=>{if(e.target===el)el.remove();});document.body.appendChild(el);el.querySelector('button').focus();}
-window.v75Help=()=>dialog('Come usare Gestione Orari',`<p><b>Prima configurazione · Il mio negozio.</b> Inserisci persone e contratti. Per un dipendente fisso basta A. In Reparti e regole trovi i minimi di copertura.</p><ol><li><b>Prepara.</b> Controlla ingressi, ore disponibili, assenze e richieste della settimana.</li><li><b>Costruisci.</b> Inserisci i turni nella griglia oppure scegli Genera orario e segui i passaggi per Colab.</li><li><b>Verifica e pubblica.</b> Controlla la copertura. Apri il giorno segnalato per correggere i turni; poi valida e pubblica.</li></ol><p><b>Ctrl+S</b>: salva. <b>F1</b>: guida. <b>Esc</b>: chiudi questa finestra.</p><p>I dati delle versioni precedenti vengono conservati nel database esistente. Per passare a un altro PC usa Backup e Ripristina. Colab richiede internet; il planning e il database funzionano localmente. Il CSV Zucchetti va confrontato con il tracciato aziendale prima dell’uso.</p>`);
+window.v75Help=()=>{if(window.GOPVGuida)return window.GOPVGuida.openPage();dialog('Guida','<p>Guida non disponibile: riavvia il programma.</p>');};// V18-02: guida della pagina aperta (guida101.js)
 window.v75Save=async()=>{try{if(!window.GOPVDesktop){salvaFile();return;}if(typeof ensure63==='function')ensure63();await GOPVDesktop.saveState(JSON.stringify(D),'manual');await GOPVDesktop.setSetting('pv_code',String(D.codice_negozio||D.nome_pv||'PV'));notify('Dati salvati');}catch(e){alert('Salvataggio non riuscito: '+e.message);}};
 window.v75Audit=()=>{try{
  const a=v70AuditScheduleHard(false),errors=window.v78SummarizeIssues(a.errors||[]),warnings=window.v78SummarizeIssues(a.warnings||[]),rows=[...errors.map(x=>({kind:'Errore',...x})),...warnings.map(x=>({kind:'Avviso',...x}))],counts={};
@@ -20121,5 +19809,5 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="indicatori340.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
 <link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="reparti280.js"></script><script src="ui90-planning.js"></script><script src="ui280-copertura.js"></script><link rel="stylesheet" href="ui280.css"><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="ui330-calendario.js"></script><script src="settimane375.js"></script><script src="salvataggi97.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="anagrafica98.js"></script><script src="annuale98.js"></script><script src="master98.js"></script><script src="matrice100.js"></script><script src="ferie100.js"></script>
-<script src="sostituzioni100.js"></script><script src="storico100.js"></script><script src="copia100.js"></script><script src="gerarchia100.js"></script><script src="generatore100.js"></script><script src="flusso100.js"></script><script src="ui100-attivita.js"></script><script src="stampe98.js"></script><script src="resoconto99.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script><script src="colab200.js"></script><link rel="stylesheet" href="colab200.css"></body>
+<script src="guida101.js"></script><script src="sostituzioni100.js"></script><script src="storico100.js"></script><script src="copia100.js"></script><script src="gerarchia100.js"></script><script src="generatore100.js"></script><script src="flusso100.js"></script><script src="ui100-attivita.js"></script><script src="stampe98.js"></script><script src="resoconto99.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script><script src="colab200.js"></script><link rel="stylesheet" href="colab200.css"></body>
 </html>

@@ -12,7 +12,7 @@ del menu: schermata, schede, azioni principali e dove stava prima. Nessuna funzi
 | Fabbisogno | Attività operative | `p-att100` | Cosa · Quando · Chi · Come conta nel presidio · Questa settimana · Bilancio ore | Duplica, sospendi, archivia, elimina, sposta, cambia da questa settimana | Configurazione |
 | Fabbisogno | Calendario annuale | `p-cal330` | Anno · Mese · Settimana; orari, budget ricavi, ingressi e Money Time, presidio generale; periodi, festività | Copia sull’anno dopo, Excel unico | Configurazione |
 | Orari | Pianificazione turni | `p-LUN…p-DOM` | Settimana / Giorno; Orario · Organizzazione · Copertura; Presidio generale / per reparto (con TOTALE NEGOZIO) | Inserimento da tastiera, Copia…, Migliora la copertura, sostituzioni, + Vincolo, Stampa giorno, Schermo intero | Settimana |
-| Orari | Genera con Colab | `p-colab` | Prepara il file · Calcola su Colab · Importa e rivedi · Calcoli della settimana | Crea il file, apri Colab, importa il risultato | Settimana |
+| Orari | Genera orario (calcolo su Google Colab) | `p-colab` | Prepara il file · Calcola su Colab · Importa e rivedi · Calcoli della settimana | Crea il file, apri Colab, importa il risultato | Settimana |
 | Pubblicazione | Verifica e pubblica | `p-controls` | Esito del controllo, stato della settimana, Zucchetti, stampa e backup | Correggi, Valida, Pubblica, anteprima e CSV Zucchetti, Stampa/PDF | Settimana |
 | Analisi | Resoconto settimane | `p-res99` | Filtri per stato (da fare, preventivate, modificate dopo la pubblicazione, consuntivate…) | Apri settimana | Controllo di gestione |
 | Analisi | Report e storico | `p-report` | Equità e storico turni · Note della settimana · Riepilogo stampabile | Esporta, soglie del conteggio | Controllo di gestione |
@@ -27,6 +27,6 @@ azioni), **Riduci menu**, **Prepara la settimana** (finestra, dalla fase Prepara
 | Fase | Passi interni | Schermata | Fatta quando |
 |---|---|---|---|
 | Prepara | configura, prepara | Prepara la settimana; Persone, Fabbisogno | dati e decisioni completi (stato non più «Da preparare») |
-| Pianifica | genera, correggi | Genera con Colab finché non ci sono turni, poi Pianificazione | nessuna criticità bloccante |
+| Pianifica | genera, correggi | Genera orario finché non ci sono turni, poi Pianificazione | nessuna criticità bloccante |
 | Controlla | verifica | Verifica e pubblica | settimana validata |
 | Pubblica | pubblica, consuntiva | Verifica e pubblica; Resoconto settimane | settimana pubblicata (poi consuntivo) |

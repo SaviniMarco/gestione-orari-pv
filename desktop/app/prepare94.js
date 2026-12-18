@@ -150,7 +150,12 @@ function analyze(payload,dry,opt={}){
  const rows=[];
  for(const g of dataGaps(payload,dry))rows.push(g);
  if(!payload)return finish(rows);
- const f=F(),lev=f.analyzeLevels(payload);
+ const f=F();
+ // V18-04 (verifica 18/12): senza persone da pianificare le «mancanze certe» sono solo l'effetto dell'organico vuoto
+ // (al primo avvio erano 30): un dato da completare, non un'impossibilità della settimana.
+ {const M0=f.model(payload);if(!M0.emps.some(e=>!M0.excluded(e))){rows.unshift({categoria:'dati',tipo:'Dati da completare',gruppo:'persone',testo:'Nessun dipendente da pianificare',
+  perche:'Le coperture e le mancanze si calcolano quando ci sono persone con ore di contratto.',dove_correggere:'Dipendenti e contratti (oppure Excel unico del negozio)'});return finish(rows);}}
+ const lev=f.analyzeLevels(payload);
  const cfg=payload.config||{},otH=cfg.straordinario_b_attivo===false?0:Number(cfg.straordinario_b_max_h??2)||0;
  let withOt=null;if(otH>0&&lev.problemi.some(p=>p.ore_mancanti!=null))withOt=new Set(f.analyze(payload,{manuali:false,straordinarioMin:otH*60}).problemi.map(p=>p.tipo+'|'+p.dove));
  const ackSet=new Set((opt.acks||[]).map(ackKey));
@@ -191,6 +196,7 @@ function finish(rows){
 function repartiCheck(payload){
  const f=F();if(!payload||!f?.groupCoverage)return[];let rows;try{rows=f.groupCoverage(payload).reparti;}catch(_){return[];}
  let M=null;try{M=f.model(payload);}catch(_){}
+ if(M&&!M.emps.some(e=>!M.excluded(e)))return[];// V18-04: senza persone da pianificare nessun esito per reparto
  const cfg=payload.config||{},otH=cfg.straordinario_b_attivo===false?0:Number(cfg.straordinario_b_max_h??2)||0,gran=15;
  return rows.map(r=>{const hard=r.modalita==='hard',ok100=r.ore_mancanti<=0,okSoglia=!ok100&&r.accettata_pct<100&&r.perc_max>=r.accettata_pct;
   const esito=ok100?'coperto':okSoglia?'soglia':hard?'mancanza':'rischio';

@@ -70,7 +70,7 @@ function nextAction(m){
  if(!m.shop)return {t:'Configura il negozio',fn:'v68ShowPeople',args:['db']};
  if(!m.headcount)return {t:'Inserisci i dipendenti',fn:'v68ShowPeople',args:['db']};
  if(!m.sales)return {t:'Inserisci i ricavi budget',fn:root.gopvOpenCalendar?'gopvOpenCalendar':'v68ShowDemand',args:root.gopvOpenCalendar?[{view:'settimana',tab:'budget'}]:['prod']};
- if(!m.rows)return {t:'Genera l’orario con Colab',fn:'v68ShowFinal',args:['colab']};
+ if(!m.rows)return {t:'Genera l’orario',fn:'v68ShowFinal',args:['colab']};
  if(m.blocking){const f=m.issues.find(x=>x.sev==='blocca');return {t:'Risolvi '+m.blocking+(m.blocking===1?' criticità bloccante':' criticità bloccanti'),fn:f.go.fn,args:f.go.args};}
  if(m.status==='bozza')return {t:'Valida la settimana',fn:'v68ShowFinal',args:['controls']};
  if(m.status==='validata')return {t:'Pubblica ed esporta',fn:'v68ShowFinal',args:['controls']};
@@ -99,7 +99,7 @@ function dayTiles(m){const W=root.GOPVWeeks;const base=m.week?new Date(m.week+'T
 function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=root.GOPVWeeks;const date=m.week?new Date(m.week+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
  m._early=!!ph?.early;const S=state();
  const pill=ph?W.pillHtml(ph.code,W.stateText?W.stateText(S,m.week,ph.code):ph.short):`<span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`;
- const pv=m.prod&&root.GOPVUI?.provisional?root.GOPVUI.provisional(m.planned,m.due):{incomplete:false,note:''};
+ const pv=m.prod&&root.GOPVUI?.provisional?root.GOPVUI.provisional(m.planned,m.due,m.sales):{incomplete:false,note:''};
  // UX ciclo 2 (16/12): niente riquadri che ripetono i giorni; una riga di sintesi della settimana (stessi valori di prima).
  // Nella riga si vede solo etichetta + valore; il dettaglio è nel suggerimento (wd = dettaglio breve sempre visibile).
  const line=`<div class="kpis line" aria-label="Sintesi della settimana">
@@ -107,7 +107,7 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  ${kpi('Ore pianificate',fmt(m.planned,1)+' h',`contratto ${fmt(m.contract,1)} h`+(m.avail?` · disponibili ${fmt(m.avail,1)} h`:''))}
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
  ${m.rows?kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute'):kpi('Straordinari / mancanti','—','nessun turno pianificato',true)}
- ${m.prod?kpi('Produttività pianificata'+(pv.incomplete?' <small>(provvisoria)</small>':''),fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'')+(pv.incomplete?' '+pv.note:''),pv.incomplete,m.prodTarget&&m.prod<m.prodTarget&&!pv.incomplete):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
+ ${m.prod?kpi('Produttività pianificata'+(pv.incomplete?` <small>(provvisoria · ${pv.pctTxt}% delle ore)</small>`:''),fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'')+(pv.incomplete?' '+pv.note:''),pv.incomplete,m.prodTarget&&m.prod<m.prodTarget&&!pv.incomplete):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
  ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'':'non inseriti',!m.sales)}
  </div>`;
  return `<div class="gopv-home" data-gopv-home="1">

@@ -201,6 +201,18 @@ La suite completa si esegue solo prima della consegna del ciclo.
 | 17/12 | Verifica esterna: Home ancora «a checklist» → indicatori grandi (ore contratto/pianificate/residue, produttività, copertura vendita, criticità) + grafico fabbisogno vs ore pianificate | No | P3 | Registrata, proposta grafica da approvare |
 | 17/12 | Verifica esterna: Pianificazione, alcuni nomi troncati, indicatori in alto piccoli, copertura commerciale e dei reparti direttamente nella griglia | No | P3 | Registrata, proposta grafica da approvare |
 | 17/12 | Verifica esterna: smartphone, testata taglia pulsanti, settimana non leggibile | No | P3 | Registrata (PC prioritario) |
+| 18/12 | **Verifica esterna 98.7.0 (2), §1 errori** — riprodotti sul programma vero (scenario Ravenna sintetico 33 persone, 1366×768) prima di correggere. Esito: | — | — | Ok di Marco 18/12 («fai come dici tu»): solo errori e uso, nessuna funzione nuova |
+| 18/12 | V18-01 Informazioni = guida «v60» con 20 capitoli superati (DB dipendenti, Fogli giorno, PDA, Scheduler…) | **VERO** | P1 | **Fatta**: guida riscritta da zero (`guida101.js`), versione vera nel titolo |
+| 18/12 | V18-02 F1 con nomi superati (Costruisci, Reparti e regole, Genera orario) | **VERO** | P1 | **Fatta**: F1 = guida della pagina aperta (a cosa serve, cosa compilare, come si usano i dati, esempio, passo successivo) + pulsante «Guida» in ogni pagina |
+| 18/12 | V18-03 Verifica e pubblica: «0 bloccanti» e «correggi le 94 criticità bloccanti» insieme | **VERO** (105 sul mio scenario, dopo 1 turno a mano: la nota contava i controlli in attesa) | P0 | **Fatta**: prima della generazione la nota dice «N controlli in attesa», stesso numero del riquadro |
+| 18/12 | V18-04 primo avvio senza dipendenti: 30 mancanze certe | **VERO** (Home «Mancanza certa · 30»; Prepara «Gruppo 1 ✗ Mancanza certa») | P0 | **Fatta**: senza persone = «Dati da completare · Nessun dipendente da pianificare», nessun esito per reparto, voce Prepara non spuntata |
+| 18/12 | V18-05 produttività 57.664,50 €/h con 4 h | **VERO** in parte: era già «provvisoria» ma con «0%» e testo tagliato | P1 | **Fatta**: valore tenuto (D-367), sempre visibile «provvisoria · 0,4% delle ore», nel dettaglio la stima a orario completo (ricavi ÷ ore dovute) |
+| 18/12 | V18-06 scorrendo sparisce la barra superiore | **VERO** (overflow-x:hidden su html/body annullava position:sticky) | P1 | **Fatta**: overflow-x:clip |
+| 18/12 | V18-07 barra fasi «Pianifica» in Verifica e pubblica | **VERO** come ambiguità: la fase evidenziata è quella della settimana, la pagina aperta era solo sottolineata | P2 | **Fatta**: pagina aperta segnata «sei qui» |
+| 18/12 | V18-08 indicatori tagliati in Pianificazione | **VERO** (5 su 5 tagliati a 1366) | P2 | **Fatta**: testi brevi, dettaglio nel suggerimento; 0 tagliati a 1366 |
+| 18/12 | Dopo 1 turno a mano Home passa a «Mancanza certa · 1» | Non è un errore: 40 h, lunedì 4 h fissato → nei 4 giorni restanti al massimo 32 h su 36 | — | Nessun intervento |
+| 18/12 | Nome «Genera con Colab» nel menu | — | P2 | **Fatta**: «Genera orario» (Colab spiegato nella pagina) |
+| 18/12 | Proposte §2–5 della verifica: Home a 5 indicatori + azione unica, menu a 9 voci, Pianificazione a 3 livelli (Orario/Coperture/Attività/Analisi), stati con emoji, guida contestuale | In parte (azione unica in Home esiste; guida contestuale fatta) | P2 | Registrate. Menu per aree del 16/12 invariato salvo i nomi; stati con colori e parole, senza emoji |
 
 ## 8. Valutazione post-97 e prossimo ciclo (registrato 09/12, nessuno sviluppo avviato)
 Decisione di Marco: niente nuove richieste di sviluppo finché la 97 non è collaudata; poi **un unico intervento consolidato**.

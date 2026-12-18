@@ -341,7 +341,7 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .f100 li.done button{color:var(--ds-ok)}.f100 li.done b{background:var(--ds-ok-bg);border-color:var(--ds-ok);color:var(--ds-ok)}
 .f100 li.cur button{border-color:var(--ds-acc);color:var(--ds-acc);background:var(--ds-acc-bg)}.f100 li.cur b{background:var(--ds-acc);border-color:var(--ds-acc);color:#fff}
 .f100 li.cur small{color:var(--ds-ink)}
-.f100 li.here button{box-shadow:inset 0 -3px 0 var(--ds-acc)}
+.f100 li.here button{box-shadow:inset 0 -3px 0 var(--ds-acc)}.f100 li.here:not(.cur) button{border-color:var(--ds-acc);border-style:dashed;color:var(--ds-ink)}.f100 small.f100-here{color:var(--ds-acc);font-weight:600}
 @media (max-width:900px){.f100 small{display:none}}@media (max-width:560px){.f100 ol{flex-wrap:wrap}.f100 li{flex:1 1 45%}}
 
 /* UX ciclo 2 (16/12): attività nella vista Orario = una riga compatta troncata, dettaglio nel suggerimento */
