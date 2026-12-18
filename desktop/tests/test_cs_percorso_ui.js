@@ -146,10 +146,15 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  // 14) modifica manuale: tolgo l'orario di Y martedì → controllo aggiornato subito (nessun dato vecchio), poi ripristino
  const snap14=await p.evaluate(()=>JSON.stringify(D.entries));
  await nav('planning');await p.locator('#panels>.panel.on>.ui90').waitFor();
- const sig14=await p.evaluate(y=>{GOPVUI.commit(D=>{const r=D.entries.MAR.find(x=>x.dipendente===y);if(r)for(const i of [1,2,3,4]){r['e'+i]='';r['u'+i]='';}});const A=GOPVWeekAudit.forState(D).auditSchedule();return JSON.stringify([A.errors.map(e=>e.key),A.warnings.map(e=>e.key)]);},Y);
+ // La persona modificata deve AVERE un turno martedì: il motore (soprattutto con 2 CPU) non mette sempre Y di martedì; senza turno
+ // la modifica non cambiava nulla e Ctrl+Z annullava l'importazione precedente (FAIL intermittente su CircleCI, 18/12).
+ const Y14=await p.evaluate(([y,dir])=>{const has=n=>(D.entries.MAR||[]).some(r=>r.dipendente===n&&[1,2,3,4].some(i=>r['e'+i]&&r['u'+i]));return has(y)?y:(D.entries.MAR||[]).find(r=>r.dipendente&&r.dipendente!==dir&&[1,2,3,4].some(i=>r['e'+i]&&r['u'+i]))?.dipendente||null;},[Y,DIR]);
+ a.ok(Y14,'martedì c\'è almeno una persona in turno da modificare');
+ const sig14=await p.evaluate(y=>{GOPVUI.commit(D=>{const r=D.entries.MAR.find(x=>x.dipendente===y);if(r)for(const i of [1,2,3,4]){r['e'+i]='';r['u'+i]='';}});const A=GOPVWeekAudit.forState(D).auditSchedule();return JSON.stringify([A.errors.map(e=>e.key),A.warnings.map(e=>e.key)]);},Y14);
+ a.notEqual(await p.evaluate(()=>JSON.stringify(D.entries)),snap14,'la modifica a mano ha cambiato la griglia');
  await p.keyboard.press('Escape');await p.locator('body').click({position:{x:3,y:3}}).catch(()=>{});await p.keyboard.press('Control+z');await p.waitForFunction(s=>JSON.stringify(D.entries)===s,snap14);
  const sig14b=await p.evaluate(()=>{const A=GOPVWeekAudit.forState(D).auditSchedule();return JSON.stringify([A.errors.map(e=>e.key),A.warnings.map(e=>e.key)]);});a.equal(sig14b,c13.sig,'ripristino: stessi errori e avvisi');
- log(14,`modifica manuale (turno di ${Y} tolto) ricalcolata ${sig14===c13.sig?'(stesso esito)':'(esito cambiato)'}; Ctrl+Z ripristina turni e controlli identici`);
+ log(14,`modifica manuale (turno di ${Y14} tolto) ricalcolata ${sig14===c13.sig?'(stesso esito)':'(esito cambiato)'}; Ctrl+Z ripristina turni e controlli identici`);
  // 15) validazione e pubblicazione (stesso controllo del server)
  const save=reason=>p.waitForResponse(x=>x.url().endsWith('/api/state/save')&&x.request().postDataJSON()?.reason===reason,{timeout:20000}).catch(()=>null);
  await p.evaluate(()=>v68ShowFinal('controls'));const v=save('validata');await p.getByRole('button',{name:'Valida',exact:true}).click();const vr=await v;const st1=await p.evaluate(()=>D.week_status);

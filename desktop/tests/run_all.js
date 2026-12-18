@@ -33,10 +33,21 @@ for(const f of files){
  console.log((ok?'PASS':'FAIL').padEnd(5),f.padEnd(40),(ms/1000).toFixed(1)+'s',passes+' controlli');
  if(!ok)console.log(log.split('\n').slice(-25).join('\n'));
 }
+// GOPV_TEST_RIPROVA=1 (CircleCI, se Marco lo decide): un file fallito si riesegue UNA volta. Se al secondo giro passa
+// è «INSTABILE»: non blocca, ma resta nel riepilogo e nel registro con il log del primo fallimento (niente nascosto).
+if(process.env.GOPV_TEST_RIPROVA==='1')for(const r of results.filter(x=>x.status==='FAIL')){
+ const f=r.file,cmd=f.endsWith('.py')?[py,[path.join('tests',f)]]:[process.execPath,['--no-warnings',path.join('tests',f)]];
+ const t0=Date.now(),r2=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});
+ fs.writeFileSync(path.join(out,f+'.riprova.log'),(r2.stdout||'')+(r2.stderr||''));
+ if(r2.status===0){r.status='INSTABILE';r.reason='fallito al primo giro, passato alla ripetizione (log: '+f+'.log)';}
+ console.log((r2.status===0?'INSTABILE':'FAIL').padEnd(9),f.padEnd(40),((Date.now()-t0)/1000).toFixed(1)+'s ripetizione');}
 const sum=s=>results.filter(r=>r.status===s).length;
 const summary={date:new Date().toISOString(),node:process.version,platform:process.platform,pass:sum('PASS'),fail:sum('FAIL'),skip:sum('SKIP'),results};
 fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(summary,null,2));
 fs.writeFileSync(path.join(out,'summary.md'),`| File | Esito | Tempo | Controlli |\n|---|---|---|---|\n`+results.map(r=>`| ${r.file} | ${r.status}${r.reason?' ('+r.reason+')':''} | ${(r.ms/1000).toFixed(1)} s | ${r.passes??''} |`).join('\n')+`\n\n**Totale:** ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP · Node ${process.version} · ${process.platform}\n`);
-console.log(`\nTotale: ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP`);
+const unst=results.filter(r=>r.status==='INSTABILE').map(r=>r.file);summary.instabili=unst;
+console.log(`\nTotale: ${summary.pass} PASS, ${summary.fail} FAIL, ${summary.skip} SKIP${unst.length?`, ${unst.length} INSTABILI`:''}`);
+for(const r of results.filter(x=>x.status==='FAIL'))console.log('TEST FALLITO: '+r.file);
+for(const f of unst)console.log('TEST INSTABILE (passato alla ripetizione): '+f);
 // In CI (GOPV_REQUIRE_ALL=1) un test saltato è un errore: nessun controllo può sparire in silenzio.
 process.exitCode=summary.fail||(process.env.GOPV_REQUIRE_ALL==='1'&&summary.skip)?1:0;
