@@ -44,7 +44,7 @@
 /* KPI compatti */
 .u-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px}
 /* UX 15/12: indicatori su una riga (Pianificazione) */
-.u-kpis.t{display:flex;flex-wrap:nowrap;overflow:hidden;gap:4px 14px;margin:0 0 6px;padding:4px 10px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);align-items:baseline}
+.u-kpis.t{display:flex;flex-wrap:wrap;overflow:hidden;gap:2px 14px;margin:0 0 6px;padding:4px 10px;background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);align-items:baseline}
 .u-kpi.t{border:0;padding:0;background:none;display:flex;align-items:baseline;gap:4px;white-space:nowrap;min-width:0;max-width:100%;overflow:hidden;flex:0 1 auto}.u-kpi.t .l,.u-kpi.t .v{flex:none}
 @media (max-width:900px){.u-kpis.t{flex-wrap:wrap}}
 .u-kpi.t .l,.u-kpi.t .d{font-size:var(--ds-fs-sm)}.u-kpi.t .v{font-size:var(--ds-fs)}.u-kpi.t .d{overflow:hidden;text-overflow:ellipsis}.u-kpi.t .u-prov{color:var(--ds-warn)}

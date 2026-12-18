@@ -36,9 +36,13 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
  a.equal(await p.evaluate(()=>Object.keys(D.turni_db).length),33);
  await go('planning');await p.locator('.u-grid td.c').first().click();await delay(250);await p.keyboard.type('9-13');await p.keyboard.press('Enter');await delay(2000);
  const kp=await p.evaluate(()=>({t:document.querySelector('.u-kpis.t').innerText.replace(/\s+/g,' '),cut:[...document.querySelectorAll('.u-kpis.t *')].filter(e=>e.getBoundingClientRect().width>0&&e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.slice(0,40))}));
- a.match(kp.t,/Produttività pianificata [\d.]+,\d €\/h provvisoria · 0,4% delle ore/,'V18-05 provvisoria con % leggibile: '+kp.t);
+ a.match(kp.t,/Produttività pianificata [\d.]+,\d €\/h provvisoria · 0,4%/,'V18-05 provvisoria con % leggibile: '+kp.t);
  a.match(await p.locator('.u-kpis.t .u-kpi',{hasText:'Produttività'}).getAttribute('title'),/a orario completo ≈ [\d.]+,\d €\/h/,'V18-05 stima a orario completo');
  a.deepEqual(kp.cut,[],'V18-08 indicatori non tagliati a 1366×768');
+ // CircleCI (Linux) usa caratteri più larghi di Windows (DejaVu Sans): gli indicatori vanno a capo, non si tagliano.
+ for(const f of ['DejaVu Sans','Liberation Sans']){const cut=await p.evaluate(f=>{const st=document.createElement('style');st.id='v18f';st.textContent=`.u-kpis.t,.u-kpis.t *{font-family:"${f}"!important}`;document.head.append(st);
+   const r=[...document.querySelectorAll('.u-kpis.t *')].filter(e=>e.getBoundingClientRect().width>0&&e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.slice(0,40));st.remove();return r;},f);
+  a.deepEqual(cut,[],'V18-08 indicatori non tagliati anche con '+f);}
  console.log('PASS V18-05/V18-08 Pianificazione: '+kp.t);
  await go('home');const hp=await p.locator('.gopv-home .kpi',{hasText:'Produttività'}).innerText();a.match(hp,/provvisoria · 0,4% delle ore/,'V18-05 Home');
  await go('controls');const ct=await panelText(p);

@@ -113,7 +113,7 @@ function provisional(planned,due,sales){planned=+planned||0;due=+due||0;sales=+s
  // Verifica esterna 18/12 (V18-05): sotto il 10% la percentuale si legge con un decimale (0,4%, non 0%); a orario completo = ricavi budget ÷ ore dovute.
  const raw=due>0?Math.min(100,planned/due*100):0,pctTxt=raw>0&&raw<10?fmt(raw,1):String(Math.round(raw)),est=incomplete&&sales>0&&due>0?sales/due:0;
  return {incomplete,planned,due,missing,pct:Math.round(raw),pctTxt,est,
-  short:incomplete?`provvisoria · ${pctTxt}% delle ore`:'',
+  short:incomplete?`provvisoria · ${pctTxt}%`:'',
   note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${fmt(planned,1)} h su ${fmt(due,1)} h (${pctTxt}%), mancano ${fmt(missing,1)} h${est?` · a orario completo ≈ ${fmt(est,1)} €/h`:''}</span>`:''};}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
 /** Menu contestuale «Altro» per le azioni secondarie (ripreso dalla PR #9, T-162). items: html di pulsanti. */
