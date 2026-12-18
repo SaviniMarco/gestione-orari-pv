@@ -279,7 +279,8 @@ async function prepare(raw,D=cur()){
  const {got}=identityOf(raw);const run=got?find(D,got):null;
  if(!run||run.identity_map||!run.legacy)return true;
  const r=await recover(raw,D);
- if(r.ok){try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
+ // Il registro recuperato si salva subito (prima restava in memoria fino al salvataggio automatico di 60 s: chiudendo il programma si perdeva).
+ if(r.ok){try{root.gopvSaveNow?.('manual');}catch(_){}try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
  if(r.reason==='dati_diversi'){
   say('⛔ Il risultato appartiene al calcolo del '+when(run.created_at)+'. Il file di quel calcolo è diverso dall’ultimo file creato in:\n• '+(r.diff.length?r.diff.map(k=>SECTION_LABEL[k]).join('\n• '):'dati non identificati')+
    '\n\nNon è possibile sapere con certezza a chi appartengono i turni. Nessun turno modificato.\n\nSe i dati attuali sono quelli del calcolo: premi «Crea il file per Colab» (non serve caricarlo su Colab) e importa di nuovo lo stesso ZIP. Altrimenti usa il risultato dell’ultimo file creato oppure ricalcola.');
