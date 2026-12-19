@@ -15,7 +15,7 @@ function store(pmin){const S=scen('A2');const st=S.state;Object.assign(st.schedu
  st.attivita_v100={rev:1,catalogo:[]};
  const r=R.upsert(st,R.blank({nome:'Riassortimento',modalita:'matrice',obbligatoria:true,ricorrenza:{tipo:'giorni',giorni:[],ogni_n:1,inizio:'',date:[],giorno_mese:1},
   matrice:{tipo:'fabbisogno',monte_min:0,monte_per:'settimana',giorni:{LUN:[B('07:30','08:15',3),B('08:45','09:30',2),B('14:15','14:45',1),B('17:00','18:00',2)]}},
-  persone:{obbligatorie:[],preferenziali:[],abilitate:[],escluse:[],responsabili:[]}}));a.ok(r.ok,JSON.stringify(r.errors));return S;}
+  persone:{obbligatorie:[],preferenziali:[],abilitate:Object.keys(st.turni_db),escluse:[],responsabili:[]}}));a.ok(r.ok,JSON.stringify(r.errors));return S;}
 let n=0;const ok=m=>{n++;console.log('PASS',m);};
 {const S=store(2),D=S.state,occ=R.occurrences(D,S.week,R.openFromCfg(D)).filter(o=>o.giorno==='LUN');
  a.equal(occ.length,1);a.deepEqual(occ[0].fasce.map(f=>[f.a,f.b,f.min]),[[450,495,3],[525,570,2],[855,885,1],[1020,1080,2]],'quattro fasce, nessuna unione');

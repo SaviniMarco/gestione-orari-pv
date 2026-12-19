@@ -66,10 +66,10 @@ function pasteTSV(text,days,slots,anchor,tipo){const ch={},errors=[];let skipped
  return {changes:ch,errors,skipped};}
 /** Copia un giorno su altri giorni (sostituisce le celle dei giorni di destinazione). */
 function copyDay(a,open,src,targets){const L=(a.matrice?.giorni||{})[src]||[],out={};for(const g of targets||[])if(g!==src&&DAYS.includes(g))out[g]=L.length?JSON.parse(JSON.stringify(L)):null;return out;}
-/** Persone che possono fare l'attività (stessa regola del controllo: se nessuno è indicato, chiunque non sia escluso). */
+/** Persone che possono fare l'attività (stessa regola del controllo, D-386: solo chi è indicato e non escluso). */
 function eligible(a,people){const P=a.persone||{},up=s=>String(s||'').trim().toUpperCase(),ex=new Set((P.escluse||[]).map(up));
  const list=[...(P.abilitate||[]),...(P.obbligatorie||[]),...(P.preferenziali||[]),...(P.responsabili||[])].map(up);
- return (people||[]).filter(n=>!ex.has(up(n))&&(!list.length||list.includes(up(n))));}
+ return (people||[]).filter(n=>!ex.has(up(n))&&list.includes(up(n)));}
 /** Totali in tempo reale: per giorno e settimana ore-persona (minimo e desiderato), persone massime contemporanee, minuti fuori
  *  orario, ore tolte alla vendita (se l'attività non conta nel presidio vendita), incompatibilità. */
 function totals(a,open,gran,people){const tipo=a.matrice?.tipo||'fabbisogno',{cells,hidden}=cellsOf(a,open,gran),el=eligible(a,people).length,days={},inc=[];

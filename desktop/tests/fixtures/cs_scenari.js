@@ -10,7 +10,7 @@ module.exports=function scenario(kind,variant){
   presidio_vendita:false,apertura_chiusura:true,continuita:'preferita',ricorrenza:{tipo:'giorni',giorni:['LUN']},persone:{abilitate:ab,obbligatorie:[],preferenziali:[],escluse:[],responsabili:[]}},x||{});
  let names=['MARIO','LUCA','ANNA','SARA'],tdb={},acts=[],groups=[{nome:'VENDITA',righe:4,min_persone:0}],pmin=1,open='09:00',close='15:00',limiti={},vinc={};
  if(kind==='A1'){acts=[act('att-sc','Scarico merce','10:00','12:00',['MARIO','LUCA']),act('att-web','Preparazione ordini web','10:00','12:00',['MARIO','LUCA'])];}
- if(kind==='A2'){pmin=3;acts=[act('att-sc','Scarico merce','10:00','12:00',[])];}
+ if(kind==='A2'){pmin=3;acts=[act('att-sc','Scarico merce','10:00','12:00',names.slice())];}
  if(kind==='A3'){groups=[{nome:'VENDITA',righe:4,min_persone:0},{nome:variant||'CALZATURE',righe:2,min_persone:1}];}
  if(kind==='A4'||kind==='A4C'){limiti={apertura_min_chiavi:1,chiusura_min_chiavi:1};vinc={chiavi_apertura:'hard',chiavi_chiusura:'hard'};
   const ac=variant==='true';

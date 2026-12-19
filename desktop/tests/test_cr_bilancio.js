@@ -13,7 +13,7 @@ function store(acts,assign={}){const D={week_start:W,turni_db:{A:{fte:40},B:{fte
  for(const g of DAYS)D.entries[g]=[];for(const x of acts)R.upsert(D,R.blank(x));
  for(const [g,L] of Object.entries(assign))for(const [n,e,u,at] of L)D.entries[g].push({dipendente:n,e1:e,u1:u,attivita:(at||[]).map(([id,da,aa])=>({id,da,a:aa}))});return D;}
 const bal=D=>R.balance(D,{due,occ:R.occurrences(D,W,open)});
-const RI=(f)=>({id:'ri',nome:'Riassortimento',modalita:'matrice',ricorrenza:{tipo:'giorni',giorni:[]},matrice:{tipo:'fabbisogno',giorni:{MAR:f}}});
+const RI=(f)=>({id:'ri',nome:'Riassortimento',modalita:'matrice',persone:{abilitate:['A','B','C']},ricorrenza:{tipo:'giorni',giorni:[]},matrice:{tipo:'fabbisogno',giorni:{MAR:f}}});
 const F2=[{da:'10:00',a:'11:00',min:1,des:1,max:2},{da:'15:00',a:'16:00',min:1,des:1,max:2}];
 let n=0;const ok=m=>{n++;console.log('PASS',m);};
 

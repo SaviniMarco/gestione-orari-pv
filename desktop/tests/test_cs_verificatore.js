@@ -10,7 +10,7 @@
 //    abilitato a un reparto di vendita; chi è assegnato a un reparto di vendita o a un'attività di vendita conta in vendita;
 //  - reparto fuori curva (es. CASSA), attività non di vendita: la persona non vende in quel quarto d'ora;
 //  - cassa: indennità di cassa o abilitazione; altri reparti: reparto principale o abilitazione; esclusi dal presidio no;
-//  - attività: elenco abilitati (vuoto = tutti), persona obbligatoria solo nella sua attività;
+//  - attività: solo le persone indicate (D-386: nessuna indicata = attività ferma, non è un fabbisogno), persona obbligatoria solo nella sua attività;
 //  - chiavi all'apertura (09:00) e alla chiusura (12:45): almeno k titolari presenti che non fanno un'attività con
 //    apertura/chiusura disattivata.
 // GOPV_CS_N = numero di combinazioni (predefinito 5000). Dati SINTETICI.
@@ -52,10 +52,12 @@ function slotSpec(D,sl){const inOpen=sl>=OPEN&&sl<CLOSE,G=D.gruppi_presidio,name
  if(inOpen)for(const g of G)if(g.min_persone>0)dem.push({id:'G:'+g.nome,need:g.min_persone,sale:!!g.segue_curva_ingressi,keyOk:true,
   ok:n=>!db(n).escluso_presidio&&(g.solo_cassa?(db(n).indennita_cassa||db(n).gruppo_presidio===g.nome||db(n).reparti_abilitati.includes(g.nome)):(db(n).gruppo_presidio===g.nome||db(n).reparti_abilitati.includes(g.nome)))});
  for(const x of D.attivita_v100.catalogo){const a0=toMin(x.ora_da),b0=toMin(x.ora_a);if(!(a0<=sl&&sl<b0))continue;const ab=x.persone.abilitate,ob=x.persone.obbligatorie;
-  dem.push({id:'A:'+x.id,need:x.persone_min,sale:x.presidio_vendita&&inOpen,keyOk:x.apertura_chiusura,ob,ok:n=>!ab.length||ab.includes(n)||ob.includes(n)});}
+  if(!ab.length&&!ob.length)continue;// D-386: nessuna persona indicata = attività ferma (non pianificata, non è un fabbisogno)
+  dem.push({id:'A:'+x.id,need:x.persone_min,sale:x.presidio_vendita&&inOpen,keyOk:x.apertura_chiusura,ob,ok:n=>ab.includes(n)||ob.includes(n)});}
  const P=inOpen?D.scheduler_cfg.presidio_min_default:0;
  const seller=n=>!db(n).escluso_presidio&&(!isG(db(n).gruppo_presidio)||curve(db(n).gruppo_presidio)||db(n).reparti_abilitati.some(g=>curve(g)));
- const kAct=D.attivita_v100.catalogo.some(x=>x.apertura_chiusura&&toMin(x.ora_da)<OPEN)||false,kActC=D.attivita_v100.catalogo.some(x=>x.apertura_chiusura&&toMin(x.ora_a)>CLOSE);
+ const live=D.attivita_v100.catalogo.filter(x=>x.persone.abilitate.length||x.persone.obbligatorie.length);// D-386: senza persone = ferma
+ const kAct=live.some(x=>x.apertura_chiusura&&toMin(x.ora_da)<OPEN)||false,kActC=live.some(x=>x.apertura_chiusura&&toMin(x.ora_a)>CLOSE);
  let key=null;const L=D.scheduler_cfg.rules_v61.limiti;
  if(sl===OPEN&&L.apertura_min_chiavi>0&&!kAct)key={flag:'chiavi_apertura',k:L.apertura_min_chiavi};
  if(sl===CLOSE-15&&L.chiusura_min_chiavi>0&&!kActC)key={flag:'chiavi_chiusura',k:L.chiusura_min_chiavi};

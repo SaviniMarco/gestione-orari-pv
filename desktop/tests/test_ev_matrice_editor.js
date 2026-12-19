@@ -60,7 +60,7 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
  ok('totali: ore-persona 7 h, fuori orario 4 h, tolte alla vendita 3 h, picco 3; 3 persone con 2 abilitati = incompatibile; monte che non entra');}
 
 // 7) finestre: celle ✓ → fasce senza persone; blocco Colab invariato nel formato
-{const x=act({persone_max:2});x.matrice={tipo:'finestre',monte_min:120,monte_per:'settimana',giorni:{}};
+{const x=act({persone_max:2,persone:{abilitate:['A','B','C']}});x.matrice={tipo:'finestre',monte_min:120,monte_per:'settimana',giorni:{}};
  X.write(x,X.apply(x,open,gran,X.fill([['MER',600],['MER',615],['GIO',840]],X.parseVal('x','finestre'))));
  a.deepEqual(x.matrice.giorni,{MER:[{da:'10:00',a:'10:30'}],GIO:[{da:'14:00',a:'14:15'}]});a.deepEqual(R.validate(x),[]);
  const S={...D,attivita_v100:{catalogo:[x],rev:1}},b=R.solverBlock(S,{gran:15});a.equal(b.length,1);a.equal(b[0].totali[0].slots.length,3);a.equal(b[0].totali[0].need,8);

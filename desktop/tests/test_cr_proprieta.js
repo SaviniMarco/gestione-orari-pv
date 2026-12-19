@@ -93,14 +93,17 @@ for(let k=0;k<N;k++){const seed=S0+k,D=gen(seed),snap=JSON.stringify(D);
   if(Math.abs(s-b.ore_pianificate)>1e-6)fail(seed,'P5 nessuna ora duplicata','risorse100.balance',b.ore_pianificate,s,{});}
  // P6 bilancio e controllo finale dicono la stessa cosa: fascia scoperta ⇔ ATTIVITA_PERSONE_MANCANTI
  {const miss=new Set([...au.errors,...au.warnings].filter(e=>e.code==='ATTIVITA_PERSONE_MANCANTI').map(e=>e.key.split('|').slice(1,3).join('|')));
-  for(const x of b.per_attivita)for(const gd of x.giorni)for(const f of gd.fasce||[]){if(!f.min)continue;checks++;const k=x.id+'|'+gd.giorno;
+  // D-386: attività senza persone indicate = ferma: il controllo finale la segnala come «da completare», non come scoperta
+  const todo=new Set(au.warnings.filter(e=>e.code==='ATTIVITA_DA_COMPLETARE').map(e=>e.key.split('|').slice(1).join('|'))),ferma=id=>{const c=(D.attivita_v100?.catalogo||[]).find(z=>z.id===id);return !!c&&R.needsPeople(c);};
+  for(const x of b.per_attivita){if(!ferma(x.id))continue;checks++;if(!todo.has(x.id))fail(seed,'P6 attività senza persone','risorse100.audit','ATTIVITA_DA_COMPLETARE','nessun avviso',{attivita:x.id});}
+  for(const x of b.per_attivita.filter(z=>!ferma(z.id)))for(const gd of x.giorni)for(const f of gd.fasce||[]){if(!f.min)continue;checks++;const k=x.id+'|'+gd.giorno;
    if(f.mancanti>0&&!miss.has(k))fail(seed,'P6 bilancio vs controllo finale','risorse100.balance/audit','ATTIVITA_PERSONE_MANCANTI',`mancano ${f.mancanti} h, nessun errore`,{attivita:x.id,giorno:gd.giorno,fascia:hh(f.da)+'–'+hh(f.a)});}
   for(const k of miss){checks++;const [id,g]=k.split('|');const x=b.per_attivita.find(z=>z.id===id);const gd=x?.giorni.find(z=>z.giorno===g);
    if(!gd||!(gd.fasce||[]).some(f=>f.mancanti>0))fail(seed,'P6 controllo finale vs bilancio','risorse100.balance/audit','mancanti > 0','0',{attivita:id,giorno:g});}}
  // P7 attività fissa obbligatoria: problema in ferie predittive ⇔ in qualche fascia le persone abilitate libere < minimo (verifica indipendente)
  for(const o of occ.filter(o=>o.modalita==='fissa'&&o.obbligatoria!==false&&o.giorno&&o.persone_min>0)){const i=DAYS.indexOf(o.giorno),date=iso(i);checks++;
-  const AL=o.def.persone?.abilitate||[];// elenco vuoto = tutti (regola del programma)
-  const ab=Object.keys(D.turni_db).filter(nm=>(!AL.length||AL.includes(nm))&&active(D.turni_db[nm],date)&&!(D.turni_db[nm].off_days_fissi||[]).includes(o.giorno));
+  const AL=o.def.persone?.abilitate||[];if(!AL.length)continue;// D-386: elenco vuoto = attività ferma (non è un fabbisogno)
+  const ab=Object.keys(D.turni_db).filter(nm=>AL.includes(nm)&&active(D.turni_db[nm],date)&&!(D.turni_db[nm].off_days_fissi||[]).includes(o.giorno));
   const free=(nm,t)=>{const e=D.ferie_annuali[2027][nm]?.[date];if(!e||ST(e)!=='ok')return true;if(e.tipo==='permesso_ore'||e.tipo==='indisp_oraria'){const R2=rangesOfE(e);return !R2.some(([x,y])=>x<=t&&t<y);}return false;};
   let short=false;for(let t=o.da;t<o.a;t+=15)if(ab.filter(nm=>free(nm,t)).length<o.persone_min){short=true;break;}
   // 98.6.0 (controllo simultaneo): attività scoperta da sola ⇒ segnalata (anche dentro un conflitto simultaneo); attività

@@ -179,7 +179,7 @@ function weekCheck(D,week,extra){const P=people(D),ALL=planned(D),lim=D.schedule
  const kA=X.ruleNeed(D,'chiavi_apertura'),kC=X.ruleNeed(D,'chiavi_chiusura'),presM=X.ruleMode(D,'presidio_min_generale'),cashM=X.ruleMode(D,'cassa_min'),deptM=X.ruleMode(D,'presidio_min_reparto');
  const sev=m=>m==='hard'?'errore':'avviso';
  const needs=DAYS.map((g,i)=>dayNeed(D,add(week,i)));
- const occ=R&&R.hasActivities(D)?R.occurrences(D,week,g=>{const nd=needs[DAYS.indexOf(g)];return nd.aperto?{a:nd.a,b:nd.b}:null;}).filter(o=>o.obbligatoria!==false):[];
+ const occ=R&&R.hasActivities(D)?R.occurrences(D,week,g=>{const nd=needs[DAYS.indexOf(g)];return nd.aperto?{a:nd.a,b:nd.b}:null;}).filter(o=>o.obbligatoria!==false&&!(R.needsPeople&&R.needsPeople(o.def))):[];// D-386: attività senza persone = ferma
  const h={dbFor:n=>D.turni_db?.[n]||{}};
  const days=[],issues=[];let oreMin=0;
  for(let i=0;i<7;i++){const date=add(week,i),g=DAYS[i],nd=needs[i],dl=`${g} ${date.slice(8)}/${date.slice(5,7)}`,dOcc=occ.filter(o=>o.giorno===g);
