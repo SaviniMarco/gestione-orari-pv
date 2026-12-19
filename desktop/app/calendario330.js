@@ -45,7 +45,7 @@ const FINAL=['validata','pubblicata'];
 
 function store(D){const c=D?.calendario_v330;return c&&typeof c==='object'?c:null;}
 function ensure(D){const c=D.calendario_v330=store(D)||{};c.version=1;
- for(const k of ['settimane','giorni','festivita','budget','congelate'])if(!c[k]||typeof c[k]!=='object'||Array.isArray(c[k]))c[k]={};
+ for(const k of ['settimane','giorni','festivita','budget','congelate','chiusure_ore'])if(!c[k]||typeof c[k]!=='object'||Array.isArray(c[k]))c[k]={};
  if(!Array.isArray(c.periodi))c.periodi=[];if(!['corto','ordine'].includes(c.precedenza))c.precedenza='corto';
  if(!Array.isArray(c.audit))c.audit=[];return c;}
 function log(c,what){c.audit.push({at:new Date().toISOString(),what});if(c.audit.length>200)c.audit.shift();}
@@ -133,6 +133,36 @@ function patchConfig(D,base=D?.scheduler_cfg||{}){const week=D?.week_start;if(!i
  r._calendario_v330={week,frozen:w.frozen,snapshot:all,source};
  return r;}
 
+// ───────────────────────── Giorni chiusi: trattamento delle ore (D-385, decisione Marco 19/12) ─────────────────────────
+// Per ogni data chiusa si sceglie come contano le ore dei dipendenti. Valori del calendario → regola del programma
+// (scheduler_cfg.chiusura_policy, già letta da controllo finale, Prepara e motore Colab):
+//   scala  = «Scala le ore a tutti» (giorno pagato, non si recupera)       → scala_tutti
+//   riposo = «Riposo per tutti» (ore della settimana intere negli altri giorni) → riposo_tutti
+//   flag   = «Riposo solo per chi ha il flag» (regola generale storica)     → riposo_flag_scala_ore
+// Precedenza: scelta della data (calendario_v330.chiusure_ore[data]) > regola della festività (festivita[nome].ore) >
+// festività chiusa senza scelta = «scala» (predefinito deciso da Marco) > regola generale. Un giorno chiuso ogni settimana
+// (es. domenica) che coincide con una festività NON prende il predefinito: è chiuso per la regola generale, non per la festa.
+// L'eccezione della singola persona (chiusura_dip_policy_gg / chiusura_policy_giorni) vince sempre, come prima.
+const ORE={scala:'scala_tutti',riposo:'riposo_tutti',flag:'riposo_flag_scala_ore'};
+const ORE_LABEL={scala:'Scala le ore a tutti',riposo:'Riposo per tutti',flag:'Riposo solo per chi ha il flag'};
+const POLICY_ORE={scala_tutti:'scala',riposo_tutti:'riposo',riposo_flag_scala_ore:'flag'};
+const FEST_DEFAULT='scala';
+const okOre=v=>Object.prototype.hasOwnProperty.call(ORE,v);
+/** Trattamento ore di una data chiusa: {v:'scala'|'riposo'|'flag'|null, src:'D'|'F'|'G', label}. v=null = regola generale.
+ *  event = evento del libro annuale della data (Chiusura), se c'è. */
+function closureTreatment(D,date,event){const c=store(D);if(!iso(date))return {v:null,src:'G',label:'regola generale'};
+ const own=c?.chiusure_ore?.[date];if(okOre(own))return {v:own,src:'D',label:'scelta per questa data'};
+ const F=festivi(),fn=F?.nome?F.nome(date,D):null;if(!fn)return {v:null,src:'G',label:'regola generale'};
+ const r=c?.festivita?.[fn]??c?.festivita?.['*'];
+ if(r?.chiuso&&okOre(r.ore))return {v:r.ore,src:'F',label:fn};
+ if(r?.chiuso||event?.type==='Chiusura')return {v:FEST_DEFAULT,src:'F',label:fn+' (predefinito per le festività)'};
+ return {v:null,src:'G',label:'regola generale'};}
+function setClosureTreatment(D,date,v){if(!iso(date))throw new Error('Data non valida.');const c=ensure(D);
+ if(v==null||v===''){delete c.chiusure_ore[date];log(c,'ore chiusura '+date+': ereditate');return null;}
+ if(!okOre(v))throw new Error('Trattamento delle ore non valido.');c.chiusure_ore[date]=v;log(c,'ore chiusura '+date+': '+v);return v;}
+/** Regola generale (Regole e presidi): valore del calendario corrispondente a scheduler_cfg.chiusura_policy. */
+function generalTreatment(cfg){return POLICY_ORE[String(cfg?.chiusura_policy||'riposo_flag_scala_ore')]||'flag';}
+
 /** Fotografia dei valori risolti al momento della validazione/pubblicazione. */
 // RS-04: la fotografia si crea SEMPRE (anche senza periodi o eccezioni): contiene i valori in uso, comprese le regole
 // generali ereditate (orari, giorni chiusi, presidio minimo/desiderato/per fascia, Money Time) e gli eventi del libro
@@ -141,7 +171,10 @@ function patchConfig(D,base=D?.scheduler_cfg||{}){const week=D?.week_start;if(!i
 function weekEvents(D,week){const a=D?.produttivita?.annual86;const out={};weekDates(week).forEach((date,i)=>{const g=DAYS[i],y=+date.slice(0,4);
   const e=a?.overrides?.[week]?.events?.[g]??a?.years?.[y]?.events?.[date];out[g]=e?copy(e):null;});return out;}
 function freeze(D,week=D?.week_start){if(!iso(week))return null;const c=ensure(D);
- const days=weekDates(week).map(d=>resolveDay(D,d));c.congelate[week]={at:new Date().toISOString(),days,eventi:weekEvents(D,week),reparti:copy(D.gruppi_presidio||[]),v:2};return c.congelate[week];}
+ const days=weekDates(week).map(d=>resolveDay(D,d)),eventi=weekEvents(D,week);
+ // D-385: trattamento ore dei giorni chiusi fotografato (v:3); fotografie v:2 = regola generale di allora.
+ days.forEach((x,i)=>{const ev=eventi[DAYS[i]];const closed=ev?.type==='Chiusura'||(!(ev?.from&&ev?.to)&&x.orari?.v?.chiuso);x.chiusura_ore=closed?closureTreatment(D,x.date,ev).v:null;});
+ c.congelate[week]={at:new Date().toISOString(),days,eventi,reparti:copy(D.gruppi_presidio||[]),v:3};return c.congelate[week];}
 function unfreeze(D,week){const c=store(D);if(c?.congelate?.[week]){delete c.congelate[week];return true;}return false;}
 
 // ───────────────────────── Modifiche (unico punto di scrittura) ─────────────────────────
@@ -162,7 +195,8 @@ function setDay(D,date,valori,nota){if(!iso(date))throw new Error('Data non vali
  if(Object.keys(v).length)c.giorni[date]={valori:v,...(nota?{nota:String(nota).slice(0,120)}:{}),at:new Date().toISOString()};else delete c.giorni[date];log(c,'giorno '+date);return v;}
 function setHoliday(D,nome,rule){const c=ensure(D);if(!nome)throw new Error('Festività non indicata.');
  if(rule==null){delete c.festivita[nome];return null;}
- const r=rule.chiuso?{chiuso:true}:cleanOrario(rule,nome);c.festivita[nome]=r;log(c,'festività '+nome);return r;}
+ if(rule.ore!=null&&rule.ore!==''&&!okOre(rule.ore))throw new Error('Trattamento delle ore non valido.');
+ const r=rule.chiuso?{chiuso:true,...(okOre(rule.ore)?{ore:rule.ore}:{})}:cleanOrario(rule,nome);c.festivita[nome]=r;log(c,'festività '+nome);return r;}
 /** Orario di un singolo giorno = evento del libro annuale (fonte già usata da controllo, Colab e Produttività). null = togli. */
 function setDayOpening(D,date,o){const A=root.GOPV86||(typeof require==='function'?require('./productivity86.js'):null);if(!A||!iso(date))throw new Error('Data non valida.');
  const book=A.book(D.produttivita=D.produttivita||{}),y=+date.slice(0,4),path=['events',date],old=A.pathVal(A.get(book,y),path);
@@ -249,7 +283,7 @@ function summary(D){const c=store(D);if(empty(c)&&!Object.keys(c?.budget||{}).le
 
 const api={weekEvents,DAYS,DAY_LONG,FIELDS,SRC,iso,add,dow,monday,weekDates,store,ensure,clean,layers,resolveDay,resolveWeek,patchConfig,frozen,freeze,unfreeze,
  savePeriod,removePeriod,movePeriod,setWeek,setDay,setHoliday,setDayOpening,setBudget,budgetOf,parsePaste,applyPaste,weeklyBook,weekBudget,monthTotal,yearTotal,
- syncWeekBudget,copyYearPreview,copyYearApply,summary,fmtO,covering};
+ syncWeekBudget,copyYearPreview,copyYearApply,summary,fmtO,covering,ORE,ORE_LABEL,FEST_DEFAULT,closureTreatment,setClosureTreatment,generalTreatment};
 root.GOPVCal=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 if(typeof window!=='undefined'&&typeof document!=='undefined'){

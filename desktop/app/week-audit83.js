@@ -105,18 +105,30 @@ function effectiveConfig(D,base=D.scheduler_cfg||{}){
  try{const C=CAL();if(C)base=C.patchConfig(D,base);}catch(e){if(typeof console!=='undefined')console.warn('Calendario annuale',e);}
  const a=D.produttivita?.annual86,week=D.week_start;
  let snapEv=null;try{const C=CAL();if(C&&C.frozen(D,week))snapEv=C.store(D)?.congelate?.[week]?.eventi||null;}catch(_){}
- if(!a&&!snapEv||!/^\d{4}-\d{2}-\d{2}$/.test(week||'')||!Number.isFinite(Date.parse(week)))return base;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(week||'')||!Number.isFinite(Date.parse(week)))return base;
  let result=base;
  DAYS70.forEach((g,i)=>{
   const date=new Date(Date.parse(week)+i*86400000).toISOString().slice(0,10),y=+date.slice(0,4);
   // RS-04: settimana definitiva con fotografia degli eventi = eventi di allora, non quelli modificati dopo.
-  const event=snapEv?snapEv[g]:a.overrides?.[week]?.events?.[g]??a.years?.[y]?.events?.[date];
+  const event=snapEv?snapEv[g]:a?.overrides?.[week]?.events?.[g]??a?.years?.[y]?.events?.[date];
   const closed=event?.type==='Chiusura', extended=pt(event?.from)>=0&&endTime(event?.to)>pt(event?.from);
   if(!closed&&!extended)return;
   if(result===base)result={...base,chiuso_gg:{...base.chiuso_gg},apertura_gg:{...base.apertura_gg},chiusura_gg:{...base.chiusura_gg}};
   result.chiuso_gg[g]=closed;
   if(extended&&!closed){result.apertura_gg[g]=event.from;result.chiusura_gg[g]=event.to;}
  });
+ // D-385: trattamento delle ore dei giorni chiusi scelto nel Calendario annuale (per data / per festività; festività chiusa
+ // senza scelta = «scala le ore a tutti»). Diventa chiusura_policy_gg del giorno della settimana, letto da controllo finale,
+ // Prepara e motore Colab. Settimana validata/pubblicata: solo la fotografia v3; fotografia v2 o assente = regola di allora.
+ try{const C=CAL();if(C?.closureTreatment){const fr=C.frozen(D,week),snap=fr?C.store(D)?.congelate?.[week]:null;
+  DAYS70.forEach((g,i)=>{if(!result.chiuso_gg?.[g])return;
+   const date=new Date(Date.parse(week)+i*86400000).toISOString().slice(0,10),y=+date.slice(0,4);let t=null;
+   if(fr)t=snap&&Number(snap.v)>=3?(snap.days?.[i]?.chiusura_ore||null):null;
+   else t=C.closureTreatment(D,date,a?.overrides?.[week]?.events?.[g]??a?.years?.[y]?.events?.[date]).v;
+   if(!t||!C.ORE[t])return;
+   if(result===base)result={...base};
+   result.chiusura_policy_gg={...(result.chiusura_policy_gg||{}),[g]:C.ORE[t]};});}}
+ catch(e){if(typeof console!=='undefined')console.warn('Giorni chiusi',e);}
  return result;
 }
 // RC-05: fotografia delle condizioni contrattuali applicabili a una settimana, salvata nell'archivio quando la

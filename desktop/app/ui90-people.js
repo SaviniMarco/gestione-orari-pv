@@ -23,7 +23,9 @@ const FIELDS={ // campo: [etichetta, tipo, min, max, aiuto]
  escluso_presidio:['Non conta nel presidio commerciale (riceve comunque un orario)','bool'],
  // v96 (D-140): chi pianifica la persona è un'impostazione distinta dal presidio (prima «escluso» toglieva anche l'orario).
  pianificazione:['Chi pianifica i turni','sel',null,null,'Automatica: li calcola Colab. A mano: li scrivi tu in griglia. Non disponibile: nessun turno finché non cambi.','auto',[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']]],
- contratto_weekend:['Contratto solo weekend','bool',null,null,'Non entra nel confronto di sabati e domeniche']};
+ contratto_weekend:['Contratto solo weekend','bool',null,null,'Non entra nel confronto di sabati e domeniche'],
+ // D-385: flag storico (prima solo nella vecchia finestra e nell'Excel). Conta quando la chiusura usa «Riposo solo per chi ha il flag».
+ chiusura_come_riposo:['Giorno di chiusura del negozio = riposo','bool',null,null,'Vale per le chiusure con «Riposo solo per chi ha il flag»: per questa persona le ore non si scalano']};
 const STORE=[['nome_pv','Nome punto vendita'],['codice_negozio','Codice negozio'],['nome_manager','Store manager'],['patrono_data','Patrono (MM-GG)'],['patrono_nome','Nome del patrono']];
 
 function list(D){const m=W.model(D),q=(ctx.q||'').trim().toLowerCase(),ft=root.GOPV86?.fullTimeHours?root.GOPV86.fullTimeHours(D):40;
@@ -34,7 +36,7 @@ function absYear(D,n){const y=String(new Date((D.week_start||new Date().toISOStr
 /** Collaudo 95.0.0: «riposo» solo se deciso («R»); una cella vuota è un giorno non ancora pianificato. */
 function dayEmpty(row){return row&&row.riposo_esplicito?'<span class="u-muted">riposo</span>':'<span class="u-muted" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia">—</span>';}
 function field(D,n,k){const [l,t,min,max,help,def]=FIELDS[k],db=D.turni_db[n],v=db[k]??def,id='u-pf-'+k;
- if(t==='bool')return `<label class="u-switch"><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${l}</label>`;
+ if(t==='bool')return `<label class="u-switch"${help?` title="${esc(help)}"`:''}><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${l}</label>`;
  if(t==='sel'){const opts=FIELDS[k][6];return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${opts.map(([o,lab])=>`<option value="${o}" ${o===(v||def)?'selected':''}>${esc(lab)}</option>`).join('')}</select>${help?`<small>${help}</small>`:''}</label>`;}
  if(t==='group'){const gs=(D.gruppi_presidio||[]).map(g=>g.nome);return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${(v&&!gs.includes(v)?[v,...gs]:['',...gs]).map(g=>`<option value="${esc(g)}" ${g===v?'selected':''}>${esc(g||'— scegli —')}</option>`).join('')}</select></label>`;}
  const val=t==='num'?String(v??'').replace('.',','):String(v??'');
@@ -60,7 +62,7 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
  <div class="u-kv" style="margin-bottom:10px"><span>Questa settimana</span><b>${fmt(p.planned,1)} h su ${fmt(p.due,1)} dovute <span class="${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}">(${sgn(p.delta)} h)</span></b>
  <span>FTE</span><b>${fmt(ft?U.num(db.fte)/ft:0,2)}</b><span>Assenze ${a.y}</span><b>${Object.entries(a.out).map(([t,n])=>`${n} ${esc(t)}`).join(' · ')||'nessuna'}</b></div>
  ${sec(p,'contratto','Contratto',`<div class="u-form">${['matricola','gruppo_presidio','fte','giorni_lav_contratto','riposi_min'].map(k=>field(D,p.name,k)).join('')}</div>`,true)}
- ${sec(p,'disp','Disponibilità',`<div class="u-form">${['fless','wk_disponibile','contratto_weekend'].map(k=>field(D,p.name,k)).join('')}</div>
+ ${sec(p,'disp','Disponibilità',`<div class="u-form">${['fless','wk_disponibile','contratto_weekend','chiusura_come_riposo'].map(k=>field(D,p.name,k)).join('')}</div>
   <p class="u-muted" style="margin:6px 0 2px">Giorni liberi fissi</p><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>`)}
  ${sec(p,'comp','Competenze e chiavi',`<div class="u-form">${['indennita_cassa','ore_cassa_max_sett','chiavi_apertura','chiavi_chiusura'].map(k=>field(D,p.name,k)).join('')}</div>
   ${groups.length?`<p class="u-muted" style="margin:6px 0 2px">Può coprire anche</p><div class="u-chips">${groups.map(g=>`<label class="u-switch"><input type="checkbox" data-rep="${esc(g)}" ${(db.reparti_abilitati||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`:''}`)}

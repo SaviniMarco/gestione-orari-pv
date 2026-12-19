@@ -1,0 +1,45 @@
+'use strict';
+// D-385 (decisione Marco 19/12) nel programma reale (server + Chromium), solo dati sintetici:
+// 1) Calendario › Festività: Natale chiuso mostra «Ore dei dipendenti» con «Scala le ore a tutti (predefinito)»;
+// 2) cambio in «Riposo per tutti» → configurazione effettiva della settimana (controllo, Prepara, Colab) = riposo_tutti;
+// 3) pannello del giorno 25/12: scelta per la singola data (flag) che vince sulla festività;
+// 4) Regole e presidi › Orari di apertura: regola generale dei giorni chiusi visibile e modificabile;
+// 5) scheda del dipendente: flag «Giorno di chiusura del negozio = riposo»; nessun errore JavaScript.
+const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
+const seed=require('./fixtures/ui90_seed.js');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'c385-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));let b;
+const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
+(async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
+ b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
+ const p=await b.newPage({viewport:{width:1500,height:1000}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVCal&&window.gopvShowCalendar);await p.waitForTimeout(4200);
+ await p.evaluate('('+seed.toString()+')()');await delay(300);
+ await p.evaluate(()=>{D.week_start='2026-12-21';D.week_status_by_week={'2026-12-21':'bozza'};});
+ const R='#p-cal330 .ui90 ';
+ await p.locator('#gopv-nav [data-nav="cal330"]').click();await p.locator(R+'.c330-grid').waitFor();
+ await p.locator(R+'[data-c330h="Natale"]').selectOption('chiuso');await delay(300);
+ const sel=p.locator(R+'[data-c330ho="Natale"]');a.equal(await sel.count(),1,'1: tendina delle ore per Natale chiuso');
+ a.equal(await sel.inputValue(),'scala');a.match(await sel.locator('option:checked').innerText(),/Scala le ore a tutti \(predefinito\)/);
+ a.equal(await p.evaluate(()=>GOPVWeekAudit.effectiveConfig(D).chiusura_policy_gg.VEN),'scala_tutti');
+ console.log('PASS Natale chiuso: «Scala le ore a tutti (predefinito)», settimana 21–27/12 con le ore scalate');
+ await sel.selectOption('riposo');await delay(300);
+ a.equal(await p.evaluate(()=>GOPVCal.store(D).festivita.Natale.ore),'riposo');
+ a.equal(await p.evaluate(()=>GOPVWeekAudit.effectiveConfig(D).chiusura_policy_gg.VEN),'riposo_tutti');
+ console.log('PASS festività Natale: «Riposo per tutti» salvato e usato da controllo, Prepara e Colab');
+ await p.locator(R+'.c330-d[data-k="2026-12-25"]').click();await delay(300);
+ const pan=p.locator(R+'[data-c330-day="2026-12-25"]'),ore=pan.locator('[data-c330="ore"]');
+ a.equal(await ore.count(),1,'3: riga «Ore dei dipendenti» nel giorno chiuso');a.match(await ore.locator('option:checked').innerText(),/Come Natale: riposo per tutti/);
+ await ore.selectOption('flag');await pan.locator('[data-u="c330apply"]').click();await delay(300);
+ a.deepEqual(await p.evaluate(()=>({own:GOPVCal.store(D).chiusure_ore['2026-12-25'],pol:GOPVWeekAudit.effectiveConfig(D).chiusura_policy_gg.VEN,ev:D.produttivita?.annual86?.years?.[2026]?.events?.['2026-12-25']||null})),{own:'flag',pol:'riposo_flag_scala_ore',ev:null});
+ console.log('PASS 25/12: scelta per la singola data (flag) vince sulla festività, nessun evento di chiusura duplicato');
+ await p.evaluate(()=>gopvOpenRules('orari'));await delay(500);
+ const rule=p.locator('[data-ux385="regola-chiusure"] select');a.equal(await rule.count(),1,'4: regola generale visibile');
+ a.equal(await rule.inputValue(),'riposo_flag_scala_ore');await rule.selectOption('scala_tutti');await delay(300);
+ a.equal(await p.evaluate(()=>D.scheduler_cfg.chiusura_policy),'scala_tutti');
+ console.log('PASS Regole e presidi › Orari di apertura: regola generale dei giorni chiusi visibile e salvata');
+ const n=await p.evaluate(()=>Object.keys(D.turni_db)[0]);await p.evaluate(n=>gopvOpenPerson(n),n);await delay(500);
+ const f=p.locator('#p-db [data-f="chiusura_come_riposo"]');a.equal(await f.count(),1,'5: flag nella scheda del dipendente');
+ await f.evaluate(el=>{el.closest("details")?.setAttribute("open","");});await f.check({force:true});await delay(400);a.equal(await p.evaluate(n=>!!D.turni_db[n].chiusura_come_riposo,n),true);
+ console.log('PASS scheda dipendente: «Giorno di chiusura del negozio = riposo» salvato');
+ a.deepEqual(errors,[]);console.log('PASS nessun errore JavaScript');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{try{await b?.close();}catch{}srv.kill();});

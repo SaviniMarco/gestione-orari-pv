@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## In sviluppo (19/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
+- Calendario annuale: per ogni festività chiusa e per ogni singola data chiusa si sceglie come contano le ore dei dipendenti (scala a tutti, riposo per tutti, riposo solo per chi ha il flag). Festività chiusa senza scelta = scala le ore a tutti (D-385).
+- Regole e presidi › Orari di apertura: regola generale dei giorni chiusi di nuovo visibile; scheda dipendente: «Giorno di chiusura del negozio = riposo».
+
 ## 98.7.0 (aggiornamento 18/12/2026) — Verifica esterna: errori d'uso (PR #26; motore e notebook invariati)
 - Guida riscritta: F1 o «Guida» = guida della pagina aperta; Informazioni = guida completa con primo avvio e domande frequenti (V18-01/02).
 - Verifica e pubblica: niente più «0 bloccanti» accanto a «correggi le N criticità bloccanti» prima della generazione (V18-03).

@@ -97,6 +97,14 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['zucchetti','Esportazione Zucchetti',esc(`3 controlli sempre obbligatori · data ${Z()?Z().formatLabel(Z().dateFormat(D)):'GG/MM/AAAA'} · profilo ${D.scheduler_cfg?.zucchetti_profile?.confirmed?'verificato':'da verificare'}`)]];}
 
 // ---------- Editor dei singoli argomenti ----------
+// D-385: regola generale dei giorni chiusi (prima solo nella vecchia pagina Scheduler, uscita dal menu). Stesso campo di
+// sempre: scheduler_cfg.chiusura_policy, letto da controllo finale, Prepara e motore. Le festività chiuse senza scelta
+// scalano le ore a tutti (decisione Marco 19/12); la singola data si cambia nel Calendario annuale.
+const CLOSE_OPTS=[['riposo_flag_scala_ore','Riposo solo per chi ha il flag, agli altri si scalano le ore'],['scala_tutti','Scala le ore a tutti'],['riposo_tutti','Riposo per tutti']];
+function closureRule(D){const v=String(D.scheduler_cfg?.chiusura_policy||'riposo_flag_scala_ore');
+ return `<div class="u-form" data-ux385="regola-chiusure" style="margin-top:10px"><label class="u-field"><span>Giorni chiusi: come contano le ore dei dipendenti</span>
+  <select data-sel="scheduler_cfg.chiusura_policy">${CLOSE_OPTS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(l)}</option>`).join('')}</select>
+  <small class="u-muted">Vale per le chiusure senza una scelta propria. Le festività chiuse scalano le ore a tutti, salvo diversa scelta nel Calendario annuale (per festività o per singola data). Il flag è nella scheda del dipendente (Disponibilità › «Giorno di chiusura = riposo»).</small></label></div>`;}
 function edOrari(D){const m=D.scheduler_cfg?._opening_migration90;
  return `${m?`<div class="u-alert warn"><b>Orari della Produttività diversi da quelli del negozio</b> (settimana ${esc(m.week||'')}): ${m.diffs.map(d=>`${esc(d.g)} ${esc(d.prod)} invece di ${esc(d.store)}`).join(', ')}.
   Dalla versione 90 gli orari sono in un solo punto: il fabbisogno usa quelli qui sotto. Se in quella settimana l’orario era davvero diverso, trasformalo in eccezione per quelle date.
@@ -105,6 +113,7 @@ function edOrari(D){const m=D.scheduler_cfg?._opening_migration90;
  ${DAYS.map((g,i)=>{const c=D.scheduler_cfg||{},closed=!!c.chiuso_gg?.[g],a=c.apertura_gg?.[g]||c.apertura||'09:00',b=c.chiusura_gg?.[g]||c.chiusura||'21:00';
   return `<tr data-key="${'o|'+g}"><td>${DAY_LONG[i]}</td><td><label class="u-switch"><input type="checkbox" data-open="${g}" ${closed?'':'checked'}> ${closed?'chiuso':'aperto'}</label></td><td><input type="text" data-oa="${g}" value="${esc(a)}" style="width:72px" ${closed?'disabled':''} aria-label="Apertura ${DAY_LONG[i]}"></td><td><input type="text" data-ob="${g}" value="${esc(b)}" style="width:72px" ${closed?'disabled':''} aria-label="Chiusura ${DAY_LONG[i]}"></td><td class="n">${closed?'—':fmt((GOPVHours.endMin(b)-GOPVHours.startMin(a))/60,1)}</td></tr>`;}).join('')}</tbody></table>
  <div class="u-err" data-err="orari" role="status"></div>
+ ${closureRule(D)}
  <p class="u-note">Valgono per tutte le settimane: controllo dei turni, fabbisogno della Produttività e calcolo Colab. Orari diversi per periodo o per una data (festività, chiusure, aperture straordinarie): <button class="ds-btn link" ${U.go('gopvOpenCalendar',[{view:'mese',tab:'orari'}])}>Calendario annuale →</button></p>`;}
 function edPresidio(D,c){const cfg=D.scheduler_cfg||{},ex=exceptions(D);
  const hours=[];for(let h=6;h<24;h++)hours.push(String(h).padStart(2,'0')+':00');
