@@ -32,15 +32,16 @@ function specialDays(D){const G=C(),w=D?.week_start;if(!G||!w)return [];const ef
   const a=eff.apertura_gg?.[g]||eff.apertura||'09:00',b=eff.chiusura_gg?.[g]||eff.chiusura||'21:00';
   const ga=gen.apertura_gg?.[g]||gen.apertura||'09:00',gb=gen.chiusura_gg?.[g]||gen.chiusura||'21:00';
   const changed=closed!==genClosed||(!closed&&(a!==ga||b!==gb));
-  const pct=G.dayTraffic?G.dayTraffic(D,date):0;let pres=null;try{const r=G.resolveDay(D,date);const mn=r.presidio_min,ds=r.presidio_des;
+  const pct=G.dayTraffic?G.dayTraffic(D,date):0,hp=G.hourTraffic?G.hourTraffic(D,date):{};let pres=null;try{const r=G.resolveDay(D,date);const mn=r.presidio_min,ds=r.presidio_des;
    if(['D','F'].includes(mn.src)||(ds.v!=null&&['D','F'].includes(ds.src)))pres={min:['D','F'].includes(mn.src)?mn.v:null,des:ds.v!=null&&['D','F'].includes(ds.src)?ds.v:null};}catch(_){}
-  if(!festa&&!changed&&!pct&&!pres)return;
+  if(!festa&&!changed&&!pct&&!Object.keys(hp).length&&!pres)return;
   let ore=null;if(closed&&G.closureTreatment){const t=G.closureTreatment(D,date,eventOf(D,date)),pol=String(eff.chiusura_policy_gg?.[g]||'default');
    const P={scala_tutti:'scala',riposo_tutti:'riposo',riposo_flag_scala_ore:'flag'};
    ore={v:P[pol]||t.v||G.generalTreatment(gen),own:t.src==='D'?t.v:null,src:t.src,label:t.label};}
-  out.push({g,date,festa,closed,a,b,ga,gb,genClosed,changed,ore,pct,pres});});
+  out.push({g,date,festa,closed,a,b,ga,gb,genClosed,changed,ore,pct,hp,pres});});
  return out;}
 function extra(x,sep){if(x.closed)return '';const t=[];if(x.pct)t.push(`ingressi ${x.pct>0?'+':''}${x.pct}% rispetto al solito`);
+ const hk=Object.entries(x.hp||{}).sort();if(hk.length)t.push('ingressi per fascia '+hk.map(([k,v])=>`${k} ${v>0?'+':''}${v}%`).join(', '));
  if(x.pres?.min!=null)t.push(`presidio minimo ${x.pres.min}`);if(x.pres?.des!=null)t.push(`presidio desiderato ${x.pres.des}`);
  return t.length?(sep?' · ':'')+esc(t.join(' · ')):'';}
 function oreSelect(D,x,dis){const G=C(),L=G.ORE_LABEL;

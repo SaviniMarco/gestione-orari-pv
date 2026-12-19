@@ -36,7 +36,7 @@ function css(){if(document.getElementById('c330-css'))return;const s=document.cr
 .c330-b{display:inline-block;font-size:11px;font-weight:700;border-radius:3px;padding:0 3px;margin-left:2px;vertical-align:1px}
 .c330-b.s-P{background:#e3f2fd;color:#1565c0}.c330-b.s-F{background:#fde7e7;color:#c62828}.c330-b.s-S{background:#fff3e0;color:#e65100}.c330-b.s-D,.c330-b.s-E{background:#f3e5f5;color:#6a1b9a}.c330-b.s-Z{background:#eceff1;color:#455a64}
 .c330-u{font-size:10px;border-radius:3px;padding:0 3px}.c330-u.uff{background:#ede7f6;color:#4527a0}.c330-u.sti{font-style:italic;color:#795548}
-.c330-side .u-card{margin-bottom:12px}.c330-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0}
+.c330-side .u-card{margin-bottom:12px}.c330-fasce{margin:2px 0 6px}.c330-fasce summary{cursor:pointer;font-size:13px;color:var(--ds-accent,#1f5fa8)}.c330-hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px 6px}.c330-hgrid label{display:flex;flex-direction:column;font-size:11px;color:#5b6b7b}.c330-hgrid input{width:100%;box-sizing:border-box}.c330-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0}
 .c330-row input[type=text]{width:72px}.c330-row input.w{width:96px}.c330-note{font-size:12px;color:#607d8b;margin:2px 0 6px}
 .c330-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:8px 0}
 .c330-year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -117,6 +117,13 @@ function weekBook(D,w,fz){const A=root.GOPV86,P=root.GOPV86UI;if(!A||!P?.setWeek
  return `<h3>Budget della settimana</h3><div class="c330-row" data-ux02="budget-settimana">${A.fields.budget.map(k=>`<label>${esc(A.names[k])} <input type="text" inputmode="decimal" class="w" ${w===D.week_start?`data-week-field="budget.${k}"`:`data-c330wb="${k}"`} data-week="${w}" value="${esc(f(k))}" ${fz?'disabled':''} aria-label="${esc(A.names[k])} budget settimana"></label>`).join('')}</div>
  <p class="c330-note">FTE, ferie e straordinari danno le ore disponibili della Produttività. I ricavi della settimana si ripartiscono sui giorni senza budget giornaliero (valore «stimato»).</p>`;}
 // ---------- pannello del giorno ----------
+/** D-387 (Marco 19/12 11:52): variazione degli ingressi solo per alcune fasce orarie della data (sostituisce quella del giorno). */
+function hourTrafficHtml(D,d,o,dis){const G=C();if(!G.hourTraffic||!o?.a||!o?.b)return '';const F=G.hourTraffic(D,d),m=t=>{const [h,mi]=String(t).split(':').map(Number);return h*60+(mi||0);};
+ const hs=[];for(let h=Math.floor(m(o.a)/60);h<Math.ceil(m(o.b)/60);h++)hs.push(String(h).padStart(2,'0')+':00');
+ const n=Object.keys(F).length;
+ return `<details class="c330-fasce" data-ux101="ingressi-fasce" ${n?'open':''}><summary>Solo alcune fasce orarie${n?` (${n} impostate)`:''}</summary>
+  <p class="c330-note">Scrivi la variazione solo nelle ore che pesano di più (es. 17:00 +100). Nelle fasce compilate vale questa, nelle altre quella del giorno.</p>
+  <div class="c330-hgrid">${hs.map(k=>`<label><span>${k}</span><input type="text" inputmode="decimal" data-c330fh="${k}" value="${F[k]?esc((F[k]>0?'+':'')+F[k]):''}" placeholder="—" ${dis}></label>`).join('')}</div></details>`;}
 function under(f){return f.under?`Senza: ${f.under.src==='G'?'regola generale':esc(f.under.label)}`:'';}
 function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux13="nessun-giorno">Fai clic su un giorno per vederne e modificarne i valori.</p>`;
  const G=C(),r=day(D,d),o=r.orari.v,ro=r._frozen,b=G.budgetOf(D,d),bw=budgetCell(D,d,{}),dv=G.store(D)?.giorni?.[d]?.valori||{};
@@ -129,7 +136,8 @@ function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux1
  ${o.chiuso?oreRow(D,d,r,dis):''}
  <div class="c330-row"><span>Budget ricavi</span><span><input type="text" class="w" inputmode="decimal" data-c330="budget" value="${esc(b!=null?String(b).replace('.',','):'')}" placeholder="${bw.tipo==='stimato'?esc(Math.round(bw.v)+' stimato'):'—'}" ${dis}> € ${b!=null?'<span class="c330-u uff">ufficiale</span>':bw.tipo==='stimato'?'<span class="c330-u sti">stimato</span>':''}</span></div>
  ${G.setDayTraffic?`<div class="c330-row" data-ux101="ingressi"><span>Ingressi rispetto al solito</span><span><input type="text" inputmode="decimal" data-c330="pct" value="${G.dayTraffic(D,d)?esc((G.dayTraffic(D,d)>0?'+':'')+G.dayTraffic(D,d)):''}" placeholder="0" style="width:64px" ${dis}> %</span></div>
- <p class="c330-note">Per un giorno con molti più (o meno) clienti del solito: es. 24 dicembre +200% = ingressi tripli. La curva degli ingressi del giorno cresce e gli obiettivi per fascia mettono più persone in quel giorno. Per un numero preciso di persone usa il presidio desiderato qui sotto.</p>`:''}
+ ${o.chiuso?'':hourTrafficHtml(D,d,o,dis)}
+ <p class="c330-note">Per un giorno o per alcune ore con molti più (o meno) clienti del solito: es. +200% = ingressi tripli. La curva degli ingressi cresce lì e gli obiettivi per fascia ci mettono più persone, togliendo ore dai momenti più tranquilli (le ore della settimana restano quelle dei contratti). Per un numero preciso di persone usa il presidio desiderato qui sotto.</p>`:''}
  <div class="c330-row"><span>Presidio minimo ${badge(r.presidio_min.src,r.presidio_min.label)}</span><span><input type="text" inputmode="numeric" data-c330="presidio_min" value="${esc(dv.presidio_min??'')}" placeholder="${esc(r.presidio_min.v)}" ${dis}> pers.</span></div>
  <div class="c330-row"><span>Obiettivo / desiderato ${badge(r.presidio_des.src,r.presidio_des.label)}</span><span><input type="text" inputmode="numeric" data-c330="presidio_des" value="${esc(dv.presidio_des??'')}" placeholder="${esc(r.presidio_des.v??'—')}" ${dis}> pers.</span></div>
  <div class="c330-row"><span>Money Time ${badge(r.mt.src,r.mt.label)}</span><span><select data-c330="mt_mode" ${dis}>${['','auto','manuale','misto'].map(k=>`<option value="${k}" ${(dv.mt?.mode||'')===k?'selected':''}>${k?k:'eredita ('+r.mt.v.mode+')'}</option>`).join('')}</select>
@@ -194,8 +202,12 @@ function copyHtml(D,c){const p=c.copy;return `<div class="u-card" data-c330-copy
 // ---------- azioni ----------
 const val=(box,sel)=>box.querySelector(sel)?.value?.trim()??'';
 function readDay(box){const q=k=>box.querySelector(`[data-c330="${k}"]`);return {chiuso:q('chiuso')?.checked,a:q('a')?.value.trim(),b:q('b')?.value.trim(),budget:q('budget')?.value.trim(),
- pmin:q('presidio_min')?.value.trim(),pdes:q('presidio_des')?.value.trim(),mtm:q('mt_mode')?.value,mts:q('mt_soglia')?.value.trim(),ore:q('ore')?q('ore').value:undefined,pct:q('pct')?q('pct').value.trim():undefined};}
+ pmin:q('presidio_min')?.value.trim(),pdes:q('presidio_des')?.value.trim(),mtm:q('mt_mode')?.value,mts:q('mt_soglia')?.value.trim(),ore:q('ore')?q('ore').value:undefined,pct:q('pct')?q('pct').value.trim():undefined,
+ fasce:box.querySelector('[data-c330fh]')?Object.fromEntries([...box.querySelectorAll('[data-c330fh]')].map(i=>[i.dataset.c330fh,i.value.trim()]).filter(([,v])=>v!=='')):undefined};}
 function applyDay(D,d,f){const G=C(),r=day(D,d);
+ // D-387: valori degli ingressi controllati prima di scrivere qualsiasi cosa
+ for(const [k,x] of [['giorno',f.pct],...Object.entries(f.fasce||{})]){if(x==null||x==='')continue;const n=Number(String(x).replace(',','.').replace('+','').replace('%',''));
+  if(!Number.isFinite(n)||n<=-100||n>500)throw new Error(`Ingressi ${k==='giorno'?'del giorno':'delle '+k}: scrivi una variazione tra −99% e +500% (es. +50).`);}
  // orario: evento del giorno solo se diverso dal valore ereditato
  const inh=r.orari.src==='E'?r.orari.under.v:r.orari.v,want=f.chiuso?{chiuso:true}:{a:f.a,b:f.b};
  const same=(x,y)=>!!x.chiuso===!!y.chiuso&&(x.chiuso||(x.a===y.a&&x.b===y.b));
@@ -206,7 +218,10 @@ function applyDay(D,d,f){const G=C(),r=day(D,d);
  const v={};if(f.pmin!=='')v.presidio_min=f.pmin;if(f.pdes!=='')v.presidio_des=f.pdes;if(f.mtm||f.mts!=='')v.mt={...(f.mtm?{mode:f.mtm}:{}),...(f.mts!==''?{soglia:f.mts}:{})};
  G.setDay(D,d,v,G.store(D)?.giorni?.[d]?.nota);
  G.setBudget(D,d,f.budget===''?null:f.budget);
- if(f.pct!==undefined&&G.setDayTraffic&&(Number(String(f.pct||0).replace(',','.').replace('+',''))||0)!==G.dayTraffic(D,d)){G.setDayTraffic(D,d,f.pct);if(G.monday(d)===D.week_start)try{root.GOPV86UI?.applyWeek?.({});}catch(_){}}}
+ const num=x=>Number(String(x||0).replace(',','.').replace('+','').replace('%',''))||0;
+ const fasceChanged=f.fasce!==undefined&&G.hourTraffic&&(()=>{const a=G.hourTraffic(D,d),b=Object.fromEntries(Object.entries(f.fasce).map(([k,v])=>[k,num(v)]).filter(([,v])=>v));
+  return JSON.stringify(Object.entries(a).sort())!==JSON.stringify(Object.entries(b).sort());})();
+ if(f.pct!==undefined&&G.setDayTraffic&&(num(f.pct)!==G.dayTraffic(D,d)||fasceChanged)){G.setDayTraffic(D,d,f.pct,fasceChanged?f.fasce:undefined);if(G.monday(d)===D.week_start)try{root.GOPV86UI?.applyWeek?.({});}catch(_){}}}
 function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dataset.k;c.err='';c.ok='';
  const safe=fn=>{try{fn();return true;}catch(x){return x;}};
  if(a==='c330view'){c.view=k;U.rerender();return;}

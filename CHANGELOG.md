@@ -7,7 +7,7 @@
 - Prepara la settimana: in alto giorni speciali, assenze, budget e produttività, lavori della settimana; nei giorni chiusi si sceglie lì come contano le ore.
 - Lavori della settimana: griglia attività × giorni con chi le fa, annulla/ripristina per la settimana, lavoro solo per questa settimana, bilancio ore.
 - Produttività: obiettivo €/ora in Regole › Negozio, controllo in Prepara e Verifica. Tolti i pulsanti «Applica» degli obiettivi giornalieri: gli obiettivi seguono la curva ingressi.
-- Calendario › giorno: «Ingressi rispetto al solito %» per le giornate eccezionali (es. vigilia di Natale +200%).
+- Calendario › giorno: «Ingressi rispetto al solito %» per le giornate eccezionali (es. vigilia di Natale +200%), per tutta la giornata o solo per alcune fasce orarie; anche dall'Excel dell'anno (colonna «Variazione per fascia»).
 - Schermata di caricamento all'avvio; scheda dipendente non più tagliata.
 - Regole e presidi › Orari di apertura: regola generale dei giorni chiusi di nuovo visibile; scheda dipendente: «Giorno di chiusura del negozio = riposo».
 

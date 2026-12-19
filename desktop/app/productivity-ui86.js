@@ -88,7 +88,7 @@ function applyWeek({legacyTraffic=false}={}){
  const custom=a.overrides[s]?.ingress||{};
  A.days.forEach((g,i)=>{
   const o=open(g);if(!o)return;
-  const d=A.day(s,i), local=custom[g]||{}, e=eventFor(g), factor=1+(e?.pct??0)/100;
+  const d=A.day(s,i), local=custom[g]||{}, e=eventFor(g), hf=key=>A.hourFactor?A.hourFactor(e,key):1+(e?.pct??0)/100;
   for(let h=Math.floor(o[0]/60);h<Math.ceil(o[1]/60);h++){
    const key=A.clock(h*60), from=Math.max(o[0],h*60), to=Math.min(o[1],(h+1)*60);
    if(Object.hasOwn(local,key))curve[g][key]=local[key];
@@ -96,10 +96,10 @@ function applyWeek({legacyTraffic=false}={}){
     const x=A.profile(a,d,g,from,to);if(x){
      const civil=A.event(a,d), cf=1+(civil?.pct??0)/100;
      if(e===civil)curve[g][key]=x.value;
-     else if(cf!==0)curve[g][key]=x.value/cf*factor;
+     else if(cf!==0)curve[g][key]=x.value/(A.hourFactor?A.hourFactor(civil,key):cf)*hf(key);
      else {
       const t=A.get(a,+d.slice(0,4)).traffic[+d.slice(5,7)+'|'+key+'|'+g];
-      if(t)curve[g][key]=t.value*Math.max(0,Math.min(to,t.to)-Math.max(from,t.from))/(t.to-t.from)*factor;
+      if(t)curve[g][key]=t.value*Math.max(0,Math.min(to,t.to)-Math.max(from,t.from))/(t.to-t.from)*hf(key);
      }
     }
    }
@@ -187,9 +187,9 @@ function dataTables(y,filled=true,summaryOnly=false){
   ingress.push([m,key,...inputs.map(x=>x?.value??null),...bounds]);
  }
  const ev=[A.extraHeaders.Eventi];
- if(filled)for(const [d,x] of Object.entries(yr.events).sort())ev.push([d,x.type,x.pct,x.from,x.to,x.note]);
+ if(filled)for(const [d,x] of Object.entries(yr.events).sort())ev.push([d,x.type,x.pct,x.from,x.to,x.note,A.fasceText?A.fasceText(x.fasce):'']);
  for(let i=0;i<12;i++)ev.push(Array(6).fill(null));
- return {Modello:[['GOPV86-PROD-1','Produttività annuale'],['Anno commerciale',y],['Codice PV',pv()],['Denominazione',D.nome_pv||''],['Formato valori testuali','auto'],['Orari del modello',openingSignature()],['Regola anno commerciale',calendarMode()]],Istruzioni:[['Compilazione modello Gestione Orari PV'],['Esempio Budget: FTE 8,60 · ferie 1,25 h · ricavi 12.345,67 € · straordinari 0,50 h.'],['Riempi le celle azzurre e conserva intestazioni, settimane e date. Incolla valori, senza formule.'],['Vuoto = non aggiornare. Zero = valore esplicito. Usa celle numeriche o scrivi 1.234,56 / 1,234.56.'],['In caso di importi ambigui (1.234), imposta Modello!B5 a it o en, oppure usa una cella numerica.'],['Consuntivo contiene solo dati ufficiali. Le ore pianificate non sono ore effettive.'],['Settimana: lunedì–domenica. Regola: '+(calendarMode()==='march'?'primo lunedì di marzo':'ISO')+'. Il mese associato è quello del giovedì.'],['Ingressi ed eventi: mese civile dell’anno '+y+'. Per gennaio/febbraio successivi, usa il modello dell’anno civile successivo. Le colonne nascoste conservano la durata originale.'],['Eventi ammessi: '+A.eventTypes.join(', ')+'. Per nuove righe lascia le date in formato testo.']],Budget:[cols('budget'),...weeks.map(w=>val(w,'budget'))],Consuntivo:[cols('actual'),...weeks.map(w=>val(w,'actual'))],Ingressi:ingress,Eventi:ev,...(filled?{Riepilogo:rows}:{})};
+ return {Modello:[['GOPV86-PROD-1','Produttività annuale'],['Anno commerciale',y],['Codice PV',pv()],['Denominazione',D.nome_pv||''],['Formato valori testuali','auto'],['Orari del modello',openingSignature()],['Regola anno commerciale',calendarMode()]],Istruzioni:[['Compilazione modello Gestione Orari PV'],['Esempio Budget: FTE 8,60 · ferie 1,25 h · ricavi 12.345,67 € · straordinari 0,50 h.'],['Riempi le celle azzurre e conserva intestazioni, settimane e date. Incolla valori, senza formule.'],['Vuoto = non aggiornare. Zero = valore esplicito. Usa celle numeriche o scrivi 1.234,56 / 1,234.56.'],['In caso di importi ambigui (1.234), imposta Modello!B5 a it o en, oppure usa una cella numerica.'],['Consuntivo contiene solo dati ufficiali. Le ore pianificate non sono ore effettive.'],['Settimana: lunedì–domenica. Regola: '+(calendarMode()==='march'?'primo lunedì di marzo':'ISO')+'. Il mese associato è quello del giovedì.'],['Ingressi ed eventi: mese civile dell’anno '+y+'. Per gennaio/febbraio successivi, usa il modello dell’anno civile successivo. Le colonne nascoste conservano la durata originale.'],['Eventi ammessi: '+A.eventTypes.join(', ')+'. Per nuove righe lascia le date in formato testo.'],['Variazione per fascia (facoltativa): «17:00 +50; 18:00 +80» = ingressi in più solo in quelle fasce; nella fascia sostituisce la Variazione % del giorno.']],Budget:[cols('budget'),...weeks.map(w=>val(w,'budget'))],Consuntivo:[cols('actual'),...weeks.map(w=>val(w,'actual'))],Ingressi:ingress,Eventi:ev,...(filled?{Riepilogo:rows}:{})};
 }
 async function download(filled,summary=false){
  const y=selectedYear();if(!pv()){status('Configura il codice del negozio prima di usare Excel.',true);return;}
@@ -215,7 +215,7 @@ async function importFile(el){
   const questionable=changes.filter(c=>typeof c.value==='number'&&A.plausible(c.path.at(-1),c.value,_maxTestePresidioAttive())).length;
   const mismatched=!!tables.Modello?.[5]?.[1]&&tables.Modello[5][1]!==openingSignature();
   const box=document.createElement('dialog');box.className='p86-dialog';
-  const display=x=>x===undefined?'—':typeof x==='number'?fmt(x):typeof x==='object'?x.value!=null?fmt(x.value):[x.type,x.pct!=null?fmt(x.pct)+'%':'',x.from&&x.to?x.from+'–'+x.to:'',x.note].filter(Boolean).join(' · '):x;
+  const display=x=>x===undefined?'—':typeof x==='number'?fmt(x):typeof x==='object'?x.value!=null?fmt(x.value):[x.type,x.pct!=null?fmt(x.pct)+'%':'',x.from&&x.to?x.from+'–'+x.to:'',x.fasce&&A.fasceText?'fasce '+A.fasceText(x.fasce):'',x.note].filter(Boolean).join(' · '):x;
   box.innerHTML=`<form method="dialog"><h3>Anteprima Excel · ${y}</h3><p>${changes.length} variazioni, ${changes.filter(c=>c.old!==undefined).length} sostituzioni. Le celle vuote non cancellano i dati.</p>${mismatched?'<p class="p86-warn">Gli orari del negozio sono cambiati dal download. Le medie manterranno la durata del modello.</p>':''}${manualOver||questionable?`<label class="p86-warn"><input type="checkbox" data-risk> Confermo: ${manualOver} valori manuali da sovrascrivere, ${questionable} valori fuori scala.</label>`:''}<div class="p86-scroll p86-preview"><table><thead><tr><th>Dato</th><th>Prima</th><th>Dopo</th></tr></thead><tbody>${changes.map(c=>`<tr><td>${esc(c.path.join(' · '))}</td><td>${esc(display(c.old))}</td><td>${esc(display(c.value))}</td></tr>`).join('')}</tbody></table></div><div class="p86-actions"><button value="cancel">Annulla</button><button type="button" data-commit>Conferma importazione</button></div><p role="status"></p></form>`;
   box.addEventListener('close',()=>box.remove(),{once:true});document.body.append(box);box.showModal();
   box.querySelector('[data-commit]').onclick=async ev=>{
