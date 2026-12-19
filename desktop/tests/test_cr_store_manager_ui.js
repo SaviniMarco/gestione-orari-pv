@@ -88,6 +88,9 @@ wb.save(sys.argv[2])`,f0,f1]);
  await p.waitForFunction(()=>(D.attivita_v100.catalogo.find(x=>x.nome==='Riassortimento').matrice.giorni.MAR||[]).length===1);
  const rb=await p.evaluate(()=>D.attivita_v100.catalogo.find(x=>x.nome==='Riassortimento').matrice.giorni.MAR[0]);a.deepEqual([rb.da,rb.a,rb.min],['15:00','16:00',1]);
  await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome==='Riassortimento')?.matrice?.giorni?.MAR?.length===1,'matrice in SQLite');
+ // D-386 (decisione Marco 19/12): un'attività la fa solo chi è indicato; senza persone resterebbe «da completare» e non andrebbe a Colab
+ for(const n of [X,Y])await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');
+ await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome==='Riassortimento')?.persone?.abilitate?.length===2,'Riassortimento: persone indicate in SQLite');
  log(5,'matrice «Riassortimento»: trascinamento martedì 15:00–15:45 + «1» = fascia 15:00–16:00 da 1 persona; in SQLite');
  // 6) permesso parziale dalla schermata Ferie e assenze: X martedì 11:00–12:00, approvato
  const oreOf=()=>p.evaluate(w=>GOPVFerie.weekCheck(D,w).ore_disponibili,W);const ore0=await oreOf();
