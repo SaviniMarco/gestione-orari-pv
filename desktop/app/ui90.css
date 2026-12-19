@@ -355,3 +355,12 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .ds-btn.u-held{opacity:.55;border-style:dashed}.ds-btn.u-held:hover{opacity:.8}
 .w95-why{margin:6px 0 2px}.w95-why>summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}
 .m98-page .a98>h2{display:none}.m98-page .a98-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* Revisione schede 19/12 (segnalazione Marco: scheda Dipendenti tagliata). Scheda più larga e mai tagliata; elenco che resta
+   visibile scorrendo la scheda (niente spazio vuoto sotto); sotto i 1500 px la scheda va a tutta larghezza sopra l'elenco. */
+.u-people{grid-template-columns:minmax(0,1fr) minmax(460px,44%)}
+.u-people-det{min-width:0}.u-people-det .u-tab{width:100%}.u-people-det .u-tab th{white-space:normal}.u-people-det .u-tab select{max-width:130px}
+.u-people-det details>div,.u-people-det .u-scroll{overflow-x:auto}
+#p-db.panel{overflow-x:clip;overflow-y:visible}/* hidden impediva all'elenco di restare visibile (sticky) */
+.u-people-list{position:sticky;top:60px}.u-people-list .u-scroll{max-height:calc(100vh - 150px)}
+@media (max-width:1499px){.u-people{grid-template-columns:1fr}.u-people-det{order:-1}.u-people-list{position:static}.u-people-list .u-scroll{max-height:60vh}}

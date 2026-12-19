@@ -28,7 +28,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
 
  // Navigazione per aree a 4 risoluzioni: ogni voce apre il suo pannello, il menu non copre il contenuto.
  const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length&&x.menu).map(x=>({id:x.id,panels:x.panels})));
- a.equal(items.length,13);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
+ a.equal(items.length,15);// D-387: + «Prepara la settimana» e «Lavori della settimana» (menu «La settimana»);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
   for(const it of items){await p.locator(`#gopv-nav [data-nav="${it.id}"]`).click();
    await until(p,({id,panels})=>{const on=document.querySelector('#panels>.panel.on')?.id?.slice(2);return panels.includes(on)&&document.querySelector(`#gopv-nav [data-nav="${id}"]`).classList.contains('on');},it);

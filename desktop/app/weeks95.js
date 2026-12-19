@@ -144,7 +144,7 @@ const FAM={
  // EV-05…EV-10: attività operative
  attivita:['personale',['ATTIVITA_PERSONE_MANCANTI','ATTIVITA_ORE_MANCANTI','ATTIVITA_OBBLIGATORIO_ASSENTE','ATTIVITA_RESPONSABILE_MANCANTE'],n=>`${n} ${n===1?'attività':'attività'} senza le persone o le ore richieste`,
   'Un’attività operativa (es. scarico, visual) ha meno persone, ore o responsabili di quelli richiesti, oppure una persona obbligatoria è assente.',
-  'Pianificazione turni, modalità «Organizzazione» del giorno indicato; Configurazione › Attività operative.','Assegna l’attività a una persona abilitata (il programma propone i sostituti) oppure cambia la richiesta dell’attività. Il programma non sostituisce da solo una persona obbligatoria.','La riga sparisce quando l’attività ha le persone e le ore richieste.',true],
+  'Pianificazione turni, modalità «Organizzazione» del giorno indicato; Lavori della settimana / Catalogo attività.','Assegna l’attività a una persona abilitata (il programma propone i sostituti) oppure cambia la richiesta dell’attività. Il programma non sostituisce da solo una persona obbligatoria.','La riga sparisce quando l’attività ha le persone e le ore richieste.',true],
  attivita_dati:['regole',['ATTIVITA_FUORI_TURNO','ATTIVITA_SOVRAPPOSTE','ATTIVITA_NON_ABILITATO','ATTIVITA_PERSONA_ESCLUSA','ATTIVITA_SCONOSCIUTA','ATTIVITA_PERSONE_ECCEDENTI','ATTIVITA_BLOCCO_CORTO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di attività da correggere`,
   'Un’attività è assegnata fuori dal turno, a chi non è abilitato o escluso, a due attività insieme, oppure a un’attività non più in anagrafica.',
   'Pianificazione turni, modalità «Organizzazione».','Correggi l’orario dell’attività o la persona.','La riga sparisce dopo la correzione.',true],

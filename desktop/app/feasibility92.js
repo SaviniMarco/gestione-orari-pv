@@ -258,7 +258,7 @@ function analyze(payload,opt={}){
      let perche=`servono ${req} ${req===1?'persona':'persone'}; utilizzabili ${req-miss}; abilitate: ${elig.length}`;
      if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; impegnate alla stessa ora in: ${names(busy)}`;
      slotRows.push({d,sl,g,key:`${g}|${perche}`,tipo:`Attività «${a.nome}» impossibile`,mm:`${req-miss}/${req}`,perche,attivita:a.id,
-      corr:`Attività operative -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
+      corr:`Catalogo attività -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
     const req=M.groupMin(g,d,sl),elig=M.emps.filter(e=>!M.excluded(e)&&M.canCover(e,g));
     const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').map(k=>actBy[k]?'attività «'+actBy[k].nome+'»':k).join('/')||'presidio vendita'})`);
@@ -357,7 +357,7 @@ function analyze(payload,opt={}){
       const imp=r.chiavi.impegnate.map(n=>{const g=r.uso[n],p=persone.find(x=>x.id===n);return `${n} (${p?.solo?'obbligatoria in':'necessaria in'} attività «${actBy[g]?.nome||g}», che non consente ${atOpen?'l\'apertura':'la chiusura'})`;});
       const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);
       add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'} ${hm(atOpen?sl:sl+gran)}`,`servono ${need} ${need===1?'persona':'persone'} con le chiavi ${atOpen?'all\'apertura':'alla chiusura'}; titolari presenti ${ok.length}, ma ${names(imp)}`+(away.length?`; non disponibili: ${names(away)}`:'')+`: utilizzabili ${r.chiavi.have+fxK} (manca ${r.chiavi.need-r.chiavi.have})`,
-       `${P_PERSONE} -> «${lab}» per un'altra persona presente; Attività operative: orario dell'attività o persona obbligatoria; ${P_FERIE}: assenze di ${d}`,{giorno:d,chiavi_simultanee:true});}}}
+       `${P_PERSONE} -> «${lab}» per un'altra persona presente; Catalogo attività: orario dell'attività o persona obbligatoria; ${P_FERIE}: assenze di ${d}`,{giorno:d,chiavi_simultanee:true});}}}
    // AU-01 (audit 13/12): attività obbligatoria prima dell'apertura / dopo la chiusura con persone fissate = primo
    // ingresso / ultima uscita operativi. Fuori orario si entra solo per un'attività: chi apre deve esservi abilitato.
    const out=[];for(const a of payload.attivita_v100||[])if(a&&a.obbligatoria!==false)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+mn>0&&(atOpen?+x<op[0]:+x>=op[1]))out.push({a,sl:+x});
@@ -365,7 +365,7 @@ function analyze(payload,opt={}){
     const ok2=holders.filter(e=>acts.some(a=>(a.abilitati||[]).includes(e.nome))&&!M.absence(e,d,t));
     if(ok2.length<need){const lab=atOpen?'Chiavi apertura':'Chiavi chiusura',nm=out.filter(o=>o.sl===t).map(o=>o.a.nome).join(', ');
      add(`${lab} impossibili`,`${d} ${atOpen?'primo ingresso':'ultima uscita'} ${hm(atOpen?t:t+gran)}`,`${nm} ${atOpen?'inizia alle '+hm(t)+', prima dell\'apertura al pubblico':'finisce alle '+hm(t+gran)+', dopo la chiusura al pubblico'}: servono ${need} persone con le chiavi abilitate all'attività, disponibili ${ok2.length}`+(holders.length?'':'; nessuno ha le chiavi'),
-      `${P_PERSONE} -> «${lab}» per una persona abilitata a ${nm}; Attività operative -> ${nm}: persone abilitate o orario`,{giorno:d});}}}};
+      `${P_PERSONE} -> «${lab}» per una persona abilitata a ${nm}; Catalogo attività -> ${nm}: persone abilitate o orario`,{giorno:d});}}}};
  key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
  // RC (Fase 7, ciclo completo): chiavi sulla SETTIMANA. Ogni giorno può avere abbastanza persone con le chiavi, ma le
  // stesse persone non bastano per tutti i giorni (giorni lavorabili dopo riposi e assenze; un turno più corto

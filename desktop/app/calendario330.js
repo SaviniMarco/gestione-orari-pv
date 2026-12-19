@@ -206,6 +206,19 @@ function setDayOpening(D,date,o){const A=root.GOPV86||(typeof require==='functio
  else if(old){value={...old};delete value.from;delete value.to;if(value.type==='Chiusura'||value.type==='Apertura straordinaria')delete value.type;if(!Object.keys(value).filter(k=>!['pct','note'].includes(k)||value[k]).length)value=null;}
  A.apply(book,y,[{path,old,value}],'Calendario annuale');return value;}
 
+/** Revisione schede 19/12 (24 dicembre: ingressi tripli rispetto alla media): variazione % degli ingressi di una data = campo pct
+ *  dell'evento del libro annuale, già usato dalla curva degli ingressi (productivity-ui86 applyWeek: profilo × (1 + pct/100)).
+ *  Più ingressi in quel giorno = più ore e persone negli obiettivi per fascia di quel giorno. null/0 = come il solito. */
+function setDayTraffic(D,date,pct){const A=root.GOPV86||(typeof require==='function'?require('./productivity86.js'):null);if(!A||!iso(date))throw new Error('Data non valida.');
+ let v=pct===''||pct==null?0:Number(String(pct).replace(',','.').replace('%','').replace('+',''));
+ if(!Number.isFinite(v)||v<=-100||v>500)throw new Error(`${date}: variazione degli ingressi tra −99% e +500%.`);v=Math.round(v);
+ const book=A.book(D.produttivita=D.produttivita||{}),y=+date.slice(0,4),path=['events',date],old=A.pathVal(A.get(book,y),path);
+ let value=old?{...old}:{};if(v)value.pct=v;else delete value.pct;
+ if(!Object.keys(value).filter(k=>value[k]!==undefined&&value[k]!==''&&!(k==='pct'&&!value[k])).length)value=null;
+ if(JSON.stringify(value)===JSON.stringify(old||null))return v;
+ A.apply(book,y,[{path,old,value}],'Calendario annuale');return v;}
+function dayTraffic(D,date){const e=D?.produttivita?.annual86?.years?.[+String(date).slice(0,4)]?.events?.[date];return Number(e?.pct)||0;}
+
 // ───────────────────────── Budget ricavi ─────────────────────────
 function setBudget(D,date,value){if(!iso(date))throw new Error('Data non valida: '+date);const c=ensure(D);
  if(value===null||value===''){delete c.budget[date];return null;}
@@ -283,7 +296,7 @@ function summary(D){const c=store(D);if(empty(c)&&!Object.keys(c?.budget||{}).le
 
 const api={weekEvents,DAYS,DAY_LONG,FIELDS,SRC,iso,add,dow,monday,weekDates,store,ensure,clean,layers,resolveDay,resolveWeek,patchConfig,frozen,freeze,unfreeze,
  savePeriod,removePeriod,movePeriod,setWeek,setDay,setHoliday,setDayOpening,setBudget,budgetOf,parsePaste,applyPaste,weeklyBook,weekBudget,monthTotal,yearTotal,
- syncWeekBudget,copyYearPreview,copyYearApply,summary,fmtO,covering,ORE,ORE_LABEL,FEST_DEFAULT,closureTreatment,setClosureTreatment,generalTreatment};
+ syncWeekBudget,copyYearPreview,copyYearApply,summary,fmtO,covering,ORE,ORE_LABEL,FEST_DEFAULT,closureTreatment,setClosureTreatment,generalTreatment,setDayTraffic,dayTraffic};
 root.GOPVCal=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 if(typeof window!=='undefined'&&typeof document!=='undefined'){

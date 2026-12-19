@@ -10,7 +10,7 @@ for(const width of [1366,1024,390]){await p.setViewportSize({width,height:768});
 console.log('PASS navigazione e larghezza '+width);}
 await p.setViewportSize({width:1366,height:768});
 // Obiettivi giornalieri nella nuova pagina (prima nel pannello classico #v69-wfm: 9 pulsanti = 7 «Applica a …» + 2 globali).
-await tab('Obiettivi giornalieri').click();a.equal(await p.locator('#u-targets [data-u="apply"]:visible').count(),7);a.equal(await p.locator('#u-targets [data-u="applyall"]:visible').count(),1);
+await tab('Obiettivi giornalieri').click();a.equal(await p.locator('#u-targets [data-u="apply"]').count(),0,'D-387: nessun «Applica»');a.equal(await p.locator('#u-targets [data-u="applyall"]').count(),0,'D-387');
 a.equal(await p.locator('#u-targets input[data-v69g]:visible').count(),3,'produttività target, costo orario, margine');console.log('PASS obiettivi giornalieri: 7 giorni applicabili, applica a tutta la settimana, 3 parametri globali');
 await tab('Settimana').click();
 await btn('modifica in Regole e presidi').click();await p.locator('#p-rules.on .ui90').waitFor();await p.evaluate(()=>v68ShowFinal('colab'));await btn('Crea il file per Colab').waitFor();/* UX-03: impostazioni del calcolo nel riquadro della stessa schermata */await p.locator('#p-colab.on details[data-ux03="calcolo"] summary').click();await p.locator('#p-colab.on [data-sel="scheduler_cfg.solver_strategy.mode"]').waitFor();await p.evaluate(()=>gopvOpenRules());await p.locator('#p-rules.on .ui90').waitFor();

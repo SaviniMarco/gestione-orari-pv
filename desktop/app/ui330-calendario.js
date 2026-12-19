@@ -128,6 +128,8 @@ function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux1
  <p class="c330-note">${r.orari.src==='G'?'Regola generale (Regole e presidi › Negozio).':esc((LEG[r.orari.src]||'')+' «'+r.orari.label+'». ')+under(r.orari)+(r.orari.under?' '+esc(fmtO(r.orari.under.v)):'')}</p>
  ${o.chiuso?oreRow(D,d,r,dis):''}
  <div class="c330-row"><span>Budget ricavi</span><span><input type="text" class="w" inputmode="decimal" data-c330="budget" value="${esc(b!=null?String(b).replace('.',','):'')}" placeholder="${bw.tipo==='stimato'?esc(Math.round(bw.v)+' stimato'):'—'}" ${dis}> € ${b!=null?'<span class="c330-u uff">ufficiale</span>':bw.tipo==='stimato'?'<span class="c330-u sti">stimato</span>':''}</span></div>
+ ${G.setDayTraffic?`<div class="c330-row" data-ux101="ingressi"><span>Ingressi rispetto al solito</span><span><input type="text" inputmode="decimal" data-c330="pct" value="${G.dayTraffic(D,d)?esc((G.dayTraffic(D,d)>0?'+':'')+G.dayTraffic(D,d)):''}" placeholder="0" style="width:64px" ${dis}> %</span></div>
+ <p class="c330-note">Per un giorno con molti più (o meno) clienti del solito: es. 24 dicembre +200% = ingressi tripli. La curva degli ingressi del giorno cresce e gli obiettivi per fascia mettono più persone in quel giorno. Per un numero preciso di persone usa il presidio desiderato qui sotto.</p>`:''}
  <div class="c330-row"><span>Presidio minimo ${badge(r.presidio_min.src,r.presidio_min.label)}</span><span><input type="text" inputmode="numeric" data-c330="presidio_min" value="${esc(dv.presidio_min??'')}" placeholder="${esc(r.presidio_min.v)}" ${dis}> pers.</span></div>
  <div class="c330-row"><span>Obiettivo / desiderato ${badge(r.presidio_des.src,r.presidio_des.label)}</span><span><input type="text" inputmode="numeric" data-c330="presidio_des" value="${esc(dv.presidio_des??'')}" placeholder="${esc(r.presidio_des.v??'—')}" ${dis}> pers.</span></div>
  <div class="c330-row"><span>Money Time ${badge(r.mt.src,r.mt.label)}</span><span><select data-c330="mt_mode" ${dis}>${['','auto','manuale','misto'].map(k=>`<option value="${k}" ${(dv.mt?.mode||'')===k?'selected':''}>${k?k:'eredita ('+r.mt.v.mode+')'}</option>`).join('')}</select>
@@ -192,7 +194,7 @@ function copyHtml(D,c){const p=c.copy;return `<div class="u-card" data-c330-copy
 // ---------- azioni ----------
 const val=(box,sel)=>box.querySelector(sel)?.value?.trim()??'';
 function readDay(box){const q=k=>box.querySelector(`[data-c330="${k}"]`);return {chiuso:q('chiuso')?.checked,a:q('a')?.value.trim(),b:q('b')?.value.trim(),budget:q('budget')?.value.trim(),
- pmin:q('presidio_min')?.value.trim(),pdes:q('presidio_des')?.value.trim(),mtm:q('mt_mode')?.value,mts:q('mt_soglia')?.value.trim(),ore:q('ore')?q('ore').value:undefined};}
+ pmin:q('presidio_min')?.value.trim(),pdes:q('presidio_des')?.value.trim(),mtm:q('mt_mode')?.value,mts:q('mt_soglia')?.value.trim(),ore:q('ore')?q('ore').value:undefined,pct:q('pct')?q('pct').value.trim():undefined};}
 function applyDay(D,d,f){const G=C(),r=day(D,d);
  // orario: evento del giorno solo se diverso dal valore ereditato
  const inh=r.orari.src==='E'?r.orari.under.v:r.orari.v,want=f.chiuso?{chiuso:true}:{a:f.a,b:f.b};
@@ -203,7 +205,8 @@ function applyDay(D,d,f){const G=C(),r=day(D,d);
  if(G.setClosureTreatment){if(!want.chiuso)G.setClosureTreatment(D,d,null);else if(f.ore!==undefined)G.setClosureTreatment(D,d,f.ore||null);}
  const v={};if(f.pmin!=='')v.presidio_min=f.pmin;if(f.pdes!=='')v.presidio_des=f.pdes;if(f.mtm||f.mts!=='')v.mt={...(f.mtm?{mode:f.mtm}:{}),...(f.mts!==''?{soglia:f.mts}:{})};
  G.setDay(D,d,v,G.store(D)?.giorni?.[d]?.nota);
- G.setBudget(D,d,f.budget===''?null:f.budget);}
+ G.setBudget(D,d,f.budget===''?null:f.budget);
+ if(f.pct!==undefined&&G.setDayTraffic&&(Number(String(f.pct||0).replace(',','.').replace('+',''))||0)!==G.dayTraffic(D,d)){G.setDayTraffic(D,d,f.pct);if(G.monday(d)===D.week_start)try{root.GOPV86UI?.applyWeek?.({});}catch(_){}}}
 function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dataset.k;c.err='';c.ok='';
  const safe=fn=>{try{fn();return true;}catch(x){return x;}};
  if(a==='c330view'){c.view=k;U.rerender();return;}

@@ -113,8 +113,8 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
  const inp=(g,k,v,lab,w=64)=>`<input type="text" inputmode="decimal" class="num" data-v69="${g}" data-k="${k}" value="${v?esc(fmt(v,0)):''}" aria-label="${esc(lab)}" style="width:${w}px">`;
  const glob=(k,lab,ph)=>`<label class="u-field"><span>${lab}</span><input type="text" inputmode="decimal" class="num" data-v69g="${k}" value="${U.num(c[k])?esc(fmt(U.num(c[k]),0)):''}" placeholder="${esc(ph)}" aria-label="${esc(lab)}" style="width:110px"></label>`;
  const lab={promo_pct:'Promo %',traffic_pct:'Traffico %',tourism_pct:'Turismo %',event_pct:'Evento %'};
- return `<div class="u-card" id="u-targets"><h2>Obiettivi giornalieri <span class="u-actions"><button class="ds-btn" data-u="applyall" title="Ricalcola gli obiettivi per fascia di tutti i giorni (usati dalla pianificazione e da Colab)">Applica a tutta la settimana</button></span></h2>
- <p class="u-note">Ore raccomandate = vendite della fonte scelta ÷ produttività target, corrette da promozioni, traffico, turismo ed eventi. «Applica» distribuisce le ore sulle fasce secondo gli ingressi e imposta l’obiettivo per fascia: il minimo di presidio non viene mai ridotto.</p>
+ return `<div class="u-card" id="u-targets"><h2>Obiettivi giornalieri</h2>
+ <p class="u-note">Ore raccomandate = vendite della fonte scelta ÷ produttività target, corrette da promozioni, traffico, turismo ed eventi. È un confronto: gli obiettivi per fascia li decide la curva degli ingressi (decisione 19/12). Per un giorno con più clienti del solito (es. 24 dicembre) usa il Calendario annuale › giorno: «Ingressi rispetto al solito» o il presidio desiderato.</p>
  <div class="u-form u-form3">${glob('target_productivity','Produttività target €/h',U.num(pr.prod_bdg)?fmt(U.num(pr.prod_bdg),0)+' (budget)':'da compilare')}${glob('avg_hour_cost','Costo medio lavoro €/h','facoltativo')}${glob('gross_margin_pct','Margine lordo %','facoltativo')}</div>
  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-targets-days"><thead><tr><th>Giorno</th><th>Fonte vendite</th><th class="n">Previsione €</th><th title="Variazioni percentuali sullo scenario di vendita (da −80 a +200)">Correzioni % <small class="u-muted">promo · traffico · turismo · evento</small></th><th class="n">Vendite scenario €</th><th class="n">Ore raccomandate</th><th class="n" title="Ore pianificate e scarto rispetto alle raccomandate">Pianificate</th>${cost?'<th class="n">Costo lavoro €</th>':''}${cost&&marg?'<th class="n">Contributo €</th>':''}<th></th></tr></thead><tbody>
  ${DAYS.map((g,i)=>{const x=calc[g],d=x.cfg||{};return `<tr data-key="${'t|'+g}"><td>${DAY_LONG[i]}${cal[g]?` <small class="u-muted" title="${esc(cal[g].at)}">applicato</small>`:''}</td>
@@ -123,7 +123,7 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
   <td class="u-nowrap">${Object.keys(lab).map(k=>inp(g,k,U.num(d[k]),lab[k]+' '+DAY_LONG[i],40)).join(' ')}</td>
   <td class="n">${fmt(x.scenario)}<br><small class="u-muted">${fmt(x.factor*100)}%</small></td><td class="n"><b>${fmt(x.recommended,1)} h</b><br><small class="u-muted">min ${fmt(x.hard,1)} h</small></td><td class="n">${fmt(x.planned,1)} h<br><small class="${x.delta<-2?'bad':x.delta<-.25?'warn':'ok'}">${sgn(x.delta,1)} h</small></td>
   ${cost?`<td class="n">${fmt(x.labour)}</td>`:''}${cost&&marg?`<td class="n">${x.contribution==null?'—':fmt(x.contribution)}</td>`:''}
-  <td class="u-nowrap"><button class="ds-btn sec" data-u="apply" data-k="${g}" title="Imposta gli obiettivi per fascia del ${DAY_LONG[i]}">Applica</button> <button class="ds-btn link" data-u="day" data-tab="traffic" data-k="${g}" title="Confronto per fascia del ${DAY_LONG[i]}">Fasce</button></td></tr>`;}).join('')}</tbody></table></div></div>`;}
+  <td class="u-nowrap"><button class="ds-btn link" data-u="day" data-tab="traffic" data-k="${g}" title="Confronto per fascia del ${DAY_LONG[i]}">Fasce</button></td></tr>`;}).join('')}</tbody></table></div></div>`;}
 
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  const tabs=[['week','Settimana'],['traffic','Ingressi e obiettivi'],['targets','Obiettivi giornalieri'],['archive','Archivio annuale ed Excel']];
@@ -162,8 +162,8 @@ function action(a,b){if(root.GOPV100UI?.action(a,b,ctx))return;if(a==='tab'){ctx
  if(a==='event'){root.GOPV86UI?.editEvent?.(b.dataset.k);return;}
  if(a==='restore'){root.GOPV86UI?.restoreProfile?.();U.rerender();return;}
  if(a==='fteauto'){U.commit(D=>{D.produttivita._fteConsMode85='db';D.produttivita.fte_cons=root._fteConsPresidioAttivo();});return;}
- if(a==='apply'){root.v69ApplyTarget?.(b.dataset.k);U.rerender();return;}
- if(a==='applyall'){root.v69ApplyAllTargets?.();U.rerender();}}
+ // D-387 (Marco 19/12): niente più «Applica» (produttività → obiettivi per fascia): gli obiettivi li decide la curva degli ingressi.
+ }
 // Apertura diretta di una scheda (da Regole e presidi, palette, Home): gopvOpenProd('traffic','SAB').
 root.gopvOpenProd=function(tab,day){const c=U.ctxFor({id:'productivity'});if(tab)c.tab=tab;if(day)c.day=day;root.v68ShowDemand?.('prod');U.rerender();layout(document.querySelector('#p-prod>.ui90'));};
 // Eccezioni per data (chiusure, aperture straordinarie): si impostano dal giorno, nella scheda Ingressi e obiettivi.

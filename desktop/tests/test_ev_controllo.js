@@ -27,7 +27,7 @@ const rB=F.analyze(pay(P3,[act({abilitati:ALL,vendita:true,slot_min:slots('LUN',
 console.log('PASS B: attività che conta nel presidio vendita → nessuna mancanza');
 // C) una sola persona abilitata per un'attività da 2: «Attività … impossibile» con motivo
 const rC=F.analyze(pay([...P3,{nome:'P4'},{nome:'P5'}],[act({abilitati:['P1'],slot_min:slots('LUN',600,720,2)})]));
-const pC=rC.problemi.find(p=>/^Attività «Scarico merce» impossibile/.test(p.tipo));a.ok(pC,JSON.stringify(rC.problemi));a.equal(pC.attivita,'att-001');a.match(pC.perche,/abilitate: 1/);a.match(pC.dove_correggere,/Attività operative/);
+const pC=rC.problemi.find(p=>/^Attività «Scarico merce» impossibile/.test(p.tipo));a.ok(pC,JSON.stringify(rC.problemi));a.equal(pC.attivita,'att-001');a.match(pC.perche,/abilitate: 1/);a.match(pC.dove_correggere,/Catalogo attività/);// D-387: voce rinominata
 a.match(pC.dove,/attività «Scarico merce»/);
 console.log('PASS C: persone abilitate insufficienti → «Attività «Scarico merce» impossibile», dove correggere: Attività operative');
 // D) monte ore settimanale oltre le ore delle abilitate (1 persona da 10 h, monte 20 h)

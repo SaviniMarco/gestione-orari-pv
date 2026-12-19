@@ -32,9 +32,9 @@ function render(ctx,D){const L=R.catalog(D).filter(a=>ctx.arch||a.stato!=='archi
   :`<p class="u-note">Nessuna attività. Il programma funziona come prima: le attività servono a togliere dal presidio vendita il tempo dedicato a scarico, visual, inventario…</p>`;
  const tpl=`<select data-u-tpl aria-label="Modello"><option value="">Nuova attività…</option>${R.ESEMPI.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="__vuota">Vuota (nome libero)</option></select>`;
  // UX ciclo 2 (16/12): pagina dentro .u-page come le altre (margini, campi e titoli del design system).
- return '<div class="u-page att100">'+U.head({title:'Attività operative',sub:'Scarico, visual, inventario, web… Chi è in un’attività non conta nel presidio vendita (salvo diversa scelta). Le ricorrenze valgono per tutte le settimane senza copiarle.',actions:tpl})+
+ return '<div class="u-page att100">'+U.head({title:'Catalogo attività',sub:'Si imposta una volta: che cosa sono (scarico, visual, inventario, web…), quando si ripetono, chi le può fare e come contano nel presidio. Le ricorrenze valgono per tutte le settimane senza copiarle.',actions:tpl})+
  `<div class="att-wrap"><div class="att-list u-card">${list}<label class="u-note"><input type="checkbox" data-u-arch ${ctx.arch?'checked':''}> mostra archiviate</label></div>
-  <div class="att-det">${sel?detail(D,sel,ctx):''}${balanceHtml(D,occ)}</div></div></div>`;}
+  <div class="att-det">${sel?detail(D,sel,ctx):''}<p class="u-note" data-s101-cat>Il programma della settimana (giorno per giorno, chi lo fa, annulla, lavori solo per questa settimana) e il bilancio delle ore sono in <button type="button" class="ds-btn link" ${U.go('gopvShowLavori',[])}>Lavori della settimana →</button></p></div></div></div>`;}
 
 function field(label,inner,help){return `<label class="att-f"><span>${label}</span>${inner}${help?`<small>${help}</small>`:''}</label>`;}
 function inp(k,v,type='text',extra=''){return `<input type="${type}" data-f="${k}" value="${esc(v??'')}" ${extra}>`;}
@@ -247,9 +247,12 @@ if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const 
 .mx-rel summary{cursor:pointer;font-size:13px;margin:6px 0}
 @media (max-width:900px){.att-wrap{grid-template-columns:1fr}}`;document.head.append(s);}
 
-U.screen({id:'att100',title:'Attività operative',panels:['att100'],render,bind,action,
+U.screen({id:'att100',title:'Catalogo attività',panels:['att100'],render,bind,action,
  sig:(D,c)=>JSON.stringify([c.sel,c.arch,D.week_start,D.attivita_v100,Object.keys(D.turni_db||{}),D.gruppi_presidio?.map(g=>g.nome),D.scheduler_cfg?.chiuso_gg,
   Object.values(D.entries||{}).map(L=>(L||[]).map(r=>[r?.dipendente,r?.attivita,r?.causale]))])});
+// Revisione schede 19/12: il bilancio delle ore è nella pagina «Lavori della settimana» (settimana101.js); apri un'attività dal programma della settimana.
+root.GOPV100Att={balanceHtml};
+root.gopvOpenAttivita=function(id){const s=U.screens?.find(x=>x.id==='att100');if(s&&id)U.ctxFor(s).sel=id;return root.gopvShowAttivita();};
 root.gopvShowAttivita=function(){let p=document.getElementById('p-att100');const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-att100';p.className='panel';(host||document.body).append(p);}
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');

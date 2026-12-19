@@ -28,8 +28,10 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  const txt=await p.locator('#p-att100').innerText();a.match(txt,/durata 3 h × 2 persone = 6 ore-persona/);a.match(txt,/07:00–10:00 · mar gio/);
  const act=await p.evaluate(()=>D.attivita_v100.catalogo[0]);a.equal(act.nome,'Scarico merce');a.deepEqual(act.ricorrenza.giorni,['MAR','GIO']);a.deepEqual(act.persone.obbligatorie,['ROSSI ANNA']);a.equal(act.presidio_vendita,false);
  await until(()=>stored().attivita_v100?.catalogo?.[0]?.persone?.obbligatorie?.[0]==='ROSSI ANNA','attività salvata in SQLite');
- a.match(txt,/Bilancio ore della settimana[\s\S]*Ore lavorabili[\s\S]*Ore disponibili per la vendita/);
  if(SHOTS)await p.screenshot({path:path.join(SHOTS,'attivita.png'),fullPage:true});
+ // D-387: il bilancio ore della settimana sta in «Lavori della settimana» (il catalogo si imposta una volta)
+ a.match(txt,/Lavori della settimana/);await p.click('#gopv-nav [data-nav="lavori"]');await p.waitForSelector('#p-lav101.on');
+ a.match(await p.locator('#p-lav101').innerText(),/Bilancio ore della settimana[\s\S]*Ore lavorabili[\s\S]*Ore disponibili per la vendita/);
  console.log('PASS anagrafica: voce di menu, nuova attività dal modello, orario, giorni, persona obbligatoria, ore-persona e bilancio; salvata in SQLite');
  // 3) controllo finale: martedì ROSSI ANNA obbligatoria ma non assegnata → errore con spiegazione (nessuna assegnazione automatica)
  let codes=await p.evaluate(()=>GOPVWeekAudit.forState(D).auditSchedule().errors.map(e=>e.code));a.ok(codes.includes('ATTIVITA_OBBLIGATORIO_ASSENTE'));a.ok(codes.includes('ATTIVITA_PERSONE_MANCANTI'));

@@ -296,7 +296,7 @@ function audit(D,week,h){const errs=[],warns=[];if(!hasActivities(D)&&!anyAssign
   const todo=new Set();
   for(const o of occurrences(D,week,h.opening)){const a=byId(D,o.id),x=o.def,P=x.persone||{},L=o.obbligatoria?errs:warns,tag=o.obbligatoria?'':' (facoltativa)';
     // D-386: nessuna persona indicata = attività ferma, da completare (avviso, una volta per attività; non pianificata da Colab)
-    if(needsPeople(x)){if(!todo.has(o.id)){todo.add(o.id);add(warns,'ATTIVITA_DA_COMPLETARE',o.id,`${x.nome}: nessuna persona indicata. L’attività non viene pianificata finché non scegli chi la fa (Attività operative › Chi).`,0);}continue;}
+    if(needsPeople(x)){if(!todo.has(o.id)){todo.add(o.id);add(warns,'ATTIVITA_DA_COMPLETARE',o.id,`${x.nome}: nessuna persona indicata. L’attività non viene pianificata finché non scegli chi la fa (Catalogo attività › Chi).`,0);}continue;}
     const days=o.giorno?[o.giorno]:(o.modalita==='matrice'?DAYS:(o.giorni||DAYS));
     const rowsIn=days.flatMap(g=>(D.entries?.[g]||[]).filter(r=>r?.dipendente&&!h.isAbsRow(r)).map(r=>({g,r,acts:rowActivities(r).filter(z=>z.id===o.id)})).filter(z=>z.acts.length));
     const lbl=(o.giorno?o.giorno+' ':'Settimana ')+x.nome+(o.modalita==='fissa'?` ${hh(o.da)}–${hh(o.a)}`:'');

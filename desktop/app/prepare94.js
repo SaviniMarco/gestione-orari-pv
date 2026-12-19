@@ -174,13 +174,13 @@ function analyze(payload,dry,opt={}){
  try{const R=root.GOPVRisorse,d=S();if(R?.toComplete){const L=R.toComplete(d);if(L.length)rows.push({categoria:'dati',tipo:'Dati da completare',gruppo:'attivita_persone',n:L.length,
   testo:`Attività senza persone indicate: ${L.map(x=>x.nome).join(', ')}`,
   perche:'Un’attività la fa solo chi indichi tu. Finché non scegli almeno una persona, Colab non la pianifica.',
-  dove_correggere:'Attività operative › l’attività › Chi (oppure Dipendenti › scheda › Attività abilitate)'});}}catch(_){}
+  dove_correggere:'Catalogo attività › l’attività › Chi (oppure Dipendenti › scheda › Attività abilitate)'});}}catch(_){}
  // CR-03 (audit 14/12): attività obbligatorie che Colab non pianifica (negozio chiuso o fuori orario non ammesso)
  for(const u of lev.non_modellate||[])rows.push({categoria:u.scoperta_alle?'mancanza':'avviso',tipo:u.scoperta_alle?'Attività a negozio chiuso: persone abilitate insufficienti':'Attività da inserire a mano',
   giorno:u.giorno,fascia:`${u.dal}–${u.al}`,testo:`${u.attivita} · ${u.giorno} ${u.dal}–${u.al}${u.chiuso?' (negozio chiuso al pubblico)':' (fuori orario)'}`,
   perche:u.scoperta_alle?`Alle ${u.scoperta_alle} servono ${u.richieste} persone abilitate e ne sono disponibili ${u.disponibili_min}. Colab non pianifica attività ${u.chiuso?'nei giorni chiusi al pubblico':'fuori orario per questa attività'}: va organizzata a mano.`
    :`Colab non pianifica attività ${u.chiuso?'nei giorni chiusi al pubblico':'fuori orario per questa attività'}: inseriscila a mano in griglia (persone abilitate disponibili: ${u.disponibili_min}).`,
-  dove_correggere:'Pianificazione turni, giorno indicato: turno con l\'attività; oppure Attività operative › l\'attività'});
+  dove_correggere:'Pianificazione turni, giorno indicato: turno con l\'attività; oppure Lavori della settimana / Catalogo attività › l\'attività'});
  for(const p of lev.obiettivi||[])rows.push({...p,categoria:'obiettivo',testo:rowText(p).replace(/^(.*?) · Minimo (\d+)/,'$1 · Obiettivo $2'),perche:p.perche});
  for(const t of targetRisks(payload,lev.problemi))rows.push(t);
  return finish(rows);
@@ -389,7 +389,9 @@ function decisionsHtml(){
 }
 function render(force){
  const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);
- const s=JSON.stringify([week(),notice,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
+ // Revisione schede 19/12: riepilogo della settimana in cima (giorni speciali con le ore, assenze, budget, lavori) — settimana101.js
+ const sumH=root.GOPVSettimana101?.prepHtml?root.GOPVSettimana101.prepHtml(S()):'';
+ const s=JSON.stringify([week(),notice,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':r.payload?'Manca qualche dato per verificare la settimana.':'Il file per Colab non si può ancora creare: sistema i punti qui sotto. Ogni punto spiega cosa fare e il controllo si ripete da solo dopo ogni correzione.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
@@ -398,6 +400,7 @@ function render(force){
  const canGo=!!r.payload&&!a.manuali&&a.mancanze_aperte===0;// i dati da completare sono segnalati ma non bloccano
  const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
  p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button> · il PC controlla e registra le decisioni; Colab costruisce l'orario rispettando quelle confermate.${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
+ ${sumH}<h2 class="p94-h2">Controllo prima del calcolo</h2>
  <div class="p94-state ${cls}" data-stato="${esc(a.stato)}"><b>${esc(a.stato)}</b><div>${esc(msg)}</div></div>
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}
  ${repH}

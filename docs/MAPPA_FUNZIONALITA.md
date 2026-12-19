@@ -3,6 +3,13 @@
 Inventario rilevato sul programma reale (`desktop/tests/ux/cattura.js --inventario`, scenario sintetico Ravenna). Per ogni voce
 del menu: schermata, schede, azioni principali e dove stava prima. Nessuna funzione è stata tolta: cambiano gruppo ed etichetta.
 
+**Aggiornamento 19/12/2026 (D-387).** Menu: *La settimana* = Prepara la settimana (`p-prepara94`, ora voce di menu con
+Giorni speciali, Assenze, Budget e produttività, Lavori) · Lavori della settimana (`p-lav101`: griglia attività × giorni, annulla/
+ripristina, lavoro una tantum, bilancio ore) · Genera orario · Pianificazione turni · Verifica e pubblica (con controllo produttività).
+*Il negozio* (impostazioni una tantum) = Calendario annuale (pannello giorno: ore dei dipendenti nei giorni chiusi, «Ingressi rispetto
+al solito %») · Catalogo attività (`p-att100`, senza bilancio: sta nei Lavori) · Budget e produttività (senza pulsanti «Applica») ·
+Regole e presidi (obiettivo produttività €/ora in Negozio, regola giorni chiusi in Orari). La tabella sotto è quella del 15–16/12.
+
 | Area (nuova) | Voce | Schermata / pannello | Schede e sezioni | Azioni principali | Prima |
 |---|---|---|---|---|---|
 | Home | Home | `p-dashboard` | Fasi, 7 giorni, indicatori, criticità o «Cosa manca» | Azione principale contestuale (es. «Risolvi N criticità bloccanti»), apri un giorno | «Settimana in corso» |

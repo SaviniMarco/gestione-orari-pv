@@ -25,32 +25,37 @@ const PAGES={
   dati:'Le assenze approvate tolgono la persona dai giorni indicati e riducono le ore dovute. Le richieste in attesa vanno decise prima di generare l’orario.',
   esempio:'Ferie mercoledì e giovedì per una persona a 40 h: nella settimana le ore dovute scendono e il calcolo non la mette in turno quei due giorni.',
   dopo:'Budget e produttività o Prepara la settimana.'},
- prod:{t:'Budget e produttività',area:'Fabbisogno',scopo:'Ricavi budget, FTE a budget, ingressi e obiettivi della settimana; consuntivo a settimana chiusa.',
+ prod:{t:'Budget e produttività',area:'Il negozio',scopo:'Ricavi budget, FTE a budget, ingressi e obiettivi della settimana; consuntivo a settimana chiusa.',
   compila:'Ricavi budget per giorno (o dal Calendario annuale), FTE a budget, ingressi previsti. Le schede: Settimana, Ingressi e obiettivi, Obiettivi giornalieri, Archivio annuale ed Excel.',
   dati:'Produttività budget = ricavi budget ÷ ore disponibili. Produttività pianificata = ricavi budget ÷ ore pianificate: finché l’orario non è completo è indicata come provvisoria, con la percentuale delle ore già pianificate e la stima a orario completo. Gli ingressi determinano gli obiettivi di presidio per fascia.',
   esempio:'230.658 € di budget e 941 h dovute: a orario completo la produttività sarà circa 245 €/h. Con 4 h pianificate il valore calcolato è altissimo ma provvisorio.',
-  dopo:'Attività operative e Calendario annuale, poi Prepara la settimana.'},
- att:{t:'Attività operative',area:'Fabbisogno',scopo:'Attività che richiedono persone a orari precisi: scarico merce, riassortimento, ordini web, inventari.',
-  compila:'Per ogni attività: cosa, quando (giorni e fasce), chi è abilitato, quante persone, se è obbligatoria e come conta nel presidio. Si può sospendere, archiviare o cambiare solo per una settimana.',
-  dati:'Il calcolo assegna le attività alle persone abilitate negli orari indicati. Il bilancio ore della settimana mostra quante ore-persona assorbono.',
+  dopo:'Catalogo attività e Calendario annuale, poi Prepara la settimana.'},
+ att:{t:'Catalogo attività',area:'Il negozio',scopo:'Si imposta una volta: le attività che richiedono persone a orari precisi (scarico merce, riassortimento, ordini web, inventari) e quando si ripetono.',
+  compila:'Per ogni attività: cosa, quando (giorni e fasce), chi la può fare, quante persone, se è obbligatoria e come conta nel presidio. Un’attività la fa solo chi è indicato: senza persone resta «da completare».',
+  dati:'Il calcolo assegna le attività solo alle persone indicate negli orari previsti. Il programma della settimana e il bilancio delle ore sono in Lavori della settimana.',
   esempio:'Scarico lunedì e giovedì 07:30–09:30 con 2 persone: 8 ore-persona nella settimana, assegnate solo a chi è abilitato allo scarico.',
-  dopo:'Calendario annuale o Prepara la settimana.'},
- cal330:{t:'Calendario annuale',area:'Fabbisogno',scopo:'Dati dell’anno in un solo posto: orari di apertura, budget ricavi, ingressi e Money Time, presidio generale, festività.',
-  compila:'Valori generali e, dove serve, eccezioni per periodo, settimana o giorno. Vista per anno, mese o settimana. «Copia sul …» porta i dati sull’anno successivo.',
+  dopo:'Lavori della settimana.'},
+ lavori:{t:'Lavori della settimana',area:'La settimana',scopo:'Il programma dei lavori della settimana aperta: quali attività, in che giorno e a che ora, quante persone e chi le fa.',
+  compila:'Controlla la griglia giorni × lavori. «annulla» toglie il lavoro solo in quella data; «+ Lavoro solo per questa settimana» aggiunge un lavoro una tantum; «Scegli chi lo fa» apre il catalogo sull’attività.',
+  dati:'Le attività ricorrenti arrivano dal Catalogo attività. Chi fa un lavoro non conta nel presidio vendita (salvo diversa scelta). Il bilancio in fondo mostra quante ore restano alla vendita.',
+  esempio:'Inventario calzature solo mercoledì 14:00–17:00 con 2 persone: lo aggiungi qui, scegli le due persone e Colab lo pianifica in quella fascia.',
+  dopo:'Genera orario.'},
+ cal330:{t:'Calendario annuale',area:'Il negozio',scopo:'Dati dell’anno in un solo posto: orari di apertura, chiusure e festività con il trattamento delle ore, budget ricavi, ingressi e Money Time, presidio generale.',
+  compila:'Valori generali e, dove serve, eccezioni per periodo, settimana o giorno. Per ogni festività chiusa e per ogni giorno chiuso scegli come contano le ore: scala a tutti (predefinito per le festività), riposo per tutti o riposo solo per chi ha il flag. «Copia sul …» porta i dati sull’anno successivo.',
   dati:'Vale la regola più specifica: giorno, poi settimana, poi periodo, poi valore generale. Le settimane già consolidate non cambiano.',
   esempio:'Dicembre con apertura domenicale 10–20 solo dal 6 al 24: si inserisce un periodo, le altre domeniche restano chiuse.',
   dopo:'Prepara la settimana.'},
- planning:{t:'Pianificazione turni',area:'Orari',scopo:'La griglia dell’orario: una riga per persona, una colonna per giorno, con ore, presidio e criticità.',
+ planning:{t:'Pianificazione turni',area:'La settimana',scopo:'La griglia dell’orario: una riga per persona, una colonna per giorno, con ore, presidio e criticità.',
   compila:'Clicca una cella e scrivi l’orario (9-13 15-20), oppure ferie, mal, perm, R per riposo o il codice turno A/B/C. Invio conferma, Tab passa al giorno dopo, Esc annulla, Canc svuota. Viste: Settimana o Giorno; Orario, Reparti e attività, Copertura; presidio Generale o Per reparto.',
   dati:'Ogni modifica viene salvata e ricontrollata subito (ore, riposi, presidio, chiavi). Se un turno diventa malattia o ferie si apre la Sostituzione: propone chi chiamare o a chi spostare il riposo senza cambiare il resto dell’orario. Ctrl+Z annulla.',
   esempio:'Malattia di una persona giovedì: scrivi «mal» nella cella, scegli una delle proposte di sostituzione e premi Applica.',
   dopo:'Verifica e pubblica.'},
- colab:{t:'Genera orario',area:'Orari',scopo:'Calcola l’orario della settimana rispettando tutte le regole. Il calcolo avviene su Google Colab (serve internet e un account Google); il programma prepara il file e importa il risultato.',
+ colab:{t:'Genera orario',area:'La settimana',scopo:'Calcola l’orario della settimana rispettando tutte le regole. Il calcolo avviene su Google Colab (serve internet e un account Google); il programma prepara il file e importa il risultato.',
   compila:'Tre passi: «Crea il file per Colab», «Apri Google Colab» ed esegui il calcolo con il file, poi «Importa il risultato» (o trascina lo ZIP scaricato sulla pagina). La durata del calcolo si sceglie tra Rapida, Bilanciata, Approfondita.',
   dati:'Il calcolo usa persone, assenze, regole, presidi, attività e fabbisogno della settimana. All’importazione i turni scritti a mano restano come li hai messi.',
   esempio:'Settimana preparata senza mancanze: file creato, calcolo Bilanciato su Colab, ZIP importato. La griglia si riempie e parte il controllo.',
   dopo:'Pianificazione turni per le correzioni, poi Verifica e pubblica.'},
- controls:{t:'Verifica e pubblica',area:'Orari',scopo:'Controllo finale della settimana, validazione, pubblicazione, esportazione Zucchetti, stampa e backup.',
+ controls:{t:'Verifica e pubblica',area:'La settimana',scopo:'Controllo finale della settimana, validazione, pubblicazione, esportazione Zucchetti, stampa e backup.',
   compila:'Correggi le criticità bloccanti (ogni riga porta al punto giusto), poi Valida e Pubblica. «Esporta per Zucchetti» è disponibile dopo la validazione.',
   dati:'Valida salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata» e va validata di nuovo. Prima della generazione i controlli dei turni sono «in attesa» e non contano come errori.',
   esempio:'Orario completo con 2 bloccanti di presidio il sabato: apri il sabato, aggiungi un turno, il controllo torna a 0 bloccanti e Valida si attiva.',
@@ -60,34 +65,35 @@ const PAGES={
   dati:'Usa solo le settimane validate o pubblicate dello storico.',
   esempio:'Chi ha chiuso più sabati nelle ultime settimane: scheda Equità e storico turni.',
   dopo:'—'},
- rules:{t:'Regole e presidi',area:'Impostazioni e dati',scopo:'Dati del negozio e regole dell’orario: orari di apertura, presidio minimo, Money Time, reparti, durata dei turni, riposi, spezzati, cassa e chiavi, equità, causali di assenza.',
+ rules:{t:'Regole e presidi',area:'Il negozio',scopo:'Dati del negozio e regole dell’orario: orari di apertura, presidio minimo, Money Time, reparti, durata dei turni, riposi, spezzati, cassa e chiavi, equità, causali di assenza.',
   compila:'Nome, codice e direttore del negozio, ore del tempo pieno, orari di apertura, reparti con il loro minimo. «Valori consigliati» compila le regole standard.',
   dati:'Le regole obbligatorie non vengono mai violate dal calcolo; quelle preferibili vengono rispettate quando possibile. Le stesse regole valgono nel controllo finale e nelle sostituzioni.',
   esempio:'Presidio minimo 4 persone in ogni fascia e cassa sempre coperta: il calcolo non lascia mai meno di 4 persone e sempre una in cassa.',
   dopo:'Dipendenti e contratti o Excel unico del negozio.'},
- master:{t:'Excel unico del negozio',area:'Impostazioni e dati',scopo:'Un solo file Excel con tutti i dati inseriti a mano: negozio, reparti, dipendenti, calendario, budget, attività.',
+ master:{t:'Excel unico del negozio',area:'Dati',scopo:'Un solo file Excel con tutti i dati inseriti a mano: negozio, reparti, dipendenti, calendario, budget, attività.',
   compila:'Scarica il file, compilalo e ricaricalo trascinandolo nello stesso riquadro. Prima dell’importazione vedi cosa cambia e confermi.',
   dati:'I dati del file sostituiscono quelli dello stesso argomento. Dopo l’importazione Annulla (Ctrl+Z) riporta indietro.',
   esempio:'Primo avvio: scarichi il file vuoto, inserisci 33 dipendenti e 8 reparti, lo ricarichi e il negozio è configurato.',
   dopo:'Regole e presidi per controllare, poi la prima settimana.'},
- backup:{t:'Backup e ripristino',area:'Impostazioni e dati',scopo:'Salvataggi automatici, punti di ripristino, copia su Google Drive o su file, storico delle modifiche, cancellazioni protette.',
+ backup:{t:'Backup e ripristino',area:'Dati',scopo:'Salvataggi automatici, punti di ripristino, copia su Google Drive o su file, storico delle modifiche, cancellazioni protette.',
   compila:'Niente di obbligatorio. Puoi creare un punto di ripristino prima di un’operazione importante e scegliere una cartella di Drive per le copie.',
   dati:'Il programma salva da solo a ogni modifica. Ripristina sostituisce i dati scelti con quelli del punto selezionato, dopo un backup automatico.',
   esempio:'Import sbagliato di ieri: Ripristina… e scegli il punto di ripristino di ieri mattina.',
   dopo:'—'},
- prepara:{t:'Prepara la settimana',area:'Orari',scopo:'Controllo prima del calcolo: mostra quello che nessun orario potrebbe rispettare con le persone e le ore disponibili (mancanze certe), i dati da completare e gli obiettivi a rischio.',
-  compila:'Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto. Si apre dalla Home o dalla fase «Prepara».',
+ prepara:{t:'Prepara la settimana',area:'La settimana',scopo:'Primo passo di ogni settimana: cosa cambia rispetto al solito (giorni chiusi e festività con le ore, assenze, budget, lavori) e controllo prima del calcolo con le mancanze certe, i dati da completare e gli obiettivi a rischio.',
+  compila:'Nei giorni speciali scegli come contano le ore di quel giorno. Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto.',
   dati:'Usa le stesse regole del calcolo e del controllo finale. Le prese d’atto vengono passate al calcolo.',
   esempio:'Magazzino con 3 persone abilitate e 14 turni richiesti nella settimana: «Manca almeno 1 turno». Abiliti una quarta persona o riduci il minimo.',
   dopo:'Genera orario.'}};
-const ORDER=['home','db','ferie','prod','att','cal330','prepara','colab','planning','controls','report','rules','master','backup'];
+const ORDER=['home','prepara','lavori','colab','planning','controls','db','ferie','cal330','att','prod','rules','report','master','backup'];
 const START=[
  ['Il negozio','Regole e presidi: nome, codice, direttore, ore del tempo pieno e orari di apertura. «Valori consigliati» compila le regole standard.'],
  ['Reparti e dipendenti','Il modo più rapido è Excel unico del negozio: scarica il file, compila reparti e dipendenti, ricaricalo. In alternativa Dipendenti e contratti › Nuovo dipendente o «Excel e reparti».'],
  ['Presidi','Regole e presidi: presidio minimo del negozio e minimo di ogni reparto.'],
- ['Budget e ingressi','Calendario annuale o Budget e produttività: ricavi budget per giorno, FTE a budget, ingressi.'],
+ ['Calendario e attività','Calendario annuale: chiusure, festività (con come contano le ore), budget ricavi per giorno e ingressi. Catalogo attività: scarico, visual, inventari e chi li può fare.'],
  ['Assenze','Ferie e assenze: registra ferie e permessi e decidi le richieste in attesa.'],
- ['Prepara la settimana','Dalla Home: controlla che non ci siano mancanze certe. Risolvi o prendi atto.'],
+ ['Prepara la settimana','La settimana › Prepara: giorni speciali, assenze, budget e lavori; poi controlla che non ci siano mancanze certe. Risolvi o prendi atto.'],
+ ['Lavori della settimana','Controlla i lavori in programma, annulla quelli che non servono, aggiungi quelli solo di questa settimana e scegli chi li fa.'],
  ['Genera orario','Crea il file, calcola su Google Colab, importa il risultato.'],
  ['Correggi','Pianificazione turni: ritocca i turni nella griglia; il controllo è immediato.'],
  ['Verifica e pubblica','Correggi le criticità bloccanti, poi Valida e Pubblica. Stampa e CSV Zucchetti.']];
@@ -105,7 +111,7 @@ const KEYS=[['F1','guida della pagina aperta'],['Ctrl+S','salva subito'],['Ctrl+
 function version(){return root.GOPVVersion?.version||root.__GESTIONE_ORARI_VERSION__||'';}
 function current(){const b=document.querySelector('#gopv-nav [data-nav][aria-current="page"]');
  if(document.getElementById('p-prepara94')?.classList.contains('on'))return 'prepara';
- return b&&PAGES[b.dataset.nav]?b.dataset.nav:'home';}
+ const k=b?.dataset.nav==='prep'?'prepara':b?.dataset.nav;return k&&PAGES[k]?k:'home';}
 function pageHtml(k,full){const p=PAGES[k];if(!p)return '';
  const row=(l,v)=>v&&v!=='—'?`<dt>${l}</dt><dd>${v}</dd>`:'';
  return `<section class="g101-p" id="g101-${k}" data-g101="${k}">${full?`<h3>${esc(p.t)}${p.area?` <small>${esc(p.area)}</small>`:''}</h3>`:''}<dl>
@@ -124,7 +130,7 @@ function openFull(focus){const v=version();
  const idx=`<nav class="g101-idx" aria-label="Indice"><a href="#" data-g101-jump="start">Primo avvio</a>${ORDER.map(k=>`<a href="#" data-g101-jump="${k}">${esc(PAGES[k].t)}</a>`).join('')}<a href="#" data-g101-jump="faq">Domande frequenti</a></nav>`;
  const body=`${idx}<div class="g101-main"><p class="g101-intro">Il programma costruisce l’orario settimanale del punto vendita rispettando contratti, assenze, presidi e regole aziendali. Il calcolo dell’orario avviene su Google Colab; tutto il resto funziona su questo PC.</p>
  <section class="g101-p" id="g101-start"><h3>Primo avvio: dal negozio vuoto alla prima settimana pubblicata</h3><ol class="g101-steps">${START.map(([a,b])=>`<li><b>${esc(a)}.</b> ${esc(b)}</li>`).join('')}</ol>
- <p>Il menu a sinistra è diviso in aree: Persone, Fabbisogno, Orari, Analisi, Impostazioni e dati. La barra delle fasi (Prepara, Pianifica, Controlla, Pubblica) indica a che punto è la settimana; «sei qui» indica la pagina aperta.</p></section>
+ <p>Il menu a sinistra è diviso in aree: La settimana (quello che guardi ogni settimana, in ordine di lavoro), Persone, Il negozio (quello che imposti una volta), Analisi e Dati. La barra delle fasi (Prepara, Pianifica, Controlla, Pubblica) indica a che punto è la settimana; «sei qui» indica la pagina aperta.</p></section>
  ${ORDER.map(k=>pageHtml(k,true)).join('')}
  <section class="g101-p" id="g101-faq"><h3>Domande frequenti</h3><dl>${FAQ.map(([q,a])=>`<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
  <p class="g101-keys">${KEYS.map(([a,b])=>`<kbd>${a}</kbd> ${b}`).join(' · ')}</p></section></div>`;
