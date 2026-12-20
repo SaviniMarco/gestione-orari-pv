@@ -51,13 +51,13 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  log(2,`${DIR} direttore fuori presidio, abilitato alla cassa; chiavi a 6 persone; in SQLite`);
  // 3) attività simultanee martedì 10–12: Scarico merce (dalla schermata Attività) e Ordini web, abilitati solo X e Y
  await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');
- const setF=async(k,v)=>{const l=p.locator(`#p-att100 [data-f="${k}"]`);await l.fill(String(v));await l.dispatchEvent('change');await delay(120);};
+ const setF=async(k,v)=>{await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));const l=p.locator(`#p-att100 [data-f="${k}"]`);await l.fill(String(v));await l.dispatchEvent('change');await delay(120);};
  const mkAct=async(tpl)=>{await p.selectOption('#p-att100 [data-u-tpl]',tpl);await p.waitForSelector('#p-att100 .att-row.on');
   if(!await p.locator('#p-att100 [data-f="ora_da"]').count()){await p.selectOption('#p-att100 [data-f="modalita"]','fissa');await p.waitForSelector('#p-att100 [data-f="ora_da"]');}
   await setF('ora_da','10:00');await setF('ora_a','12:00');await setF('persone_max','1');await setF('persone_desiderate','1');await setF('persone_min','1');
   for(const g of ['LUN','MER','GIO','VEN','SAB','DOM'])if(await p.locator(`#p-att100 [data-day="${g}"]`).isChecked())await p.locator(`#p-att100 [data-day="${g}"]`).uncheck();
   if(!await p.locator('#p-att100 [data-day="MAR"]').isChecked())await p.locator('#p-att100 [data-day="MAR"]').check();await delay(150);
-  for(const n of [X,Y]){await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');await delay(150);}};
+  for(const n of [X,Y]){await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');await delay(150);}};
  await mkAct('Scarico merce');
  await mkAct('Preparazione ordini web');const webName=await p.evaluate(()=>D.attivita_v100.catalogo[1].nome);
  const acts=await p.evaluate(()=>D.attivita_v100.catalogo.map(x=>[x.nome,x.ora_da,x.ora_a,x.persone.abilitate.slice().sort(),x.obbligatoria,x.presidio_vendita]));
@@ -76,8 +76,8 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  a.ok(line,s1.txt);a.doesNotMatch(line[0],/presidio/i);a.match(s1.txt,/non sostenibile/);
  log(5,'conseguenze: «'+line[0]+'»');
  // 6) modifica attività: Z abilitato agli ordini web → nuova simulazione senza la mancanza (nessun risultato vecchio)
- await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');await p.locator('#p-att100 .att-row',{hasText:webName}).click();await p.waitForSelector(`#p-att100 [data-role="${Z}"]`);
- await p.selectOption(`#p-att100 [data-role="${Z}"]`,'abilitate');await p.waitForFunction(([z,w])=>D.attivita_v100.catalogo.find(x=>x.nome===w).persone.abilitate.includes(z),[Z,webName]);
+ await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');await p.locator('#p-att100 .att-row',{hasText:webName}).click();await p.waitForSelector(`#p-att100 [data-role="${Z}"]`,{state:'attached'});
+ await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.selectOption(`#p-att100 [data-role="${Z}"]`,'abilitate');await p.waitForFunction(([z,w])=>D.attivita_v100.catalogo.find(x=>x.nome===w).persone.abilitate.includes(z),[Z,webName]);
  await nav('ferie');await p.waitForSelector('.u-sus');const s2=await simX();a.doesNotMatch(s2.txt,/Servono 2 persone contemporaneamente/,s2.txt);
  await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome===webName).persone.abilitate.includes(Z),'modifica in SQLite');
  log(6,`${Z} abilitato a «${webName}»: la nuova simulazione non segnala più il conflitto (${s2.ms} ms)`);
