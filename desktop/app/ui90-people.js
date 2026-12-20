@@ -50,11 +50,11 @@ function sec(p,k,title,body,def=false){const o=ctx?.secOpen?.[k];const open=o===
 const AROLES=[['','—'],['abilitate','abilitata'],['preferenziali','preferenziale'],['obbligatorie','obbligatoria'],['escluse','esclusa']];
 function attSec(D,p){const R=root.GOPVRisorse;if(!R||!R.hasActivities(D))return '';const L=R.catalog(D).filter(a=>a.stato!=='archiviata');
  const role=a=>{for(const [k] of AROLES.slice(1))if((a.persone?.[k]||[]).includes(p.name))return k;return '';};
- const can=a=>{const P=a.persone||{},any=['abilitate','preferenziali','obbligatorie','responsabili'].some(k=>(P[k]||[]).length);return !(P.escluse||[]).includes(p.name)&&(!any||role(a)!==''||(P.responsabili||[]).includes(p.name));};
+ const can=a=>{const P=a.persone||{};return !(P.escluse||[]).includes(p.name)&&(!!P.tutti||role(a)!==''||(P.responsabili||[]).includes(p.name));};// D-386 + «Tutti» (20/12)
  const n=L.filter(can).length;
  return sec(p,'att',`Attività abilitate (${n} su ${L.length})`,`<table class="u-tab"><tr><th>Attività</th><th>Reparto</th><th>Ruolo</th><th title="Responsabile">Resp.</th><th>Può farla</th></tr>${L.map(a=>`<tr><td>${esc(a.nome)}</td><td>${esc(a.reparto||'—')}</td>
   <td><select data-attrole="${esc(a.id)}" aria-label="Ruolo in ${esc(a.nome)}">${AROLES.map(([k,l])=>`<option value="${k}" ${role(a)===k?'selected':''}>${l}</option>`).join('')}</select></td>
-  <td><input type="checkbox" data-attresp="${esc(a.id)}" aria-label="Responsabile di ${esc(a.nome)}" ${(a.persone?.responsabili||[]).includes(p.name)?'checked':''}></td><td>${can(a)?'sì':'<span class="u-muted">no</span>'}</td></tr>`).join('')}</table>
+  <td><input type="checkbox" data-attresp="${esc(a.id)}" aria-label="Responsabile di ${esc(a.nome)}" ${(a.persone?.responsabili||[]).includes(p.name)?'checked':''}></td><td>${can(a)?(a.persone?.tutti&&!role(a)?'sì (tutti)':'sì'):'<span class="u-muted">no</span>'}</td></tr>`).join('')}</table>
   <p class="u-note">Un’attività la fa solo chi è indicato: se non c’è nessuno resta «da completare» e non viene pianificata. Essere abilitati a un’attività non sposta la persona nel reparto dell’attività. Le stesse scelte si vedono nel Catalogo attività.</p>`,false);}
 function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Seleziona una persona dall’elenco per vederne e modificarne la scheda.</p></div>`;
  const db=D.turni_db[p.name],a=absYear(D,p.name),groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(g=>g!==db.gruppo_presidio);

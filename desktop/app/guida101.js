@@ -31,7 +31,7 @@ const PAGES={
   esempio:'230.658 € di budget e 941 h dovute: a orario completo la produttività sarà circa 245 €/h. Con 4 h pianificate il valore calcolato è altissimo ma provvisorio.',
   dopo:'Catalogo attività e Calendario annuale, poi Prepara la settimana.'},
  att:{t:'Catalogo attività',area:'Il negozio',scopo:'Si imposta una volta: le attività che richiedono persone a orari precisi (scarico merce, riassortimento, ordini web, inventari) e quando si ripetono.',
-  compila:'Per ogni attività: cosa, quando (giorni e fasce), chi la può fare, quante persone, se è obbligatoria e come conta nel presidio. Un’attività la fa solo chi è indicato: senza persone resta «da completare».',
+  compila:'Per ogni attività: cosa, quante persone, quando, chi la può fare (Tutti, Un reparto o Scelgo io) ed eventualmente chi deve farla per forza. «Tutti» vale anche per chi verrà assunto; per togliere qualcuno lo escludi. Senza nessuna scelta l’attività resta «da completare». Il resto (colore, priorità, presidio, blocchi) è in «Opzioni avanzate», già impostato.',
   dati:'Il calcolo assegna le attività solo alle persone indicate negli orari previsti. Il programma della settimana e il bilancio delle ore sono in Lavori della settimana.',
   esempio:'Scarico lunedì e giovedì 07:30–09:30 con 2 persone: 8 ore-persona nella settimana, assegnate solo a chi è abilitato allo scarico.',
   dopo:'Lavori della settimana.'},

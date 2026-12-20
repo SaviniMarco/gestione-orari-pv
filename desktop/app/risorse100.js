@@ -55,7 +55,7 @@ function blank(over){return Object.assign({
   blocco_min_min:0,blocco_max_min:0,divisibile_persone:true,divisibile_tempo:false,continuita:true,
   giorni_consentiti:[],fasce_consentite:[],scadenza:'',persone_diverse:true,
   competenze:[],responsabili_min:0,
-  persone:{obbligatorie:[],preferenziali:[],abilitate:[],escluse:[],responsabili:[]},
+  persone:{tutti:false,obbligatorie:[],preferenziali:[],abilitate:[],escluse:[],responsabili:[]},
   sostituibile:true,presenza_fisica:true,presidio_vendita:false,presidio_reparto:false,cassa:false,apertura_chiusura:true,
   fuori_orario:true,giorno_chiuso:false,
   ricorrenza:{tipo:'giorni',giorni:[],ogni_n:1,inizio:'',date:[],giorno_mese:1},
@@ -332,11 +332,13 @@ function anyAssigned(D){return DAYS.some(g=>(D.entries?.[g]||[]).some(r=>r?.atti
 /** Persone indicate per l'attività (abilitate, obbligatorie, preferenziali, responsabili). */
 function namedPeople(a){const P=a?.persone||{};return [...(P.abilitate||[]),...(P.obbligatorie||[]),...(P.preferenziali||[]),...(P.responsabili||[])].map(up).filter(Boolean);}
 /** D-386 (decisione Marco 19/12): attività senza nessuna persona indicata = da completare (ferma: Colab non la pianifica). */
-function needsPeople(a){return !namedPeople(a).length;}
+function needsPeople(a){return !a?.persone?.tutti&&!namedPeople(a).length;}
+/** «Tutti» (decisione Marco 20/12): la può fare chiunque sia nell'anagrafica, anche chi viene assunto dopo, tranne gli esclusi. */
+function allEnabled(a){return !!a?.persone?.tutti;}
 /** Abilitato: SOLO chi è in elenco abilitati/obbligatori/preferenziali/responsabili e non escluso (D-386).
  *  Prima (EV-35): con l'elenco abilitati vuoto poteva farla chiunque non escluso con le competenze richieste. */
 function enabledFor(a,n,h){const P=a.persone||{},N=up(n);
-  if((P.escluse||[]).map(up).includes(N))return false;return namedPeople(a).includes(N);}
+  if((P.escluse||[]).map(up).includes(N))return false;return !!P.tutti||namedPeople(a).includes(N);}
 /** Attività della settimana da completare (nessuna persona indicata): [{id,nome}]. */
 function toComplete(D,week){week=week||D?.week_start;if(!hasActivities(D)||!week)return [];const seen=new Map();
   for(const o of occurrences(D,week,openFromCfg(D)))if(needsPeople(o.def)&&!seen.has(o.id))seen.set(o.id,{id:o.id,nome:o.def.nome});return [...seen.values()];}
@@ -422,7 +424,7 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
   const all=[...R.cells.filter(Boolean),...(R.sett?[R.sett]:[])],req=all.reduce((t,c)=>t+c.req,0),miss=all.reduce((t,c)=>t+c.miss,0);
   if(R.sett){R.sett.pct=R.sett.req?Math.round((R.sett.req-R.sett.miss)*100/R.sett.req):100;R.sett.worst=st(R.sett,R.obbligatoria);}
   R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
-const api={coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
+const api={allEnabled,coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
   defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,needsPeople,namedPeople,toComplete,substitutes,outsideCovered,contractActive,weekContractHours,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;

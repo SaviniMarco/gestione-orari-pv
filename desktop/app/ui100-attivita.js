@@ -42,35 +42,53 @@ function chk(k,v,label){return `<label class="att-c"><input type="checkbox" data
 function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrences({attivita_v100:{catalogo:[a]}},D.week_start||R.mondayOf(new Date().toISOString().slice(0,10)),()=>({a:0,b:1440}))[0];
  const errs=R.validate(a,R.openFromCfg(D)),roleOf=n=>{for(const [k] of ROLES.slice(1))if((P[k]||[]).includes(n))return k;return '';};
  const dur=o?(a.modalita==='monte_settimana'?`${h(a.monte_min)} di lavoro nella settimana${a.monte_per==='persona'?' per ciascuna persona':' in totale'}`:`durata ${h(o.durata_min)} × ${o.persone_min} ${o.persone_min===1?'persona':'persone'} = <b>${op(o.ore_persona_min)}</b>`):'';
- const groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(Boolean);
+ const groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(Boolean),all=people(D);
+ // Revisione 20/12 (Marco: compilazione troppo lunga): in vista solo l'essenziale; il resto in «Opzioni avanzate» con i valori
+ // standard già impostati, la tabella persona per persona in «Dettaglio per persona». Stessi campi e stesse regole di prima.
+ const mx=a.modalita==='matrice';
+ const qty=mx&&a.matrice?.tipo!=='finestre'?'':mx?field('Persone al massimo nello stesso intervallo',inp('persone_max',a.persone_max,'number','min="1"')):field('Quante persone servono',inp('persone_min',a.persone_min,'number','min="1" style="width:90px"'));
+ const cw=ctx.whoId===a.id?ctx.who:null,who=cw==='reparto'?'reparto':P.tutti?'tutti':(cw==='scelti'||R.namedPeople?.(a)?.length)?'scelti':'';
+ const seg=[['tutti','Tutti','anche chi verrà assunto, tranne gli esclusi'],['reparto','Un reparto','sceglie le persone di un reparto'],['scelti','Scelgo io','solo le persone che indichi']]
+  .map(([k,l,t])=>`<button type="button" class="att-seg ${who===k?'on':''}" data-u="att-who" data-w="${k}" title="${esc(t)}" aria-pressed="${who===k}">${l}</button>`).join('');
+ const chips=(k,lbl)=>`<div class="att-chips" data-att-role="${k}">${(P[k]||[]).map(n=>`<span class="att-chip">${esc(n)}<button type="button" data-u="att-rm" data-k="${k}" data-n="${esc(n)}" aria-label="Togli ${esc(n)}">×</button></span>`).join('')}
+  <select data-att-add="${k}" aria-label="${esc(lbl)}"><option value="">${esc(lbl)}</option>${all.filter(n=>!(P[k]||[]).includes(n)).map(n=>`<option>${esc(n)}</option>`).join('')}</select></div>`;
+ const whoBody=who==='tutti'?`<p class="u-note">La può fare chiunque, anche chi verrà assunto. Per togliere qualcuno:</p>${chips('escluse','+ escludi una persona…')}`
+  :who==='reparto'?`<div class="att-chips"><select data-att-rep aria-label="Reparto"><option value="">Scegli il reparto…</option>${groups.map(g=>`<option>${esc(g)}</option>`).join('')}</select><small class="u-note">indica le persone che oggi sono in quel reparto; poi puoi aggiungerne o toglierne</small></div>`
+  :who==='scelti'?chips('abilitate','+ aggiungi una persona…')
+  :`<p class="u-chip warn" data-att-todo>Nessuno indicato: l’attività resta «da completare» e Colab non la pianifica. Scegli «Tutti» o indica le persone.</p>`;
+ const advOpen=ctx.adv?'open':'',ppOpen=ctx.pp?'open':'';
  return `<div class="u-card att-card"><div class="att-acts"><button class="ds-btn sec" data-u="att-dup">Duplica</button>${a.stato==='attiva'?'<button class="ds-btn sec" data-u="att-state" data-s="sospesa">Sospendi</button>':'<button class="ds-btn sec" data-u="att-state" data-s="attiva">Riattiva</button>'}
   ${a.stato!=='archiviata'?'<button class="ds-btn sec" data-u="att-state" data-s="archiviata">Archivia</button>':''}<button class="ds-btn sec" data-u="att-del">Elimina</button></div>
   ${errs.length?`<div class="u-alert bad">${errs.map(esc).join('<br>')}</div>`:''}
-  <h3>Cosa</h3><div class="att-grid">${field('Nome',inp('nome',a.nome))}${field('Colore',inp('colore',a.colore,'color'))}
-   ${field('Reparto di riferimento',`<select data-f="reparto"><option value="">nessuno</option>${groups.map(g=>`<option ${g===a.reparto?'selected':''}>${esc(g)}</option>`).join('')}</select>`)}
-   ${field('Priorità',`<select data-f="priorita">${[1,2,3,4,5].map(p=>`<option value="${p}" ${+a.priorita===p?'selected':''}>${p}${p===1?' (alta)':p===5?' (bassa)':''}</option>`).join('')}</select>`)}
-   ${field('Descrizione',inp('descrizione',a.descrizione))}${chk('obbligatoria',a.obbligatoria!==false,'Obbligatoria (se manca, la settimana non si valida)')}</div>
-  <h3>Quando</h3><div class="att-grid">${field('Modalità',`<select data-f="modalita">${Object.entries(MOD).map(([k,l])=>`<option value="${k}" ${k===a.modalita?'selected':''}>${l}</option>`).join('')}</select>`)}
+  <h3>Cosa</h3><div class="att-grid">${field('Nome',inp('nome',a.nome))}${qty}${chk('obbligatoria',a.obbligatoria!==false,'Obbligatoria (se manca, la settimana non si valida)')}</div>
+  <h3>Quando</h3><div class="att-grid">${field('Tipo di orario',`<select data-f="modalita">${Object.entries(MOD).map(([k,l])=>`<option value="${k}" ${k===a.modalita?'selected':''}>${l}</option>`).join('')}</select>`)}
    ${a.modalita==='fissa'||a.modalita==='fascia'?field(a.modalita==='fissa'?'Dalle':'Fascia dalle',inp('ora_da',a.ora_da,'time'))+field('alle',inp('ora_a',a.ora_a,'time')):''}
    ${a.modalita==='fascia'?field('Durata da collocare (minuti)',inp('durata_min',a.durata_min,'number','min="15" step="15"'),'il programma sceglie il momento migliore nella fascia'):''}
-   ${a.modalita==='matrice'?mxTipoHtml(a):''}
-   ${a.modalita.startsWith('monte')?field('Monte ore (minuti)',inp('monte_min',a.monte_min,'number','min="15" step="15"'))+field('Il monte ore è',`<select data-f="monte_per"><option value="complessive" ${a.monte_per!=='persona'?'selected':''}>ore di lavoro complessive</option><option value="persona" ${a.monte_per==='persona'?'selected':''}>ore per ciascuna persona</option></select>`):''}
-   ${field('Ricorrenza',`<select data-f="ricorrenza.tipo">${Object.entries(RIC).map(([k,l])=>`<option value="${k}" ${k===r.tipo?'selected':''}>${l}</option>`).join('')}</select>`)}
-   ${a.modalita==='matrice'?field('Giorni','<small>quelli in cui la matrice ha celle</small>'):['giorni','settimanale','ogni_n_settimane','periodo'].includes(r.tipo)?field('Giorni',`<span class="att-days">${DAYS.map(g=>`<label><input type="checkbox" data-day="${g}" ${(r.giorni||[]).includes(g)?'checked':''}>${DL[g]}</label>`).join('')}</span>`):''}
+   ${mx?mxTipoHtml(a):''}
+   ${a.modalita.startsWith('monte')?field('Monte ore (minuti)',inp('monte_min',a.monte_min,'number','min="15" step="15"'))+field('Il monte ore è',`<select data-f="monte_per"><option value="complessive" ${a.monte_per!=='persona'?'selected':''}>ore di lavoro complessive</option><option value="persona" ${a.monte_per==='persona'?'selected':''}>per ciascuna persona</option></select>`):''}
+   ${field('Quando si ripete',`<select data-f="ricorrenza.tipo">${Object.entries(RIC).map(([k,l])=>`<option value="${k}" ${k===r.tipo?'selected':''}>${l}</option>`).join('')}</select>`)}
+   ${mx?field('Giorni','<small>quelli in cui la matrice ha celle</small>'):['giorni','settimanale','ogni_n_settimane','periodo'].includes(r.tipo)?field('Giorni',`<span class="att-days">${DAYS.map(g=>`<label><input type="checkbox" data-day="${g}" ${(r.giorni||[]).includes(g)?'checked':''}>${DL[g]}</label>`).join('')}</span>`):''}
    ${r.tipo==='ogni_n_settimane'?field('Ogni quante settimane',inp('ricorrenza.ogni_n',r.ogni_n||2,'number','min="2" max="8"'))+field('A partire dal',inp('ricorrenza.inizio',r.inizio,'date')):''}
    ${r.tipo==='mensile'?field('Giorno del mese',inp('ricorrenza.giorno_mese',r.giorno_mese||1,'number','min="1" max="31"')):''}
-   ${r.tipo==='una_tantum'||r.tipo==='date'?field('Date (separate da virgola)',inp('ricorrenza.date',(r.date||[]).join(', ')),'formato AAAA-MM-GG'):''}
+   ${r.tipo==='una_tantum'||r.tipo==='date'?field('Date (separate da virgola)',inp('ricorrenza.date',(r.date||[]).join(', ')),'formato AAAA-MM-GG'):''}</div>
+  ${mx?mxHtml(D,a,ctx):`<p class="u-note">${dur}</p>`}
+  <h3>Chi la può fare</h3><div class="att-segs" role="group" aria-label="Chi la può fare">${seg}</div>${whoBody}
+  <div class="att-sub"><b>Chi deve farla per forza</b> <small class="u-note">(facoltativo: se è assente il programma segnala e propone, non sostituisce da solo)</small>${chips('obbligatorie','+ aggiungi chi deve farla…')}</div>
+  <details class="att-more" data-att-det="adv" ${advOpen}><summary>Opzioni avanzate <small class="u-note">già impostate con valori standard</small></summary>
+   <div class="att-grid">${field('Colore',inp('colore',a.colore,'color'))}
+   ${field('Reparto di riferimento',`<select data-f="reparto"><option value="">nessuno</option>${groups.map(g=>`<option ${g===a.reparto?'selected':''}>${esc(g)}</option>`).join('')}</select>`)}
+   ${field('Priorità',`<select data-f="priorita">${[1,2,3,4,5].map(p=>`<option value="${p}" ${+a.priorita===p?'selected':''}>${p}${p===1?' (alta)':p===5?' (bassa)':''}</option>`).join('')}</select>`)}
+   ${field('Descrizione',inp('descrizione',a.descrizione))}
    ${field('Valida dal',inp('dal',a.dal,'date'))}${field('al',inp('al',a.al,'date'))}
    ${chk('fuori_orario',a.fuori_orario!==false,'Ammessa prima dell’apertura o dopo la chiusura')}${chk('giorno_chiuso',!!a.giorno_chiuso,'Ammessa nei giorni di chiusura')}</div>
-  ${a.modalita==='matrice'?mxHtml(D,a,ctx):`<p class="u-note">${dur}</p>`}
-  <h3>Chi</h3><div class="att-grid">${a.modalita==='matrice'&&a.matrice?.tipo!=='finestre'?'<p class="u-note">Quante persone servono lo dice la matrice, intervallo per intervallo.</p>':a.modalita==='matrice'?field('Persone al massimo nello stesso intervallo',inp('persone_max',a.persone_max,'number','min="1"')):field('Persone minime',inp('persone_min',a.persone_min,'number','min="0"'))+field('desiderate',inp('persone_desiderate',a.persone_desiderate,'number','min="0"'))+field('massime',inp('persone_max',a.persone_max,'number','min="0"'))}
-   ${field('Responsabili necessari',inp('responsabili_min',a.responsabili_min,'number','min="0"'),'almeno N persone segnate «responsabile» (una persona obbligatoria e responsabile conta una volta)')}
+   <div class="att-grid">${mx?'':field('Persone desiderate',inp('persone_desiderate',a.persone_desiderate,'number','min="1"'))+field('Persone massime',inp('persone_max',a.persone_max,'number','min="1"'))}
+   ${field('Responsabili necessari',inp('responsabili_min',a.responsabili_min,'number','min="0"'),'almeno N persone segnate «responsabile» nel dettaglio per persona')}
    ${chk('sostituibile',a.sostituibile!==false,'Il programma può proporre sostituti')}
    ${field('Continuità',`<select data-f="continuita">${[['preferita','preferita: meglio un blocco unico per persona'],['obbligatoria','obbligatoria: un solo blocco per persona in ogni fascia'],['nessuna','nessuna: si può dividere liberamente']].map(([k,l])=>`<option value="${k}" ${(a.continuita==='obbligatoria'?'obbligatoria':a.continuita===false||a.continuita==='nessuna'?'nessuna':'preferita')===k?'selected':''}>${l}</option>`).join('')}</select>`)}
    ${field('Blocco minimo per persona (minuti)',inp('blocco_min_min',a.blocco_min_min||0,'number','min="0" step="15"'),'0 = nessun minimo')}${field('Blocco massimo per persona (minuti)',inp('blocco_max_min',a.blocco_max_min||0,'number','min="0" step="15"'),'0 = nessun massimo; oltre, il programma dà il cambio')}</div>
-  <table class="u-table att-people"><thead><tr><th>Persona</th><th>Ruolo nell’attività</th><th>Responsabile</th></tr></thead><tbody>${people(D).map(n=>`<tr><td>${esc(n)}</td><td><select data-role="${esc(n)}">${ROLES.map(([k,l])=>`<option value="${k}" ${roleOf(n)===k?'selected':''}>${l}</option>`).join('')}</select></td><td><input type="checkbox" data-resp="${esc(n)}" ${(P.responsabili||[]).includes(n)?'checked':''}></td></tr>`).join('')}</tbody></table>
-  <p class="u-note">La fa solo chi indichi qui: se non indichi nessuno l’attività resta «da completare» e Colab non la pianifica. Una persona obbligatoria assente non viene mai sostituita da sola: il programma segnala e propone.</p>
-  <h3>Come conta nel presidio</h3><div class="att-grid">${chk('presenza_fisica',a.presenza_fisica!==false,'Presente in negozio')}${chk('presidio_vendita',!!a.presidio_vendita,'Conta nel presidio vendita')}${chk('presidio_reparto',!!a.presidio_reparto,'Conta nel presidio del suo reparto')}${chk('cassa',!!a.cassa,'Può stare in cassa nello stesso momento')}${chk('apertura_chiusura',a.apertura_chiusura!==false,'Può aprire o chiudere il negozio')}</div>
+   <p class="u-note"><b>Come conta nel presidio</b></p><div class="att-grid">${chk('presenza_fisica',a.presenza_fisica!==false,'Presente in negozio')}${chk('presidio_vendita',!!a.presidio_vendita,'Conta nel presidio vendita')}${chk('presidio_reparto',!!a.presidio_reparto,'Conta nel presidio del suo reparto')}${chk('cassa',!!a.cassa,'Può stare in cassa nello stesso momento')}${chk('apertura_chiusura',a.apertura_chiusura!==false,'Può aprire o chiudere il negozio')}</div></details>
+  <details class="att-more" data-att-det="pp" ${ppOpen}><summary>Dettaglio per persona <small class="u-note">ruolo, preferenze e responsabili uno per uno</small></summary>
+  <table class="u-table att-people"><thead><tr><th>Persona</th><th>Ruolo nell’attività</th><th>Responsabile</th></tr></thead><tbody>${all.map(n=>`<tr><td>${esc(n)}</td><td><select data-role="${esc(n)}">${ROLES.map(([k,l])=>`<option value="${k}" ${roleOf(n)===k?'selected':''}>${k===''&&P.tutti?'— (tutti)':l}</option>`).join('')}</select></td><td><input type="checkbox" data-resp="${esc(n)}" ${(P.responsabili||[]).includes(n)?'checked':''} aria-label="Responsabile ${esc(n)}"></td></tr>`).join('')}</tbody></table></details>
   ${weekOccHtml(D,a)}</div>`;}
 function weekOccHtml(D,a){if(!D.week_start)return '';const L=R.occurrences(D,D.week_start,R.openFromCfg(D)).filter(o=>o.id===a.id);
  const ex=(a.eccezioni||[]).filter(e=>e.data>=D.week_start&&e.data<=R.addDays(D.week_start,6));
@@ -199,6 +217,9 @@ function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-sel'){ctx.sel=b.dataset.id;U.rerender();return;}
  if(!a)return;
  if(act.startsWith('mx-'))return mxAction(act,b,ctx,box||b.closest("[data-screen]"));
+ if(act==='att-who'){const w=b.dataset.w;ctx.whoId=a.id;if(w==='reparto'){ctx.who='reparto';U.rerender();return;}
+  return mutate(()=>{const P=a.persone=a.persone||{};ctx.who=w==='scelti'?'scelti':null;P.tutti=w==='tutti';});}
+ if(act==='att-rm'){const k=b.dataset.k,n=b.dataset.n;return mutate(()=>{const P=a.persone=a.persone||{};P[k]=(P[k]||[]).filter(x=>x!==n);});}
  if(act==='att-dup')return mutate(D=>{const r=R.duplicate(D,a.id);if(r.ok)ctx.sel=r.id;});
  if(act==='att-state')return mutate(D=>R.setState(D,a.id,b.dataset.s));
  if(act==='att-del'){const n=R.usage(D,a.id);if(n){root.alert?.(`«${a.nome}» è usata in ${n} turni: archiviala invece di eliminarla, così lo storico resta leggibile.`);return;}
@@ -211,6 +232,7 @@ function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
   const m=String(t).match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/),campi=m?{ora_da:hm(m[1]),ora_a:hm(m[2])}:a.modalita==='fascia'?{durata_min:+t}:{monte_min:+t};
   return mutate(D=>{const r=R.changeSeriesFrom(D,a.id,D.week_start,campi);if(!r.ok)root.alert?.((r.errors||['Valore non valido.']).join('\n'));});}}
 function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(X)mxBind(box,ctx);
+ box.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.attDet)ctx[d.dataset.attDet]=d.open;},true);
  box.addEventListener('change',e=>{const t=e.target,D=st();
   if(t.matches('[data-u-tpl]')){const v=t.value;t.value='';if(!v)return;const nome=v==='__vuota'?(root.prompt?.('Nome dell’attività:','')||''):v;if(!nome)return;
    const base=R.blank({nome,ricorrenza:{tipo:'giorni',giorni:['LUN'],ogni_n:2,inizio:'',date:[],giorno_mese:1},modalita:'fissa',ora_da:'07:00',ora_a:'09:00'});
@@ -218,13 +240,17 @@ function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(
    return mutate(D=>{const r=R.upsert(D,base);if(r.ok)ctx.sel=r.id;});}
   if(t.matches('[data-u-arch]')){ctx.arch=t.checked;U.rerender();return;}
   const a=R.byId(D,ctx.sel);if(!a)return;
+  if(t.dataset.attAdd!=null){const k=t.dataset.attAdd,n=t.value;t.value='';if(!n)return;mutate(()=>{const P=a.persone=a.persone||{};for(const [r] of ROLES.slice(1))if(r!==k)P[r]=(P[r]||[]).filter(x=>x!==n);
+    if(!(P[k]||[]).includes(n))(P[k]=P[k]||[]).push(n);});return;}
+  if(t.dataset.attRep!=null){const g=t.value;if(!g)return;const T=D.turni_db||{};const ppl=Object.keys(T).filter(n=>String(T[n]?.gruppo_presidio||'')===g);
+   mutate(()=>{const P=a.persone=a.persone||{};P.tutti=false;const esc0=new Set([...(P.escluse||[]),...(P.obbligatorie||[]),...(P.preferenziali||[])]);P.abilitate=[...new Set([...(P.abilitate||[]),...ppl.filter(n=>!esc0.has(n))])];ctx.who='scelti';ctx.whoId=a.id;});return;}
   if(t.dataset.day){mutate(()=>{const r=a.ricorrenza=a.ricorrenza||{};const s=new Set(r.giorni||[]);t.checked?s.add(t.dataset.day):s.delete(t.dataset.day);r.giorni=DAYS.filter(g=>s.has(g));});return;}
   if(t.dataset.role!=null){const n=t.dataset.role;mutate(()=>{const P=a.persone=a.persone||{};for(const [k] of ROLES.slice(1))P[k]=(P[k]||[]).filter(x=>x!==n);if(t.value)(P[t.value]=P[t.value]||[]).push(n);});return;}
   if(t.dataset.resp!=null){const n=t.dataset.resp;mutate(()=>{const P=a.persone=a.persone||{};P.responsabili=(P.responsabili||[]).filter(x=>x!==n);if(t.checked)P.responsabili.push(n);});return;}
   const k=t.dataset.f;if(!k)return;let v=t.type==='checkbox'?t.checked:t.value;
   if(t.type==='number'||['priorita'].includes(k))v=Number(v)||0;if(k==='ricorrenza.date')v=String(v).split(/[,;\s]+/).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x));
   if(t.type==='time')v=hm(v);
-  mutate(()=>{setField(a,k,v);if(k==='modalita'&&v==='matrice'){a.matrice=a.matrice||R.blankMatrix();a.ricorrenza=Object.assign({},a.ricorrenza,{tipo:['giorni','settimanale','ogni_n_settimane','periodo','giornaliera'].includes(a.ricorrenza?.tipo)?(a.ricorrenza.tipo==='ogni_n_settimane'||a.ricorrenza.tipo==='periodo'?a.ricorrenza.tipo:'settimanale'):a.ricorrenza?.tipo,giorni:[]});}});});}
+  mutate(()=>{setField(a,k,v);if(k==='persone_min'&&v>0){if((+a.persone_desiderate||0)<v)a.persone_desiderate=v;if(a.persone_max!=null&&a.persone_max!==''&&(+a.persone_max||0)<v)a.persone_max=v;}if(k==='modalita'&&v==='matrice'){a.matrice=a.matrice||R.blankMatrix();a.ricorrenza=Object.assign({},a.ricorrenza,{tipo:['giorni','settimanale','ogni_n_settimane','periodo','giornaliera'].includes(a.ricorrenza?.tipo)?(a.ricorrenza.tipo==='ogni_n_settimane'||a.ricorrenza.tipo==='periodo'?a.ricorrenza.tipo:'settimanale'):a.ricorrenza?.tipo,giorni:[]});}});});}
 
 if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const s=document.createElement('style');s.id='att100-css';s.textContent=`
 .att-wrap{display:grid;grid-template-columns:minmax(220px,290px) minmax(0,1fr);gap:14px;align-items:start}.att-list{display:flex;flex-direction:column;gap:4px}
@@ -233,6 +259,9 @@ if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const 
 .att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:6px}.att-f{display:flex;flex-direction:column;gap:3px;font-size:var(--ds-fs-sm,13px)}.att-f>span{font-weight:600}.att-f small{color:#4a5866}
 .att-c{display:flex;gap:6px;align-items:center;font-size:13px}.att-days{display:flex;gap:6px;flex-wrap:wrap}.att-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .att-det{min-width:0}.att-card{min-width:0;overflow-x:auto}.att-card h3{margin:14px 0 6px;font-size:var(--ds-fs,14px);padding-top:10px;border-top:1px solid var(--ds-line,#e3e8ef)}.att-card h3:first-of-type{border-top:0;padding-top:0}.att-head-sel select{font-weight:600}.att-people select{min-width:140px}.att-bal td.n{text-align:right}.att-bal tr.tot td{font-weight:700;border-top:1px solid #c9d6e2}
+.att-segs{display:inline-flex;border:1px solid #c9d6e2;border-radius:8px;overflow:hidden;margin:2px 0 6px}.att-seg{border:0;border-right:1px solid #c9d6e2;background:#fff;padding:6px 12px;font:600 13px var(--ds-font,inherit);cursor:pointer;color:#1f2b36}.att-seg:last-child{border-right:0}.att-seg.on{background:var(--ds-acc,#1f5fbf);color:#fff}
+.att-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}.att-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 9px;border-radius:12px;background:#eef3f9;border:1px solid #d6e2ec;font-size:13px}.att-chip button{border:0;background:transparent;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:#4a5866}.att-chip.todo{background:#fff4e0;border-color:#f0c36d;padding-right:9px}
+.att-sub{font-size:13px;font-weight:600;margin:6px 0 2px}.att-more{margin:10px 0;border:1px solid var(--ds-line,#e3e8ef);border-radius:8px;padding:6px 10px;background:#fbfcfd}.att-more>summary{cursor:pointer;font-weight:600;padding:2px 0}.att-more[open]>summary{margin-bottom:8px}
 .mx-box{margin:6px 0 10px}.mx-bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:6px 0;font-size:13px}.mx-bar input,.mx-bar select{font-size:13px}
 .mx-wrap{max-height:520px;overflow:auto;border:1px solid #d6e2ec;border-radius:8px;background:#fff}
 .mx{border-collapse:separate;border-spacing:0;font-size:12px;user-select:none;outline:none;min-width:100%}.mx:focus{box-shadow:inset 0 0 0 2px #3F245D55}

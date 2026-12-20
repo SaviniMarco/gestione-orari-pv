@@ -125,7 +125,7 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
    return '<td class="s101-c"></td>';}).join('');
   const w=weekly.filter(o=>o.id===a.id);
   return `<tr data-s101-att="${esc(a.id)}"><th scope="row"><span class="dot" style="background:${esc(a.colore||'#888')}"></span>${esc(a.nome)}
-   <small>${todo?'<span class="u-chip bad">da completare: nessuna persona indicata</span>':`${named.length} ${named.length===1?'persona indicata':'persone indicate'}`}${a.obbligatoria===false?' · facoltativa':''}</small>
+   <small>${todo?'<span class="u-chip bad">da completare: nessuna persona indicata</span>':(a.persone?.tutti?`tutti${(a.persone.escluse||[]).length?' tranne '+a.persone.escluse.length:''}`:`${named.length} ${named.length===1?'persona indicata':'persone indicate'}`)}${a.obbligatoria===false?' · facoltativa':''}</small>
    ${w.length?`<small>${esc(w.map(o=>occLabel(o)+' nella settimana').join(' · '))}</small>`:''}
    <button type="button" class="ds-btn link" data-u="lav-open" data-id="${esc(a.id)}">${todo?'Scegli chi lo fa →':'Dettagli →'}</button></th>${cells}</tr>`;}).join('');
  const tpl=R().ESEMPI||[];
@@ -135,24 +135,32 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
    <label class="u-field"><span>Dalle</span><input type="text" data-lav="da" value="${esc(ctx.nf?.da||'09:00')}" style="width:72px"></label>
    <label class="u-field"><span>Alle</span><input type="text" data-lav="a" value="${esc(ctx.nf?.a||'11:00')}" style="width:72px"></label>
    <label class="u-field"><span>Persone</span><input type="number" data-lav="n" min="1" max="20" value="${esc(ctx.nf?.n||1)}" style="width:64px"></label>
+   <label class="u-field"><span>Chi lo può fare</span><select data-lav="chi"><option value="tutti" ${(ctx.nf?.chi||'tutti')==='tutti'?'selected':''}>Tutti</option><option value="dopo" ${ctx.nf?.chi==='dopo'?'selected':''}>Scelgo dopo</option></select></label>
    <button type="button" class="ds-btn" data-u="lav-add">Aggiungi</button></div>
-  ${ctx.err?`<p class="u-err" role="alert">${esc(ctx.err)}</p>`:''}<p class="u-note">Vale solo per la data scelta. Dopo l’aggiunta scegli chi lo fa: finché non indichi nessuno resta «da completare».</p></details>`;
+  ${ctx.err?`<p class="u-err" role="alert">${esc(ctx.err)}</p>`:''}<p class="u-note">Vale solo per la data scelta. «Tutti» = chiunque in servizio, anche chi verrà assunto; con «Scelgo dopo» resta «da completare» finché non indichi le persone.</p></details>
+  <p class="s101-rec"><button type="button" class="ds-btn sec" data-u="lav-newrec">+ Nuova attività ricorrente</button> <small class="u-note">si ripete da sola nelle settimane (es. scarico ogni lunedì): si imposta una volta nel catalogo</small></p>`;
  let bal='';try{bal=root.GOPV100Att?.balanceHtml?root.GOPV100Att.balanceHtml(D,occ):'';}catch(_){}
  return '<div class="u-page lav101">'+U.head({title:'Lavori della settimana',sub:`Settimana ${esc(U.weekLabel?U.weekLabel(D):D.week_start)}. Scarico, visual, inventario… in programma questa settimana: chi è in un lavoro non conta nel presidio vendita (salvo diversa scelta).${lock?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}`,
   actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowAttivita',[])}>Catalogo attività →</button>`})+
   (rows?`<div class="s101-scroll"><table class="u-tab s101-lav"><thead><tr><th>Lavoro</th>${wd.map(({g,date})=>`<th>${DL[g]} ${esc(dm(date))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
    :`<p class="u-note">Nessun lavoro in programma questa settimana. Le attività ricorrenti si creano una volta nel catalogo e compaiono qui da sole.</p>`)+form+bal+'</div>';}
-function readForm(box){const q=k=>box.querySelector(`[data-lav="${k}"]`)?.value?.trim()??'';return {nome:q('nome'),data:q('data'),da:q('da'),a:q('a'),n:q('n')};}
+function readForm(box){const q=k=>box.querySelector(`[data-lav="${k}"]`)?.value?.trim()??'';return {nome:q('nome'),data:q('data'),da:q('da'),a:q('a'),n:q('n'),chi:q('chi')||'tutti'};}
 const tm=t=>{const m=/^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(String(t||'').trim());return m?(+m[1])*60+ +m[2]:null;};
 function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
  if(act==='lav-newtoggle'){ctx.newOpen=!ctx.newOpen;return;}
+ if(act==='lav-newrec'){const nome=String(root.prompt?.('Nome dell’attività ricorrente (es. Scarico merce):','')||'').trim();if(!nome)return;
+  const g='LUN';let res=null;
+  U.commit(D=>{const x=Rs.blank({nome,modalita:'fissa',ora_da:'07:00',ora_a:'09:00',ricorrenza:{tipo:'giorni',giorni:[g],ogni_n:2,inizio:'',date:[],giorno_mese:1}});
+   if(/riassort/i.test(nome))x.presidio_vendita=true;res=Rs.upsert(D,x);Rs.ensure?.(D);});
+  if(!res?.ok){ctx.err=(res?.errors||['Attività non salvata.']).join(' ');U.rerender();return;}
+  root.gopvOpenAttivita?.(res.id);return;}
  if(act==='lav-open'){root.gopvOpenAttivita?.(b.dataset.id);return;}
  if(act==='lav-skip'){U.commit(D=>{Rs.setException(D,b.dataset.id,{data:b.dataset.d,tipo:'annulla'});Rs.ensure?.(D);});return;}
  if(act==='lav-unex'){U.commit(D=>{Rs.clearException(D,b.dataset.id,b.dataset.d);Rs.ensure?.(D);});return;}
  if(act==='lav-add'){const f=readForm(box);ctx.nf=f;const a=tm(f.da),z=tm(f.a),n=Math.max(1,Math.min(20,Math.round(Number(f.n)||1)));
   if(!f.nome){ctx.err='Scrivi che lavoro è (es. Inventario calzature).';U.rerender();return;}
   if(a==null||z==null||z<=a){ctx.err='Orario non valido: «alle» deve essere dopo «dalle» (formato 09:00).';U.rerender();return;}
-  let res=null;U.commit(D=>{const x=Rs.blank({nome:f.nome,modalita:'fissa',ora_da:hh(a),ora_a:hh(z),persone_min:n,persone_desiderate:n,persone_max:n,ricorrenza:{tipo:'una_tantum',date:[f.data],giorni:[]}});
+  let res=null;U.commit(D=>{const x=Rs.blank({nome:f.nome,modalita:'fissa',ora_da:hh(a),ora_a:hh(z),persone_min:n,persone_desiderate:n,persone_max:n,ricorrenza:{tipo:'una_tantum',date:[f.data],giorni:[]}});if(f.chi!=='dopo')x.persone=Object.assign({},x.persone,{tutti:true});
    if(/riassort/i.test(f.nome))x.presidio_vendita=true;res=Rs.upsert(D,x);Rs.ensure?.(D);});
   if(!res?.ok){ctx.err=(res?.errors||['Lavoro non salvato.']).join(' ');U.rerender();return;}
   ctx.nf=null;ctx.newOpen=false;U.rerender();return;}}

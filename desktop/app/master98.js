@@ -34,7 +34,7 @@ const HEAD={
  assenze:['Matricola','Persona','Tipo','Dal','Al','Dalle','Alle','Ore al giorno','Stato','Nota','Elimina'],
  att:['Codice','Nome','Reparto','Modalità','Dalle','Alle','Durata (h)','Monte ore (h)','Ricorrenza','Giorni','Ogni N settimane','Giorno del mese','Date',
   'Valida dal','Valida al','Persone minime','Persone desiderate','Persone massime','Responsabili minimi','Obbligatoria','Conta nel presidio vendita',
-  'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione','Continuità','Blocco minimo (min)','Blocco massimo (min)'],
+  'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione','Continuità','Blocco minimo (min)','Blocco massimo (min)','Tutti abilitati'],
  attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
  attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime']};
 // Attività operative (EV-12): stesse scelte della schermata Attività operative (ui100-attivita.js).
@@ -162,7 +162,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
   a.modalita?.startsWith('monte')?hh(a.monte_min):a.modalita==='matrice'&&a.matrice?.tipo==='finestre'?hh(a.matrice.monte_min):'',lab(ARIC,r.tipo),(r.giorni||[]).join(','),r.tipo==='ogni_n_settimane'?r.ogni_n||2:'',r.tipo==='mensile'?r.giorno_mese||1:'',
   (r.date||[]).map(it).join(', '),it(a.dal),it(a.al),a.persone_min??'',a.persone_desiderate??'',a.persone_max??'',a.responsabili_min||0,yes(a.obbligatoria!==false),yes(a.presidio_vendita===true),
   yes(a.fuori_orario!==false),yes(!!a.giorno_chiuso),a.priorita??3,lab(ASTATI,a.stato||'attiva'),a.descrizione||'',
-  lab(ACONT,a.continuita==='obbligatoria'?'obbligatoria':a.continuita===false||a.continuita==='nessuna'?'nessuna':'preferita'),a.blocco_min_min||0,a.blocco_max_min||0];})];
+  lab(ACONT,a.continuita==='obbligatoria'?'obbligatoria':a.continuita===false||a.continuita==='nessuna'?'nessuna':'preferita'),a.blocco_min_min||0,a.blocco_max_min||0,yes(!!a.persone?.tutti)];})];
  const pr=[];for(const a of cat){const P=a.persone||{},resp=new Set(P.responsabili||[]),seen=new Set();
   for(const [k,l] of AROLE)for(const n of P[k]||[]){seen.add(n);const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,l,yes(resp.has(n))]);}
   for(const n of resp)if(!seen.has(n)){const p=D.turni_db?.[n];pr.push([a.id,a.nome,clean(p?.matricola),n,'',  'Sì']);}}
@@ -182,7 +182,10 @@ const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.asse
 function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',{lists,text:TEXT});}
 
 // ---------- lettura dei singoli fogli ----------
-function rowsOf(tables,name,head,errors){return YR().rowsOf(tables,name,head,errors);}
+// D-389: colonne aggiunte dopo (file scaricati prima restano importabili: colonna assente = valore invariato)
+const OPT_COLS=['Tutti abilitati'];
+function rowsOf(tables,name,head,errors){const t=tab(tables,name),h=t?(t[0]||[]).map(key):[];
+ return YR().rowsOf(tables,name,head.filter(x=>!OPT_COLS.includes(x)||h.includes(key(x))),errors);}
 /** Fogli anagrafica → {reparti,fasce,regole,people,shifts} come readWorkbook (people82.js). */
 function anagData(tables,errors){const X=PX(),A=AN(),out={};
  const conv=(name,heads,required)=>{const t=tab(tables,name);if(!t)return [];const h=(t[0]||[]).map(key);
@@ -364,6 +367,8 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v.Descrizione))setF('descrizione',del(v.Descrizione)?'':clean(v.Descrizione).slice(0,300),'descrizione');
    if(!unset(v['Continuità'])){const c=X.pick(v['Continuità'],ACONT,'Continuità'),cur=x.continuita==='obbligatoria'?'obbligatoria':x.continuita===false||x.continuita==='nessuna'?'nessuna':'preferita';if(c!==cur)setF('continuita',c,'continuità');}
    for(const [col,k] of [['Blocco minimo (min)','blocco_min_min'],['Blocco massimo (min)','blocco_max_min']])if(!unset(v[col]))setF(k,numIn(v[col],col,0,1440,true),col.toLowerCase());
+   // «Tutti abilitati» (20/12): anche chi viene assunto dopo, tranne gli esclusi del foglio «Attività persone»
+   if(!unset(v['Tutti abilitati'])){const t=X.yesNo(v['Tutti abilitati'],'Tutti abilitati');if(t!==!!get(x,'persone.tutti'))setF('persone.tutti',t,t?'tutti abilitati':'solo le persone indicate');}
    if(a&&!did.length){byName.set(key(x.nome),x.id);continue;}
    // matrice: le fasce arrivano dal foglio «Attività fasce», controllato dopo (la matrice vuota qui non è ancora un errore)
    const ve=R.validate(x,R.openFromCfg(next)).filter(m=>!(x.modalita==='matrice'&&/^Matrice vuota/.test(m)));if(ve.length)throw Error((x.nome||'Attività')+': '+ve.join(' '));

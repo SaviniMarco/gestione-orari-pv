@@ -20,11 +20,11 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  a.match(await p.locator('#p-att100').innerText(),/Nessuna attività\. Il programma funziona come prima/);
  // 2) nuova attività dal modello «Scarico merce»: orario 07–10, martedì e giovedì, 2 persone, ROSSI ANNA obbligatoria
  await p.selectOption('#p-att100 [data-u-tpl]','Scarico merce');await p.waitForSelector('#p-att100 .att-row.on');
- const setF=async(k,v)=>{await p.locator(`#p-att100 [data-f="${k}"]`).fill(String(v));await p.locator(`#p-att100 [data-f="${k}"]`).dispatchEvent('change');await delay(120);};
+ const setF=async(k,v)=>{await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.locator(`#p-att100 [data-f="${k}"]`).fill(String(v));await p.locator(`#p-att100 [data-f="${k}"]`).dispatchEvent('change');await delay(120);};
  await setF('ora_da','07:00');await setF('ora_a','10:00');await setF('persone_max','3');await setF('persone_desiderate','2');await setF('persone_min','2');
  for(const g of ['LUN'])await p.locator(`#p-att100 [data-day="${g}"]`).uncheck();
  for(const g of ['MAR','GIO'])await p.locator(`#p-att100 [data-day="${g}"]`).check();await delay(150);
- await p.selectOption('#p-att100 [data-role="ROSSI ANNA"]','obbligatorie');await delay(200);
+ await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.selectOption('#p-att100 [data-role="ROSSI ANNA"]','obbligatorie');await delay(200);
  const txt=await p.locator('#p-att100').innerText();a.match(txt,/durata 3 h × 2 persone = 6 ore-persona/);a.match(txt,/07:00–10:00 · mar gio/);
  const act=await p.evaluate(()=>D.attivita_v100.catalogo[0]);a.equal(act.nome,'Scarico merce');a.deepEqual(act.ricorrenza.giorni,['MAR','GIO']);a.deepEqual(act.persone.obbligatorie,['ROSSI ANNA']);a.equal(act.presidio_vendita,false);
  await until(()=>stored().attivita_v100?.catalogo?.[0]?.persone?.obbligatorie?.[0]==='ROSSI ANNA','attività salvata in SQLite');

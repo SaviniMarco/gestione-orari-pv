@@ -69,11 +69,11 @@ wb.save(sys.argv[2])`,f0,f1]);
  // 4) attività: Scarico merce martedì 10–12, 1 persona, obbligatoria, abilitati solo X e Y
  await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');
  await p.selectOption('#p-att100 [data-u-tpl]','Scarico merce');await p.waitForSelector('#p-att100 .att-row.on');
- const setF=async(k,v)=>{const l=p.locator(`#p-att100 [data-f="${k}"]`);await l.fill(String(v));await l.dispatchEvent('change');await delay(120);};
+ const setF=async(k,v)=>{await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));const l=p.locator(`#p-att100 [data-f="${k}"]`);await l.fill(String(v));await l.dispatchEvent('change');await delay(120);};
  await setF('ora_da','10:00');await setF('ora_a','12:00');await setF('persone_max','1');await setF('persone_desiderate','1');await setF('persone_min','1');
  for(const g of ['LUN','MER','GIO','VEN','SAB','DOM'])if(await p.locator(`#p-att100 [data-day="${g}"]`).isChecked())await p.locator(`#p-att100 [data-day="${g}"]`).uncheck();
  if(!await p.locator('#p-att100 [data-day="MAR"]').isChecked())await p.locator('#p-att100 [data-day="MAR"]').check();await delay(150);
- for(const n of [X,Y]){await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');await delay(150);}
+ for(const n of [X,Y]){await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');await delay(150);}
  a.match(await p.locator('#p-att100').innerText(),/10:00–12:00 · mar/);
  const sc=await p.evaluate(()=>D.attivita_v100.catalogo.find(x=>x.nome==='Scarico merce'));a.deepEqual(sc.persone.abilitate.sort(),[Y,X].sort());a.equal(sc.obbligatoria,true);
  await until(()=>stored().attivita_v100?.catalogo?.find(x=>x.nome==='Scarico merce')?.persone?.abilitate?.length===2,'attività in SQLite');
@@ -89,7 +89,7 @@ wb.save(sys.argv[2])`,f0,f1]);
  const rb=await p.evaluate(()=>D.attivita_v100.catalogo.find(x=>x.nome==='Riassortimento').matrice.giorni.MAR[0]);a.deepEqual([rb.da,rb.a,rb.min],['15:00','16:00',1]);
  await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome==='Riassortimento')?.matrice?.giorni?.MAR?.length===1,'matrice in SQLite');
  // D-386 (decisione Marco 19/12): un'attività la fa solo chi è indicato; senza persone resterebbe «da completare» e non andrebbe a Colab
- for(const n of [X,Y])await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');
+ await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));for(const n of [X,Y])await p.selectOption(`#p-att100 [data-role="${n}"]`,'abilitate');
  await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome==='Riassortimento')?.persone?.abilitate?.length===2,'Riassortimento: persone indicate in SQLite');
  log(5,'matrice «Riassortimento»: trascinamento martedì 15:00–15:45 + «1» = fascia 15:00–16:00 da 1 persona; in SQLite');
  // 6) permesso parziale dalla schermata Ferie e assenze: X martedì 11:00–12:00, approvato
@@ -115,8 +115,8 @@ wb.save(sys.argv[2])`,f0,f1]);
  a.match(sim1,/non sostenibile/,sim1);a.match(sim1,/Scarico merce/,sim1);a.match(sim1,/11:00/,sim1);
  log(8,'conseguenze: «non sostenibile», Scarico merce scoperto dalle 11:00 (permesso di '+X+' a metà attività): '+sim1.slice(0,160));
  // 9) modifica attività: abilito anche Z → la stessa simulazione torna sostenibile per lo scarico, senza ricaricare
- await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');await p.locator('#p-att100 .att-row',{hasText:'Scarico merce'}).click();await p.waitForSelector(`#p-att100 [data-role="${Z}"]`);
- await p.selectOption(`#p-att100 [data-role="${Z}"]`,'abilitate');await p.waitForFunction(z=>D.attivita_v100.catalogo.find(x=>x.nome==='Scarico merce').persone.abilitate.includes(z),Z);
+ await nav('att');await p.waitForSelector('#p-att100.on .att-wrap');await p.locator('#p-att100 .att-row',{hasText:'Scarico merce'}).click();await p.waitForSelector(`#p-att100 [data-role="${Z}"]`,{state:'attached'});
+ await p.evaluate(()=>document.querySelectorAll('#p-att100 details.att-more:not([open])').forEach(d=>{d.open=true;}));await p.selectOption(`#p-att100 [data-role="${Z}"]`,'abilitate');await p.waitForFunction(z=>D.attivita_v100.catalogo.find(x=>x.nome==='Scarico merce').persone.abilitate.includes(z),Z);
  await nav('ferie');await p.waitForSelector('.u-sus');const sim2=await simY();
  a.doesNotMatch(sim2,/Scarico merce/,'nessun problema vecchio sullo scarico: '+sim2);
  await until(()=>stored().attivita_v100.catalogo.find(x=>x.nome==='Scarico merce').persone.abilitate.includes(Z),'modifica attività in SQLite');
