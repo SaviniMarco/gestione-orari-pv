@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-## In sviluppo (19/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
+## In sviluppo (19–20/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
 - Calendario annuale: per ogni festività chiusa e per ogni singola data chiusa si sceglie come contano le ore dei dipendenti (scala a tutti, riposo per tutti, riposo solo per chi ha il flag). Festività chiusa senza scelta = scala le ore a tutti (D-385).
 - Attività: le fa solo chi è indicato. Un’attività senza persone resta «da completare» (Prepara e Verifica la segnalano) e Colab non la pianifica (D-386).
 - Menu per la settimana: «La settimana» (Prepara, Lavori della settimana, Genera, Pianificazione, Verifica) e «Il negozio» per quello che si imposta una volta (Calendario, Catalogo attività, Budget, Regole) (D-387).
@@ -8,6 +8,7 @@
 - Lavori della settimana: griglia attività × giorni con chi le fa, annulla/ripristina per la settimana, lavoro solo per questa settimana, bilancio ore.
 - Produttività: obiettivo €/ora in Regole › Negozio, controllo in Prepara e Verifica. Tolti i pulsanti «Applica» degli obiettivi giornalieri: gli obiettivi seguono la curva ingressi.
 - Calendario › giorno: «Ingressi rispetto al solito %» per le giornate eccezionali (es. vigilia di Natale +200%), per tutta la giornata o solo per alcune fasce orarie; anche dall'Excel dell'anno (colonna «Variazione per fascia»).
+- Prepara la settimana › «Come dividere le ore tra i giorni»: ingressi (come prima), ricavi a budget poi curva ingressi, oppure % manuali; prima si coprono sempre minimi, reparti e attività (D-388). Le attività a orario tolgono persone dalla vendita nella loro fascia.
 - Schermata di caricamento all'avvio; scheda dipendente non più tagliata.
 - Regole e presidi › Orari di apertura: regola generale dei giorni chiusi di nuovo visibile; scheda dipendente: «Giorno di chiusura del negozio = riposo».
 

@@ -64,6 +64,7 @@ function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWe
   lav=`<p>${n} ${n===1?'attività':'attività'} · ${hp(m)} di lavoro${todo.length?` · <span class="u-chip bad">da completare: ${esc(todo.map(x=>x.nome).join(', '))}</span>`:''}</p>`;}else lav='<p class="u-note">Nessuna attività operativa.</p>';}catch(_){}
  const link=(fn,args,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,args||[]]))}">${t}</button>`;
  return `<section class="s101-prep" data-s101="prep" aria-label="Riepilogo della settimana">
+  ${ripHtml(D,dis)}
   <div class="s101-card"><h2>Giorni speciali</h2>${days}${hours}<p class="u-note">Chiusure, festività e giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno; qui scegli solo come contano le ore nei giorni chiusi.</p></div>
   <div class="s101-grid">
    <div class="s101-card"><h2>Assenze</h2>${absH}${link('v68ShowPeople',['ferie'],'Ferie e assenze →')}</div>
@@ -82,6 +83,24 @@ function prodCheck(D,M){D=D||st();const num=v=>{const n=root.GOPV86?.numeric?roo
  const target=t1||t2,targetSrc=t1?'obiettivo del negozio':t2?'produttività a budget della settimana':'';
  const oreBudget=target>0&&sales>0?sales/target:0;
  return {sales,due,planned,target,targetSrc,attesa:due>0&&sales>0?sales/due:0,pianificata:planned>0&&sales>0?sales/planned:0,oreBudget,diff:oreBudget?due-oreBudget:0};}
+/** D-388: scelta immediata di come dividere tra i giorni le ore che restano dopo le regole. */
+function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m=null;try{m=K.compute(D);}catch(_){return '';}
+ const r=K.ripWeek(D),S=m.summary,rp=S.ripartizione||{},pg=S.per_giorno||{},open=DAYS.filter(g=>pg[g]?.aperto);if(!open.length)return '';
+ const inTot=open.reduce((t,g)=>t+(pg[g].ingressi||0),0),obTot=open.reduce((t,g)=>t+(pg[g].obiettivo||0),0);
+ const pct=x=>fmt(x*100,0)+'%';
+ const opts=K.RIP.map(k=>`<label class="s101-seg ${r.mode===k?'on':''}"><input type="radio" name="s101rip" value="${k}" data-s101-rip ${r.mode===k?'checked':''} ${dis}> ${esc(K.RIP_LABEL[k])}</label>`).join('');
+ const man=r.mode==='manuale';
+ const crit=g=>man?`<input type="text" inputmode="decimal" data-s101-pct="${g}" value="${r.pct?.[g]!=null?esc(String(r.pct[g]).replace('.',',')):''}" ${dis} style="width:52px">%`
+  :rp.share?pct(rp.share[g]||0):'—';
+ const head=r.mode==='ricavi'?'Quota ricavi':r.mode==='manuale'?'Quota scelta':'';
+ const note=rp.fallback?`<p class="u-chip warn" data-s101-rip-fallback>${r.mode==='ricavi'?'Mancano i ricavi a budget della settimana: per ora le ore seguono gli ingressi. Inseriscili nel Calendario annuale › Budget ricavi.':'Scrivi le percentuali dei giorni e premi Applica: finché mancano, le ore seguono gli ingressi.'}</p>`
+  :r.mode==='ricavi'&&rp.src==='calendario_stimato'?'<p class="u-note">Alcuni giorni non hanno il ricavo ufficiale: la loro quota è stimata dal budget della settimana.</p>':'';
+ return `<div class="s101-card" data-s101="rip"><h2>Come dividere le ore tra i giorni</h2>
+  <p class="u-note">Prima si coprono le regole (presidio minimo, reparti, attività nella loro fascia, chiavi e cassa). Le ore che restano si dividono tra i giorni così, poi dentro il giorno seguono la curva degli ingressi.</p>
+  <div class="s101-segs" role="radiogroup" aria-label="Criterio">${opts}</div>${r.own?'<p class="u-note">Scelta solo per questa settimana · predefinito in Regole e presidi: '+esc(K.RIP_LABEL[K.ripGeneral(D)])+'.</p>':''}${note}
+  <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th>Quota ingressi</th>${head?`<th>${head}</th>`:''}<th>Ore obiettivo</th><th>di cui minimi</th></tr></thead><tbody>
+  ${open.map(g=>`<tr><td>${DL[g]}</td><td>${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td>${crit(g)}</td>`:''}<td><b>${fmt(pg[g].obiettivo||0,0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td>${fmt(pg[g].minimo||0,0)} h</td></tr>`).join('')}
+  </tbody></table>${man?(()=>{const t=open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0);return `<p class="u-note" data-s101-pct-tot>Totale scritto: ${fmt(t,t%1?1:0)}%${Math.abs(t-100)>0.05&&t>0?' · si riporta in proporzione a 100% (la colonna «Ore obiettivo» mostra il risultato)':''}.</p>`;})():''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
 function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class="u-note">Senza budget ricavi non si può controllare la produttività.</p>';
  const f1=v=>fmt(v,v%1?1:0),pl=!!o.pianificata&&x.planned>0,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
  let s=`<p data-s101-prod>${pl?'Produttività dell’orario pianificato':'Produttività attesa a orario completo'}: <b>${fmt(P,1)} €/h</b> (${fmt(x.sales)} € ÷ ${f1(Math.round(H*10)/10)} h ${pl?'pianificate':'da pianificare'})`;
@@ -154,9 +173,20 @@ if(typeof document!=='undefined'){
   try{U.commit(D=>{const G=C(),gen=G.generalTreatment(D.scheduler_cfg),inh=(()=>{const st0=G.store(D)||{};const x=G.closureTreatment({...D,calendario_v330:{...st0,chiusure_ore:{}}},date,eventOf(D,date));return x.v||gen;})();
    G.setClosureTreatment(D,date,v===inh?null:v);});}catch(x){console.warn(x);}
   try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+ // D-388: criterio di ripartizione tra i giorni (subito, senza passare dalle Regole)
+ const ripErr=x=>{try{root.notify?.(x.message||String(x));}catch(_){}};
+ document.addEventListener('change',e=>{const t=e.target;if(!t?.hasAttribute?.('data-s101-rip'))return;const K=root.GOPV100Curve;
+  try{U.commit(D=>{let pct;if(t.value==='manuale'&&!K.ripWeek(D).pct){const m=K.compute(D).summary.per_giorno,tot=DAYS.reduce((a,g)=>a+(m[g]?.aperto?m[g].ingressi||0:0),0);
+    if(tot>0)pct=Object.fromEntries(DAYS.filter(g=>m[g]?.aperto).map(g=>[g,Math.round((m[g].ingressi||0)/tot*1000)/10]));}
+   K.setRipWeek(D,D.week_start,t.value,pct);});}catch(x){ripErr(x);}
+  try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-ripapply]');if(!b)return;e.preventDefault();const K=root.GOPV100Curve,box=b.closest('[data-s101="rip"]');
+  const pct=Object.fromEntries([...box.querySelectorAll('[data-s101-pct]')].map(i=>[i.dataset.s101Pct,i.value.trim()]));
+  try{U.commit(D=>K.setRipWeek(D,D.week_start,'manuale',pct));root.notify?.('Percentuali dei giorni applicate.');}catch(x){ripErr(x);}
+  try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-go]');if(!b)return;e.preventDefault();try{const [fn,args]=JSON.parse(b.dataset.s101Go);U.run(fn,args);}catch(_){}});
  const css=document.createElement('style');css.textContent=`.s101-prep{margin:6px 0 14px}.s101-card{background:#fff;border:1px solid #dfe6ec;border-radius:10px;padding:10px 14px;margin:0 0 10px}
-.s101-card h2{font-size:15px;margin:0 0 6px}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
+.s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip td,.s101-rip th{text-align:left}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
 .s101-days td,.s101-days th{padding:4px 8px;vertical-align:middle}.s101-days select{max-width:100%}.s101-list{margin:0 0 6px;padding-left:18px;font-size:13px}
 .s101-scroll{overflow-x:auto;margin-bottom:12px}.s101-lav{min-width:860px;table-layout:fixed;border-collapse:collapse}.s101-lav th:first-child{width:220px}
 .s101-lav th,.s101-lav td{border:1px solid #e3e9ef;padding:6px;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.s101-c b{white-space:pre-line}

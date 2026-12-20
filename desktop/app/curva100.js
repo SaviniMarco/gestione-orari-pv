@@ -127,7 +127,7 @@ function rowHours(r){try{return root.GOPVHours?root.GOPVHours.rowMinutes(r)/60:0
 
 /** Modello completo della settimana (solo nel programma: usa le funzioni della Produttività). Memorizzato per firma dei dati. */
 let cache={sig:null,val:null};
-function sig(D){return JSON.stringify([D.calendario_v330,D.week_status_by_week?.[D.week_start],D.week_start,D.entries,D.turni_db,D.gruppi_presidio,D.produttivita?.curva_ingressi,D.produttivita?.fte_bdg,D.produttivita?.fte_cons,D.produttivita?._fteConsMode85,D.produttivita?.ferie_ore_sett,D.produttivita?.strao_bdg,D.produttivita?.annual86?.years,D.scheduler_cfg,D.ferie_annuali,D.calendario,D.ore_full_time]);}
+function sig(D){return JSON.stringify([D.ripartizione_v388?.[D.week_start],D.attivita_v100,D.produttivita?.giorni,D.calendario_v330,D.week_status_by_week?.[D.week_start],D.week_start,D.entries,D.turni_db,D.gruppi_presidio,D.produttivita?.curva_ingressi,D.produttivita?.fte_bdg,D.produttivita?.fte_cons,D.produttivita?._fteConsMode85,D.produttivita?.ferie_ore_sett,D.produttivita?.strao_bdg,D.produttivita?.annual86?.years,D.scheduler_cfg,D.ferie_annuali,D.calendario,D.ore_full_time]);}
 function compute(D){D=D||st();const s=sig(D);if(cache.sig===s)return cache.val;
  const with_=typeof root._prod85With==='function'?root._prod85With:(f=>f());
  const val=with_(()=>build(D));cache={sig:s,val};return val;}
@@ -150,6 +150,49 @@ function fixedFilter(D){
   const o=root.GOPV86UI?.open?.(d),st=Math.max(a,o?.[0]??a),en=Math.min(a+60,o?.[1]??a+60);
   let cur=st;for(const [x,y] of sg.slice().sort((p,q)=>p[0]-q[0])){if(x<=cur&&y>cur)cur=y;if(cur>=en)return true;}return false;};
 }
+// ───────────── D-388 (Marco 20/12): come si dividono tra i giorni le ore che restano dopo le regole ─────────────
+// Ordine: 1) regole (minimi per fascia, attività a orario tolte nella loro fascia, persone presenti) 2) le ore restanti si
+// dividono tra i giorni col criterio scelto 3) dentro il giorno seguono la curva media degli ingressi (e le % per fascia).
+// Criteri: 'ingressi' (quota ingressi della settimana, come prima: predefinito) · 'ricavi' (quota dei ricavi a budget del
+// giorno: ufficiali del Calendario, altrimenti stimati, altrimenti Budget e produttività) · 'manuale' (% scritte dal direttore).
+// Generale in scheduler_cfg.ripartizione_giorni; per la singola settimana in D.ripartizione_v388[lunedì] = {mode, pct}.
+const RIP=['ingressi','ricavi','manuale'],RIP_LABEL={ingressi:'Ingressi della settimana',ricavi:'Ricavi a budget, poi curva ingressi',manuale:'Manuale (% per giorno)'};
+function ripGeneral(D){const v=D?.scheduler_cfg?.ripartizione_giorni;return RIP.includes(v)?v:'ingressi';}
+function ripWeek(D,week){week=week||D?.week_start;const w=D?.ripartizione_v388?.[week];
+ return {mode:RIP.includes(w?.mode)?w.mode:ripGeneral(D),own:RIP.includes(w?.mode),pct:w?.pct&&typeof w.pct==='object'?{...w.pct}:null,week};}
+/** Imposta il criterio della settimana (mode null = torna al generale). pct solo per 'manuale': {LUN:…} ≥ 0, normalizzate al 100%. */
+function setRipWeek(D,week,mode,pct){week=week||D.week_start;if(mode!=null&&!RIP.includes(mode))throw new Error('Criterio di ripartizione non valido.');
+ const s=D.ripartizione_v388=D.ripartizione_v388&&typeof D.ripartizione_v388==='object'?D.ripartizione_v388:{};
+ if(mode==null){delete s[week];return null;}
+ const rec={mode};if(mode==='manuale'){const p={};for(const g of DAYS){const raw=pct?.[g];if(raw===''||raw==null)continue;const n=Number(String(raw).replace(',','.').replace('%',''));
+   if(!Number.isFinite(n)||n<0||n>100)throw new Error(`${g}: percentuale tra 0 e 100.`);p[g]=n;}
+  const tot=Object.values(p).reduce((a,b)=>a+b,0);if(pct&&!(tot>0))throw new Error('Scrivi almeno una percentuale maggiore di 0.');rec.pct=tot>0?p:(s[week]?.pct||null);}
+ else if(s[week]?.pct)rec.pct=s[week].pct;// le % manuali restano se si torna a «manuale»
+ if(mode===ripGeneral(D)&&!rec.pct){delete s[week];return null;}
+ s[week]=rec;return rec;}
+/** Quote dei giorni secondo il criterio: {mode, src, fallback, share:{g:0..1}, valori:{g:€|%}} o null se 'ingressi'. */
+function ripShares(D,open){const r=ripWeek(D);if(r.mode==='ingressi')return {mode:'ingressi',share:null};
+ const openDays=DAYS.filter(g=>open(g));let val={},src='';
+ if(r.mode==='manuale'){if(r.pct)for(const g of openDays)val[g]=Math.max(0,Number(r.pct[g])||0);src='manuale';}
+ else{try{const wb=root.GOPVCal?.weekBudget?.(D);if(wb&&wb.days.some(d=>d.v!=null)){wb.days.forEach((d,i)=>{if(openDays.includes(DAYS[i]))val[DAYS[i]]=Math.max(0,Number(d.v)||0);});src=wb.days.every(d=>d.chiuso||d.tipo==='ufficiale')?'calendario':'calendario_stimato';}}catch(_){}
+  if(!src){const gg=D.produttivita?.giorni||[];const num=x=>{const n=Number(String(x??'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:0;};
+   if(gg.some(x=>num(x?.ricavi_bdg)>0)){for(const g of openDays)val[g]=Math.max(0,num(gg[DAYS.indexOf(g)]?.ricavi_bdg));src='produttivita';}}}
+ const tot=Object.values(val).reduce((a,b)=>a+b,0);
+ if(!(tot>0))return {mode:r.mode,share:null,fallback:true,src:r.mode==='manuale'?'manuale':'nessun_budget'};
+ return {mode:r.mode,src,share:Object.fromEntries(openDays.map(g=>[g,(val[g]||0)/tot])),valori:val};}
+/** Ripesa le fasce: la quota del giorno diventa quella del criterio, la forma dentro il giorno resta quella degli ingressi. */
+function reweight(slots,share){if(!share)return slots;const obs=slots.filter(s=>s.weight!=null),mean=obs.length?obs.reduce((a,s)=>a+s.weight,0)/obs.length:1;
+ const w=s=>Math.max(0,s.weight??mean),tot=slots.reduce((a,s)=>a+w(s),0)||1,byDay={},nDay={};
+ for(const s of slots){byDay[s.day]=(byDay[s.day]||0)+w(s);nDay[s.day]=(nDay[s.day]||0)+s.duration;}
+ return slots.map(s=>{const q=share[s.day]||0;const nw=q<=0?0:byDay[s.day]>0?w(s)/byDay[s.day]*q*tot:q*tot*s.duration/nDay[s.day];return {...s,weight:nw};});}
+/** Attività a orario fisso (non di vendita): le persone impegnate non sono in vendita in quelle fasce → meno persone presenti. */
+function activityCut(D){const R=root.GOPVRisorse;const cut={};if(!R?.occurrences||!R.hasActivities?.(D))return cut;
+ let occ=[];try{occ=R.occurrences(D,D.week_start,R.openFromCfg(D));}catch(_){return cut;}
+ for(const o of occ){if(!o.giorno||o.def?.presidio_vendita===true||(R.needsPeople&&R.needsPeople(o.def||{})))continue;
+  const bands=o.modalita==='fissa'?[{a:o.da,b:o.a,n:o.persone_min}]:o.modalita==='matrice'&&o.tipo==='fabbisogno'?(o.fasce||[]).map(f=>({a:f.a,b:f.b,n:f.min})):[];
+  for(const f of bands){if(!(f.b>f.a)||!(f.n>0))continue;for(let h=Math.floor(f.a/60);h<Math.ceil(f.b/60);h++){const ov=Math.min(f.b,h*60+60)-Math.max(f.a,h*60);if(ov<=0)continue;
+   const k=o.giorno+'|'+pad(h)+':00';cut[k]=Math.max(cut[k]||0,0)+f.n*ov/60;}}}
+ return cut;}
 function build(D){
  const P=root.GOPV86UI,A=root.GOPV86,R=root.GOPV85;
  const risk=P.riskSummary(),minOf=risk.minimum,curve=curvePeople(D),open=g=>P.open(g);
@@ -158,7 +201,11 @@ function build(D){
  // La produttività aziendale (ricavi / ore lavorate, confronto Power BI) NON cambia: qui cambia solo la curva dello stimato.
  {const opH=(root.GOPVRisorse?.operativeMin(D)||0)/60,tot=Object.values(budgets).reduce((a,b)=>a+b,0);if(opH>0&&tot>0){const k=Math.max(0,(tot-opH)/tot);for(const n of Object.keys(budgets))budgets[n]*=k;}}
  const lockedOk=fixedFilter(D);
- const slots=root._prod85Slots().map(s=>{const [d0,h0]=s.key.split('|');const people=s.people.filter(n=>curve(n)&&lockedOk(n,d0,h0,s.duration));const [day,hour]=s.key.split('|');return {...s,day,hour,people,cap:people.length,minimum:minOf(s)};});
+ const cut=activityCut(D);
+ const slots0=root._prod85Slots().map(s=>{const [d0,h0]=s.key.split('|');const people=s.people.filter(n=>curve(n)&&lockedOk(n,d0,h0,s.duration));const [day,hour]=s.key.split('|');
+  const busy=Math.max(0,Math.ceil((cut[s.key]||0)-0.01));return {...s,day,hour,people,cap:Math.max(0,people.length-busy),busy,minimum:minOf(s)};});
+ // D-388: le ore restanti tra i giorni secondo il criterio scelto (ingressi = come prima); slots0 tiene gli ingressi veri
+ const rip=ripShares(D,open),slots=reweight(slots0,rip.share),ingOf=Object.fromEntries(slots0.map(s=>[s.key,s.weight]));
  const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
  // P2-2 (D-342): lo stimato rispetta anche le ore massime al giorno di ciascuno (prima poteva chiedere più del massimo ottenibile)
  const maxDayH=Math.max(1,Number(D.scheduler_cfg?.max_turno_h)||8);
@@ -168,13 +215,13 @@ function build(D){
  const bdg=hasBudget?R.allocate(slots,bdgH,min):null;
  const auto=roundByDay(slots.map(s=>({key:s.key,day:s.day,value:est.values[s.key]||0,duration:s.duration,lo:s.minimum,hi:Math.max(s.minimum,s.cap)})));
  const man=manual(D),mtc=mtConfig(D),desMap=calCfg(D)?.presidio_des_gg_v330||{},desOf=g=>Number.isFinite(desMap[g])?desMap[g]:null;
- const mt=moneyTime(slots.map(s=>({key:s.key,day:s.day,hour:s.hour,ingress:s.weight})),mtc,D.week_start);
+ const mt=moneyTime(slots0.map(s=>({key:s.key,day:s.day,hour:s.hour,ingress:s.weight})),mtc,D.week_start);
  const rows=slots.map(s=>{const o=open(s.day)||[0,0],k=time(s.hour),a=Math.max(k,o[0]),b=Math.min(k+60,o[1]),m=man[s.key];
   // v330: presidio desiderato del calendario = obiettivo commerciale minimo della fascia, mai sopra le persone presenti
   const des=desOf(s.day),floor=des!=null?Math.min(des,Math.max(s.minimum,s.cap)):null,autoV=floor!=null?Math.max(auto[s.key],floor):auto[s.key];
   const sent=m?Math.max(m.value,s.minimum):autoV;
   return {key:s.key,day:s.day,gi:s.gi,hour:s.hour,from:pad(Math.floor(a/60))+':'+pad(a%60),to:pad(Math.floor(b/60))+':'+pad(b%60),duration:s.duration,
-   ingress:s.weight,minimum:s.minimum,cap:s.cap,max:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
+   ingress:ingOf[s.key],weight:s.weight,busy:s.busy||0,minimum:s.minimum,cap:s.cap,max:s.cap,theory:theory.values[s.key]??0,budget:bdg?bdg.values[s.key]??0:null,estimate:est.values[s.key]||0,
    auto:autoV,desired:floor,manual:m||null,stale:!!(m&&m.auto!=null&&m.auto!==autoV),sent,source:m?'manuale':'automatico',
    moneyTime:!!mt[s.key]?.on,mt:mt[s.key],planned:plannedAt(D,s.day,a,b,n=>curve(n)&&root._isDipPresidioAttivo(n))};});
  // Riepilogo ore (persone fisiche → ore; FTE solo come informazione)
@@ -199,6 +246,7 @@ function build(D){
   per_giorno:Object.fromEntries(DAYS.map(g=>[g,{ingressi:sum(rows.filter(r=>r.day===g&&r.ingress>0),r=>r.ingress),stimate:dayOf(g,r=>r.estimate),obiettivo:dayOf(g,r=>r.sent),minimo:dayOf(g,r=>r.minimum),pianificate:dayOf(g,r=>r.planned),ottenibili:ottenibili(g),aperto:!!open(g)}])),
   fasce_mt:rows.filter(r=>r.moneyTime).length,fasce:rows.length,fasce_manuali:rows.filter(r=>r.manual).length};
  summary.scostamento=decompose(rows);
+ summary.ripartizione={mode:rip.mode,src:rip.src||'ingressi',fallback:!!rip.fallback,share:rip.share||null,valori:rip.valori||null,attivita_fasce:Object.keys(cut).length};
  return {rows,summary,issues:issues(rows,summary),mt:mtc,hasBudget};}
 
 /** P2-1 (D-346): scostamento tra quota ore e quota ingressi per giorno, scomposto per causa (punti percentuali, somma esatta):
@@ -347,7 +395,7 @@ root.gopv100RestoreAuto=function(scope){const U=root.GOPVUI;const f=D=>{const n=
  if(U)U.commit(f);else{f(st());root.setMod?.();}};
 root.gopv100OpenCurve=function(){root.v68ShowDemand?.('prod');const U=root.GOPVUI;if(U){const c=U.ctxFor({id:'productivity'});c.tab='traffic';c.day='*';U.rerender();}};
 
-const api={DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
+const api={RIP,RIP_LABEL,ripGeneral,ripWeek,setRipWeek,ripShares,reweight,activityCut,DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
  snapshot,recordGenerated,latestSnapshot,indicators,compare,issues,summaryHtml,colabCard,beforeExport,install,MANUAL_KIND,MT_SOURCES,_reset:()=>{cache={sig:null,val:null};}};
 root.GOPV100Curve=api;
 if(typeof module==='object'&&module.exports)module.exports=api;

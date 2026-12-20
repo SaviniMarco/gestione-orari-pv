@@ -171,6 +171,10 @@ function edNegozio(D){const ft=root.GOPV86?.fullTimeHours?root.GOPV86.fullTimeHo
   // Obiettivi giornalieri: wfm_v69.config.target_productivity). Serve al controllo settimanale in Prepara e Verifica.
   return `<div class="u-form" data-s101="obiettivo-prod" style="margin-top:8px"><label class="u-field"><span>Obiettivo di produttività €/ora (facoltativo)</span><input type="text" inputmode="decimal" data-prodtarget value="${t?esc(n(t)):''}" placeholder="es. 230" aria-label="Obiettivo di produttività euro all’ora" style="width:110px">
   <small class="u-muted">Ricavi ÷ ore lavorate che vuoi ottenere. Ogni settimana Prepara e Verifica confrontano le ore con quelle che il budget ricavi permette a questo obiettivo. Non cambia i turni.</small></label></div>`;})()}
+ ${(()=>{const K=root.GOPV100Curve;if(!K?.RIP)return '';const v=K.ripGeneral(D);
+  // D-388: criterio predefinito; ogni settimana si può cambiare subito da Prepara la settimana
+  return `<div class="u-form" data-s101="rip-generale" style="margin-top:8px"><label class="u-field"><span>Come dividere le ore tra i giorni (predefinito)</span><select data-ripgen aria-label="Come dividere le ore tra i giorni">${K.RIP.map(k=>`<option value="${k}" ${k===v?'selected':''}>${esc(K.RIP_LABEL[k])}</option>`).join('')}</select>
+  <small class="u-muted">Vale per le ore che restano dopo presidio minimo, reparti e attività. Per una singola settimana lo cambi in Prepara la settimana.</small></label></div>`;})()}
  <div class="u-rule" id="u-ft-rule"><div><b>Ore settimanali di un tempo pieno: ${esc(n(ft))} h</b>
   <small>Serve a convertire le ore in FTE (FTE = ore di contratto ÷ ore di un tempo pieno). Influenza: FTE a budget e a consuntivo, ore disponibili della Produttività, produttività €/h a budget, riepiloghi FTE. Non cambia i turni né le ore di contratto delle persone.</small>
   <small>Va cambiato solo se cambia il contratto collettivo del negozio (es. 38 h). I dati già salvati restano in ore e FTE: le settimane passate non vengono ricalcolate.</small></div>
@@ -208,6 +212,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');err(box,'store','Patrono: scrivi mese e giorno, ad esempio 06-24.');return;}
   if(STORE.find(x=>x[0]===k)?.[2]&&!v){t.setAttribute('aria-invalid','true');err(box,'store','Campo obbligatorio: serve per report, PDF e backup.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D[k]=v;});return;}
+ if(t.dataset.ripgen!==undefined){const v=t.value;U.commit(D=>{D.scheduler_cfg=D.scheduler_cfg||{};if(v==='ingressi')delete D.scheduler_cfg.ripartizione_giorni;else D.scheduler_cfg.ripartizione_giorni=v;});return;}
  if(t.dataset.prodtarget!==undefined){const raw=t.value.trim(),v=raw===''?0:U.num(raw);if(!(v>=0&&v<100000)){t.setAttribute('aria-invalid','true');err(box,'store','Obiettivo di produttività: scrivi un numero in euro all’ora, ad esempio 230.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D.wfm_v69=D.wfm_v69||{schema:'v69_wfm_daily',config:{},daily:{},calibration:{}};D.wfm_v69.config=D.wfm_v69.config||{};D.wfm_v69.config.target_productivity=v;});return;}
  if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
