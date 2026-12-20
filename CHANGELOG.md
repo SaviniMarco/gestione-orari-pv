@@ -9,6 +9,7 @@
 - Produttività: obiettivo €/ora in Regole › Negozio, controllo in Prepara e Verifica. Tolti i pulsanti «Applica» degli obiettivi giornalieri: gli obiettivi seguono la curva ingressi.
 - Calendario › giorno: «Ingressi rispetto al solito %» per le giornate eccezionali (es. vigilia di Natale +200%), per tutta la giornata o solo per alcune fasce orarie; anche dall'Excel dell'anno (colonna «Variazione per fascia»).
 - Prepara la settimana › «Come dividere le ore tra i giorni»: ingressi (come prima), ricavi a budget poi curva ingressi, oppure % manuali; prima si coprono sempre minimi, reparti e attività (D-388). Le attività a orario tolgono persone dalla vendita nella loro fascia.
+- Corretto: i riquadri apribili della Home (es. «controlli dell’orario in attesa») si richiudevano da soli ogni secondo e mezzo.
 - Schermata di caricamento all'avvio; scheda dipendente non più tagliata.
 - Regole e presidi › Orari di apertura: regola generale dei giorni chiusi di nuovo visibile; scheda dipendente: «Giorno di chiusura del negozio = riposo».
 

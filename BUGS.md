@@ -128,3 +128,5 @@ Stato: **Aperta** · **In corso** (con owner) · **Risolta** (con PR e test). ID
 | V18-06 | P1 | Scorrendo la pagina sparisce la barra superiore (settimana, salvataggio) | overflow-x:hidden su html e body rende body contenitore di scorrimento: position:sticky inefficace | overflow-x:clip | test_v18_uso_ui |
 | V18-07 | P2 | Barra fasi: in Verifica e pubblica evidenziato «Pianifica» | Fase della settimana e pagina aperta non distinte | «sei qui» sulla pagina aperta | test_v18_uso_ui |
 | V18-08 | P2 | Indicatori di Pianificazione tagliati a 1366×768 | Dettagli lunghi su una riga | Testi brevi, dettaglio completo nel suggerimento | test_v18_uso_ui |
+
+| BUG-389 | 20/12/2026 | Riquadri apribili della Home si richiudono da soli (anche 98.7.0) | La Home ogni 1,5 s calcola la fase con la prova del file per Colab, che scriveva orari di aggiornamento nei dati (rotazioni_draft, _v62, produttivita.draft_history): dati «cambiati», Home ridisegnata | coverage92.dryRunPayload ripristina i dati dopo la prova; test_riquadri_aperti_ui | CORRETTO |

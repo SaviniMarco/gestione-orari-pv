@@ -28,11 +28,19 @@ function saved(){try{if(typeof root.setMod==='function')root.setMod();}catch(_){
 let dry=null;
 function dryRunPayload(){
  const msgs=[];let captured=null;const oldAlert=root.alert,oldSave=root.saveSolverInput81,oldConfirm=root.confirm;
+ // Errore riquadri che si richiudono (20/12): la prova del file scriveva nei dati (orari di aggiornamento di rotazioni e
+ // produttività). Chiamata ogni 1,5 s dalla Home, faceva «cambiare» i dati e ridisegnare le pagine. Ora la prova lascia i
+ // dati come li ha trovati: si fotografano le voci di primo livello e si ripristinano quelle cambiate.
+ const d0=S(),before=new Map();
+ if(d0&&typeof d0==='object')for(const k of Object.keys(d0)){try{before.set(k,JSON.stringify(d0[k]));}catch(_){}}
  dry={};
  try{root.__gopv92Dry=true;root.alert=m=>msgs.push(String(m||''));root.confirm=()=>true;root.saveSolverInput81=p=>{captured=p;return p;};
   const r=root._schExportJSON?.();if(r&&typeof r.then==='function')r.catch(()=>{});}
  catch(e){msgs.push('Errore nella preparazione del file: '+e.message);}
- finally{root.__gopv92Dry=false;root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;}
+ finally{root.__gopv92Dry=false;root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;
+  if(d0&&typeof d0==='object'){for(const k of Object.keys(d0)){if(!before.has(k)){delete d0[k];continue;}let now;try{now=JSON.stringify(d0[k]);}catch(_){continue;}
+    if(now!==before.get(k))d0[k]=before.get(k)===undefined?undefined:JSON.parse(before.get(k));}
+   for(const [k,v] of before)if(!(k in d0))d0[k]=v===undefined?undefined:JSON.parse(v);}}
  return{payload:captured,blocchi:msgs.filter(m=>/⛔|bloccat|Correggi|errore/i.test(m)),avvisi:msgs.filter(m=>!/⛔|bloccat|Correggi|errore/i.test(m))};
 }
 
