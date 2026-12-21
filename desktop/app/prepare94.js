@@ -175,6 +175,8 @@ function analyze(payload,dry,opt={}){
   testo:`Attività senza persone indicate: ${L.map(x=>x.nome).join(', ')}`,
   perche:'Un’attività la fa solo chi indichi tu. Finché non scegli almeno una persona, Colab non la pianifica.',
   dove_correggere:'Catalogo attività › l’attività › Chi (oppure Dipendenti › scheda › Attività abilitate)'});}}catch(_){}
+ // D-397: tipologie di spezzato e regole di pausa che Colab non può usare come scritte
+ try{for(const x of root.GOPVTurni397?.checks?.(S())||[])rows.push({categoria:'dati',tipo:'Dati da completare',gruppo:'turni397',...x});}catch(_){}
  // D-392: pre-apertura / post-chiusura con meno persone possibili del minimo
  try{const F=root.GOPVFuori,d=S();for(const x of F?.feasibility?.(d)||[]){const L=x.tipo==='pre'?'Pre-apertura':'Post-chiusura';
   rows.push({categoria:'mancanza',tipo:L+': persone insufficienti',giorno:x.g,fascia:`${x.da}–${x.a}`,testo:`${L} ${x.g} ${x.da}–${x.a}: servono ${x.min} persone, ne possono esserci ${x.disponibili}`,

@@ -24,7 +24,7 @@ Regole e presidi (obiettivo produttività €/ora in Negozio, regola giorni chiu
 | Pubblicazione | Verifica e pubblica | `p-controls` | Esito del controllo, stato della settimana, Zucchetti, stampa e backup | Correggi, Valida, Pubblica, anteprima e CSV Zucchetti, Stampa/PDF | Settimana |
 | Analisi | Resoconto settimane | `p-res99` | Filtri per stato (da fare, preventivate, modificate dopo la pubblicazione, consuntivate…) | Apri settimana | Controllo di gestione |
 | Analisi | Report e storico | `p-report` | Equità e storico turni · Note della settimana · Riepilogo stampabile | Esporta, soglie del conteggio | Controllo di gestione |
-| Impostazioni | Regole e presidi | `p-rules` | Negozio, orari, presidio minimo, Money Time, reparti, durata turni, riposi, spezzati, cassa e chiavi, assenze, equità, Colab, Zucchetti | Valori consigliati, come funziona | Configurazione |
+| Impostazioni | Regole e presidi | `p-rules` | Negozio, orari, presidio minimo, Money Time, reparti, durata turni, riposi, spezzati (tipologie di spezzato e regole di pausa, D-397), valori propri del part time, cassa e chiavi, assenze, equità, Colab, Zucchetti | Valori consigliati, come funziona | Configurazione |
 | Dati e sicurezza | Excel unico del negozio | `p-master98` | Scarica / trascina l’Excel unico (più anni) | Anteprima e conferma | Configurazione |
 | Dati e sicurezza | Backup e ripristino | `p-backup97` | Punti di ripristino, Google Drive, copie su file, storico modifiche, zona protetta | Crea punto, ripristina, importa da versione precedente | Amministrazione |
 

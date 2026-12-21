@@ -6,7 +6,8 @@ Scenario a 10 persone (genera_scenari):
    solo tempo pieno): ogni spezzato del risultato rientra in una tipologia ammessa per la persona; nessun 6,5 h con
    2,5 h di pausa; il caso del test di Marco viene scartato dal controllo indipendente;
 2) part time senza tipologie ammesse: nessuno spezzato per i part time;
-3) regole del part time: massimo 5 ore al giorno per i part time, tempo pieno invariato.
+3) regole del part time: massimo 5 ore al giorno per i part time, tempo pieno invariato;
+4) regole di pausa: oltre 6 ore il turno con pausa breve ha una pausa da 30 a 45 minuti.
 """
 import copy, importlib.util, os, pathlib, sys
 
@@ -100,3 +101,15 @@ ft_rows = [r for rows in o3['turni'].values() for r in rows if r.get('tipo') == 
 assert pt_rows and max(float(r['ore']) for r in pt_rows) <= 5.0 + 1e-6, max(float(r['ore']) for r in pt_rows)
 assert ft_rows and max(float(r['ore']) for r in ft_rows) > 5.0, 'tempo pieno invariato'
 print(f"PASS regole del part time: part time al massimo {max(float(r['ore']) for r in pt_rows)} h al giorno, tempo pieno fino a {max(float(r['ore']) for r in ft_rows)} h")
+
+# 4) regole di pausa del turno con pausa breve: oltre 6 h la pausa va da 30 a 45 minuti
+d4 = base()
+d4['config']['regole_pausa_v397'] = [{'oltre': 360, 'pausa_min': 30, 'pausa_max': 45, 'ft': True, 'pt': True}]
+o4 = E.run_scheduler(d4, allow_overtime=False, solution_label='A')
+assert o4['turni']
+pb = int(E._v97_pausa_breve_max(E._v63_prepare_data(copy.deepcopy(d4))['config']) or 0)
+short = [(g, r['nome'], shape(r)) for g, rows in o4['turni'].items() for r in rows
+         if r.get('tipo') == 'turno' and r.get('e2') and r['nome'] not in fissi and pb and shape(r)[1] <= pb]
+bad = [x for x in short if x[2][0] > 360 and not (30 <= x[2][1] <= 45)]
+assert not bad, bad
+print(f"PASS regole di pausa: {len(short)} turni con pausa breve, {sum(1 for x in short if x[2][0] > 360)} oltre 6 h, tutti con pausa 30-45 minuti")

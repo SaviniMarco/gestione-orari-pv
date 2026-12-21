@@ -24,7 +24,7 @@ const G=()=>root.GOPVCal||req('./calendario330.js');
 const RS=()=>root.GOPVRisorse||req('./risorse100.js');
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],DAY_LONG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const MODEL='GOPV98-MASTER-1';
-const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce',indf:'Indisponibilità fisse'};
+const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce',indf:'Indisponibilità fisse',tipi:'Tipologie di turno'};
 const HEAD={
  negozio:['Campo','Valore','Note'],
  orari:['Giorno','Aperto','Apertura','Chiusura','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone'],
@@ -38,7 +38,10 @@ const HEAD={
  attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
  attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime'],
  // D-391: indisponibilità fisse del dipendente (foglio facoltativo: assente = invariate; presente = elenco completo)
- indf:['Matricola','Persona','Giorno','Dalle','Alle','Motivo','Valida dal','Valida al']};
+ indf:['Matricola','Persona','Giorno','Dalle','Alle','Motivo','Valida dal','Valida al'],
+ // D-397: tipologie di spezzato (foglio facoltativo: assente = invariate; presente = elenco completo; vuoto = un solo spezzato con le regole)
+ tipi:['Nome','Durata da (h)','Durata fino a (h)','Parte da (h)','Parte fino a (h)','Pausa da (h)','Pausa fino a (h)','Ampiezza massima (h)','Tempo pieno','Part time','Massimo a settimana tempo pieno','Massimo a settimana part time']};
+const TIPI_F=['dur_min','dur_max','parte_min','parte_max','pausa_min','pausa_max','ampiezza_max'];
 // Attività operative (EV-12): stesse scelte della schermata Attività operative (ui100-attivita.js).
 const AMOD=[['fissa','Orario fisso'],['fascia','Fascia flessibile'],['monte_giorno','Monte ore al giorno'],['monte_settimana','Monte ore nella settimana'],
  ['matrice:fabbisogno','Matrice: persone per fascia'],['matrice:finestre:giorno','Matrice: monte ore al giorno nelle fasce'],['matrice:finestre:settimana','Matrice: monte ore nella settimana nelle fasce']];
@@ -90,6 +93,11 @@ const RULES=[
  ['Calcolo Colab','Tempo massimo soluzione B (min)','solver_strategy.tempo_max_b_min','num',1,90,1],
  ['Calcolo Colab','Potenza di calcolo (thread)','solver_strategy.n_workers','num',1,16,1],
  ['Zucchetti','Formato della data nel CSV','zucchetti_profile.date_format','sel',[['DD/MM/YYYY','GG/MM/AAAA'],['YYYY-MM-DD','AAAA-MM-GG']]]];
+// D-397: valori e modalità propri del part time (vuoto o «-» = come il tempo pieno), stessi limiti delle righe del tempo pieno.
+{const T7=root.GOPVTurni397||req('./turni397.js');if(T7)for(const [,vk,lims,lab] of T7.PT_RULES){
+ if(vk)RULES.push(['Part time',lab+' (part time)',R+'pt_v397.vincoli.'+vk,'mode']);
+ for(const [lk] of lims){const f=RULES.find(x=>x[2]===L+lk);if(f)RULES.push(['Part time',f[1]+' (part time)',R+'pt_v397.limiti.'+lk,f[3],f[4],f[5],f[6]]);}}}
+const isPT=p=>p.includes('.pt_v397.');
 const STORE=[['nome_pv','Nome punto vendita','text'],['codice_negozio','Codice negozio','text'],['nome_manager','Store manager','text'],
  ['patrono_data','Patrono (GG/MM)','patrono'],['patrono_nome','Nome del patrono','text'],['ore_full_time','Ore settimanali di un tempo pieno','num',10,60]];
 const PIAN=[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']];
@@ -152,7 +160,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out[S.orari]=[HEAD.orari,...DAYS.map((g,i)=>{const chiuso=!!c.chiuso_gg?.[g];const FO=root.GOPVFuori||req('./fuori392.js'),fv=k=>{const x=FO?.general(c,g,k);return FO?.on(x)?[x.minuti,x.min]:['',''];};return [DAY_LONG[i],chiuso?'No':'Sì',chiuso?'':c.apertura_gg?.[g]||c.apertura||'',chiuso?'':c.chiusura_gg?.[g]||c.chiusura||'',...fv('pre'),...fv('post')];})];
  out[S.regole]=[HEAD.regole,...RULES.map(([a,l,p,t,x,mx])=>{const v=get(c,p);
   const shown=t==='mode'?(MODES.find(m=>m[0]===v)||[null,''])[1]:t==='sel'?(x.find(o=>String(o[0])===String(v))||[null,''])[1]:show(v);
-  return [a,l,shown,t==='mode'?MODES.map(m=>m[1]).join(' / '):t==='sel'?x.map(o=>o[1]).join(' / '):'da '+x+' a '+mx,p];})];
+  return [a,l,shown,t==='mode'?MODES.map(m=>m[1]).join(' / ')+(isPT(p)?' / - (come il tempo pieno)':''):isPT(p)?'da '+x+' a '+mx+' / - (come il tempo pieno)':t==='sel'?x.map(o=>o[1]).join(' / '):'da '+x+' a '+mx,p];})];
  const hours=[];for(let h=6;h<24;h++)hours.push(pad(h)+':00');const pf=c.presidio_min_fasce||{};
  out[S.fasce]=[HEAD.fasce,...hours.map(h=>[h,...DAYS.map(g=>pf[g]?.[h]??'')])];
  for(const n of ANAG)out[n]=ag[n];
@@ -172,6 +180,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  const fr=[];for(const a of cat){if(a.modalita!=='matrice')continue;const fab=a.matrice?.tipo!=='finestre';
   for(const g of DAYS)for(const f of (a.matrice?.giorni||{})[g]||[])fr.push([a.id,a.nome,g,f.da,f.a,fab?f.min??'':'',fab?f.des??'':'',fab?f.max??'':'']);}
  out[S.attf]=[HEAD.attf,...fr];
+ {const T7=root.GOPVTurni397||req('./turni397.js'),L7=T7?.tipi(D)||[];out[S.tipi]=[HEAD.tipi,...L7.map(t=>[t.nome||'',...TIPI_F.map(k=>t[k]??''),t.ft?'Sì':'No',t.pt?'Sì':'No',t.max_ft||0,t.max_pt||0])];}
  out[S.indf]=[HEAD.indf,...ppl.flatMap(([n,p])=>(Array.isArray(p.indisp_fisse)?p.indisp_fisse:[]).map(r=>[clean(p.matricola),n,r.giorno,r.da||'',r.a||'',r.motivo||'',it(r.valida_dal),it(r.valida_al)]))];
  for(const n of ANNUAL)out[n]=an[n];
  return out;}
@@ -181,8 +190,9 @@ function lists(n){const a=YR().lists(n);if(Object.keys(a).length)return a;const 
  if(n===S.attp)return {5:q(AROLE.map(x=>x[1])),6:yn};
  if(n===S.attf)return {3:q(DAYS)};
  if(n===S.indf)return {3:q(DAYS)};
+ if(n===S.tipi)return {9:yn,10:yn};
  if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q(TYPES.map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
-const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5],[S.indf]:[1,4,5,7,8]};
+const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5],[S.indf]:[1,4,5,7,8],[S.tipi]:[1]};
 function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',{lists,text:TEXT});}
 
 // ---------- lettura dei singoli fogli ----------
@@ -259,7 +269,8 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   if(!r)throw Error('Impostazione «'+(code||clean(v.Impostazione))+'» sconosciuta: non cambiare la colonna Codice.');
   if(seenR.has(r[2]))throw Error('Impostazione ripetuta.');seenR.add(r[2]);
   const [,l,p,t,a,b,int]=r,x=v.Valore;if(unset(x))continue;const c=next.scheduler_cfg,old=get(c,p);let val;
-  if(del(x)){if(t==='mode'||t==='sel')throw Error(l+': scegli un valore dall’elenco (il trattino non vale qui).');val=undefined;}
+  if(del(x)&&isPT(p))val=undefined;
+  else if(del(x)){if(t==='mode'||t==='sel')throw Error(l+': scegli un valore dall’elenco (il trattino non vale qui).');val=undefined;}
   else if(t==='mode')val=X.pick(x,MODES,l);
   else if(t==='sel'){val=X.pick(typeof x==='number'?String(x):x,a.map(([k,lab])=>[String(k),lab]),l);const o=a.find(o=>String(o[0])===val);val=o[0];}
   else val=numIn(x,l,a,b,int);
@@ -267,7 +278,7 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   if(p==='zucchetti_profile.date_format'){const z=c.zucchetti_profile??={};z.date_format=val;z.confirmed=false;const rr=c.rules_v61;if(rr){rr.zucchetti=rr.zucchetti||{};rr.zucchetti.data_format=val;}}
   else put(c,p,val);
   if(p==='presidio_min_default'){const li=c.rules_v61?.limiti;if(li)li.presidio_min_default=val;}
-  const lab=t==='mode'?MODES.find(m=>m[0]===val)[1]:t==='sel'?a.find(o=>o[0]===val)[1]:val===undefined?'cancellato':val;
+  const lab=val===undefined&&isPT(p)?'come il tempo pieno':t==='mode'?MODES.find(m=>m[0]===val)[1]:t==='sel'?a.find(o=>o[0]===val)[1]:val===undefined?'cancellato':val;
   ch('Regole',r[0]+' · '+l+': '+lab+(p==='zucchetti_profile.date_format'?' (profilo Zucchetti da verificare di nuovo)':''));
  }catch(e){err(S.regole,row,e);}
  // 4) Presidio per fascia
@@ -433,6 +444,21 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
     if(same(old.map(sig),nu.map(sig)))continue;nu.forEach((r,i)=>{const o=old.find(x=>sig(x)===sig(r));if(o)nu[i]=o;});
     if(nu.length)p.indisp_fisse=nu;else delete p.indisp_fisse;tot++;ch(S.indf,n+': '+(nu.length?nu.map(r=>IF.label(r)).join(', '):'nessuna'));}
    if(tot)IF.sync(next);}}
+ // 7d) D-397 Tipologie di spezzato: con il foglio presente l'elenco è quello del foglio (vuoto = un solo spezzato con le regole)
+ {const T7=root.GOPVTurni397||req('./turni397.js');if(T7&&tab(tables,S.tipi)){const nu=[];let okRows=true;const seen=new Set();
+  for(const {row,v} of rowsOf(tables,S.tipi,HEAD.tipi,errors)||[])try{
+   const nome=clean(v.Nome);if(!nome)throw Error('Nome: scrivi il nome della tipologia.');if(seen.has(key(nome)))throw Error('Tipologia «'+nome+'» ripetuta.');seen.add(key(nome));
+   const old=(T7.tipi(next)||[]).find(t=>key(t.nome)===key(nome));const t={id:old?.id||('t'+(nu.length+1)),nome};
+   HEAD.tipi.slice(1,8).forEach((h,i)=>{t[TIPI_F[i]]=unset(v[h])?null:numIn(v[h],h,0,16);});
+   t.ft=unset(v['Tempo pieno'])?true:X.yesNo(v['Tempo pieno'],'Tempo pieno');t.pt=unset(v['Part time'])?true:X.yesNo(v['Part time'],'Part time');
+   t.max_ft=unset(v['Massimo a settimana tempo pieno'])?0:numIn(v['Massimo a settimana tempo pieno'],'Massimo a settimana tempo pieno',0,7,true);
+   t.max_pt=unset(v['Massimo a settimana part time'])?0:numIn(v['Massimo a settimana part time'],'Massimo a settimana part time',0,7,true);
+   const e=T7.validateTipo(t);if(e.length)throw Error(nome+': '+e.join(' '));nu.push(t);
+  }catch(e){okRows=false;err(S.tipi,row,e);}
+  if(okRows){const c=next.scheduler_cfg,was=T7.tipi(next);let ids=new Set();nu.forEach(t=>{while(ids.has(t.id))t.id+='x';ids.add(t.id);});
+   const sig=L=>JSON.stringify((L||[]).map(t=>[t.nome,...TIPI_F.map(k=>t[k]??null),!!t.ft,!!t.pt,t.max_ft||0,t.max_pt||0]));
+   if(sig(was)!==sig(nu)||(!was&&nu.length)){if(nu.length)c.tipi_turno_v397=nu;else delete c.tipi_turno_v397;
+    ch(S.tipi,nu.length?nu.map(t=>t.nome).join(', '):'nessuna: vale un solo spezzato con le regole');}}}}
  // 8) Dati annuali (anno del foglio «Anno»)
  if(ANNUAL.some(n=>filled(tab(tables,n)))){
   if(!yt)errors.push({tab:'Anno',row:0,message:'Manca il foglio «Anno»: serve a sapere a quale anno appartengono Giorni, Settimane, Ingressi, Periodi e Festività.'});

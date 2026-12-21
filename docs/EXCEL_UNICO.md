@@ -23,12 +23,13 @@ Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano
 | Anno | Anno, negozio, modello, data di scarico | Anno di destinazione dei fogli annuali |
 | Negozio | Nome, codice, manager, patrono, ore di un tempo pieno | Regole › Negozio |
 | Orari negozio | Regola generale per giorno; colonne facoltative pre-apertura/post-chiusura (minuti, persone; D-392) | Regole › Orari |
-| Regole | 55 impostazioni con codice fisso: presidio, Money Time, durata, riposi, spezzati e tipologie, cassa e chiavi, turni fissati, equità, calcolo Colab, formato data Zucchetti | Regole e presidi, Genera con Colab, Zucchetti |
+| Regole | 70 impostazioni con codice fisso: presidio, Money Time, durata, riposi, spezzati e tipologie, cassa e chiavi, turni fissati, equità, calcolo Colab, formato data Zucchetti; argomento «Part time» (D-397): valori e modalità propri, vuoto = invariato, «-» = come il tempo pieno | Regole e presidi, Genera con Colab, Zucchetti |
 | Presidio per fascia | Eccezioni orarie al presidio minimo | Regole › Presidio |
 | Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti; Fasce reparto: Preferibili, Se avanzano ore, Inderogabile (solo file vecchi), Obbligatorie (D-395; file senza la colonna: «Il minimo è» del foglio Regole) | Reparti e regole di reparto (T-267, D-393, D-395) Regole reparto: colonna «Peso sulla curva (%)» (vuota = automatico). |
 | Dipendenti, Turni ABC | Anagrafica e turni fissi | Dipendenti e contratti (T-267) |
 | Dipendenti altro | Chi pianifica, solo weekend, limiti per tipologia | Scheda persona |
 | Ferie e assenze | Periodi per matricola, tipo (anche Maternità), fascia oraria, ore, stato. Le indisponibilità fisse generate non compaiono | Ferie e assenze |
+| Tipologie di turno (D-397) | Tipologie di spezzato: nome, durata da–a, ogni parte da–a, pausa da–a, ampiezza massima (h), Tempo pieno / Part time Sì-No, massimo a settimana. Foglio presente = elenco completo (vuoto = un solo spezzato con le regole); assente = invariato | Regole e presidi › Turni spezzati |
 | Indisponibilità fisse (D-391) | Per matricola: giorno, dalle–alle (vuoti = tutto il giorno), motivo, valida dal/al. Foglio presente = elenco completo; assente = invariato | Scheda persona › Disponibilità |
 | Attività (EV-12, 98.1) | Catalogo attività operative: modalità, orari, durata/monte ore, ricorrenza, validità, persone min/desiderate/max, obbligatoria, presidio, stato. Codice vuoto = nuova; nessuna eliminazione (Stato = Archiviata) | Attività operative |
 | Attività fasce (EV-39, B2) | Fasce della matrice per attività e giorno (orari HH:MM o relativi A-60 / C+30; persone min/desiderate/max per «persone per fascia»). Un giorno presente nel file sostituisce le sue fasce; «-» in Dalle lo svuota | Attività operative › matrice |

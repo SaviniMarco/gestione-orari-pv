@@ -204,5 +204,8 @@
 "test_fuori392_motore.py": 440,
 "test_peso396.js": 1,
 "test_peso396_ui.js": 20,
-"test_peso396_motore.py": 260
+"test_peso396_motore.py": 260,
+"test_turni397.js": 1,
+"test_turni397_ui.js": 25,
+"test_turni397_motore.py": 330
 }

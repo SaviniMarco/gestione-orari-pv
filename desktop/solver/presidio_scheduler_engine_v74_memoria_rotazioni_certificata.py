@@ -2658,13 +2658,26 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(tf397 >= wd[(name, d)])
                     model.Add(tl397 >= wd[(name, d)])
                     span397 = L397 - F397 + 1
+                    # giornata con pausa breve (turno con pausa, non spezzato): pausa fino a «pausa breve». Nei giorni con
+                    # indisponibilita' oraria e' gia' nel modello (is_split_day - real_split); negli altri la si riconosce
+                    # dalla pausa, come fa la Verifica del programma, cosi' tipologie e regole di pausa valgono ovunque.
+                    short397 = None
+                    if pausa_breve_v97 > 0:
+                        short397 = model.NewBoolVar(f'v397sh_{_safe_name_key(name)}_{d}')
+                        if pausa_day_v97:
+                            model.Add(short397 == is_split_day - real_split)
+                        else:
+                            model.Add(short397 <= is_split_day)
+                            model.Add((span397 - day_total) * gran <= pausa_breve_v97).OnlyEnforceIf(short397)
+                            model.Add((span397 - day_total) * gran >= pausa_breve_v97 + 1).OnlyEnforceIf([short397.Not(), is_split_day])
+                    split397 = (is_split_day - short397) if short397 is not None else real_split
                     if tipi397 is not None:
                         tvars397 = []
                         for k397, t in enumerate(tipi397):
                             tv = model.NewBoolVar(f'v397t_{_safe_name_key(name)}_{d}_{k397}')
                             tvars397.append(tv)
                             tipo_days_v397[(name, t['id'])].append(tv)
-                            model.Add(tv <= real_split)
+                            model.Add(tv <= split397)
                             if t.get('dur_min'):
                                 model.Add(day_total * gran >= t['dur_min']).OnlyEnforceIf(tv)
                             if t.get('dur_max'):
@@ -2686,12 +2699,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                                         model.Add(st + ends[eidx] + tv <= 2)
                         # uno spezzato vero deve rientrare in almeno una tipologia attiva per la persona
                         if tvars397:
-                            model.Add(sum(tvars397) >= real_split)
+                            model.Add(sum(tvars397) >= split397)
                         else:
-                            model.Add(real_split == 0)
-                    if pause397 and pausa_day_v97:
-                        short397 = model.NewBoolVar(f'v397sh_{_safe_name_key(name)}_{d}')
-                        model.Add(short397 == is_split_day - real_split)
+                            model.Add(split397 == 0)
+                    if pause397 and short397 is not None:
                         for k397, r in enumerate(pause397):
                             lo, hi = r['oltre'], r.get('fino')
                             inb = model.NewBoolVar(f'v397pb_{_safe_name_key(name)}_{d}_{k397}')
