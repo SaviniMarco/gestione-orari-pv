@@ -20,7 +20,7 @@ const delay=t=>new Promise(r=>setTimeout(r,t));
  const b=await chromium.launch();
  try{
   let inf;for(let i=0;i<200&&!inf;i++){await delay(100);try{inf=JSON.parse(fs.readFileSync(path.join(home,'GestioneOrariPV','server.json')));}catch{}}
-  const p=await b.newPage({viewport:{width:1366,height:768}});p.on('dialog',d=>d.accept());const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  const p=await b.newPage({viewport:{width:1366,height:768}});await p.clock.setFixedTime(new Date('2026-12-14T10:00:00'));/* data fissa come lo scenario (prima dipendeva dal giorno della prova) */p.on('dialog',d=>d.accept());const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV86UI&&window.GOPVCal&&window.GOPVUI);await p.waitForFunction(()=>performance.now()>8000);
   // 3.1 budget settimanale più basso della somma dei giorni: segnalato, giorni invariati
   const r1=await p.evaluate(()=>{const W=D.week_start,dates=GOPVCal.weekDates(W),cal=dates.map(d=>GOPVCal.budgetOf(D,d));

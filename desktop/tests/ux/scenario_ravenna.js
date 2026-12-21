@@ -12,7 +12,7 @@ const delay=t=>new Promise(r=>setTimeout(r,t)),PY=process.env.GOPV_TEST_PYTHON||
 const kids=[];process.on('exit',()=>kids.forEach(k=>{try{k.kill();}catch{}}));
 const start=(home,today='2026-12-14')=>kids[kids.push(spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..','..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:today},stdio:'ignore'}))-1];
 async function info(home){for(let i=0;i<200;i++){await delay(100);try{return JSON.parse(fs.readFileSync(path.join(home,'GestioneOrariPV','server.json')));}catch{}}throw Error('server non avviato');}
-async function open(b,home){const inf=await info(home);const p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true});p.on('dialog',d=>d.accept());
+async function open(b,home){const inf=await info(home);const p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true});await p.clock.setFixedTime(new Date('2026-12-14T10:00:00'));/* data fissa: lo scenario è la settimana 14–20/12/2026, qualunque sia il giorno della prova */p.on('dialog',d=>d.accept());
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav')&&window.GOPVMaster&&window.GOPVCal&&window.GOPVRisorse);await p.waitForFunction(()=>performance.now()>4500);return p;}
 (async()=>{fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT,{recursive:true});
  const b=await chromium.launch();const homeA=fs.mkdtempSync(path.join(os.tmpdir(),'uxA-'));fs.mkdirSync(path.join(homeA,'Documents'));const sA=start(homeA);
