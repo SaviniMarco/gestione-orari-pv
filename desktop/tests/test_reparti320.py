@@ -17,8 +17,9 @@ mattino = dict(F('', '13:00', 3), ind=True)
 d = compile_with(model(fasce={'FERIALI': [mattino, F('13:00', '', 5)], 'SAB': [], 'DOM': [], 'FESTIVI': 'chiuso'}, giorni={}, copertura_pct=60))
 g = calz(d)
 assert g['modalita_v95'] == 'soft' and g['copertura_min_pct_v96'] == 60, g
-assert g['fasce_v95']['LUN'][0].get('inderogabile') is True and not g['fasce_v95']['LUN'][1].get('inderogabile'), g['fasce_v95']['LUN']
-print('PASS file per Colab: fascia del mattino «sempre 100%» (inderogabile), reparto con quota accettata 60%')
+# D-395: «sempre 100%» = tutte obbligatorie (obl = minimo), il pomeriggio solo preferibili
+assert g['fasce_v95']['LUN'][0].get('obl') == 3 and g['fasce_v95']['LUN'][1].get('obl') == 0 and g.get('v395') is True, g['fasce_v95']['LUN']
+print('PASS file per Colab: fascia del mattino «sempre 100%» = 3 obbligatorie, reparto con quota accettata 60% sulle preferibili')
 
 out = run(d, 40)
 assert out['turni'] and out['solver_status'] in ('OPTIMAL', 'FEASIBLE'), (out['solver_status'], out['solver_solution_mode'])

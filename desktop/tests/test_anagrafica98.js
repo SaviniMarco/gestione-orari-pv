@@ -33,11 +33,12 @@ a.deepEqual(r.counts,{repartiNuovi:2,repartiModificati:0,repartiMancanti:1,dipen
 const s1=A.stageAll(blank(),r),G=n=>s1.gruppi_presidio.find(g=>g.nome===n);
 a.deepEqual(s1.gruppi_presidio.map(g=>g.nome),['CASSA','vendita','MAGAZZINO']);
 const cassa=G('CASSA').presidio_v95,vend=G('vendita').presidio_v95;
-a.deepEqual(cassa.fasce.FERIALI,[{dal:'09:00',al:'13:00',min:1,des:2},{dal:'13:00',al:'',min:2,des:2}]);
-a.deepEqual(cassa.fasce.SAB,[{dal:'',al:'',min:2,des:3,ind:true}]);a.equal(cassa.fasce.FESTIVI,'chiuso');
-a.equal(cassa.modalita,'hard');a.equal(cassa.copertura_pct,80);a.equal(P.pctOf(G('CASSA')),80);a.equal(G('CASSA').solo_cassa,true);
+// D-395: file senza «Obbligatorie» = formato precedente: «Obbligatorio» con copertura 80% → obbligatorie solo nelle fasce «inderogabili»
+a.deepEqual(cassa.fasce.FERIALI,[{dal:'09:00',al:'13:00',min:1,des:2,obl:0},{dal:'13:00',al:'',min:2,des:2,obl:0}]);
+a.deepEqual(cassa.fasce.SAB,[{dal:'',al:'',min:2,des:3,obl:2}]);a.equal(cassa.fasce.FESTIVI,'chiuso');
+a.equal(cassa.modalita,'','D-395: «Il minimo è» del file vecchio diventa obbligatorie per fascia');a.equal(cassa.copertura_pct,80);a.equal(P.pctOf(G('CASSA')),80);a.equal(G('CASSA').solo_cassa,true);
 a.equal(G('CASSA').preferisci_gruppo_nativo,false);a.equal(G('CASSA').priorita,7);a.equal(G('CASSA').min_blocco_reparto_min,240);
-a.deepEqual(vend.giorni,{LUN:[]});a.deepEqual(vend.fasce.FESTIVI,[{dal:'09:00',al:'18:00',min:1,des:1}]);a.equal(vend.modalita,'soft');a.equal(P.pctOf(G('vendita')),100);
+a.deepEqual(vend.giorni,{LUN:[]});a.deepEqual(vend.fasce.FESTIVI,[{dal:'09:00',al:'18:00',min:1,des:1,obl:0}]);a.equal(vend.modalita,'');a.equal(P.pctOf(G('vendita')),100);
 a.deepEqual(G('MAGAZZINO').presidio_v95.fasce.FERIALI,[]);
 a.ok(r.warnings.some(w=>/MAGAZZINO: nessuna fascia/.test(w.message))||true);
 const anna=s1.turni_db['Rossi Anna'],ugo=s1.turni_db['Verdi Ugo'];
@@ -45,7 +46,7 @@ a.equal(anna.gruppo_presidio,'CASSA');a.deepEqual(anna.reparti_abilitati,['vendi
 a.deepEqual(ugo.turni.A.LUN,{e1:'09:00',u1:'13:00',e2:'14:00',u2:'18:00'});a.deepEqual(ugo.off_days_fissi,['DOM']);
 a.ok(s1.entries.LUN.some(x=>x.dipendente==='Bianchi Luca'&&x._grp==='MAGAZZINO'),'riga in griglia nel reparto creato');
 // presidio compilato per Colab come quello scritto a mano
-const comp=P.weekFasce(G('CASSA').presidio_v95,'2026-12-07',()=>null).fasce;a.equal(comp.SAB[0].min,2);a.equal(comp.SAB[0].inderogabile,true);a.equal(comp.LUN.length,2);
+const comp=P.weekFasce(G('CASSA').presidio_v95,'2026-12-07',()=>null).fasce;a.equal(comp.SAB[0].min,2);a.equal(comp.SAB[0].obl,2,'D-395: «inderogabile» = 2 obbligatorie');a.equal(comp.LUN.length,2);
 console.log('PASS DB vuoto: 2 reparti dal foglio (fasce, inderogabile, festivi, obbligatorio, copertura 80%, preferenze) + MAGAZZINO citato solo in Dipendenti proposto e creato con conferma; 3 dipendenti, abilitazioni e turni A/B/C');
 
 // ---------- 2. Reparti mancanti: un solo avviso, non decine di errori ----------
@@ -58,7 +59,7 @@ const f2={Reparti:[A.HEAD.reparti,['CASSA','No','','','']],'Regole reparto':[A.H
  'Fasce reparto':[A.HEAD.fasce,['CASSA','SAB','10:00','19:00',1,1,'']]};
 r=A.inspectAll(s1,toData(f2));a.deepEqual(r.errors,[]);a.deepEqual(r.reparti.changed,['CASSA']);a.equal(r.ready,false);
 const d=r.reparti.work.get('CASSA').diff.join(' | ');
-a.match(d,/conta nel presidio di sala: Sì → No/);a.match(d,/copertura accettata: 80% → 70%/);a.match(d,/fasce sabato: apertura–chiusura min 2\/des 3 inderogabile → 10:00–19:00 min 1/);
+a.match(d,/conta nel presidio di sala: Sì → No/);a.match(d,/copertura accettata: 80% → 70%/);a.match(d,/fasce sabato: apertura–chiusura obbl 2\/pref 2\/se avanzano 3 → 10:00–19:00 obbl 0\/pref 1/);
 a.doesNotMatch(d,/feriali|priorità/i,'solo ciò che cambia');
 a.throws(()=>A.stageAll(s1,r),/Conferma le modifiche/);
 r=A.inspectAll(s1,toData(f2),{confirmChanges:true});const s2=A.stageAll(s1,r);
@@ -75,7 +76,7 @@ for(const [f,re] of [
  [{Reparti:[A.HEAD.reparti,['CASSA','','','','Chiuso']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FESTIVI','09:00','12:00',1,1]]},/Fasce proprie/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Regole reparto':[A.HEAD.regole,['CASSA','','','75%']]},/Copertura accettata/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','LUN','Nessuna'],['CASSA','LUN','09:00','12:00',1,1]]},/unica riga/],
- [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FERIALI','09:00','12:00',3,2]]},/desiderato/],
+ [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FERIALI','09:00','12:00',3,2]]},/Se avanzano ore/],
  [{Reparti:[A.HEAD.reparti,['CASSA','Forse']]},/Sì oppure No/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Regole reparto':[A.HEAD.regole,['CASSA'],['CASSA']]},/ripetuto nel foglio Regole/],
  [{Reparti:[A.HEAD.reparti,['A;B']]},/senza ;/],

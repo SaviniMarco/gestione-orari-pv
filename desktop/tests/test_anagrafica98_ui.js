@@ -35,7 +35,8 @@ const file={Istruzioni:[['prova']],Reparti:[A.HEAD.reparti,['CASSA','Sì','Sì',
  await p.locator('#people82-apply').click();await p.locator('#people82-modal').waitFor({state:'detached'});
  const db=await p.evaluate(async()=>JSON.parse((await GOPVDesktop.loadState()).payload));
  a.deepEqual(db.gruppi_presidio.map(g=>g.nome),['CASSA','VENDITA','MAGAZZINO']);
- a.equal(db.gruppi_presidio[0].presidio_v95.modalita,'hard');a.equal(db.gruppi_presidio[0].presidio_v95.copertura_pct,90);a.equal(db.gruppi_presidio[0].presidio_v95.fasce.SAB[0].ind,true);
+ // D-395: «Obbligatorio» con copertura 90% e fascia «inderogabile» di un file precedente = obbligatorie uguali alle preferibili in quella fascia
+ a.equal(db.gruppi_presidio[0].presidio_v95.modalita,'');a.equal(db.gruppi_presidio[0].presidio_v95.copertura_pct,90);a.equal(db.gruppi_presidio[0].presidio_v95.fasce.SAB[0].obl,db.gruppi_presidio[0].presidio_v95.fasce.SAB[0].min);
  a.deepEqual(Object.keys(db.turni_db).sort(),['Bianchi Luca','Rossi Anna','Verdi Ugo']);a.equal(db.turni_db['Verdi Ugo'].turni.A.LUN.e2,'14:00');a.deepEqual(db.turni_db['Rossi Anna'].reparti_abilitati,['VENDITA']);
  const pts=await p.evaluate(async()=>(await GOPVDesktop.listRestorePoints())||[]);
  a.ok(JSON.stringify(pts).includes('prima_import_dipendenti_excel'),'punto di ripristino prima dell’importazione');
@@ -57,10 +58,10 @@ const file={Istruzioni:[['prova']],Reparti:[A.HEAD.reparti,['CASSA','Sì','Sì',
  await menu('xls');await p.locator('#people82-modal').waitFor();
  await p.locator('#people82-file').setInputFiles({name:'modifica.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await A.write(f2,JSZip,'nodebuffer')});
  await p.locator('[data-p82="confirmChanges"]').waitFor();
- a.match(await p.locator('#people82-preview').innerText(),/Reparto CASSA · il minimo è: Obbligatorio → Preferibile/);a.ok(await p.locator('#people82-apply').isDisabled());
+ a.match(await p.locator('#people82-preview').innerText(),/Reparto CASSA · .*fasce [^|]*obbl 2\/pref 2[^|]*→[^|]*obbl 0\/pref 2/);a.ok(await p.locator('#people82-apply').isDisabled());
  await p.locator('[data-p82="confirmChanges"]').check();await p.locator('#people82-apply').click();await p.locator('#people82-modal').waitFor({state:'detached'});
  const db2=await p.evaluate(async()=>JSON.parse((await GOPVDesktop.loadState()).payload));
- a.equal(db2.gruppi_presidio[0].presidio_v95.modalita,'soft');a.equal(Object.keys(db2.turni_db).length,3);a.equal(db2.gruppi_presidio[0].presidio_v95.copertura_pct,90,'il resto resta');
+ a.equal(db2.gruppi_presidio[0].presidio_v95.modalita,'');a.ok(db2.gruppi_presidio[0].presidio_v95.fasce.SAB.every(f=>f.obl===0),'«Preferibile» di un file precedente = nessuna obbligatoria');a.equal(Object.keys(db2.turni_db).length,3);a.equal(db2.gruppi_presidio[0].presidio_v95.copertura_pct,90,'il resto resta');
  a.deepEqual(errors,[]);
- console.log('PASS reparto esistente: anteprima «il minimo è: Obbligatorio → Preferibile», salva solo dopo conferma, dipendenti e copertura invariati (stato iniziale: '+empty.g+' reparti, '+empty.p+' persone)');
+ console.log('PASS reparto esistente: anteprima delle fasce (obbligatorie → 0 con «Preferibile» di un file precedente), salva solo dopo conferma, dipendenti e copertura invariati (stato iniziale: '+empty.g+' reparti, '+empty.p+' persone)');
 })().then(()=>{b?.close();srv.kill();},e=>{console.error(e);b?.close();srv.kill();process.exit(1);});

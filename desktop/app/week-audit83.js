@@ -444,7 +444,8 @@ function auditSchedule(){
         // D-180: copertura ridotta accettata = nessun blocco per fascia, controllo sul totale della settimana (sotto)
         const checkMin=!pctR&&(P95()?P95().modeOf(gd,defMode):defMode)==='hard';
         const checkTarget=hard('presidio_target_reparto','soft');
-        if(!checkMin&&!checkTarget&&!pctR)return;
+        const v2=!!P95()?.isV2?.(gd)&&(P95()?P95().modeOf(gd,defMode):defMode)!=='off';
+        if(!checkMin&&!checkTarget&&!pctR&&!v2)return;
         const req=reqGroup(gd,g,sl,op);
         const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);
         const target=v95?Math.max(req,v95.des):Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
@@ -452,7 +453,10 @@ function auditSchedule(){
         const have=groupHas(activeRows,sl,gn,g);
         if(pctR&&req>0){const t=reduced[gn]=reduced[gn]||{pct:pctR,need:0,have:0,slots:0};t.need+=req*gran;t.have+=Math.min(have,req)*gran;if(have<req)t.slots++;}
         // P1-3 (D-320): fascia inderogabile = minimo al 100% anche con copertura ridotta accettata (blocca la validazione).
-        if(pctR&&req>0&&v95?.ind&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req} in una fascia «sempre 100%».`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn,inderogabile:true}));
+        // D-395: persone obbligatorie della fascia (anche con reparto preferibile o copertura ridotta): bloccano la validazione.
+        const obl=v2?Math.min(req,v95?.obl||0):0;
+        if(obl>0&&have<obl)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${obl} obbligatorie.`,obl-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:obl,group:gn,obbligatorie:true}));
+        if(!v2&&pctR&&req>0&&v95?.ind&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req} in una fascia «sempre 100%».`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn,inderogabile:true}));
         if(checkMin&&have<req)pushUnique(errors,makeIssue(isCash?'CASSA_MINIMA':'REPARTO_MINIMO',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: ${gn} ${have}/${req}.`,req-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:req,group:gn}));
         if(checkTarget){
           if(have<target)pushUnique(errors,makeIssue('TARGET_REPARTO_HARD',`${gn}|${g}|${hh(sl)}`,`${g} ${hh(sl)}: target ${gn} ${have}/${target}.`,target-have,{day:g,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,required:target,group:gn}));
@@ -642,7 +646,8 @@ function deptCoverage(g){
       const req=reqGroup(shadow,g,sl,op),v95=P?.reqAt(shadow,g,sl,[op.a,op.b],D.week_start,null,D);
       const des=v95?Math.max(req,v95.des):req;
       const on=kind==='hard'||kind==='soft'||kind==='ridotta';
-      slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:who.length,names:who,min:on?req:0,des:on?des:0,ruleMin:req,ruleDes:des});
+      const obl=v95?.v2?Math.min(req,v95.obl||0):(pctR&&v95?.ind?req:0);
+      slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:who.length,names:who,min:on?req:0,des:on?des:0,obl:on?obl:0,ruleMin:req,ruleDes:des,ruleObl:obl});
     }
     return {name:gn,label:String(gd.nome||'').trim(),kind,pct:pctR,cash:isCash,slots};
   });

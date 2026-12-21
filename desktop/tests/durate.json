@@ -198,5 +198,8 @@
 "test_fuori392.js": 1,
 "test_fuori392_ui.js": 36,
 "test_pct394_ui.js": 20,
+"test_reparti395.js": 1,
+"test_reparti395_ui.js": 25,
+"test_reparti395_motore.py": 300,
 "test_fuori392_motore.py": 440
 }

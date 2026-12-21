@@ -2577,6 +2577,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 if req <= 0 and target_req <= 0:
                     continue
                 locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
+                # v98.6 (D-395): persone OBBLIGATORIE della fascia (obl <= min): vincolo anche con reparto preferibile.
+                obl_req = 0
+                if gdef.get('v395') and isinstance(gdef.get('fasce_v95'), dict) and open_ranges.get(d):
+                    obl_req = min(req, max(0, _to_int((_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('obl'), 0)))
+                    obl_req = max(0, obl_req - locked_req)
                 req = max(0, req - locked_req)
                 target_req = max(0, target_req - locked_req)
                 if req <= 0 and target_req <= 0:
@@ -2595,6 +2600,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 # v97 (D-320): fascia «sempre 100%» di un reparto con copertura ridotta accettata: minimo obbligatorio.
                 inderog = bool(group_pct and isinstance(gdef.get('fasce_v95'), dict)
                                and (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('inderogabile'))
+                if obl_req > 0 and not (req > 0 and group_mode == 'hard'):
+                    model.Add(sum(vars_req) >= obl_req)
                 if req > 0 and (group_mode == 'hard' or (inderog and not guaranteed_a_mode)):
                     model.Add(sum(vars_req) >= req)
                 elif req > 0 and group_mode == 'soft':

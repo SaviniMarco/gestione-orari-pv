@@ -16,7 +16,8 @@ const GIORNI=['FERIALI',...DAYS,'FESTIVI'];
 const SHEETS={reparti:'Reparti',fasce:'Fasce reparto',regole:'Regole reparto'};
 const HEAD={
  reparti:['Reparto','Conta nel presidio di sala','Pianificato da Colab','Reparto cassa','Festivi'],
- fasce:['Reparto','Giorni','Dalle','Alle','Minimo','Desiderato','Inderogabile'],
+ // D-395: Preferibili = ex «Minimo», Se avanzano ore = ex «Desiderato»; Obbligatorie in fondo (file vecchi senza: dal «Il minimo è»).
+ fasce:['Reparto','Giorni','Dalle','Alle','Preferibili','Se avanzano ore','Inderogabile','Obbligatorie'],
  regole:['Reparto','Minimo attivo','Il minimo è','Copertura accettata','Preferisci le persone del reparto','Consenti prestiti da altri reparti','Preferisci pochi turni lunghi','Prima il reparto poi la curva','Priorità (1-10)','Blocco minimo (h)','Persone ideali al giorno','Persone tollerate al giorno']};
 const FEST=[['DOM','Come la domenica'],['GIORNO','Come il giorno della settimana'],['chiuso','Chiuso'],['PROPRIE','Fasce proprie']];
 const MODE=[['hard','Obbligatorio'],['soft','Preferibile'],['','Come la regola generale']];
@@ -47,7 +48,7 @@ function pct(v){let n=typeof v==='number'?v:Number(clean(v).replace('%','').repl
 function time(v,label){
  if(typeof v==='number'&&v>=0&&v<=1){const m=Math.round(v*1440);if(Math.abs(v*1440-m)<1e-5&&m<=1440)return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
  const c=PP().clock(clean(v).replace('.',':'));if(!c)throw Error(label+': orario non valido, scrivi ad esempio 09:30 (vuoto = '+(label==='Dalle'?'apertura':'chiusura')+').');return c;}
-const fasceText=l=>Array.isArray(l)?(l.length?PP().sortF(l).map(f=>`${f.dal||'apertura'}–${f.al||'chiusura'} min ${f.min}${f.des!==f.min?'/des '+f.des:''}${f.ind?' inderogabile':''}`).join(', '):'nessuna'):String(l);
+const fasceText=l=>Array.isArray(l)?(l.length?PP().sortF(l).map(f=>`${f.dal||'apertura'}–${f.al||'chiusura'} ${f.obl!=null?'obbl '+(f.obl||0)+'/':''}pref ${f.min}${f.des!==f.min?'/se avanzano '+f.des:''}${f.ind?' inderogabile':''}`).join(', '):'nessuna'):String(l);
 const festOf=p=>Array.isArray(p.fasce.FESTIVI)?'PROPRIE':p.fasce.FESTIVI||'DOM';
 const lab=(list,c)=>(list.find(x=>x[0]===c)||[,String(c)])[1];
 function newGroup(n){const g={nome:n,righe:2,min_persone:1,vincolo_min_attivo:true,presidio_v95:PP().blank()};PP().ensure(g);return g;}
@@ -76,7 +77,7 @@ function inspectReparti(state,data){
  const issue=(tab,row,e)=>errors.push({tab,row,message:e.message});
  const take=(raw,create)=>{const n=name(raw),k=key(n);
   if(work.has(k))return work.get(k);
-  if(byKey.has(k)){const i=byKey.get(k),g=clone(cur[i]);P.ensure(g);const w={name:g.nome,idx:i,g,old:cur[i]};work.set(k,w);return w;}
+  if(byKey.has(k)){const i=byKey.get(k),g=clone(cur[i]);P.ensure(g);P.migrate395?.(g,state);const w={name:g.nome,idx:i,g,old:cur[i]};work.set(k,w);return w;}
   if(!create)throw Error('Reparto «'+n+'» non è nel foglio Reparti né nel programma: aggiungilo al foglio Reparti.');
   const w={name:n,idx:-1,g:newGroup(n),old:null};work.set(k,w);order.push(k);return w;};
  const seen=new Set();
@@ -99,9 +100,11 @@ function inspectReparti(state,data){
    if(L.rows.length||L.marker)throw Error('«'+clean(v[2])+'» deve essere l’unica riga di '+w.name+' per '+g+'.');L.marker=d;continue;}
   if(L.marker)throw Error('«'+L.marker.toLowerCase()+'» deve essere l’unica riga di '+w.name+' per '+g+'.');
   const dal=unset(v[2])?'':time(v[2],'Dalle'),al=unset(v[3])?'':time(v[3],'Alle');
-  const min=num(v[4],'Minimo',0,30,true),des=unset(v[5])?min:num(v[5],'Desiderato',0,30,true);
-  if(des<min)throw Error('Il desiderato non può essere minore del minimo.');
-  const f=P.fascia(dal,al,min,des);if(!unset(v[6])&&yesNo(v[6],'Inderogabile'))f.ind=true;L.rows.push(f);
+  const min=num(v[4],'Preferibili',0,30,true),des=unset(v[5])?min:num(v[5],'Se avanzano ore',0,30,true);
+  if(des<min)throw Error('«Se avanzano ore» non può essere minore delle preferibili.');
+  const f=P.fascia(dal,al,min,des);if(!unset(v[6])&&yesNo(v[6],'Inderogabile'))f.ind=true;
+  if(!unset(v[7])){const o=num(v[7],'Obbligatorie',0,30,true);if(o>min)throw Error('Le obbligatorie non possono essere più delle preferibili.');f.obl=o;delete f.ind;w.newFmt=true;}else{f._old=true;}
+  L.rows.push(f);
  }catch(e){issue(SHEETS.fasce,row,e);}
  for(const {w,g,rows,marker,row} of lists.values()){
   const errs=rows.length?P.validate(rows):[];if(errs.length){errors.push({tab:SHEETS.fasce,row,message:w.name+' '+DAY_LAB[g]+': '+errs[0]});continue;}
@@ -115,17 +118,24 @@ function inspectReparti(state,data){
   const w=take(v[0],false),k=key(w.name);if(seenR.has(k))throw Error('Reparto ripetuto nel foglio Regole reparto.');seenR.add(k);
   const g=w.g,p=g.presidio_v95;
   if(!unset(v[1]))p.attivo=yesNo(v[1],HEAD.regole[1]);
-  if(!unset(v[2]))p.modalita=pick(v[2],MODE,HEAD.regole[2]);
+  if(!unset(v[2])){p.modalita=pick(v[2],MODE,HEAD.regole[2]);if(p.modalita==='hard'||p.modalita==='soft')w.legacyMode=p.modalita;}
   if(!unset(v[3])){const n=pct(v[3]);if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;delete g.copertura_min_pct_v96;}
   for(const [f,i] of ADV_B)if(!unset(v[i]))g[f]=yesNo(v[i],HEAD.regole[i]);
   for(const [f,i,a,b,,div] of ADV_N)if(!unset(v[i]))g[f]=Math.round(num(v[i],HEAD.regole[i],a,b,div===1)*div);
   if(g.max_persone_tollerate_giorno!=null&&g.max_persone_preferite_giorno!=null&&g.max_persone_tollerate_giorno<g.max_persone_preferite_giorno)
    throw Error('Persone tollerate al giorno non può essere minore delle persone ideali.');
  }catch(e){issue(SHEETS.regole,row,e);}
+ // D-395: righe di un file precedente (senza «Obbligatorie»): obbligatorie = preferibili se il minimo era obbligatorio
+ // (o «sempre 100%» con copertura ridotta), altrimenti 0; poi «Il minimo è» resta solo acceso/spento.
+ for(const w of work.values()){const p=w.g.presidio_v95;if(!p)continue;const def=P.generalMode?P.generalMode(state,w.g):'hard';
+  const m=String(p.modalita||def||'hard').toLowerCase(),pc=P.pctOf(w.g)<100;
+  for(const L of [p.fasce.FERIALI,p.fasce.SAB,p.fasce.DOM,Array.isArray(p.fasce.FESTIVI)?p.fasce.FESTIVI:null,...Object.values(p.giorni||{})])for(const f of L||[])
+   if(f._old||(w.legacyMode&&!w.newFmt)){f.obl=(m==='hard'&&!pc)||(pc&&f.ind)?f.min:0;delete f.ind;delete f._old;}
+  if(p.versione>=2&&p.modalita!=='off')p.modalita='';}
  const created=[],changed=[];
  for(const w of work.values()){P.syncLegacy(w.g);
   if(!w.old){created.push(w.name);const p=w.g.presidio_v95;if(!['FERIALI','SAB','DOM'].some(t=>(p.fasce[t]||[]).length))warnings.push({tab:SHEETS.fasce,row:0,message:w.name+': nessuna fascia di presidio, completala in Reparti e regole di reparto o nel foglio Fasce reparto.'});}
-  else{const old=clone(w.old);P.ensure(old);P.syncLegacy(old);const d=diff(old,w.g);if(d.length){w.diff=d;changed.push(w.name);}}}
+  else{const old=clone(w.old);P.ensure(old);P.migrate395?.(old,state);P.syncLegacy(old);const d=diff(old,w.g);if(d.length){w.diff=d;changed.push(w.name);}}}
  return {errors,warnings,work,order,created,changed};}
 
 /** Reparti citati in Dipendenti (Reparto, Reparti abilitati) che non esistono né nel programma né nel foglio Reparti. */
@@ -185,16 +195,17 @@ const ISTR=[['Anagrafica del negozio: reparti e dipendenti in un solo file'],
  ['Fasce reparto: una riga per fascia. Giorni = FERIALI (lun–ven), LUN…VEN (giorno feriale diverso), SAB, DOM, FESTIVI (con «Fasce proprie»).'],
  ['Le righe di un reparto per un tipo di giorno sostituiscono tutte le sue fasce di quel tipo. Dalle vuoto = apertura, Alle vuoto = chiusura.'],
  ['Per togliere le fasce: Dalle = «Nessuna» (unica riga). Per un giorno LUN…VEN che torna come i feriali: Dalle = «Come feriali».'],
- ['Esempio: CASSA · FERIALI · 09:00 · 13:00 · 1 · 2 · No   e   CASSA · SAB · (vuoto) · (vuoto) · 2 · 3 · Sì'],
- ['Regole reparto: Il minimo è Obbligatorio (blocca la validazione), Preferibile o Come la regola generale. Copertura accettata 100%…50% (vale con minimo obbligatorio).'],
+ ['Per ogni fascia: Obbligatorie = Colab non scende mai sotto (blocca la validazione); Preferibili = stessa priorità dei minimi, cede solo se mancano persone o ore; Se avanzano ore = persone in più solo con ore avanzate. Obbligatorie ≤ Preferibili ≤ Se avanzano ore. Inderogabile: solo file vecchi.'],
+ ['Esempio: CASSA · FERIALI · 09:00 · 13:00 · 2 · 3 · No · 1   e   CASSA · SAB · (vuoto) · (vuoto) · 2 · 3 · No · 2'],
+ ['Regole reparto: Minimo attivo Sì/No. «Il minimo è» vale solo nei file precedenti (Obbligatorio = obbligatorie uguali alle preferibili). Copertura accettata 100%…50%: quota minima delle ore preferibili nella settimana; le obbligatorie valgono sempre.'],
  ['Valori abituali delle preferenze per Colab: priorità 5, blocco minimo 5 h, 2 persone ideali e 3 tollerate al giorno.'],
  ['Dipendenti: un reparto non ancora configurato viene proposto per la creazione (vuoto), con conferma. Reparti abilitati: separati da ; oppure Nessuno.'],
  ['Turni ABC: solo per i dipendenti con tipo orario Fisso. Orari HH:MM.']];
 function tables(state,{filled=true}={}){const P=PP(),X=PX(),out={Istruzioni:ISTR};
- const gs=filled?(state.gruppi_presidio||[]).map(g=>{const c=clone(g);P.ensure(c);return c;}):[];
+ const gs=filled?(state.gruppi_presidio||[]).map(g=>{const c=clone(g);P.ensure(c);P.migrate395?.(c,state);return c;}):[];
  out[SHEETS.reparti]=[HEAD.reparti,...gs.map(g=>{const p=g.presidio_v95;return[g.nome,yn(p.conta_commerciale),yn(p.pianificato),yn(!!g.solo_cassa),lab(FEST,festOf(p))];})];
- const fr=[HEAD.fasce];const put=(g,t,l,empty)=>{if(!l.length){if(empty)fr.push([g.nome,t,'Nessuna','','','','']);return;}
-  for(const f of P.sortF(l))fr.push([g.nome,t,f.dal||'',f.al||'',f.min,f.des,yn(!!f.ind)]);};
+ const fr=[HEAD.fasce];const put=(g,t,l,empty)=>{if(!l.length){if(empty)fr.push([g.nome,t,'Nessuna','','','','','']);return;}
+  for(const f of P.sortF(l))fr.push([g.nome,t,f.dal||'',f.al||'',f.min,f.des,yn(!!f.ind),f.obl||0]);};
  for(const g of gs){const p=g.presidio_v95;put(g,'FERIALI',p.fasce.FERIALI||[],false);for(const d of FER)if(p.giorni?.[d])put(g,d,p.giorni[d],true);
   put(g,'SAB',p.fasce.SAB||[],false);put(g,'DOM',p.fasce.DOM||[],false);if(Array.isArray(p.fasce.FESTIVI))put(g,'FESTIVI',p.fasce.FESTIVI,true);}
  out[SHEETS.fasce]=fr;

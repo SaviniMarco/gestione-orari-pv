@@ -73,10 +73,13 @@ def calz(d):
 # 1) file per Colab
 d = compile_with(model())
 g = calz(d)
+# D-395: il reparto «obbligatorio» arriva a Colab come preferibile (v395) con obbligatorie = minimo in ogni fascia
+assert all(f.get('obl') == f['min'] for L in g['fasce_v95'].values() for f in L), g['fasce_v95']
+g = {**g, 'fasce_v95': {k: [{x: y for x, y in f.items() if x != 'obl'} for f in L] for k, L in g['fasce_v95'].items()}}
 assert g['fasce_v95']['LUN'] == [F('10:00', '13:30', 2)] and g['fasce_v95']['MER'] == g['fasce_v95']['LUN'], g['fasce_v95']
 assert g['fasce_v95']['MAR'] == [] and g['festivi_v95'] == ['MAR'], 'martedi 8 dicembre festivo: fasce «Festivi» = nessuna'
 assert g['fasce_v95']['VEN'] == [F('16:00', '19:00', 2)] and g['fasce_v95']['SAB'] == [F('15:00', '19:00', 2, 3)]
-assert g['modalita_v95'] == 'hard' and g['min'] == 0 and g['target'] == 0 and g['presidio_ore'] == {}
+assert g['modalita_v95'] == 'soft' and g.get('v395') is True and g['min'] == 0 and g['target'] == 0 and g['presidio_ore'] == {}
 print('PASS file per Colab: fasce per data (feriali, venerdi proprio, sabato, festivo vuoto), modalita del reparto, campi storici neutri')
 
 # 2) motore: rispetto delle fasce

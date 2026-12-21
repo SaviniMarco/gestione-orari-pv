@@ -37,7 +37,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 2. Le ore bastano? (CASSE con minimo 3 su tutto l'orario: non bastano)
  await p.evaluate(()=>{const g=D.gruppi_presidio[0];GOPV95Presidi.ensure(g);g.presidio_v95.fasce.FERIALI=[{dal:'',al:'',min:3,des:3}];g.presidio_v95.fasce.SAB=[{dal:'',al:'',min:3,des:3}];GOPVUI.rerender();});
- await click('tr[data-u="r95sel"]:nth-of-type(1)');a.match(await p.locator(R+'.r95-pane').innerText(),/Desiderato: persone in più/,'spiegazione minimo/desiderato');
+ await click('tr[data-u="r95sel"]:nth-of-type(1)');a.match(await p.locator(R+'.r95-pane').innerText(),/Se avanzano ore: persone in più/,'spiegazione obbligatorie/preferibili/se avanzano ore');
  await click('[data-u="r95check"]');await p.locator(R+'.r95-pane table.u-tab >> text=Coperte max').waitFor();
  const pane=await p.locator(R+'.r95-pane').innerText();
  a.match(pane,/CASSE\s+\d+ h\s+\d+ h\s+\d+ h\s+\d+%\s+100%\s+✗ mancano/);a.match(pane,/Due strade/);a.match(pane,/Fasce in cui il minimo non si può coprire/);

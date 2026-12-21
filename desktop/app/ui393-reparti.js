@@ -6,7 +6,10 @@
 const U=root.GOPVUI;if(!U)return;
 const R=()=>root.GOPVRulesUI,X=()=>root.GOPV95RepartiUI;
 function render(c,D){const gs=D.gruppi_presidio||[],on=gs.filter(g=>g.presidio_v95?.attivo!==false&&g.presidio_v95?.pianificato!==false).length;
- const body=X()?X().render(D,c,R()?R().mode(D,R().V+'presidio_min_reparto','Regola generale dei reparti'):''):'<p class="u-empty">Non disponibile.</p>';
+ // D-395: obbligatorio/preferibile si scelgono per fascia; la regola generale resta solo accesa/spenta.
+ const path=R()?R().V+'presidio_min_reparto':'',cur=String(D.scheduler_cfg?.rules_v61?.vincoli?.presidio_min_reparto||'hard').toLowerCase(),acc=cur!=="off";
+ const sw=path?`<div class="u-mode" role="group" aria-label="Minimi dei reparti"><button type="button" class="${acc?"on hard":""}" aria-pressed="${acc}" data-u="mode" data-k="${U.esc(path+"|"+(acc?cur:"hard"))}">Accesi</button><button type="button" class="${acc?"":"on off"}" aria-pressed="${!acc}" data-u="mode" data-k="${U.esc(path+'|off')}">Spenti</button></div>`:'';
+ const body=X()?X().render(D,c,sw):'<p class="u-empty">Non disponibile.</p>';
  return `<div class="u-page r393-page">${U.head({title:'Reparti e regole di reparto',sub:`${gs.length} reparti · ${on} con minimo attivo · quante persone servono in ogni reparto e chi può lavorarci`})}${body}</div>`;}
 function bind(box){if(box.__u393)return;box.__u393=true;box.addEventListener('change',e=>{const c=U.ctxFor({id:'reparti393'});if(X()?.onChange(e,box,c))return;R()?.onChange(e,box);});}
 function action(a,b,e,c){if(X()?.action(a,b,c))return;

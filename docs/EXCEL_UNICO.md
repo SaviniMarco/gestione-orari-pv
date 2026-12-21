@@ -25,7 +25,7 @@ Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano
 | Orari negozio | Regola generale per giorno; colonne facoltative pre-apertura/post-chiusura (minuti, persone; D-392) | Regole › Orari |
 | Regole | 55 impostazioni con codice fisso: presidio, Money Time, durata, riposi, spezzati e tipologie, cassa e chiavi, turni fissati, equità, calcolo Colab, formato data Zucchetti | Regole e presidi, Genera con Colab, Zucchetti |
 | Presidio per fascia | Eccezioni orarie al presidio minimo | Regole › Presidio |
-| Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti | Regole › Reparti (T-267) |
+| Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti; Fasce reparto: Preferibili, Se avanzano ore, Inderogabile (solo file vecchi), Obbligatorie (D-395; file senza la colonna: «Il minimo è» del foglio Regole) | Reparti e regole di reparto (T-267, D-393, D-395) |
 | Dipendenti, Turni ABC | Anagrafica e turni fissi | Dipendenti e contratti (T-267) |
 | Dipendenti altro | Chi pianifica, solo weekend, limiti per tipologia | Scheda persona |
 | Ferie e assenze | Periodi per matricola, tipo (anche Maternità), fascia oraria, ore, stato. Le indisponibilità fisse generate non compaiono | Ferie e assenze |
