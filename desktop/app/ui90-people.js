@@ -1,5 +1,6 @@
 /* Dipendenti e contratti (UI 90): elenco + scheda laterale modificabile, dati del negozio in alto.
- * I campi principali si modificano qui; la scheda completa storica (turni A/B/C, note, avanzate) resta disponibile.
+ * Tutti i dati della persona si modificano qui (D-390, 21/12: nome, riposi consecutivi, note, turni standard A/B/C e nuovo
+ * dipendente portati dalla vecchia finestra «Modifica dipendente», che non si apre più dai pulsanti).
  * Ogni modifica passa da GOPVUI.commit (annulla/ripeti, salvataggio). v96: campi facoltativi «pianificazione» e
  * «contratto_weekend» (assenti = automatica / no): i database esistenti non cambiano.
  */
@@ -25,6 +26,8 @@ const FIELDS={ // campo: [etichetta, tipo, min, max, aiuto]
  pianificazione:['Chi pianifica i turni','sel',null,null,'Automatica: li calcola Colab. A mano: li scrivi tu in griglia. Non disponibile: nessun turno finché non cambi.','auto',[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']]],
  contratto_weekend:['Contratto solo weekend','bool',null,null,'Non entra nel confronto di sabati e domeniche'],
  // D-385: flag storico (prima solo nella vecchia finestra e nell'Excel). Conta quando la chiusura usa «Riposo solo per chi ha il flag».
+ riposi_consecutivi:['Riposi della settimana consecutivi, se possibile','bool',null,null,'Preferenza per il calcolo, non un obbligo',true],
+ note_scheduler:['Note per la pianificazione','area',null,null,'Promemoria per chi prepara gli orari'],
  chiusura_come_riposo:['Giorno di chiusura del negozio = riposo','bool',null,null,'Vale per le chiusure con «Riposo solo per chi ha il flag»: per questa persona le ore non si scalano']};
 const STORE=[['nome_pv','Nome punto vendita'],['codice_negozio','Codice negozio'],['nome_manager','Store manager'],['patrono_data','Patrono (MM-GG)'],['patrono_nome','Nome del patrono']];
 
@@ -36,6 +39,7 @@ function absYear(D,n){const y=String(new Date((D.week_start||new Date().toISOStr
 /** Collaudo 95.0.0: «riposo» solo se deciso («R»); una cella vuota è un giorno non ancora pianificato. */
 function dayEmpty(row){return row&&row.riposo_esplicito?'<span class="u-muted">riposo</span>':'<span class="u-muted" title="Nessun turno e nessun riposo deciso: lo decide Colab o la griglia">—</span>';}
 function field(D,n,k){const [l,t,min,max,help,def]=FIELDS[k],db=D.turni_db[n],v=db[k]??def,id='u-pf-'+k;
+ if(t==='area')return `<label class="u-field" for="${id}" style="grid-column:1/-1"><span>${l}</span><textarea id="${id}" data-f="${k}" rows="2">${esc(v??'')}</textarea>${help?`<small>${help}</small>`:''}</label>`;
  if(t==='bool')return `<label class="u-switch"${help?` title="${esc(help)}"`:''}><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${l}</label>`;
  if(t==='sel'){const opts=FIELDS[k][6];return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${opts.map(([o,lab])=>`<option value="${o}" ${o===(v||def)?'selected':''}>${esc(lab)}</option>`).join('')}</select>${help?`<small>${help}</small>`:''}</label>`;}
  if(t==='group'){const gs=(D.gruppi_presidio||[]).map(g=>g.nome);return `<label class="u-field" for="${id}"><span>${l}</span><select id="${id}" data-f="${k}">${(v&&!gs.includes(v)?[v,...gs]:['',...gs]).map(g=>`<option value="${esc(g)}" ${g===v?'selected':''}>${esc(g||'— scegli —')}</option>`).join('')}</select></label>`;}
@@ -56,19 +60,45 @@ function attSec(D,p){const R=root.GOPVRisorse;if(!R||!R.hasActivities(D))return 
   <td><select data-attrole="${esc(a.id)}" aria-label="Ruolo in ${esc(a.nome)}">${AROLES.map(([k,l])=>`<option value="${k}" ${role(a)===k?'selected':''}>${l}</option>`).join('')}</select></td>
   <td><input type="checkbox" data-attresp="${esc(a.id)}" aria-label="Responsabile di ${esc(a.nome)}" ${(a.persone?.responsabili||[]).includes(p.name)?'checked':''}></td><td>${can(a)?(a.persone?.tutti&&!role(a)?'sì (tutti)':'sì'):'<span class="u-muted">no</span>'}</td></tr>`).join('')}</table>
   <p class="u-note">Un’attività la fa solo chi è indicato: se non c’è nessuno resta «da completare» e non viene pianificata. Essere abilitati a un’attività non sposta la persona nel reparto dell’attività. Le stesse scelte si vedono nel Catalogo attività.</p>`,false);}
+// D-390: turni standard A/B/C (prima solo nella vecchia finestra). Un campo per giorno: «09:00-13:00 14:00-18:00».
+const TURNI=['A','B','C'];
+const hmin=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:null;};
+function turnoText(or){if(!or)return '';const a=or.e1&&or.u1?or.e1+'-'+or.u1:'',b=or.e2&&or.u2?or.e2+'-'+or.u2:'';return [a,b].filter(Boolean).join('\n');}
+function turnoMin(or){let m=0;for(const [a,b] of [['e1','u1'],['e2','u2']]){const x=hmin(or?.[a]),y=hmin(or?.[b]);if(x!=null&&y!=null&&y>x)m+=y-x;}return m;}
+/** Testo → {e1,u1,e2,u2} (vuoto = giorno senza turno) oppure {err}. Stesse regole di controllo della vecchia finestra (turni95). */
+function parseTurno(txt){const raw=String(txt||'').trim();if(!raw)return {day:null};
+ const tok=raw.match(/\d{1,2}(?:[:.,hH]\d{2})?/g)||[];if(tok.length!==2&&tok.length!==4)return {err:'Scrivi una o due fasce, per esempio 09:00-13:00 oppure 09:00-13:00 14:00-18:00.'};
+ const or={e1:tok[0],u1:tok[1],e2:tok[2]||'',u2:tok[3]||''},T=root.GOPV95Turni;if(!T)return {day:or};
+ const r=T.checkDay(or),bad=r.issues.filter(i=>!i.fixable);if(bad.length)return {err:bad.map(i=>i.text+': '+i.cosa).join('; ')};
+ return {day:r.fixed||or};}
+function turniSec(D,p){const db=D.turni_db[p.name],tt=db.turni||{},used=TURNI.filter(T=>Object.keys(tt[T]||{}).length);
+ const rows=TURNI.map(T=>{const tot=DAYS.reduce((m,g)=>m+turnoMin(tt[T]?.[g]),0);
+  return `<tr><th>Turno ${T}</th>${DAYS.map(g=>`<td><textarea class="u-tt" rows="2" data-tt="${T}|${g}" placeholder="—" aria-label="Turno ${T} ${g}" autocomplete="off">${esc(turnoText(tt[T]?.[g]))}</textarea></td>`).join('')}<td class="n">${tot?fmt(tot/60,1)+' h':''}</td></tr>`;}).join('');
+ return sec(p,'turni',`Turni standard A/B/C${used.length?' ('+used.join(', ')+')':''}`,`<p class="u-note">Per chi ha un orario fisso o ricorrente: una o due fasce per giorno, per esempio <b>09:00-13:00 14:00-18:00</b>. Vuoto = nessun turno quel giorno.</p>
+  <div class="u-scroll-x"><table class="u-tab u-turni"><colgroup><col style="width:70px">${DAYS.map(()=>'<col>').join('')}<col style="width:76px"></colgroup><tr><th></th>${DAYS.map(g=>`<th>${g}</th>`).join('')}<th class="n">Settimana</th></tr>${rows}</table></div><p class="u-err" data-err="tt" role="alert"></p>`,false);}
+function newForm(D,c){const gs=(D.gruppi_presidio||[]).map(g=>g.nome),f=c.nf||{};
+ const inp=(k,l,extra='')=>`<label class="u-field"><span>${l}</span><input type="text" data-nf="${k}" value="${esc(f[k]??'')}" autocomplete="off" ${extra}></label>`;
+ return `<div class="u-card" data-key="new-emp"><h2>Nuovo dipendente</h2><div class="u-form">${inp('cognome','Cognome *')}${inp('nome_dip','Nome *')}${inp('matricola','Matricola Zucchetti')}
+  <label class="u-field"><span>Reparto</span><select data-nf="gruppo_presidio"><option value="">— scegli —</option>${gs.map(g=>`<option ${g===f.gruppo_presidio?'selected':''}>${esc(g)}</option>`).join('')}</select></label>
+  ${inp('fte','Ore settimanali di contratto *','inputmode="decimal" class="num"')}</div>
+  ${c.nfErr?`<p class="u-err" role="alert">${esc(c.nfErr)}</p>`:''}
+  <p class="u-actions"><button class="ds-btn" data-u="new-save">Crea dipendente</button><button class="ds-btn sec" data-u="new-cancel">Annulla</button></p>
+  <p class="u-note">Il resto (giorni, riposi, chiavi, cassa, turni standard) si completa nella scheda appena creata.</p></div>`;}
 function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Seleziona una persona dall’elenco per vederne e modificarne la scheda.</p></div>`;
  const db=D.turni_db[p.name],a=absYear(D,p.name),groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(g=>g!==db.gruppo_presidio);
- return `<div class="u-card" data-key="${esc('det|'+p.name)}"><h2>${esc(p.name)} <span class="u-actions"><button class="ds-btn sec" data-u="full" title="Turni standard A/B/C, note, nome e opzioni avanzate">Turni standard e altre opzioni</button><button class="ds-btn sec" data-u="del" title="Elimina il dipendente">Elimina</button></span></h2>
+ return `<div class="u-card" data-key="${esc('det|'+p.name)}"><h2>${esc(p.name)} <span class="u-actions"><button class="ds-btn sec" data-u="del" title="Elimina il dipendente">Elimina</button></span></h2>
  <div class="u-kv" style="margin-bottom:10px"><span>Questa settimana</span><b>${fmt(p.planned,1)} h su ${fmt(p.due,1)} dovute <span class="${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}">(${sgn(p.delta)} h)</span></b>
  <span>FTE</span><b>${fmt(ft?U.num(db.fte)/ft:0,2)}</b><span>Assenze ${a.y}</span><b>${Object.entries(a.out).map(([t,n])=>`${n} ${esc(t)}`).join(' · ')||'nessuna'}</b></div>
- ${sec(p,'contratto','Contratto',`<div class="u-form">${['matricola','gruppo_presidio','fte','giorni_lav_contratto','riposi_min'].map(k=>field(D,p.name,k)).join('')}</div>`,true)}
- ${sec(p,'disp','Disponibilità',`<div class="u-form">${['fless','wk_disponibile','contratto_weekend','chiusura_come_riposo'].map(k=>field(D,p.name,k)).join('')}</div>
+ ${sec(p,'contratto','Contratto',`<div class="u-form"><label class="u-field"><span>Cognome</span><input type="text" data-nm="cognome" value="${esc(db.cognome||p.name.split(' ')[0]||'')}" autocomplete="off"></label><label class="u-field"><span>Nome</span><input type="text" data-nm="nome_dip" value="${esc(db.nome_dip??p.name.split(' ').slice(1).join(' '))}" autocomplete="off"><span class="u-err" data-err="nm"></span></label>${['matricola','gruppo_presidio','fte','giorni_lav_contratto','riposi_min'].map(k=>field(D,p.name,k)).join('')}</div>`,true)}
+ ${sec(p,'disp','Disponibilità',`<div class="u-form">${['fless','wk_disponibile','riposi_consecutivi','contratto_weekend','chiusura_come_riposo'].map(k=>field(D,p.name,k)).join('')}</div>
   <p class="u-muted" style="margin:6px 0 2px">Giorni liberi fissi</p><div class="u-chips">${DAYS.map(g=>`<label class="u-switch"><input type="checkbox" data-off="${g}" ${(db.off_days_fissi||[]).includes(g)?'checked':''}> ${g}</label>`).join('')}</div>`)}
  ${sec(p,'comp','Competenze e chiavi',`<div class="u-form">${['indennita_cassa','ore_cassa_max_sett','chiavi_apertura','chiavi_chiusura'].map(k=>field(D,p.name,k)).join('')}</div>
   ${groups.length?`<p class="u-muted" style="margin:6px 0 2px">Può coprire anche</p><div class="u-chips">${groups.map(g=>`<label class="u-switch"><input type="checkbox" data-rep="${esc(g)}" ${(db.reparti_abilitati||[]).includes(g)?'checked':''}> ${esc(g)}</label>`).join('')}</div>`:''}`)}
  ${attSec(D,p)}
  ${sec(p,'presidio','Pianificazione e presidio',`<div class="u-form">${['pianificazione','escluso_presidio'].map(k=>field(D,p.name,k)).join('')}</div>`,!!db.escluso_presidio||(db.pianificazione&&db.pianificazione!=='auto'))}
  ${sec(p,'limiti','Limiti personali',`<div class="u-form">${['max_chiusure_sett','max_aperture_sett','max_mattine_sett','max_pomeriggi_sett'].map(k=>field(D,p.name,k)).join('')}</div>`)}
+ ${turniSec(D,p)}
+ ${sec(p,'note','Note',`<div class="u-form">${field(D,p.name,'note_scheduler')}</div>`,!!String(db.note_scheduler||'').trim())}
  <h3>Turni della settimana</h3><table class="u-tab"><tr>${DAYS.map(g=>`<th>${g}</th>`).join('')}</tr><tr>${DAYS.map(g=>`<td>${esc(p.days[g].text)||dayEmpty(p.days[g].row)}</td>`).join('')}</tr></table>
  <p class="u-note"><button class="ds-btn link" ${U.go('gopvShowWeek')}>Modifica i turni nella pianificazione →</button></p></div>`;}
 
@@ -84,12 +114,21 @@ function render(c,D){ctx=c;const {m,ft,rows}=list(D);if(!c.sel||!D.turni_db?.[c.
   ${rows.map(p=>{const db=D.turni_db[p.name];return `<tr class="${p.name===c.sel?'sel':''}" data-sel="${esc(p.name)}" data-key="${esc('p|'+p.name)}"><td class="nmc"><b>${esc(p.name)}</b> <small class="${p.matricola?'u-muted':'bad'}">${p.matricola?esc(p.matricola):'matricola mancante'}</small></td><td>${esc(p.group)}</td><td class="n">${fmt(p.contract,1)} h</td><td class="n">${fmt(ft?p.contract/ft:0,2)}</td><td class="n">${db.giorni_lav_contratto||'—'}</td><td class="n">${fmt(p.planned,1)} h</td><td class="n ${Math.abs(p.delta)>.25?(p.delta>0?'warn':'bad'):'ok'}">${sgn(p.delta)}</td><td class="fl">${flags(db)}</td>
   <td class="n">${p.name===c.sel?`<button class="ds-btn link" data-u="up" data-k="${esc(p.name)}" title="Sposta su nell’ordine della griglia" aria-label="Sposta su">↑</button><button class="ds-btn link" data-u="down" data-k="${esc(p.name)}" title="Sposta giù nell’ordine della griglia" aria-label="Sposta giù">↓</button>`:''}</td></tr>`;}).join('')||`<tr><td colspan="9" class="u-empty">Nessun dipendente${c.q?' trovato':''}. Usa «Nuovo dipendente» o «Importa da Excel».</td></tr>`}
   </tbody></table></div></div>
- <div class="u-people-det">${detail(D,sel,ft)}</div></div></div>`;}
+ <div class="u-people-det">${c.newOpen?newForm(D,c):detail(D,sel,ft)}</div></div></div>`;}
 
 function setErr(box,k,msg){const e=box.querySelector(`[data-err="${k}"]`);if(e)e.textContent=msg;const i=box.querySelector(`[data-f="${k}"]`);if(i){if(msg)i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid');}}
 function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');U.commit(D=>{D[k]=v;});return;}
+ if(t.dataset.nf!=null){(ctx.nf=ctx.nf||{})[t.dataset.nf]=t.value;return;}
  if(!n||!D.turni_db?.[n])return;
+ if(t.dataset.nm){const db=D.turni_db[n],c=t.dataset.nm==='cognome'?t.value:db.cognome||n.split(' ')[0],m=t.dataset.nm==='nome_dip'?t.value:db.nome_dip??n.split(' ').slice(1).join(' ');
+  let r=null;const chk=root.gopvRenameEmployee;if(!chk){setErr(box,'nm','Rinomina non disponibile.');return;}
+  if(!String(c).trim()||!String(m).trim()){setErr(box,'nm','Nome e cognome sono obbligatori.');return;}
+  const nn=String(c).trim()+' '+String(m).trim();if(nn!==n&&D.turni_db[nn]){setErr(box,'nm','Esiste già un dipendente con questo nome: '+nn);return;}
+  setErr(box,'nm','');U.commit(()=>{r=chk(n,c,m);});if(r?.ok){ctx.sel=r.name;U.rerender();}else if(r)setErr(box,'nm',r.msg);return;}
+ if(t.dataset.tt){const [T,g]=t.dataset.tt.split('|'),r=parseTurno(t.value),e=box.querySelector('[data-err="tt"]');
+  if(r.err){if(e)e.textContent=`Turno ${T} ${g}: ${r.err}`;t.setAttribute('aria-invalid','true');return;}if(e)e.textContent='';t.removeAttribute('aria-invalid');
+  U.commit(D=>{const db=D.turni_db[n],tt=db.turni=db.turni||{A:{},B:{},C:{}};tt[T]=tt[T]||{};if(r.day)tt[T][g]={e1:r.day.e1||'',u1:r.day.u1||'',e2:r.day.e2||'',u2:r.day.u2||''};else delete tt[T][g];});return;}
  if(t.dataset.off){const g=t.dataset.off,on=t.checked;U.commit(D=>{const s=new Set(D.turni_db[n].off_days_fissi||[]);on?s.add(g):s.delete(g);D.turni_db[n].off_days_fissi=DAYS.filter(x=>s.has(x));});return;}
  if(t.dataset.attrole!=null||t.dataset.attresp!=null){const R=root.GOPVRisorse,id=t.dataset.attrole??t.dataset.attresp;U.commit(D=>{const a=R?.byId(D,id);if(!a)return;const P=a.persone=a.persone||{};
   if(t.dataset.attrole!=null){for(const [k] of AROLES.slice(1))P[k]=(P[k]||[]).filter(x=>x!==n);if(t.value)(P[t.value]=P[t.value]||[]).push(n);}
@@ -97,7 +136,7 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  if(t.dataset.rep){const g=t.dataset.rep,on=t.checked;U.commit(D=>{const s=new Set(D.turni_db[n].reparti_abilitati||[]);on?s.add(g):s.delete(g);D.turni_db[n].reparti_abilitati=[...s];});return;}
  const k=t.dataset.f;if(!k)return;const [,type,min,max]=FIELDS[k];let v;
  if(type==='bool')v=t.checked;
- else if(type==='text'||type==='group'||type==='sel')v=t.value.trim();
+ else if(type==='text'||type==='group'||type==='sel'||type==='area')v=t.value.trim();
  else if(type==='opt'){const raw=t.value.trim();if(raw===''){setErr(box,k,'');U.commit(D=>{delete D.turni_db[n][k];});return;}
   v=Number(raw);if(!Number.isInteger(v)||v<min||v>max){setErr(box,k,`Scrivi un numero intero tra ${min} e ${max}, oppure lascia vuoto.`);return;}}
  else{v=U.num(t.value,'decimal');const raw=t.value.trim();if(!raw&&k==='ore_cassa_max_sett')v=0;
@@ -106,15 +145,23 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  U.commit(D=>{D.turni_db[n][k]=v;if(k==='gruppo_presidio')root._ensureDipRowsInHomeGroup?.(n);});}
 
 function action(a,b){const D=U.state(),n=b.dataset.k||ctx.sel;
- if(a==='new'){root.openDip?.(null);return;}
+ if(a==='new'){root.gopvNewPerson();return;}
+ if(a==='new-cancel'){ctx.newOpen=false;ctx.nf=null;ctx.nfErr='';U.rerender();return;}
+ if(a==='new-save'){const box=b.closest('[data-screen]')||document;box.querySelectorAll('[data-nf]').forEach(i=>{(ctx.nf=ctx.nf||{})[i.dataset.nf]=i.value;});
+  const f=ctx.nf||{},fte=U.num(String(f.fte||''),'decimal');let r=null;
+  if(!root.gopvCreateEmployee){ctx.nfErr='Creazione non disponibile.';U.rerender();return;}
+  if(!String(f.cognome||'').trim()||!String(f.nome_dip||'').trim()){ctx.nfErr='Scrivi cognome e nome.';U.rerender();return;}
+  if(!Number.isFinite(fte)||fte<=0||fte>60){ctx.nfErr='Ore settimanali: un numero tra 1 e 60.';U.rerender();return;}
+  U.commit(()=>{r=root.gopvCreateEmployee({...f,fte});});
+  if(!r?.ok){ctx.nfErr=r?.msg||'Dipendente non creato.';U.rerender();return;}
+  ctx.newOpen=false;ctx.nf=null;ctx.nfErr='';ctx.sel=r.name;ctx.q='';(ctx.secOpen=ctx.secOpen||{}).contratto=true;U.rerender();return;}
  if(a==='xls'){root.GOPVPeopleExcel?.openImport?.();return;}
  if(a==='xlsout'){root.GOPVAnagrafica?.download?.();return;}
- if(a==='full'){root.openDip?.(ctx.sel);return;}
  if(a==='del'){root.deleteDip?.(ctx.sel);U.rerender();return;}
  if(a==='up'||a==='down'){root.moveDip?.(n,a==='up'?-1:1);U.rerender();return;}
  void D;}
 function bind(box){if(box.__u90people)return;box.__u90people=true;
- box.addEventListener('click',e=>{if(e.target.closest('button,a,input,select,label'))return;const r=e.target.closest('[data-sel]');if(r&&r.dataset.sel!==ctx.sel){ctx.sel=r.dataset.sel;U.rerender();}});
+ box.addEventListener('click',e=>{if(e.target.closest('button,a,input,select,label,textarea'))return;const r=e.target.closest('[data-sel]');if(r&&(r.dataset.sel!==ctx.sel||ctx.newOpen)){ctx.sel=r.dataset.sel;ctx.newOpen=false;U.rerender();}});
  box.addEventListener('change',e=>{if(box.dataset.screen!=='people')return;const t=e.target;
   if(t.dataset&&'sort' in t.dataset){const k=t.value;if(!k)return;// UX-11: «Ordina per» al posto delle frecce su ogni riga (frecce solo sulla persona scelta)
    U.commit(D=>{const n=Object.keys(D.turni_db||{}),g=x=>String(D.turni_db[x]?.gruppo_presidio||''),c=x=>Number(D.turni_db[x]?.fte)||0;
@@ -124,6 +171,10 @@ function bind(box){if(box.__u90people)return;box.__u90people=true;
  box.addEventListener('toggle',e=>{const k=e.target?.dataset?.sec;if(k&&ctx){(ctx.secOpen=ctx.secOpen||{})[k]=e.target.open;}},true);}
 
 U.screen({id:'people',title:'Dipendenti e contratti',panels:['db'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.turni_db,D._dipOrdine,D.entries,D.gruppi_presidio,D.week_start,D.ferie_annuali,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.attivita_v100,c.sel,c.q,c.secOpen])});
-root.gopvOpenPerson=function(n){const c=U.ctxFor({id:'people'});c.sel=n;c.q='';root.v68ShowPeople?.('db');U.rerender();};
+ sig:(D,c)=>JSON.stringify([D.turni_db,D._dipOrdine,D.entries,D.gruppi_presidio,D.week_start,D.ferie_annuali,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.attivita_v100,c.sel,c.q,c.secOpen,c.newOpen,c.nfErr])});
+root.gopvOpenPerson=function(n,opt){const c=U.ctxFor({id:'people'});c.sel=n;c.q='';c.newOpen=false;if(opt?.turno)(c.secOpen=c.secOpen||{}).turni=true;root.v68ShowPeople?.('db');U.rerender();
+ if(opt?.turno&&opt?.giorno)setTimeout(()=>{const el=document.querySelector(`#p-db [data-tt="${String(opt.turno).toUpperCase()}|${String(opt.giorno).toUpperCase()}"]`);if(!el)return;
+  el.classList.add('t95-fix');el.scrollIntoView?.({block:'center'});try{el.focus();}catch(_){}const clear=()=>{el.classList.remove('t95-fix');el.removeEventListener('input',clear);};el.addEventListener('input',clear);},80);};
+// D-390: «Nuovo dipendente» = scheda corta nella pagina (la vecchia finestra non si apre più).
+root.gopvNewPerson=function(){const c=U.ctxFor({id:'people'});root.v68ShowPeople?.('db');c.newOpen=true;c.nf={fte:'40'};c.nfErr='';U.rerender();setTimeout(()=>document.querySelector('#p-db [data-nf="cognome"]')?.focus(),0);};
 })(typeof window!=='undefined'?window:globalThis);

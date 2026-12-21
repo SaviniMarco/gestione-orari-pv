@@ -35,7 +35,7 @@ function morph(a,b){
  for(const at of [...a.attributes])if(!b.hasAttribute(at.name)&&!(a.tagName==='DETAILS'&&at.name==='open'))a.removeAttribute(at.name);
  for(const at of [...b.attributes]){if(focused&&field&&at.name==='value')continue;if(a.tagName==='DETAILS'&&at.name==='open')continue;if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);}
  if(field){if(a.tagName==='SELECT'){morphKids(a,b);if(!focused&&a.value!==b.value)a.value=b.value;}
-  else if(!focused&&a.value!==(b.getAttribute('value')??''))a.value=b.getAttribute('value')??'';
+  else if(!focused){const nv=a.tagName==='TEXTAREA'?b.value:(b.getAttribute('value')??'');if(a.value!==nv)a.value=nv;}// D-390: textarea = contenuto, non attributo
   if(a.type==='checkbox'&&!focused)a.checked=b.hasAttribute('checked');return;}
  if(a.dataset.keep==='1')return; // contenuto gestito dal modulo (es. editor aperto)
  morphKids(a,b);}

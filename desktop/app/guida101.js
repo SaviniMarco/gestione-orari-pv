@@ -16,7 +16,7 @@ const PAGES={
   esempio:'Settimana nuova con i dipendenti già inseriti: «Cosa manca» chiede i ricavi budget e la generazione dell’orario; il pulsante in alto porta alla pagina giusta.',
   dopo:'Segui il pulsante in alto oppure la barra delle fasi: Prepara → Pianifica → Controlla → Pubblica.'},
  db:{t:'Dipendenti e contratti',area:'Persone',scopo:'Anagrafica delle persone: contratto, ore settimanali, reparto, competenze, chiavi, disponibilità e limiti personali.',
-  compila:'Per ogni persona: nome, ore settimanali di contratto, reparto, chiavi di apertura e chiusura, competenze (per esempio cassa). Per chi ha un orario fisso compila almeno il turno A in «Turni standard e altre opzioni». Molte persone insieme: «Excel e reparti» oppure «Excel unico del negozio».',
+  compila:'Per ogni persona: nome, ore settimanali di contratto, reparto, chiavi di apertura e chiusura, competenze (per esempio cassa). Per chi ha un orario fisso compila almeno il turno A nella sezione «Turni standard A/B/C» della scheda. Molte persone insieme: «Excel e reparti» oppure «Excel unico del negozio».',
   dati:'Ore di contratto, disponibilità e competenze sono i vincoli che il calcolo dell’orario rispetta sempre. Le ore dovute della settimana sono le ore di contratto meno le assenze.',
   esempio:'Part time 24 h, reparto CASSA, chiavi di chiusura: il calcolo le assegna 24 h in turni della durata ammessa e può farle chiudere il negozio.',
   dopo:'Ferie e assenze della settimana, poi Regole e presidi per i minimi dei reparti.'},

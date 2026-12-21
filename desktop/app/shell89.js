@@ -70,7 +70,7 @@ let palSel=0;
 function palItems(){const D=state();const out=ITEMS.map(x=>({t:x.label,s:x.area||'Home',run:()=>call(x.fn,x.args)}));
  out.push({t:'Salva',s:'Azione',run:()=>root.v75Save?.()},{t:'Annulla ultima modifica',s:'Azione',run:()=>document.getElementById('btn-undo')?.click()});
  DAYS.forEach(g=>out.push({t:'Pianificazione '+g+' · vista giorno, presidi e copertura',s:'Settimana',run:()=>(root.gopvShowDay||root.v68ShowPlanning)?.(g)}));
- for(const n of Object.keys(D?.turni_db||{}))out.push({t:n,s:'Scheda dipendente',run:()=>{root.v68ShowPeople?.('db');setTimeout(()=>root.openDip?.(n),60);}});return out;}
+ for(const n of Object.keys(D?.turni_db||{}))out.push({t:n,s:'Scheda dipendente',run:()=>{root.gopvOpenPerson?.(n);}});return out;}
 function palFilter(q){q=q.trim().toLowerCase();return palItems().filter(x=>!q||(x.t+' '+x.s).toLowerCase().includes(q)).slice(0,10);}
 function openPalette(){if(document.getElementById('gopv-palette'))return;const w=document.createElement('div');w.id='gopv-palette';w.setAttribute('role','dialog');w.setAttribute('aria-label','Cerca');
  w.innerHTML='<div class="box"><input type="text" placeholder="Schermata, persona o azione…" aria-label="Cerca"><div class="res" role="listbox"></div></div>';document.body.append(w);

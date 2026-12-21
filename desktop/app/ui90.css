@@ -364,3 +364,7 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 #p-db.panel{overflow-x:clip;overflow-y:visible}/* hidden impediva all'elenco di restare visibile (sticky) */
 .u-people-list{position:sticky;top:60px}.u-people-list .u-scroll{max-height:calc(100vh - 150px)}
 @media (max-width:1499px){.u-people{grid-template-columns:1fr}.u-people-det{order:-1}.u-people-list{position:static}.u-people-list .u-scroll{max-height:60vh}}
+/* D-390: turni standard A/B/C nella scheda dipendente */
+.u-turni{table-layout:fixed;width:100%;min-width:760px}.u-turni th,.u-turni td{padding:2px 3px;vertical-align:top}.u-turni .u-tt{width:100%;min-width:0;box-sizing:border-box;font:12px/1.3 var(--ds-font,inherit);padding:3px 4px;resize:none;overflow:hidden}.u-turni .u-err{display:block;font-size:11px}
+input.t95-fix,textarea.t95-fix,.u-turni [aria-invalid]{outline:3px solid #c62828;background:#fdecea}
+.u-scroll-x{overflow-x:auto;max-width:100%}

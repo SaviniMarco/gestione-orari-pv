@@ -78,12 +78,12 @@ console.log('PASS UI/SQLite: cambio settimana, ritorno, arresto e riavvio server
 await tab(reopened,'week');await reopened.locator('#p-prod .ui90 [data-u="fteauto"]').click();
 assert.equal(await reopened.evaluate(()=>D.produttivita.fte_cons),12);
 await reopened.evaluate(()=>v68ShowPeople('db'));
-await reopened.evaluate(()=>openDip('TEST 01'));
-await reopened.locator('#md-cognome').fill('TEST');await reopened.locator('#md-nome').fill('01');
-await reopened.locator('#md-cassa-max').focus();await reopened.locator('#md-cassa-max').fill('7,5');await reopened.locator('#md-fte').fill('37,5');await reopened.locator('#md-wk-disp').selectOption('0');
-await reopened.locator('#md-offdays-btns button').filter({hasText:/Mar/}).click();
-await reopened.locator('#mbgDip button[onclick="saveDip()"]').click();
-await reopened.waitForFunction(()=>!document.getElementById('mbgDip').classList.contains('open'));
+await reopened.evaluate(()=>openDip('TEST 01'));// D-390: apre la scheda della pagina, non la vecchia finestra
+assert.equal(await reopened.locator('#mbgDip.open').count(),0);
+await reopened.evaluate(()=>document.querySelectorAll('#p-db [data-sec]').forEach(d=>{d.open=true;}));
+const pf=async(sel,v)=>{const l=reopened.locator('#p-db '+sel);await l.fill(v);await l.dispatchEvent('change');await reopened.waitForTimeout(150);};
+await pf('[data-f="ore_cassa_max_sett"]','7,5');await pf('[data-f="fte"]','37,5');
+await reopened.locator('#p-db [data-f="wk_disponibile"]').uncheck();await reopened.locator('#p-db [data-off="MAR"]').check();
 await reopened.evaluate(()=>v68ShowDemand('prod'));await tab(reopened,'week');assert.equal(await reopened.evaluate(()=>D.produttivita.fte_cons??_fteConsPresidioAttivo()),11.9375);assert.match(await reopened.locator('#p-prod .ui90 '+SEL.fte_cons).inputValue(),/^11,9/);
 await saved(d=>d.turni_db['TEST 01'].ore_cassa_max_sett===7.5&&d.turni_db['TEST 01'].fte===37.5&&d.turni_db['TEST 01'].wk_disponibile===false&&d.turni_db['TEST 01'].off_days_fissi.includes('MAR'));
 assert.equal(await reopened.evaluate(()=>_maxTestePresidioDisponibili(1,9)),11);

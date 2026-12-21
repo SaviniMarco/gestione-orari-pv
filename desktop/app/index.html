@@ -4445,7 +4445,16 @@ function _refreshDipRepartiFlags(){
   });
 }
 
+// D-390 (Marco 21/12): la vecchia finestra «Modifica dipendente» non si apre più; tutto si fa nella scheda della pagina
+// Dipendenti e contratti (ui90-people.js). openDip resta come nome per i richiami esistenti.
 function openDip(nome){
+  if(typeof window.gopvOpenPerson==='function'){
+    if(nome&&D.turni_db?.[nome])window.gopvOpenPerson(nome);else window.gopvNewPerson?.();
+    return;
+  }
+  _openDipLegacy(nome);
+}
+function _openDipLegacy(nome){
   _syncDipDb();
   if(nome && !D.turni_db[nome]){
     notify('⚠️ Dipendente non trovato nel DB: aggiorno elenco');
@@ -18783,6 +18792,40 @@ function migrateEmployee71(oldName,newName,employeeId){
   Object.values(D.produttivita?.weekly_history||{}).forEach(w=>renameMapKey71(w?.rotazioni_week?.dipendenti,oldName,newName));
   Object.values(D.produttivita?.draft_history||{}).forEach(w=>renameMapKey71(w?.rotazioni_week?.dipendenti,oldName,newName));
 }
+// D-390 (Marco 21/12, scheda «Sì, integra e togli»): la scheda nuova dei dipendenti crea e rinomina senza la finestra
+// vecchia. Stesse operazioni di saveDip (+ v71): chiave e campo nome, ordine, righe dei giorni, storico (migrateEmployee71),
+// liste persone delle attività, codice dipendente, calendario. I campi già presenti nella scheda restano tutti.
+window.gopvRenameEmployee=function(oldName,cognome,nome_dip){
+  cognome=String(cognome||'').trim();nome_dip=String(nome_dip||'').trim();
+  if(!cognome||!nome_dip)return {ok:false,msg:'Nome e cognome sono obbligatori.'};
+  const newName=cognome+' '+nome_dip,db=D.turni_db?.[oldName];if(!db)return {ok:false,msg:'Dipendente non trovato.'};
+  if(newName!==oldName&&D.turni_db[newName])return {ok:false,msg:'Esiste già un dipendente con questo nome: '+newName};
+  db.cognome=cognome;db.nome_dip=nome_dip;db.nome=newName;
+  if(newName===oldName)return {ok:true,name:newName};
+  db.employee_id=employeeId71(oldName,db);
+  const T={};for(const [k,v] of Object.entries(D.turni_db))T[k===oldName?newName:k]=v;D.turni_db=T;
+  D._dipOrdine=(D._dipOrdine||[]).map(n=>n===oldName?newName:n);
+  GG.forEach(g=>(D.entries[g]||[]).forEach(e=>{if(e.dipendente===oldName)e.dipendente=newName;}));
+  migrateEmployee71(oldName,newName,db.employee_id);
+  for(const a of D.attivita_v100?.catalogo||[]){const P=a?.persone;if(!P)continue;
+    for(const k of ['abilitate','preferenziali','obbligatorie','escluse','responsabili'])if(Array.isArray(P[k]))P[k]=P[k].map(n=>n===oldName?newName:n);}
+  try{window.v63NormalizeCalendar?.(true);}catch(_){}
+  return {ok:true,name:newName};};
+window.gopvCreateEmployee=function(x){
+  const cognome=String(x?.cognome||'').trim(),nome_dip=String(x?.nome_dip||'').trim(),matricola=String(x?.matricola||'').trim();
+  if(!cognome||!nome_dip)return {ok:false,msg:'Scrivi cognome e nome.'};
+  const fte=Number(x?.fte);if(!Number.isFinite(fte)||fte<=0||fte>168)return {ok:false,msg:'Ore settimanali: un numero maggiore di 0.'};
+  const name=cognome+' '+nome_dip;_syncDipDb();
+  if(D.turni_db[name])return {ok:false,msg:'Dipendente già presente: '+name};
+  if(matricola&&Object.values(D.turni_db).some(e=>String(e?.matricola||'').trim()===matricola))return {ok:false,msg:'Questa matricola è già assegnata a un altro dipendente.'};
+  const db={nome:name,cognome,nome_dip,matricola,fte,fless:true,giorni_lav_contratto:0,riposi_min:2,riposi_consecutivi:true,wk_disponibile:true,
+    gruppo_presidio:String(x?.gruppo_presidio||''),indennita_cassa:false,ore_cassa_max_sett:0,note_scheduler:'',off_days_fissi:[],escluso_presidio:false,
+    chiavi_apertura:false,chiavi_chiusura:false,chiusura_come_riposo:false,reparti_abilitati:[],turni:{A:{},B:{},C:{}}};
+  D.turni_db[name]=db;if(!(D._dipOrdine||[]).includes(name))(D._dipOrdine=D._dipOrdine||[]).push(name);
+  db.employee_id=employeeId71(name,db);
+  try{_ensureDipRowsInHomeGroup(name);}catch(_){}
+  try{window.v63NormalizeCalendar?.(true);}catch(_){}
+  return {ok:true,name};};
 function installSaveEmployee71(){
   const oldSave=window.saveDip;
   if(typeof oldSave!=='function'||oldSave.__v71)return false;

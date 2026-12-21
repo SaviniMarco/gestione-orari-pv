@@ -13,7 +13,7 @@ Regole e presidi (obiettivo produttività €/ora in Negozio, regola giorni chiu
 | Area (nuova) | Voce | Schermata / pannello | Schede e sezioni | Azioni principali | Prima |
 |---|---|---|---|---|---|
 | Home | Home | `p-dashboard` | Fasi, 7 giorni, indicatori, criticità o «Cosa manca» | Azione principale contestuale (es. «Risolvi N criticità bloccanti»), apri un giorno | «Settimana in corso» |
-| Persone | Dipendenti e contratti | `p-db` | Elenco, scheda: contratto, disponibilità, competenze e chiavi, attività abilitate, pianificazione e presidio, limiti personali, turni A/B/C | Nuovo dipendente, Excel e reparti, ordina, elimina | Configurazione |
+| Persone | Dipendenti e contratti | `p-db` | Elenco, scheda: contratto, disponibilità, competenze e chiavi, attività abilitate, pianificazione e presidio, limiti personali, turni standard A/B/C, note; nome e cognome modificabili (D-390: niente più finestra «Modifica dipendente») | Nuovo dipendente, Excel e reparti, ordina, elimina | Configurazione |
 | Persone | Ferie e assenze | `p-ferie` | Calendario mensile delle assenze | Nuova assenza, richieste e strumenti, griglia dei turni | Pianificazione periodica |
 | Fabbisogno | Budget e produttività | `p-prod` | Settimana · Ingressi e obiettivi · Obiettivi giornalieri · Archivio annuale ed Excel | Budget/FTE nel calendario, consuntivo | Pianificazione periodica |
 | Fabbisogno | Attività operative | `p-att100` | Cosa · Quando · Chi · Come conta nel presidio · Questa settimana · Bilancio ore | Duplica, sospendi, archivia, elimina, sposta, cambia da questa settimana | Configurazione |
