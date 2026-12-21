@@ -22,7 +22,7 @@ Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano
 | Istruzioni | Regole d'uso, anche per un'AI | — |
 | Anno | Anno, negozio, modello, data di scarico | Anno di destinazione dei fogli annuali |
 | Negozio | Nome, codice, manager, patrono, ore di un tempo pieno | Regole › Negozio |
-| Orari negozio | Regola generale per giorno | Regole › Orari |
+| Orari negozio | Regola generale per giorno; colonne facoltative pre-apertura/post-chiusura (minuti, persone; D-392) | Regole › Orari |
 | Regole | 55 impostazioni con codice fisso: presidio, Money Time, durata, riposi, spezzati e tipologie, cassa e chiavi, turni fissati, equità, calcolo Colab, formato data Zucchetti | Regole e presidi, Genera con Colab, Zucchetti |
 | Presidio per fascia | Eccezioni orarie al presidio minimo | Regole › Presidio |
 | Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti | Regole › Reparti (T-267) |

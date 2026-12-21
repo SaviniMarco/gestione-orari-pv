@@ -194,5 +194,8 @@
 "test_tutti389_ui.js": 20,
 "test_dipendente390_ui.js": 20,
 "test_indisp391.js": 1,
-"test_indisp391_ui.js": 25
+"test_indisp391_ui.js": 25,
+"test_fuori392.js": 1,
+"test_fuori392_ui.js": 36,
+"test_fuori392_motore.py": 440
 }

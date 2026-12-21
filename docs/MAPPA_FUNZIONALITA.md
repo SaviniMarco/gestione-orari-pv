@@ -8,7 +8,7 @@ Giorni speciali, Assenze, Budget e produttività, Lavori) · Lavori della settim
 ripristina, lavoro una tantum, bilancio ore) · Genera orario · Pianificazione turni · Verifica e pubblica (con controllo produttività).
 *Il negozio* (impostazioni una tantum) = Calendario annuale (pannello giorno: ore dei dipendenti nei giorni chiusi, «Ingressi rispetto
 al solito %») · Catalogo attività (`p-att100`, senza bilancio: sta nei Lavori; scheda corta con Chi: Tutti/Un reparto/Scelgo io, «Opzioni avanzate» e «Dettaglio per persona» chiusi, D-389) · Budget e produttività (senza pulsanti «Applica») ·
-Regole e presidi (obiettivo produttività €/ora in Negozio, regola giorni chiusi in Orari). La tabella sotto è quella del 15–16/12.
+Regole e presidi (obiettivo produttività €/ora in Negozio, regola giorni chiusi e pre-apertura/post-chiusura in Orari, D-392). La tabella sotto è quella del 15–16/12.
 
 | Area (nuova) | Voce | Schermata / pannello | Schede e sezioni | Azioni principali | Prima |
 |---|---|---|---|---|---|

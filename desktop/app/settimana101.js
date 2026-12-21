@@ -62,10 +62,12 @@ function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWe
  let lav='';try{const Rs=R();if(Rs?.hasActivities?.(D)){const occ=Rs.occurrences(D,D.week_start,Rs.openFromCfg(D)),todo=Rs.toComplete?Rs.toComplete(D):[];
   const n=new Set(occ.map(o=>o.id)).size,m=occ.reduce((t,o)=>t+(o.ore_persona_min||0),0);
   lav=`<p>${n} ${n===1?'attività':'attività'} · ${hp(m)} di lavoro${todo.length?` · <span class="u-chip bad">da completare: ${esc(todo.map(x=>x.nome).join(', '))}</span>`:''}</p>`;}else lav='<p class="u-note">Nessuna attività operativa.</p>';}catch(_){}
+ // D-392: pre-apertura / post-chiusura della settimana
+ let fo='';try{const W=root.GOPVFuori?.windows(D)||[];if(W.length)fo=`<p>${W.map(x=>`${esc(x.g)} ${esc(x.tipo==='pre'?'pre-apertura':'post-chiusura')} ${esc(x.da)}–${esc(x.a)}: ${x.min} ${x.min===1?'persona':'persone'}${x.src==='D'?' (data)':''}`).join(' · ')}</p>`;}catch(_){}
  const link=(fn,args,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,args||[]]))}">${t}</button>`;
  return `<section class="s101-prep" data-s101="prep" aria-label="Riepilogo della settimana">
   ${ripHtml(D,dis)}
-  <div class="s101-card"><h2>Giorni speciali</h2>${days}${hours}<p class="u-note">Chiusure, festività e giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno; qui scegli solo come contano le ore nei giorni chiusi.</p></div>
+  <div class="s101-card"><h2>Giorni speciali</h2>${days}${hours}${fo}<p class="u-note">Chiusure, festività e giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno; qui scegli solo come contano le ore nei giorni chiusi.</p></div>
   <div class="s101-grid">
    <div class="s101-card"><h2>Assenze</h2>${absH}${link('v68ShowPeople',['ferie'],'Ferie e assenze →')}</div>
    <div class="s101-card"><h2>Budget e produttività</h2>${bud||'<p class="u-note">—</p>'}${prodHtml(D,M)}${link('v68ShowDemand',['prod'],'Budget e produttività →')}</div>

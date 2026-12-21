@@ -172,6 +172,10 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 acts98 = [(tm(z.get('da')), tm(z.get('a'))) for z in (r.get('attivita') or []) if isinstance(z, dict)]
                 acts98 = [(x, y) for x, y in acts98 if x is not None and y is not None and y > x]
                 outside = [(s1, min(s2, op[0])) for s1, s2 in segs if s1 < op[0]] + [(max(s1, op[1]), s2) for s1, s2 in segs if s2 > op[1]]
+                # D-392: pre-apertura / post-chiusura della regola, per chi è tra gli «ammessi»
+                f392 = [(int(t), int(t) + 15) for w in ((inp.get('fuori_orario_v392') or {}).get(d) or []) if n in (w.get('ammessi') or [])
+                        for t0 in (w.get('slots') or []) for t in range(int(t0), int(t0) + int((inp.get('config') or {}).get('gran_slot', 15) or 15), 15)]
+                acts98 = acts98 + f392
                 if not all(all(any(x <= t < y for x, y in acts98) for t in range(o1, o2)) for o1, o2 in outside if o2 > o1):
                     v('FUORI_APERTURA', f'{d} {n}')
             if (d, n) in locked:

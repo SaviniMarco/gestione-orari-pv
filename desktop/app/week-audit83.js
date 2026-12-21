@@ -181,6 +181,7 @@ function role(row,sl){const R=row?.attivita?.length?RS():null;return R?R.slotRol
 function rules(){return cfg().rules_v61||{};}
 // Audit coerenza 14/12 (CR-04): stato delle regole interpretato in un solo punto (disponibilita100.js GOPVDisp.ruleMode):
 // sinonimi (obbligatoria/preferenziale/disattivata) riconosciuti; prima un valore diverso da 'hard' era «non obbligatoria».
+const FO=()=>root.GOPVFuori||(typeof require==='function'?(()=>{try{return require('./fuori392.js');}catch(_){return null;}})():null);// D-392
 const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
 function mode(name,fallback='hard'){const X=DSP();if(X)return X.ruleMode({rules_v61:rules()},name,fallback);return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
 function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
@@ -359,7 +360,7 @@ function auditSchedule(){
       perPerson[name].hours+=total/60;perPerson[name].days++;perPerson[name].day[g]={start:segs[0].a,end:segs.at(-1).b,total,segs};
       if(!op&&!(row.attivita?.length&&segs.every(s=>RS()?.outsideCovered(D,row,s,null))))pushUnique(errors,makeIssue('TURNO_GIORNO_CHIUSO',`${name}|${g}`,`${g} ${name}: turno inserito in un giorno chiuso.`));
       else if(op)segs.forEach((s,si)=>{
-        if((s.a<op.a||s.b>op.b)&&!(row.attivita?.length&&RS()?.outsideCovered(D,row,s,op)))pushUnique(errors,makeIssue('FUORI_APERTURA',`${name}|${g}|${si}`,`${g} ${name}: turno fuori dall’orario di apertura.`));
+        if((s.a<op.a||s.b>op.b)&&!(row.attivita?.length&&RS()?.outsideCovered(D,row,s,op))&&!FO()?.allowed(D,c,g,name,s.a,s.b,op))pushUnique(errors,makeIssue('FUORI_APERTURA',`${name}|${g}|${si}`,`${g} ${name}: turno fuori dall’orario di apertura.`));
         if(s.b-s.a>360)pushUnique(errors,makeIssue('SEGMENTO_OLTRE_6H',`${name}|${g}|${si}`,`${g} ${name}: segmento continuo oltre 6 ore.`,s.b-s.a-360));
       });
       for(let i=1;i<segs.length;i++)if(segs[i].a<segs[i-1].b)pushUnique(errors,makeIssue('FASCE_SOVRAPPOSTE',`${name}|${g}|${i}`,`${g} ${name}: fasce sovrapposte.`));
@@ -460,6 +461,9 @@ function auditSchedule(){
     });
   });
 
+  // D-392: pre-apertura / post-chiusura senza attività: almeno N persone in ogni quarto d'ora (come un presidio)
+  try{for(const x of FO()?.check(D,c)||[]){const L=x.tipo==='pre'?'pre-apertura':'post-chiusura';
+    pushUnique(errors,makeIssue('FUORI_ORARIO_MINIMO',`${x.g}|${x.tipo}`,`${x.g} ${x.da}–${x.a}: ${L} ${x.peggio}/${x.min} persone (${x.fasce.length===x.minuti/15?'tutta la fascia':'dalle '+x.fasce[0].t}).`,x.min-x.peggio,{day:x.g,time:x.fasce[0].t,until:x.a,have:x.peggio,required:x.min}));}}catch(e){if(typeof console!=='undefined')console.warn('pre-apertura/post-chiusura',e);}
   for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/0.6)/100;
     if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
     else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}

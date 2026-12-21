@@ -64,7 +64,7 @@ const TIPI=[['tecnico','Errori tecnici del programma'],['dati','Dati mancanti o 
 const TIPO_LABEL=Object.fromEntries(TIPI);
 // famiglia: [tipo, codici, problema(n), perché, dove, cosa fare, come verificare, dipende dai turni]
 const FAM={
- copertura:['personale',['PRESIDIO_MINIMO','REPARTO_MINIMO','CASSA_MINIMA','TARGET_REPARTO_HARD','TARGET_CURVA_HARD'],n=>`${n} ${n===1?'fascia':'fasce'} con meno persone del minimo richiesto`,
+ copertura:['personale',['PRESIDIO_MINIMO','REPARTO_MINIMO','CASSA_MINIMA','TARGET_REPARTO_HARD','TARGET_CURVA_HARD','FUORI_ORARIO_MINIMO'],n=>`${n} ${n===1?'fascia':'fasce'} con meno persone del minimo richiesto`,
   'In queste fasce sono in turno meno persone di quelle richieste dalle regole del presidio (negozio, reparto o cassa).',
   'Pianificazione turni, nel giorno indicato (vista giorno con la copertura per fascia).',
   'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Prepara la settimana»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',

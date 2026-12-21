@@ -175,6 +175,11 @@ function analyze(payload,dry,opt={}){
   testo:`Attività senza persone indicate: ${L.map(x=>x.nome).join(', ')}`,
   perche:'Un’attività la fa solo chi indichi tu. Finché non scegli almeno una persona, Colab non la pianifica.',
   dove_correggere:'Catalogo attività › l’attività › Chi (oppure Dipendenti › scheda › Attività abilitate)'});}}catch(_){}
+ // D-392: pre-apertura / post-chiusura con meno persone possibili del minimo
+ try{const F=root.GOPVFuori,d=S();for(const x of F?.feasibility?.(d)||[]){const L=x.tipo==='pre'?'Pre-apertura':'Post-chiusura';
+  rows.push({categoria:'mancanza',tipo:L+': persone insufficienti',giorno:x.g,fascia:`${x.da}–${x.a}`,testo:`${L} ${x.g} ${x.da}–${x.a}: servono ${x.min} persone, ne possono esserci ${x.disponibili}`,
+   perche:'La regola chiede un minimo di persone prima dell’apertura o dopo la chiusura, ma tra le persone a cui si applica non ce ne sono abbastanza libere quel giorno.',
+   dove_correggere:'Regole e presidi › Orari › Pre-apertura e post-chiusura (persone o «a chi si applica»), oppure Calendario annuale › il giorno'});}}catch(_){}
  // CR-03 (audit 14/12): attività obbligatorie che Colab non pianifica (negozio chiuso o fuori orario non ammesso)
  for(const u of lev.non_modellate||[])rows.push({categoria:u.scoperta_alle?'mancanza':'avviso',tipo:u.scoperta_alle?'Attività a negozio chiuso: persone abilitate insufficienti':'Attività da inserire a mano',
   giorno:u.giorno,fascia:`${u.dal}–${u.al}`,testo:`${u.attivita} · ${u.giorno} ${u.dal}–${u.al}${u.chiuso?' (negozio chiuso al pubblico)':' (fuori orario)'}`,

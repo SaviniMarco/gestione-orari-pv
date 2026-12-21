@@ -101,6 +101,22 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
 // sempre: scheduler_cfg.chiusura_policy, letto da controllo finale, Prepara e motore. Le festività chiuse senza scelta
 // scalano le ore a tutti (decisione Marco 19/12); la singola data si cambia nel Calendario annuale.
 const CLOSE_OPTS=[['riposo_flag_scala_ore','Riposo solo per chi ha il flag, agli altri si scalano le ore'],['scala_tutti','Scala le ore a tutti'],['riposo_tutti','Riposo per tutti']];
+/** D-392: pre-apertura e post-chiusura senza attività (minuti e persone per giorno; a chi si applica). */
+function fuoriRule(D){const F=root.GOPVFuori;if(!F)return '';const c=D.scheduler_cfg||{},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),tmn=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+m;};
+ const reps=(D.gruppi_presidio||[]).map(g=>g?.nome).filter(Boolean),ppl=Object.keys(D.turni_db||{});
+ const cell=(k,g,f)=>{const v=F.general(c,g,k);return `<input type="text" inputmode="numeric" data-fo="${k}|${g}|${f}" value="${v&&v[f]?esc(v[f]):''}" placeholder="—" style="width:52px" aria-label="${F.LABEL[k]} ${g} ${f==='minuti'?'minuti':'persone'}">`;};
+ const win=(k,g)=>{const v=F.general(c,g,k),o=GOPVOpening.base(D,g);if(!F.on(v)||!o)return '';const a=tmn(o.a),b=tmn(o.b);return `<small class="u-muted">${k==='pre'?hm(Math.max(0,a-v.minuti))+'–'+o.a:o.b+'–'+hm(Math.min(1440,b+v.minuti))}</small>`;};
+ const chi=k=>{const x=F.chi(c,k),n=F.eligible(D,k,c).length;
+  return `<div class="u-fo-chi"><b>${F.LABEL[k]}: a chi si applica</b> <select data-fochi="${k}" aria-label="${F.LABEL[k]}: a chi si applica">${[['tutti','Tutti'],['reparti','Solo alcuni reparti'],['persone','Solo alcune persone']].map(([v,l])=>`<option value="${v}" ${x.modo===v?'selected':''}>${l}</option>`).join('')}</select> <span class="u-muted">${n} ${n===1?'persona':'persone'}</span>
+  ${x.modo==='reparti'?`<div class="u-chips">${reps.map(r=>`<label class="u-switch"><input type="checkbox" data-forep="${k}|${esc(r)}" ${x.reparti.includes(r)?'checked':''}> ${esc(r)}</label>`).join('')}</div>`:''}
+  ${x.modo==='persone'?`<div class="u-chips u-fo-ppl">${ppl.map(p=>`<label class="u-switch"><input type="checkbox" data-foper="${k}|${esc(p)}" ${x.persone.includes(p)?'checked':''}> ${esc(p)}</label>`).join('')}</div>`:''}</div>`;};
+ return `<h3 style="margin:16px 0 4px">Pre-apertura e post-chiusura</h3>
+ <p class="u-note">Persone che devono esserci prima dell’apertura o dopo la chiusura anche senza un’attività (es. 60 minuti prima, almeno 2 persone). Colab allunga i turni di chi è indicato sotto; quelle ore contano come lavorate ma non nel presidio né nella produttività. Vuoto = nessuno. Per una data diversa: Calendario annuale › il giorno.</p>
+ <table class="u-tab u-fo"><thead><tr><th>Giorno</th><th>Pre-apertura: minuti</th><th>persone</th><th></th><th>Post-chiusura: minuti</th><th>persone</th><th></th></tr></thead><tbody>
+ ${DAYS.map((g,i)=>`<tr data-key="${'fo|'+g}"><td>${DAY_LONG[i]}</td><td>${cell('pre',g,'minuti')}</td><td>${cell('pre',g,'min')}</td><td>${win('pre',g)}</td><td>${cell('post',g,'minuti')}</td><td>${cell('post',g,'min')}</td><td>${win('post',g)}</td></tr>`).join('')}</tbody></table>
+ <div class="u-err" data-err="fuori" role="status"></div>
+ ${chi('pre')}${chi('post')}
+ <p class="u-note">Chi ha turni fissi o bloccati resta com’è: conta solo se il suo turno copre già quella fascia.</p>`;}
 function closureRule(D){const v=String(D.scheduler_cfg?.chiusura_policy||'riposo_flag_scala_ore');
  return `<div class="u-form" data-ux385="regola-chiusure" style="margin-top:10px"><label class="u-field"><span>Giorni chiusi: come contano le ore dei dipendenti</span>
   <select data-sel="scheduler_cfg.chiusura_policy">${CLOSE_OPTS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(l)}</option>`).join('')}</select>
@@ -114,6 +130,7 @@ function edOrari(D){const m=D.scheduler_cfg?._opening_migration90;
   return `<tr data-key="${'o|'+g}"><td>${DAY_LONG[i]}</td><td><label class="u-switch"><input type="checkbox" data-open="${g}" ${closed?'':'checked'}> ${closed?'chiuso':'aperto'}</label></td><td><input type="text" data-oa="${g}" value="${esc(a)}" style="width:72px" ${closed?'disabled':''} aria-label="Apertura ${DAY_LONG[i]}"></td><td><input type="text" data-ob="${g}" value="${esc(b)}" style="width:72px" ${closed?'disabled':''} aria-label="Chiusura ${DAY_LONG[i]}"></td><td class="n">${closed?'—':fmt((GOPVHours.endMin(b)-GOPVHours.startMin(a))/60,1)}</td></tr>`;}).join('')}</tbody></table>
  <div class="u-err" data-err="orari" role="status"></div>
  ${closureRule(D)}
+ ${fuoriRule(D)}
  <p class="u-note">Valgono per tutte le settimane: controllo dei turni, fabbisogno della Produttività e calcolo Colab. Orari diversi per periodo o per una data (festività, chiusure, aperture straordinarie): <button class="ds-btn link" ${U.go('gopvOpenCalendar',[{view:'mese',tab:'orari'}])}>Calendario annuale →</button></p>`;}
 function edPresidio(D,c){const cfg=D.scheduler_cfg||{},ex=exceptions(D);
  const hours=[];for(let h=6;h<24;h++)hours.push(String(h).padStart(2,'0')+':00');
@@ -217,6 +234,12 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D.wfm_v69=D.wfm_v69||{schema:'v69_wfm_daily',config:{},daily:{},calibration:{}};D.wfm_v69.config=D.wfm_v69.config||{};D.wfm_v69.config.target_productivity=v;});return;}
  if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
+ if(t.dataset.fo){const F=root.GOPVFuori,[k,g]=t.dataset.fo.split('|'),q=f=>box.querySelector(`[data-fo="${k}|${g}|${f}"]`)?.value.trim()??'';const v={minuti:q('minuti'),min:q('min')};
+  try{F.norm(v,`${F.LABEL[k]} ${g}`);}catch(x){t.setAttribute('aria-invalid','true');err(box,'fuori',x.message);return;}
+  t.removeAttribute('aria-invalid');err(box,'fuori','');if(v.minuti===''||v.min===''){if(!(v.minuti===''&&v.min===''))return;}U.commit(D=>F.setGeneral(D,k,g,v.minuti===''?null:v));return;}
+ if(t.dataset.fochi){const F=root.GOPVFuori,k=t.dataset.fochi;U.commit(D=>{const x=F.chi(D.scheduler_cfg,k);F.setChi(D,k,{...x,modo:t.value});});return;}
+ if(t.dataset.forep||t.dataset.foper){const F=root.GOPVFuori,rep=!!t.dataset.forep,[k,v]=(t.dataset.forep||t.dataset.foper).split('|');
+  U.commit(D=>{const x=F.chi(D.scheduler_cfg,k),L=new Set(rep?x.reparti:x.persone);if(t.checked)L.add(v);else L.delete(v);F.setChi(D,k,{...x,[rep?'reparti':'persone']:[...L]});});return;}
  if(t.dataset.open){const g=t.dataset.open,on=t.checked;U.commit(D=>GOPVOpening.set(D,g,{closed:!on}));return;}
  if(t.dataset.oa||t.dataset.ob){const g=t.dataset.oa||t.dataset.ob,isA=!!t.dataset.oa,v=isA?time(t.value):root.GOPVWeek.clock(t.value,true);
   try{if(!v)throw new Error(`${g}: orario non valido (formato 09:00).`);GOPVOpening.set(JSON.parse(JSON.stringify({scheduler_cfg:D.scheduler_cfg})),g,isA?{a:v}:{b:v});}

@@ -810,6 +810,37 @@ def _v98_act_extra_slots(data, gran=None):
                 continue
             if sl < rng[0] or sl >= rng[1]:
                 out[d].add(sl)
+    for (d, sl) in _v392_fuori(data, gran):
+        out[d].add(sl)
+    return out
+
+def _v392_fuori(data, gran=None):
+    """D-392: pre-apertura / post-chiusura senza attività. {(giorno, slot): [(minimo, set(ammessi)), ...]} fuori orario
+    (giorno aperto). Lavorare lì non conta per presidio, reparti, chiavi a parte (primo ingresso) né produttività."""
+    if gran is None:
+        gran = _to_int((data.get('config', {}) or {}).get('gran_slot', 15), 15)
+        if gran not in (15, 30):
+            gran = 15
+    out = {}
+    blk = data.get('fuori_orario_v392') or {}
+    if not isinstance(blk, dict):
+        return out
+    for d, lst in blk.items():
+        if d not in DAYS or not isinstance(lst, list):
+            continue
+        rng = _day_open_range(data, d)
+        if not rng:
+            continue
+        for w in lst:
+            if not isinstance(w, dict):
+                continue
+            mn = max(0, _to_int(w.get('min', 0), 0))
+            amm = set(str(n) for n in (w.get('ammessi') or []))
+            for sl in w.get('slots') or []:
+                sl = _to_int(sl, -1)
+                if sl < 0 or sl >= 24 * 60 or sl % gran or (rng[0] <= sl < rng[1]):
+                    continue
+                out.setdefault((d, sl), []).append((mn, amm))
     return out
 
 def _build_slot_grid(data):
@@ -2743,11 +2774,30 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                                 obj_t3.append(-2 * sum(starts))
 
     # v98.2 (EV-36): negli intervalli fuori orario si è presenti solo per fare un'attività (stesso turno continuo).
+    # D-392: nelle fasce di pre-apertura / post-chiusura ci può stare anche chi è tra gli «ammessi» della regola,
+    # senza attività; minimo di persone come un presidio (morbido, peso alto: la carenza la segnala il controllo finale).
+    fuori_v392 = _v392_fuori(data, gran)
+    if fuori_v392:
+        w_f392 = 50 * max(1, _to_int(rule_weights_v63.get('attivita', 12), 12))
+        for (d, sl), reqs in fuori_v392.items():
+            for k392, (mn, amm) in enumerate(reqs):
+                if mn <= 0:
+                    continue
+                # conta chi è presente (ammessi, chi fa un'attività, turni bloccati): stesso conteggio del controllo finale
+                xs = [x.get((e['nome'], d, sl)) for e in active]
+                xs = [v for v in xs if v is not None and not _v91_is_const_zero(model, v)]
+                locked_n = len(locked_slot_names.get(d, {}).get(sl, set()) - {e['nome'] for e in active})
+                sh = model.NewIntVar(0, mn, f'f392short_{d}_{sl}_{k392}')
+                model.Add(sh >= mn - (sum(xs) if xs else 0) - locked_n)
+                obj_t1.append(-w_f392 * sh)
     for d, extra in act_extra_v98.items():
         for sl in extra:
+            amm392 = set().union(*[a for _, a in fuori_v392.get((d, sl), [])]) if fuori_v392.get((d, sl)) else set()
             for e in active:
                 xv = x.get((e['nome'], d, sl))
                 if xv is None or _v91_is_const_zero(model, xv):
+                    continue
+                if e['nome'] in amm392:
                     continue
                 ys = [group_assign[(e['nome'], d, sl, g)] for g in act_groups_v100 if (e['nome'], d, sl, g) in group_assign]
                 if ys:

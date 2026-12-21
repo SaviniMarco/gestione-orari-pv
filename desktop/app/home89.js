@@ -12,7 +12,7 @@ const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/i;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(n,d=0)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
 const num=(v,kind)=>{const n=root.GOPV86?.numeric?root.GOPV86.numeric(v,kind):Number(v);return Number.isFinite(n)?n:0;};
-const AREA={PRESIDIO_MINIMO:'Presidio',PRESIDIO_MASSIMO:'Presidio',TARGET_CURVA_HARD:'Presidio',TARGET_REPARTO_HARD:'Reparti',REPARTO_MINIMO:'Reparti',REPARTO_COPERTURA_RIDOTTA:'Reparti',CASSA_MINIMA:'Reparti',FALLBACK_REPARTO_HARD:'Reparti',COMPETENZA_REPARTO:'Reparti',
+const AREA={PRESIDIO_MINIMO:'Presidio',FUORI_ORARIO_MINIMO:'Presidio',PRESIDIO_MASSIMO:'Presidio',TARGET_CURVA_HARD:'Presidio',TARGET_REPARTO_HARD:'Reparti',REPARTO_MINIMO:'Reparti',REPARTO_COPERTURA_RIDOTTA:'Reparti',CASSA_MINIMA:'Reparti',FALLBACK_REPARTO_HARD:'Reparti',COMPETENZA_REPARTO:'Reparti',
  ORE_CONTRATTUALI:'Ore',ORE_CASSA_MAX:'Ore',CHIAVI_APERTURA:'Apertura',CHIAVI_CHIUSURA:'Chiusura',RICHIESTE_IN_ATTESA:'Assenze',CALENDARIO_IN_ATTESA:'Assenze',CAMBI_TURNO_IN_ATTESA:'Assenze',
  ASSENZA_VIOLATA:'Assenze',MATRICOLA_MANCANTE:'Anagrafica',SETTIMANA_MANCANTE:'Settimana',ORARIO_INVALIDO:'Orari',FASCIA_INCOMPLETA:'Orari',FASCE_SOVRAPPOSTE:'Orari',RIGA_DUPLICATA:'Orari',SEGMENTO_OLTRE_6H:'Orari',TURNO_TROPPO_CORTO:'Orari',TURNO_TROPPO_LUNGO:'Orari',FUORI_APERTURA:'Orari',TURNO_GIORNO_CHIUSO:'Orari',RIPOSO_11H:'Riposi',RIPOSI_MINIMI:'Riposi',GIORNI_CONSECUTIVI:'Riposi',SPEZZATO_SOTTO_6H:'Spezzati',PARTE_SPEZZATO_CORTA:'Spezzati',PAUSA_SPEZZATO_CORTA:'Spezzati',PAUSA_SPEZZATO_LUNGA:'Spezzati',TROPPI_SPEZZATI:'Spezzati'};
 

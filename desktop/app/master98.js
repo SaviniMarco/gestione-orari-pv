@@ -27,7 +27,7 @@ const MODEL='GOPV98-MASTER-1';
 const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce',indf:'Indisponibilità fisse'};
 const HEAD={
  negozio:['Campo','Valore','Note'],
- orari:['Giorno','Aperto','Apertura','Chiusura'],
+ orari:['Giorno','Aperto','Apertura','Chiusura','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone'],
  regole:['Argomento','Impostazione','Valore','Valori ammessi','Codice'],
  fasce:['Ora',...DAYS],
  altro:['Matricola','Persona','Chi pianifica i turni','Contratto solo weekend','Max chiusure a settimana','Max aperture a settimana','Max mattine a settimana','Max pomeriggi a settimana'],
@@ -149,7 +149,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out.Anno=[...an.Anno.map(r=>r[0]==='Modello'?['Modello',MODEL]:r),['Scaricato il',new Date().toISOString().slice(0,16).replace('T',' ')]];
  out[S.negozio]=[HEAD.negozio,...STORE.map(([k,l,t,a,b])=>{let v=k==='ore_full_time'?(B()?.fullTimeHours?B().fullTimeHours(D):D[k]):D[k];
   if(t==='patrono'&&/^\d{2}-\d{2}$/.test(v||''))v=v.slice(3)+'/'+v.slice(0,2);return [l,v??'',t==='num'?'da '+a+' a '+b:t==='patrono'?'es. 24/06':''];})];
- out[S.orari]=[HEAD.orari,...DAYS.map((g,i)=>{const chiuso=!!c.chiuso_gg?.[g];return [DAY_LONG[i],chiuso?'No':'Sì',chiuso?'':c.apertura_gg?.[g]||c.apertura||'',chiuso?'':c.chiusura_gg?.[g]||c.chiusura||''];})];
+ out[S.orari]=[HEAD.orari,...DAYS.map((g,i)=>{const chiuso=!!c.chiuso_gg?.[g];const FO=root.GOPVFuori||req('./fuori392.js'),fv=k=>{const x=FO?.general(c,g,k);return FO?.on(x)?[x.minuti,x.min]:['',''];};return [DAY_LONG[i],chiuso?'No':'Sì',chiuso?'':c.apertura_gg?.[g]||c.apertura||'',chiuso?'':c.chiusura_gg?.[g]||c.chiusura||'',...fv('pre'),...fv('post')];})];
  out[S.regole]=[HEAD.regole,...RULES.map(([a,l,p,t,x,mx])=>{const v=get(c,p);
   const shown=t==='mode'?(MODES.find(m=>m[0]===v)||[null,''])[1]:t==='sel'?(x.find(o=>String(o[0])===String(v))||[null,''])[1]:show(v);
   return [a,l,shown,t==='mode'?MODES.map(m=>m[1]).join(' / '):t==='sel'?x.map(o=>o[1]).join(' / '):'da '+x+' a '+mx,p];})];
@@ -187,7 +187,7 @@ function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',
 
 // ---------- lettura dei singoli fogli ----------
 // D-389: colonne aggiunte dopo (file scaricati prima restano importabili: colonna assente = valore invariato)
-const OPT_COLS=['Tutti abilitati'];
+const OPT_COLS=['Tutti abilitati','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone'];// D-392: pre/post
 function rowsOf(tables,name,head,errors){const t=tab(tables,name),h=t?(t[0]||[]).map(key):[];
  return YR().rowsOf(tables,name,head.filter(x=>!OPT_COLS.includes(x)||h.includes(key(x))),errors);}
 /** Fogli anagrafica → {reparti,fasce,regole,people,shifts} come readWorkbook (people82.js). */
@@ -238,7 +238,12 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
  // 2) Orari negozio (regola generale)
  for(const {row,v} of rowsOf(tables,S.orari,HEAD.orari,errors)||[])try{
   const i=DAY_LONG.findIndex(d=>key(d)===key(v.Giorno)||key(d).slice(0,3)===key(v.Giorno));if(i<0)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto.');
-  const g=DAYS[i],c=next.scheduler_cfg;if(unset(v.Aperto)&&unset(v.Apertura)&&unset(v.Chiusura))continue;
+  const g=DAYS[i],c=next.scheduler_cfg;
+  // D-392: pre-apertura / post-chiusura (colonne facoltative: assenti = invariato; vuote = nessuna)
+  {const FO=root.GOPVFuori||req('./fuori392.js');if(FO)for(const [k,L] of [['pre','Pre-apertura'],['post','Post-chiusura']]){const m=v[L+' minuti'],p=v[L+' persone'];if(m===undefined&&p===undefined)continue;
+   const n=FO.norm(unset(m)&&unset(p)?null:{minuti:unset(m)?0:clean(m),min:unset(p)?0:clean(p)},L),old=FO.general(c,g,k),sig=x=>FO.on(x)?x.minuti+'|'+x.min:'';
+   if(sig(n)!==sig(old)){FO.setGeneral(next,k,g,n);ch('Orari negozio',DAY_LONG[i]+': '+L.toLowerCase()+' '+(FO.on(n)?n.minuti+' min, '+n.min+' persone':'nessuna'));}}}
+  if(unset(v.Aperto)&&unset(v.Apertura)&&unset(v.Chiusura))continue;
   const open=unset(v.Aperto)?!c.chiuso_gg?.[g]:X.yesNo(v.Aperto,'Aperto');
   if(!open){if(!c.chiuso_gg?.[g]){(c.chiuso_gg??={})[g]=true;ch('Orari negozio',DAY_LONG[i]+': chiuso');}continue;}
   const a=unset(v.Apertura)?c.apertura_gg?.[g]||c.apertura||'09:00':X.time(v.Apertura,'Apertura'),b=unset(v.Chiusura)?c.chiusura_gg?.[g]||c.chiusura||'21:00':X.time(v.Chiusura,'Chiusura');
