@@ -548,6 +548,12 @@ def _v91_cash_cap_h(emp, data):
         return own
     cfg = (data.get('config') or {})
     limits = ((cfg.get('rules_v61') or {}).get('limiti') or {})
+    pt = _v397_pt(emp, cfg)
+    if 'max_ore_cassa_sett' in pt:
+        try:
+            return max(0.0, float(pt.get('max_ore_cassa_sett') or 0))
+        except (TypeError, ValueError):
+            pass
     try:
         return max(0.0, float(limits.get('max_ore_cassa_sett_default', 0) or 0))
     except (TypeError, ValueError):
@@ -682,6 +688,55 @@ def _pattern_break_ok(p, pausa_min=30, min_part_min=180, max_pause_min=180, no_s
     if len(segs) < 2:
         return False
     return True
+
+def _v397_cat(e, cfg):
+    ft_h = float((cfg or {}).get('ore_full_time', 40) or 40)
+    try:
+        return 'ft' if float((e or {}).get('fte', 0) or 0) >= ft_h - 1e-6 else 'pt'
+    except (TypeError, ValueError):
+        return 'ft'
+
+
+def _v397_tipi(e, cfg):
+    """D-397: tipologie di spezzato attive per la persona (tempo pieno / part time). None = nessuna tipologia nel file
+    (regole di oggi); [] = nessuno spezzato ammesso per la sua categoria. Minuti gia' risolti dal programma."""
+    tipi = (cfg or {}).get('tipi_turno_v397')
+    if not isinstance(tipi, list) or not tipi:
+        return None
+    cat = _v397_cat(e, cfg)
+    return [t for t in tipi if isinstance(t, dict) and t.get(cat) and t.get('id')]
+
+
+def _v397_pause(e, cfg):
+    """D-397: regole di pausa del turno continuo con pausa breve per la categoria della persona, ordinate per durata:
+    [{'oltre': min, 'fino': min|None, 'pausa_min': min, 'pausa_max': min}]."""
+    rr = [r for r in ((cfg or {}).get('regole_pausa_v397') or []) if isinstance(r, dict) and r.get(_v397_cat(e, cfg))]
+    rr = sorted(rr, key=lambda r: _to_int(r.get('oltre'), 0))
+    out = []
+    for i, r in enumerate(rr):
+        nxt = _to_int(rr[i + 1].get('oltre'), 0) if i + 1 < len(rr) else None
+        out.append({'oltre': _to_int(r.get('oltre'), 0), 'fino': nxt, 'pausa_min': _to_int(r.get('pausa_min'), 0),
+                    'pausa_max': _to_int(r.get('pausa_max'), 24 * 60)})
+    return out
+
+def _v397_pt(e, cfg):
+    """v98.7 (D-397, Marco 21/12): regole proprie del part time (Regole › Turni, colonna «Part time»). Dizionario delle
+    sole regole diverse dal tempo pieno, gia' in unita' del motore; vuoto per il tempo pieno o senza regole part time.
+    Part time = ore di contratto sotto le ore del tempo pieno (stessa soglia dei riposi minimi)."""
+    pt = ((cfg or {}).get('ftpt_v397') or {}).get('pt') or {}
+    if not pt or not isinstance(e, dict):
+        return {}
+    ft_h = float((cfg or {}).get('ore_full_time', 40) or 40)
+    try:
+        fte = float(e.get('fte', 0) or 0)
+    except (TypeError, ValueError):
+        fte = 0.0
+    return pt if fte < ft_h - 1e-6 else {}
+
+
+def _v397_mode(e, cfg, key, default):
+    m = str(_v397_pt(e, cfg).get(key + '_mode') or '').strip().lower()
+    return m if m in ('hard', 'soft', 'off') else default
 
 def _to_int(v, default=0):
     try:
@@ -2349,6 +2404,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     overtime_vars = {}
     split_count_terms = defaultdict(list)
     split_day_by_emp_day = {}
+    tipo_days_v397 = defaultdict(list)  # D-397: (nome, id tipologia) -> giorni in cui il suo spezzato e' di quella tipologia
     fixed_week_template = {}
     rule_soft_terms = []
 
@@ -2440,7 +2496,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         var = model.NewConstant(0)
                     x[(name, d, sl)] = var
         else:
-            min_turno_slots = min_turno_slots_default
+            _pt397 = _v397_pt(e, cfg)
+            min_turno_slots = max(1, int(math.ceil(_to_int(_pt397['min_turno_min'], 180) / gran))) if 'min_turno_min' in _pt397 else min_turno_slots_default
+            max_turno_slots_e = max(1, int(math.floor(_to_int(_pt397['max_turno_min'], 480) / gran))) if 'max_turno_min' in _pt397 else max_turno_slots
+            min_ore_turno_mode_e = _v397_mode(e, cfg, 'min_ore_turno', min_ore_turno_mode_v63)
+            max_ore_giorno_mode_e = _v397_mode(e, cfg, 'max_ore_giorno', max_ore_giorno_mode_v63)
             for d in DAYS:
                 wd[(name, d)] = model.NewBoolVar(f'wd_{name}_{d}')
                 full_unav = _day_blocked(e, d, blocked_days, frozen_days) or not day_slots.get(d)
@@ -2482,16 +2542,16 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 max_possible_day = max(1, len(day_slots.get(d, set())))
                 model.Add(day_total >= wd[(name, d)])
                 model.Add(day_total <= wd[(name, d)] * max_possible_day)
-                if max_ore_giorno_mode_v63 == 'hard':
-                    model.Add(day_total <= max_turno_slots)
-                elif max_ore_giorno_mode_v63 == 'soft':
+                if max_ore_giorno_mode_e == 'hard':
+                    model.Add(day_total <= max_turno_slots_e)
+                elif max_ore_giorno_mode_e == 'soft':
                     over_day = model.NewIntVar(0, max_possible_day, f'maxday_soft_{_safe_name_key(name)}_{d}')
-                    model.Add(over_day >= day_total - max_turno_slots)
+                    model.Add(over_day >= day_total - max_turno_slots_e)
                     model.Add(over_day >= 0)
                     rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('max_ore_giorno', 12), 12)) * over_day)
-                if min_ore_turno_mode_v63 == 'hard':
+                if min_ore_turno_mode_e == 'hard':
                     model.Add(day_total >= wd[(name, d)] * min_turno_slots)
-                elif min_ore_turno_mode_v63 == 'soft':
+                elif min_ore_turno_mode_e == 'soft':
                     under_day = model.NewIntVar(0, min_turno_slots, f'minday_soft_{_safe_name_key(name)}_{d}')
                     model.Add(under_day >= wd[(name, d)] * min_turno_slots - day_total)
                     model.Add(under_day >= 0)
@@ -2578,6 +2638,80 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                                     model.Add(bad_pause <= starts[sidx])
                                     model.Add(bad_pause >= en + starts[sidx] - 1)
                                     rule_soft_terms.append(-max(1, _to_int(rule_weights_v63.get('max_pausa_spezzato', 8), 8)) * bad_pause)
+
+                # v98.7 (D-397, Marco 21/12): tipologie di spezzato e regole di pausa. Senza tipologie nel file nulla cambia.
+                # Prima/ultima fascia lavorata (F, L) rendono lineari ampiezza (L-F+1) e pausa (ampiezza - ore del giorno).
+                tipi397, pause397 = _v397_tipi(e, cfg), _v397_pause(e, cfg)
+                if (tipi397 is not None or pause397) and not full_unav:
+                    nsl = len(slots)
+                    F397 = model.NewIntVar(0, nsl - 1, f'v397f_{_safe_name_key(name)}_{d}')
+                    L397 = model.NewIntVar(0, nsl - 1, f'v397l_{_safe_name_key(name)}_{d}')
+                    for idx, var in enumerate(day_vars):
+                        if _v91_is_const_zero(model, var):
+                            continue
+                        model.Add(F397 <= idx).OnlyEnforceIf(var)
+                        model.Add(L397 >= idx).OnlyEnforceIf(var)
+                    tf397 = model.NewBoolVar(f'v397tf_{_safe_name_key(name)}_{d}')
+                    tl397 = model.NewBoolVar(f'v397tl_{_safe_name_key(name)}_{d}')
+                    model.AddElement(F397, day_vars, tf397)
+                    model.AddElement(L397, day_vars, tl397)
+                    model.Add(tf397 >= wd[(name, d)])
+                    model.Add(tl397 >= wd[(name, d)])
+                    span397 = L397 - F397 + 1
+                    if tipi397 is not None:
+                        tvars397 = []
+                        for k397, t in enumerate(tipi397):
+                            tv = model.NewBoolVar(f'v397t_{_safe_name_key(name)}_{d}_{k397}')
+                            tvars397.append(tv)
+                            tipo_days_v397[(name, t['id'])].append(tv)
+                            model.Add(tv <= real_split)
+                            if t.get('dur_min'):
+                                model.Add(day_total * gran >= t['dur_min']).OnlyEnforceIf(tv)
+                            if t.get('dur_max'):
+                                model.Add(day_total * gran <= t['dur_max']).OnlyEnforceIf(tv)
+                            if t.get('pausa_min'):
+                                model.Add((span397 - day_total) * gran >= t['pausa_min']).OnlyEnforceIf(tv)
+                            if t.get('pausa_max'):
+                                model.Add((span397 - day_total) * gran <= t['pausa_max']).OnlyEnforceIf(tv)
+                            if t.get('ampiezza_max'):
+                                model.Add(span397 * gran <= t['ampiezza_max']).OnlyEnforceIf(tv)
+                            if t.get('parte_max'):
+                                pm = max(1, int(t['parte_max'] // gran))
+                                for w in range(0, max(0, nsl - pm)):
+                                    model.Add(sum(day_vars[w:w + pm + 1]) <= pm).OnlyEnforceIf(tv)
+                            if t.get('parte_min') and int(math.ceil(t['parte_min'] / gran)) > min_segment_slots:
+                                pn = int(math.ceil(t['parte_min'] / gran))
+                                for sidx, st in enumerate(starts):
+                                    for eidx in range(sidx, min(len(ends), sidx + pn - 1)):
+                                        model.Add(st + ends[eidx] + tv <= 2)
+                        # uno spezzato vero deve rientrare in almeno una tipologia attiva per la persona
+                        if tvars397:
+                            model.Add(sum(tvars397) >= real_split)
+                        else:
+                            model.Add(real_split == 0)
+                    if pause397 and pausa_day_v97:
+                        short397 = model.NewBoolVar(f'v397sh_{_safe_name_key(name)}_{d}')
+                        model.Add(short397 == is_split_day - real_split)
+                        for k397, r in enumerate(pause397):
+                            lo, hi = r['oltre'], r.get('fino')
+                            inb = model.NewBoolVar(f'v397pb_{_safe_name_key(name)}_{d}_{k397}')
+                            # inb = giornata con pausa breve e durata in (oltre, fino]
+                            model.Add(day_total * gran >= lo + 1).OnlyEnforceIf(inb)
+                            if hi is not None:
+                                model.Add(day_total * gran <= hi).OnlyEnforceIf(inb)
+                            model.Add(inb <= short397)
+                            over_lo = model.NewBoolVar(f'v397po_{_safe_name_key(name)}_{d}_{k397}')
+                            model.Add(day_total * gran >= lo + 1).OnlyEnforceIf(over_lo)
+                            model.Add(day_total * gran <= lo).OnlyEnforceIf(over_lo.Not())
+                            if hi is not None:
+                                under_hi = model.NewBoolVar(f'v397pu_{_safe_name_key(name)}_{d}_{k397}')
+                                model.Add(day_total * gran <= hi).OnlyEnforceIf(under_hi)
+                                model.Add(day_total * gran >= hi + 1).OnlyEnforceIf(under_hi.Not())
+                                model.Add(inb >= short397 + over_lo + under_hi - 2)
+                            else:
+                                model.Add(inb >= short397 + over_lo - 1)
+                            model.Add((span397 - day_total) * gran >= r['pausa_min']).OnlyEnforceIf(inb)
+                            model.Add((span397 - day_total) * gran <= r['pausa_max']).OnlyEnforceIf(inb)
 
                 # Conteggio hard degli spezzati: conta il giorno solo se la pausa tra due segmenti
                 # è pari o superiore alla soglia configurata (es. 30min, 2h, ecc.).
@@ -3335,15 +3469,29 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                               f"{round(reachable * gran / 60.0, 2)} ({k_days} giorni lavorabili, turni bloccati, indisponibilita' "
                               "e massimo ore al giorno). Correggere il turno bloccato, le assenze o il contratto."),
             })
-        if max_split_count_week >= 0 and split_count_terms.get(name):
+        _pt397 = _v397_pt(e, cfg)
+        max_split_e = _to_int(_pt397['max_spezzati_sett'], max_split_count_week) if 'max_spezzati_sett' in _pt397 else max_split_count_week
+        max_spezzati_mode_e = _v397_mode(e, cfg, 'max_spezzati_sett', max_spezzati_mode_v63)
+        # D-397: massimo a settimana di ogni tipologia di spezzato per tempo pieno / part time (0 = nessun limite)
+        for t in (_v397_tipi(e, cfg) or []):
+            lim = _to_int(t.get('max_' + _v397_cat(e, cfg)), 0)
+            tv_w = tipo_days_v397.get((name, t['id'])) or []
+            if lim > 0 and tv_w and len(tv_w) > lim:
+                if max_spezzati_mode_e == 'soft':
+                    t_ex = model.NewIntVar(0, 7, f'v397tmax_{_safe_name_key(name)}_{_safe_name_key(str(t["id"]))}')
+                    model.Add(t_ex >= sum(tv_w) - lim)
+                    obj_t1.append(-max(1, _to_int(rule_weights_v63.get('equita_spezzati', 5), 5)) * t_ex)
+                elif max_spezzati_mode_e == 'hard':
+                    model.Add(sum(tv_w) <= lim)
+        if max_split_e >= 0 and split_count_terms.get(name):
             # v93: gli spezzati gia' fissati nella settimana occupano il tetto settimanale (contati una volta).
             split_manual = int(manual_counts_v93.get(name, {}).get('spezzati', 0))
             split_expr = sum(split_count_terms[name])
-            if max_spezzati_mode_v63 == 'hard':
-                model.Add(split_expr <= max(0, max_split_count_week - split_manual))
-            elif max_spezzati_mode_v63 == 'soft':
+            if max_spezzati_mode_e == 'hard':
+                model.Add(split_expr <= max(0, max_split_e - split_manual))
+            elif max_spezzati_mode_e == 'soft':
                 split_excess = model.NewIntVar(0, 14, f'split_excess_{_safe_name_key(name)}')
-                model.Add(split_excess >= split_expr + split_manual - max_split_count_week)
+                model.Add(split_excess >= split_expr + split_manual - max_split_e)
                 model.Add(split_excess >= 0)
                 obj_t1.append(-max(1, _to_int(rule_weights_v63.get('equita_spezzati', 5), 5)) * split_excess)
 
@@ -3363,17 +3511,21 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     max_consec_v63 = max(1, min(7, _to_int(rule_limits_v63.get('max_giorni_consecutivi', 5), 5)))
     for emp in active:
         name = emp['nome']
-        if max_giorni_consecutivi_mode_v63 != 'off' and max_consec_v63 < 7:
-            for start_i in range(0, len(DAYS) - max_consec_v63):
-                terms = [wd[(name, DAYS[j])] for j in range(start_i, start_i + max_consec_v63 + 1)]
-                if max_giorni_consecutivi_mode_v63 == 'hard':
-                    model.Add(sum(terms) <= max_consec_v63)
+        _pt397 = _v397_pt(emp, cfg)
+        max_consec_e = max(1, min(7, _to_int(_pt397['max_giorni_consecutivi'], 5))) if 'max_giorni_consecutivi' in _pt397 else max_consec_v63
+        consec_mode_e = _v397_mode(emp, cfg, 'max_giorni_consecutivi', max_giorni_consecutivi_mode_v63)
+        riposi_consecutivi_mode_e = _v397_mode(emp, cfg, 'riposi_consecutivi', riposi_consecutivi_mode_v63)
+        if consec_mode_e != 'off' and max_consec_e < 7:
+            for start_i in range(0, len(DAYS) - max_consec_e):
+                terms = [wd[(name, DAYS[j])] for j in range(start_i, start_i + max_consec_e + 1)]
+                if consec_mode_e == 'hard':
+                    model.Add(sum(terms) <= max_consec_e)
                 else:
                     excess = model.NewIntVar(0, 1, f'consec_excess_{_safe_name_key(name)}_{start_i}')
-                    model.Add(excess >= sum(terms) - max_consec_v63)
+                    model.Add(excess >= sum(terms) - max_consec_e)
                     model.Add(excess >= 0)
                     obj_t1.append(-max(1, _to_int(rule_weights_v63.get('max_giorni_consecutivi', 8), 8)) * excess)
-        if riposi_consecutivi_mode_v63 != 'off' and int(emp.get('riposi_min', 0) or 0) >= 2:
+        if riposi_consecutivi_mode_e != 'off' and int(emp.get('riposi_min', 0) or 0) >= 2:
             pairs = []
             for i in range(len(DAYS)-1):
                 rp = model.NewBoolVar(f'restpair_{_safe_name_key(name)}_{i}')
@@ -3381,7 +3533,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 model.Add(rp <= 1 - wd[(name, DAYS[i+1])])
                 model.Add(rp >= 1 - wd[(name, DAYS[i])] - wd[(name, DAYS[i+1])])
                 pairs.append(rp)
-            if riposi_consecutivi_mode_v63 == 'hard':
+            if riposi_consecutivi_mode_e == 'hard':
                 model.Add(sum(pairs) >= 1)
             else:
                 obj_t3.append(max(1, _to_int(rule_weights_v63.get('riposi_consecutivi', 4), 4)) * sum(pairs))
@@ -3578,21 +3730,24 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     _ty_mode = _mode_v63('tipologie_settimana', 'soft')
     _ty_w = max(1, _to_int(rule_weights_v63.get('tipologie_settimana', 10), 10))
     v91_rules_used['tipologie_settimana'] = {'modalita': _ty_mode, 'limiti': {}}
-    if _ty_mode != 'off':
-        for e in active:
+    for e in active:
             nm = e['nome']
+            _ty_mode_e = _v397_mode(e, cfg, 'tipologie_settimana', _ty_mode)
+            if _ty_mode_e == 'off':
+                continue
+            _pt397 = _v397_pt(e, cfg)
             mc = manual_counts_v93.get(nm) or {}
             for k in ('chiusure', 'aperture', 'mattine', 'pomeriggi'):
                 lim = e.get(f'max_{k}_sett')
                 if lim in (None, ''):
-                    lim = cfg.get(f'max_{k}_sett')
+                    lim = _pt397.get(f'max_{k}_sett', cfg.get(f'max_{k}_sett'))
                 lim = _to_int(lim, 0)
                 if lim <= 0 or not type_terms[nm][k]:
                     continue
                 lim = max(lim, _to_int(mc.get(k), 0))
                 v91_rules_used['tipologie_settimana']['limiti'].setdefault(nm, {})[k] = lim
                 tot = sum(type_terms[nm][k])
-                if _ty_mode == 'hard':
+                if _ty_mode_e == 'hard':
                     model.Add(tot <= lim)
                 else:
                     ov = model.NewIntVar(0, 7, f'v97ty_{_safe_name_key(nm)}_{k}')
