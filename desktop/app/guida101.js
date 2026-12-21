@@ -19,12 +19,17 @@ const PAGES={
   compila:'Per ogni persona: nome, ore settimanali di contratto, reparto, chiavi di apertura e chiusura, competenze (per esempio cassa). Per chi ha un orario fisso compila almeno il turno A nella sezione «Turni standard A/B/C» della scheda. Molte persone insieme: «Excel e reparti» oppure «Excel unico del negozio».',
   dati:'Ore di contratto, disponibilità e competenze sono i vincoli che il calcolo dell’orario rispetta sempre. Le ore dovute della settimana sono le ore di contratto meno le assenze.',
   esempio:'Part time 24 h, reparto CASSA, chiavi di chiusura: il calcolo le assegna 24 h in turni della durata ammessa e può farle chiudere il negozio.',
-  dopo:'Ferie e assenze della settimana, poi Regole e presidi per i minimi dei reparti.'},
+  dopo:'Ferie e assenze della settimana, poi Reparti e regole di reparto per i minimi dei reparti.'},
  ferie:{t:'Ferie e assenze',area:'Persone',scopo:'Ferie, malattie, permessi e richieste dei dipendenti, con il calendario del mese.',
   compila:'«Nuova assenza» per registrarne una; «Richieste e strumenti» per approvare o respingere le richieste in attesa.',
   dati:'Le assenze approvate tolgono la persona dai giorni indicati e riducono le ore dovute. Le richieste in attesa vanno decise prima di generare l’orario.',
   esempio:'Ferie mercoledì e giovedì per una persona a 40 h: nella settimana le ore dovute scendono e il calcolo non la mette in turno quei due giorni.',
   dopo:'Budget e produttività o Prepara la settimana.'},
+ reparti:{t:'Reparti e regole di reparto',area:'Persone',scopo:'I reparti del negozio: quante persone servono in ogni reparto e quando, chi ci lavora e come li tratta il calcolo.',
+  compila:'In alto il quadro di tutti i reparti: clic su una riga per aprirlo. Poi 1) fasce con minimo e desiderato (feriali, sabato, domenica, festivi), 2) chi ci lavora: assegnate (dal reparto della persona) e chi può coprirlo, 3) come la tratta Colab (obbligatorio o preferibile, copertura accettata, conta in sala).',
+  dati:'Il minimo obbligatorio non viene mai violato dal calcolo, salvo la copertura ridotta che accetti; il desiderato si aggiunge se avanzano ore. «Le ore bastano?» confronta i minimi con le ore che le persone possono dare.',
+  esempio:'CASSA feriali dall’apertura alla chiusura almeno 2 persone, obbligatorio: il calcolo non lascia mai la cassa con meno di 2.',
+  dopo:'Prepara la settimana.'},
  prod:{t:'Budget e produttività',area:'Il negozio',scopo:'Ricavi budget, FTE a budget, ingressi e obiettivi della settimana; consuntivo a settimana chiusa.',
   compila:'Ricavi budget per giorno (o dal Calendario annuale), FTE a budget, ingressi previsti. Le schede: Settimana, Ingressi e obiettivi, Obiettivi giornalieri, Archivio annuale ed Excel.',
   dati:'Produttività budget = ricavi budget ÷ ore disponibili. Produttività pianificata = ricavi budget ÷ ore pianificate: finché l’orario non è completo è indicata come provvisoria, con la percentuale delle ore già pianificate e la stima a orario completo. Gli ingressi determinano gli obiettivi di presidio per fascia.',
@@ -65,8 +70,8 @@ const PAGES={
   dati:'Usa solo le settimane validate o pubblicate dello storico.',
   esempio:'Chi ha chiuso più sabati nelle ultime settimane: scheda Equità e storico turni.',
   dopo:'—'},
- rules:{t:'Regole e presidi',area:'Il negozio',scopo:'Dati del negozio e regole dell’orario: orari di apertura, presidio minimo, Money Time, reparti, durata dei turni, riposi, spezzati, cassa e chiavi, equità, causali di assenza.',
-  compila:'Nome, codice e direttore del negozio, ore del tempo pieno, orari di apertura, reparti con il loro minimo. «Valori consigliati» compila le regole standard.',
+ rules:{t:'Regole e presidi',area:'Il negozio',scopo:'Dati del negozio e regole dell’orario: orari di apertura (anche pre-apertura e post-chiusura), presidio minimo, Money Time, durata dei turni, riposi, spezzati, cassa e chiavi, equità, causali di assenza.',
+  compila:'Nome, codice e direttore del negozio, ore del tempo pieno, orari di apertura. I reparti hanno una pagina propria nel menu Persone. «Valori consigliati» compila le regole standard.',
   dati:'Le regole obbligatorie non vengono mai violate dal calcolo; quelle preferibili vengono rispettate quando possibile. Le stesse regole valgono nel controllo finale e nelle sostituzioni.',
   esempio:'Presidio minimo 4 persone in ogni fascia e cassa sempre coperta: il calcolo non lascia mai meno di 4 persone e sempre una in cassa.',
   dopo:'Dipendenti e contratti o Excel unico del negozio.'},
@@ -85,7 +90,7 @@ const PAGES={
   dati:'Usa le stesse regole del calcolo e del controllo finale. Le prese d’atto vengono passate al calcolo.',
   esempio:'Magazzino con 3 persone abilitate e 14 turni richiesti nella settimana: «Manca almeno 1 turno». Abiliti una quarta persona o riduci il minimo.',
   dopo:'Genera orario.'}};
-const ORDER=['home','prepara','lavori','colab','planning','controls','db','ferie','cal330','att','prod','rules','report','master','backup'];
+const ORDER=['home','prepara','lavori','colab','planning','controls','db','ferie','reparti','cal330','att','prod','rules','report','master','backup'];
 const START=[
  ['Il negozio','Regole e presidi: nome, codice, direttore, ore del tempo pieno e orari di apertura. «Valori consigliati» compila le regole standard.'],
  ['Reparti e dipendenti','Il modo più rapido è Excel unico del negozio: scarica il file, compila reparti e dipendenti, ricaricalo. In alternativa Dipendenti e contratti › Nuovo dipendente o «Excel e reparti».'],

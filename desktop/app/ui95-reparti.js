@@ -14,7 +14,10 @@ const {DAYS,esc}=U;
 const LAB={LUN:'Lun',MAR:'Mar',MER:'Mer',GIO:'Gio',VEN:'Ven',SAB:'Sab',DOM:'Dom'};
 const TABS=[['FERIALI','Feriali (Lun–Ven)'],['SAB','Sabato'],['DOM','Domenica'],['FESTIVI','Festivi']];
 const H0=6,H1=23;
-const CSS=`.r95{display:grid;grid-template-columns:220px minmax(0,1fr);border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg);overflow:hidden;background:var(--ds-surface);margin-top:10px}
+const CSS=`.r393-tab tr[data-u]{cursor:pointer}.r393-tab tr.on>*{background:var(--ds-acc-bg)}.r393-tab tr.on>th{box-shadow:inset 3px 0 0 var(--ds-acc)}.r393-tab tr[data-u]:hover{background:var(--ds-surface-2)}
+.r95.r393{display:block}.r393-h{margin:14px 0 6px}.r393-h h3{margin:0}h3.r393-h{margin:16px 0 6px}.r393-ppl{display:grid;gap:8px;margin-bottom:6px}.r393-ppl select{margin-top:4px;max-width:280px}
+.r393-x{border:0;background:none;color:inherit;cursor:pointer;font:inherit;padding:0 0 0 4px}.r393-colab{margin-top:14px}.r393-colab>summary{cursor:pointer}.r393-more{margin-top:6px}
+.r95{display:grid;grid-template-columns:220px minmax(0,1fr);border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg);overflow:hidden;background:var(--ds-surface);margin-top:10px}
 .r95-list{background:var(--ds-surface-2);border-right:1px solid var(--ds-line);padding:8px}
 .r95-rep{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;font:inherit;color:inherit;padding:7px 9px;border-radius:var(--ds-radius);cursor:pointer;margin-bottom:3px}
 .r95-rep b{display:block}.r95-rep span{font-size:var(--ds-fs-xs);color:var(--ds-muted)}
@@ -181,33 +184,49 @@ function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week
   <p style="margin:0 0 4px">a) Cambia le fasce di presidio di ${esc(g.nome)} qui sopra (minimo più basso o fasce più corte), poi «Ricalcola».</p>
   <p style="margin:0">b) ${r.perc_max>=r.accettata_pct&&r.accettata_pct<100?`Hai già accettato il ${r.accettata_pct}%: le ore bastano per questa quota.`:sug?`Accetta una copertura ridotta: <button type="button" class="ds-btn sec" data-u="r95accept" data-k="${i}|${sug}">Accetta il ${sug}%</button> (massimo raggiungibile ${r.perc_max}%).`:'Anche al 50% le ore non bastano: riduci i minimi o abilita altre persone al reparto (Dipendenti e contratti › «Può coprire anche»).'}</p></div>`;}
 
+// D-393 (Marco 21/12): pagina propria nel menu Persone. In alto il quadro di tutti i reparti (clic = apri); la scheda
+// segue l'ordine del lavoro: 1) quando e quante persone, 2) chi ci lavora, 3) come la tratta Colab (chiusa), poi «le ore bastano?».
+function maxMin(L){const a=(Array.isArray(L)?L:[]).map(x=>+x.min||0);return a.length?Math.max(...a):null;}
+function overview(D,c,gs){const gm=gmode(D),ps=people(D),up=s=>String(s||'').trim().toUpperCase();
+ const rows=gs.map((g,i)=>{const p=g.presidio_v95,G=up(g.nome),nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).length,ab=ps.filter(([,x])=>up(x.gruppo_presidio)!==G&&(x.reparti_abilitati||[]).map(up).includes(G)).length;
+  const fer=[maxMin(p.fasce.FERIALI),...Object.values(p.giorni||{}).map(maxMin)].filter(x=>x!=null),cell=v=>v==null?'<span class="u-muted">—</span>':v===0?'0':`fino a ${v}`;
+  const st=!p.pianificato?'<span class="u-chip">fuori dal calcolo</span>':!p.attivo?'<span class="u-chip warn">minimo spento</span>':'';
+  const reg=MODES[p.modalita||gm]||p.modalita||gm;
+  return `<tr class="${i===c.r95sel?'on':''}" data-u="r95sel" data-k="${i}" tabindex="0" aria-current="${i===c.r95sel}"><th scope="row">${esc(g.nome)} ${st}</th><td class="n">${nat}${ab?` <span class="u-muted">+${ab}</span>`:''}</td>
+   <td class="n">${cell(fer.length?Math.max(...fer):null)}</td><td class="n">${cell(maxMin(p.fasce.SAB))}</td><td class="n">${cell(maxMin(p.fasce.DOM))}</td><td>${esc(reg)}${p.modalita?'':' <span class="u-muted">(generale)</span>'}${P.pctOf(g)<100?` · ${P.pctOf(g)}%`:''}</td><td>${g.presidio_v95.conta_commerciale===false?'No':'Sì'}</td></tr>`;}).join('');
+ return `<div class="r393-ov"><table class="u-tab r393-tab"><thead><tr><th>Reparto</th><th class="n" title="Assegnati + chi può coprirlo">Persone</th><th class="n">Feriali</th><th class="n">Sabato</th><th class="n">Domenica</th><th>Minimo</th><th>Conta in sala</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="r95-row" style="margin:6px 0 0"><button type="button" class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button><span class="u-muted">Persone: assegnate (+ altre che possono coprirlo). Feriali/Sabato/Domenica: persone minime nella fascia più richiesta.</span></div>${archived(D,c)}</div>`;}
+function peopleHtml(D,i,g,nat,oth){const up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome),on=oth.filter(([,x])=>(x.reparti_abilitati||[]).map(up).includes(G)),off=oth.filter(([,x])=>!(x.reparti_abilitati||[]).map(up).includes(G));
+ return `<div class="r393-ppl"><div><b>Assegnate</b> <span class="u-muted">(reparto principale: si cambia nella scheda della persona)</span><div class="r95-chips">${nat.map(n=>`<span class="r95-chip nat">${esc(n)}</span>`).join('')||'<span class="u-muted">nessuna</span>'}</div></div>
+  <div><b>Possono coprirlo</b> <span class="u-muted">(prestiti da altri reparti)</span><div class="r95-chips">${on.map(([n])=>`<span class="r95-chip ab">${esc(n)} <button type="button" class="r393-x" data-u="r95ab" data-k="${esc(i+'|'+n)}" aria-label="Togli ${esc(n)}" title="Togli">×</button></span>`).join('')||'<span class="u-muted">nessuna</span>'}
+   ${off.length?`<select data-r393add="${i}" aria-label="Aggiungi chi può coprirlo"><option value="">+ Aggiungi una persona…</option>${off.map(([n,x])=>`<option value="${esc(n)}">${esc(n)}${x.gruppo_presidio?' · '+esc(x.gruppo_presidio):''}</option>`).join('')}</select>`:''}</div></div>
+  <label class="u-switch"><input type="checkbox" data-r95cassa="${i}" ${g.solo_cassa?'checked':''}> Reparto cassa: lo coprono anche le persone con indennità cassa</label></div>`;}
 function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[];
  if(c.r95sel==null||c.r95sel>=gs.length)c.r95sel=0;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
- const list=gs.map((g,i)=>`<button type="button" class="r95-rep ${i===c.r95sel?'on':''} ${g.presidio_v95.attivo&&g.presidio_v95.pianificato?'':'off'}" data-u="r95sel" data-k="${i}" aria-current="${i===c.r95sel}"><b>${esc(g.nome)}</b><span>${esc(summary(g))}</span></button>`).join('');
  if(!gs.length)return`<p class="u-empty">Nessun reparto.</p><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button>${archived(D,c)}`;
  const i=c.r95sel,g=gs[i],p=g.presidio_v95,ps=people(D),up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome);
  const nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).map(([n])=>n),oth=ps.filter(([,x])=>up(x.gruppo_presidio)!==G);
  const gm=MODES[gmode(D)]||gmode(D);
- const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:170px;font-weight:600" aria-label="Nome reparto">
-   ${p.attivo?'':'<span class="u-chip warn" title="Il minimo del reparto è spento: si riattiva in «Avanzate»">minimo spento</span>'}${p.pianificato?'':'<span class="u-chip" title="Reparto escluso dal calcolo Colab: si cambia in «Avanzate»">fuori dal calcolo</span>'}
+ const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:200px;font-weight:600" aria-label="Nome reparto">
+   ${p.attivo?'':'<span class="u-chip warn" title="Il minimo del reparto è spento: si riattiva in «Come la tratta Colab»">minimo spento</span>'}${p.pianificato?'':'<span class="u-chip" title="Reparto escluso dal calcolo Colab: si cambia in «Come la tratta Colab»">fuori dal calcolo</span>'}
    <button type="button" class="ds-btn link" data-u="r95pop" data-k="arch" style="margin-left:auto">Archivia…</button><button type="button" class="ds-btn link bad" data-u="r95pop" data-k="del">Elimina reparto…</button></div>
   ${c.r95pop==='del'||c.r95pop==='arch'?delPop(D,i,nat,c.r95pop==='arch'):''}
   <div class="u-err" data-err="grp" role="status"></div>
-  <div class="r95-opt" data-ux12="domande">
-   <div class="r95-box"><b>Se le ore non bastano, cosa accetti?</b>${seg(i,'copertura_pct',P.pctOf(g),P.PCTS.map(v=>[v,v===100?'Tutto il minimo':v+'%']),'Copertura accettata')}<small>${covNote(D,g)}</small>
-    <span class="u-muted" style="display:block;margin-top:6px">Il minimo del reparto è</span>${seg(i,'modalita',p.modalita,[['hard','Obbligatorio','hard'],['soft','Preferibile','soft'],['','Come la regola generale']],'Il minimo del reparto è')}<small>Obbligatorio blocca la validazione; regola generale ora: ${esc(gm)}.</small></div>
-   <div class="r95-box"><b>Conta nel presidio di sala?</b>${seg(i,'conta_commerciale',p.conta_commerciale,[[true,'Sì'],[false,'No']],'Conta nel presidio di sala')}<small>No per reparti di servizio (magazzino, direzione): chi è qui non copre la sala.</small></div>
-  </div>
-  <h3 style="margin:6px 0 4px">Persone</h3>
-  <div class="r95-chips">${nat.map(n=>`<span class="r95-chip nat" title="Reparto principale">${esc(n)}</span>`).join('')}${oth.map(([n,x])=>{const on=(x.reparti_abilitati||[]).map(up).includes(G);return`<button type="button" class="r95-chip ${on?'ab':''}" data-u="r95ab" data-k="${esc(i+'|'+n)}" aria-pressed="${on}">${on?'✓ ':''}${esc(n)}</button>`;}).join('')||(nat.length?'':'<span class="u-muted">Nessuna persona in anagrafica.</span>')}</div>
-  <p class="u-note">Blu: assegnati (reparto principale, si cambia nella scheda persona). Verde: abilitati a coprirlo, clic per aggiungere o togliere.
-   <label class="u-switch" style="display:inline-flex;margin-left:6px"><input type="checkbox" data-r95cassa="${i}" ${g.solo_cassa?'checked':''}> Reparto cassa: lo coprono anche le persone con indennità cassa</label></p>
-  <div class="r95-row" style="margin:8px 0 2px"><h3 style="margin:0">Quante persone servono e quando?</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
+  <div class="r95-row r393-h"><h3>1. Quando servono e quante persone</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
   <div class="r95-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${c.r95tab===k?'on':''}" aria-selected="${c.r95tab===k}">${l}</button>`).join('')}</div>
-  ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Giorno:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
-  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${coverage(D,c,i)}${advanced(g,i,p)}`;
- return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti impostati su «Generale». Ogni reparto può scegliere la sua.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
- <div class="r95"><nav class="r95-list" aria-label="Reparti">${list}<button type="button" class="ds-btn sec" data-u="addgrp" style="margin-top:6px">Aggiungi reparto</button>${archived(D,c)}</nav><section class="r95-pane" aria-label="${esc(g.nome)}">${pane}</section></div>`;}
+  ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Vale per:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div><span class="u-muted">scegli un giorno solo se è diverso dagli altri</span></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
+  ${table(i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}
+  <h3 class="r393-h">2. Chi ci lavora</h3>${peopleHtml(D,i,g,nat,oth)}
+  <details class="r95-adv r393-colab" data-key="colab|${i}"><summary><b>3. Come la tratta Colab</b> <span class="u-muted">minimo ${esc(MODES[p.modalita]||'come la regola generale ('+gm+')')}${P.pctOf(g)<100?', copertura accettata '+P.pctOf(g)+'%':''}, ${p.conta_commerciale===false?'non conta':'conta'} in sala</span></summary>
+   <div class="r95-opt" data-ux12="domande" style="margin-top:8px">
+    <div class="r95-box"><b>Il minimo del reparto è</b>${seg(i,'modalita',p.modalita,[['hard','Obbligatorio','hard'],['soft','Preferibile','soft'],['','Come la regola generale']],'Il minimo del reparto è')}<small>Obbligatorio: Colab non scende sotto e la validazione si blocca. Regola generale ora: ${esc(gm)}.</small></div>
+    <div class="r95-box"><b>Se le ore non bastano, cosa accetti?</b>${seg(i,'copertura_pct',P.pctOf(g),P.PCTS.map(v=>[v,v===100?'Tutto il minimo':v+'%']),'Copertura accettata')}<small>${covNote(D,g)}</small></div>
+    <div class="r95-box"><b>Conta nel presidio di sala?</b>${seg(i,'conta_commerciale',p.conta_commerciale,[[true,'Sì'],[false,'No']],'Conta nel presidio di sala')}<small>No per reparti di servizio (magazzino, direzione): chi è qui non copre la sala.</small></div>
+   </div>${advanced(g,i,p,true)}</details>
+  ${coverage(D,c,i)}`;
+ return`<div class="u-rule"><div><b>Regola generale dei reparti</b><small>Vale per i reparti con minimo «Come la regola generale». Obbligatoria = Colab non scende sotto il minimo; preferibile = ci prova.</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
+ ${overview(D,c,gs)}
+ <section class="r95 r393" aria-label="${esc(g.nome)}"><div class="r95-pane">${pane}</div></section>`;}
 
 /** T-160: opzioni del reparto che prima erano solo nella tabella classica (continuità, prestiti, priorità). Stessi campi letti dal file per Colab. */
 const ADV_B=[['preferisci_gruppo_nativo','Preferisci le persone del reparto','Prima chi ha questo reparto come principale, poi gli abilitati.'],
@@ -216,13 +235,13 @@ const ADV_B=[['preferisci_gruppo_nativo','Preferisci le persone del reparto','Pr
  ['priorita_reparto_prima_curva','Prima il reparto, poi la curva ingressi','Spento: equilibrio tra reparto e curva degli ingressi.']];
 const ADV_N=[['priorita','Priorità (1–10)',1,10,5,1],['min_blocco_reparto_min','Blocco minimo (h)',1,8,5,60],['max_persone_preferite_giorno','Persone ideali al giorno',1,12,2,1],['max_persone_tollerate_giorno','Persone tollerate al giorno',1,12,3,1]];
 // UX-12: le scelte meno frequenti (minimo spento, reparto fuori dal calcolo, preferenze per Colab) in «Avanzate».
-function advanced(g,i,p){const v=(k,d)=>g[k]==null?d:g[k];
- return`<details class="r95-adv" data-key="adv|${i}"><summary>Avanzate</summary>
+function advanced(g,i,p,inline){const v=(k,d)=>g[k]==null?d:g[k];
+ return`${inline?'<div class="r393-more"><b>Altre scelte</b>':`<details class="r95-adv" data-key="adv|${i}"><summary>Avanzate</summary>`}
  ${p?`<div class="r95-opt" style="margin-top:6px"><div class="r95-box"><b>Minimo del reparto</b>${seg(i,'attivo',p.attivo,[[true,'Attivo'],[false,'Spento per ora']],'Minimo del reparto')}<small>Spento: il reparto non ha minimi finché non lo riattivi.</small></div>
  <div class="r95-box"><b>Pianificato da Colab</b>${seg(i,'pianificato',p.pianificato,[[true,'Sì'],[false,'No']],'Pianificato da Colab')}<small>No = reparto e sue persone fuori dal calcolo.</small></div></div>`:''}
  <div class="u-form" style="margin-top:6px">${ADV_B.map(([k,l,h])=>`<label class="u-switch" title="${esc(h)}"><input type="checkbox" data-r95adv="${i}|${k}" ${v(k,true)!==false?'checked':''}> ${esc(l)}</label>`).join('')}</div>
  <div class="u-form" style="margin-top:6px">${ADV_N.map(([k,l,a,b,d,div])=>`<label class="u-field"><span>${esc(l)}</span><input type="text" inputmode="decimal" class="num" style="width:64px" data-r95advn="${i}|${k}|${a}|${b}|${div}" value="${esc(String(Number(v(k,d*div))/div).replace('.',','))}" aria-label="${esc(l)}"></label>`).join('')}</div>
- <p class="u-note">Preferenze per Colab, non vincoli obbligatori. Valori abituali: priorità 5, blocco 5 h, 2 persone ideali, 3 tollerate.</p></details>`;}
+ <p class="u-note">Preferenze per Colab, non vincoli obbligatori. Valori abituali: priorità 5, blocco 5 h, 2 persone ideali, 3 tollerate.</p>${inline?'</div>':'</details>'}`;}
 function err(box,m){const e=box.querySelector('[data-err="r95"]');if(e)e.textContent=m||'';}
 /** Modifica di un campo di fascia: valida l'elenco risultante; se non è valido non salva e spiega perché. */
 function onChange(e,box,c){const t=e.target;
@@ -230,6 +249,7 @@ function onChange(e,box,c){const t=e.target;
  if(t.dataset.r95advn){const [i,k,a,b,div]=t.dataset.r95advn.split('|'),v=U.num(t.value);
   if(!Number.isFinite(v)||v<+a||v>+b||(+div===1&&!Number.isInteger(v))){t.setAttribute('aria-invalid','true');err(box,`Valore tra ${a} e ${b}.`);return true;}
   t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i][k]=Math.round(v*(+div));});return true;}
+ if(t.dataset.r393add!=null){const i=+t.dataset.r393add,name=t.value;if(!name)return true;U.commit(D=>{const p=D.turni_db[name],G=String(D.gruppi_presidio[i].nome).trim().toUpperCase();if(!p)return;const s=(p.reparti_abilitati||[]).filter(x=>String(x).trim().toUpperCase()!==G);s.push(D.gruppi_presidio[i].nome);p.reparti_abilitati=s;});return true;}
  if(t.dataset.r95cassa!=null){const i=+t.dataset.r95cassa;U.commit(D=>{D.gruppi_presidio[i].solo_cassa=!!t.checked;});return true;}
  if(!t.dataset.r95f)return false;const [i,k,f]=t.dataset.r95f.split('|'),D0=U.state(),p0=P.clone(D0.gruppi_presidio[+i].presidio_v95);
  const L=target(p0,c),x=L[+k];if(!x)return true;const raw=t.value.trim();

@@ -286,7 +286,7 @@ function open(){
     show(report.errors.length?report.errors.length+' errori da correggere. Nessun dato sarà importato.':head,items,!!report.errors.length);
     conf.replaceChildren();
     const box=(k,text)=>{const l=document.createElement('label');l.style.cssText='display:block;margin:6px 0';const i=document.createElement('input');i.type='checkbox';i.checked=opt[k];i.dataset.p82=k;i.onchange=()=>{opt[k]=i.checked;refresh();};l.append(i,' '+text);conf.appendChild(l);};
-    if(!report.errors.length&&report.missing.length)box('createMissing','Crea i reparti mancanti ('+report.missing.map(x=>x.name).join(', ')+'), vuoti: le fasce si completano in Regole › Reparti.');
+    if(!report.errors.length&&report.missing.length)box('createMissing','Crea i reparti mancanti ('+report.missing.map(x=>x.name).join(', ')+'), vuoti: le fasce si completano in Reparti e regole di reparto.');
     if(!report.errors.length&&R.changed.length)box('confirmChanges','Confermo le modifiche ai reparti esistenti ('+R.changed.join(', ')+').');
     apply.disabled=!report.ready;
   }

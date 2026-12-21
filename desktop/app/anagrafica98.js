@@ -21,7 +21,7 @@ const HEAD={
 const FEST=[['DOM','Come la domenica'],['GIORNO','Come il giorno della settimana'],['chiuso','Chiuso'],['PROPRIE','Fasce proprie']];
 const MODE=[['hard','Obbligatorio'],['soft','Preferibile'],['','Come la regola generale']];
 const PCTS=[100,90,80,70,60,50];
-// Stessi campi e valori abituali della scheda Regole › Reparti › Avanzate (ui95-reparti.js).
+// Stessi campi e valori abituali della scheda Reparti e regole di reparto › Avanzate (ui95-reparti.js).
 const ADV_B=[['preferisci_gruppo_nativo',4],['consenti_fallback_reparti',5],['compact_reparto_attivo',6],['priorita_reparto_prima_curva',7]];
 const ADV_N=[['priorita',8,1,10,5,1],['min_blocco_reparto_min',9,1,8,5,60],['max_persone_preferite_giorno',10,1,12,2,1],['max_persone_tollerate_giorno',11,1,12,3,1]];
 const DAY_LAB={FERIALI:'feriali',LUN:'lunedì',MAR:'martedì',MER:'mercoledì',GIO:'giovedì',VEN:'venerdì',SAB:'sabato',DOM:'domenica',FESTIVI:'festivi'};
@@ -124,7 +124,7 @@ function inspectReparti(state,data){
  }catch(e){issue(SHEETS.regole,row,e);}
  const created=[],changed=[];
  for(const w of work.values()){P.syncLegacy(w.g);
-  if(!w.old){created.push(w.name);const p=w.g.presidio_v95;if(!['FERIALI','SAB','DOM'].some(t=>(p.fasce[t]||[]).length))warnings.push({tab:SHEETS.fasce,row:0,message:w.name+': nessuna fascia di presidio, completala in Regole › Reparti o nel foglio Fasce reparto.'});}
+  if(!w.old){created.push(w.name);const p=w.g.presidio_v95;if(!['FERIALI','SAB','DOM'].some(t=>(p.fasce[t]||[]).length))warnings.push({tab:SHEETS.fasce,row:0,message:w.name+': nessuna fascia di presidio, completala in Reparti e regole di reparto o nel foglio Fasce reparto.'});}
   else{const old=clone(w.old);P.ensure(old);P.syncLegacy(old);const d=diff(old,w.g);if(d.length){w.diff=d;changed.push(w.name);}}}
  return {errors,warnings,work,order,created,changed};}
 
@@ -147,7 +147,7 @@ function inspectAll(state,data,opt={}){
  const people=hasPeople?PX().inspect(virtual,{people:data.people,shifts:data.shifts||[]}):{errors:(data.shifts||[]).length?[{tab:'Turni ABC',row:0,message:'Turni A/B/C senza il foglio Dipendenti compilato.'}]:[],warnings:[],changes:[]};
  const errors=[...R.errors,...people.errors];
  if(!hasPeople&&!R.work.size&&!errors.length)errors.push({tab:'File',row:0,message:'Il file non contiene reparti né dipendenti da importare.'});
- const warnings=[...R.warnings,...people.warnings,...missing.filter(x=>x.archived).map(x=>({tab:'Dipendenti',row:x.rows[0],message:x.name+' è un reparto archiviato: verrà creato nuovo e vuoto. Per riprendere le sue impostazioni annulla e ripristinalo da Regole › Reparti › Reparti archiviati.'}))];
+ const warnings=[...R.warnings,...people.warnings,...missing.filter(x=>x.archived).map(x=>({tab:'Dipendenti',row:x.rows[0],message:x.name+' è un reparto archiviato: verrà creato nuovo e vuoto. Per riprendere le sue impostazioni annulla e ripristinalo da Reparti e regole di reparto › Reparti archiviati.'}))];
  const createMissing=!!opt.createMissing,confirmChanges=!!opt.confirmChanges;
  const total=R.created.length+R.changed.length+missing.length+people.changes.length;
  const ready=!errors.length&&total>0&&(!missing.length||createMissing)&&(!R.changed.length||confirmChanges);
@@ -180,7 +180,7 @@ function personRow(p,n){const H=PX().headers.people,sp=clean(n).split(' ');
  return H.map(h=>v[h]??'');}
 const ISTR=[['Anagrafica del negozio: reparti e dipendenti in un solo file'],
  ['Ordine di importazione: Reparti → Fasce reparto → Regole reparto → Dipendenti → Reparti abilitati → Turni ABC. Si salva tutto insieme o niente.'],
- ['Cella vuota = il dato resta com’è. Il nome del reparto è la chiave: per rinominarlo usa Regole › Reparti nel programma.'],
+ ['Cella vuota = il dato resta com’è. Il nome del reparto è la chiave: per rinominarlo usa Reparti e regole di reparto nel programma.'],
  ['Reparti: «Conta nel presidio di sala» No per reparti di servizio (magazzino, direzione). Festivi: Come la domenica, Come il giorno della settimana, Chiuso o Fasce proprie.'],
  ['Fasce reparto: una riga per fascia. Giorni = FERIALI (lun–ven), LUN…VEN (giorno feriale diverso), SAB, DOM, FESTIVI (con «Fasce proprie»).'],
  ['Le righe di un reparto per un tipo di giorno sostituiscono tutte le sue fasce di quel tipo. Dalle vuoto = apertura, Alle vuoto = chiusura.'],

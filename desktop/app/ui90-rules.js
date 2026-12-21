@@ -85,7 +85,6 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['orari','Orari di apertura',esc(openingSummary(D))],
   ['presidio','Presidio minimo',pm==='off'?'<span class="u-muted">disattivato</span>':`<b>${esc(n(c.presidio_min_default??3))} persone</b> in ogni fascia (${mlab(pm)})${ex?` · ${ex} eccezioni orarie`:''}${get(D,V+'presidio_target_curva')!=='off'?' · obiettivo dagli ingressi':''}`],
   ['moneytime','Money Time',root.GOPV100UI?root.GOPV100UI.mtSummary(D):'automatico'],
-  ['reparti','Reparti',root.GOPV95RepartiUI?root.GOPV95RepartiUI.topicSummary(D):`${gs.length} reparti · minimo attivo in ${gs.filter(g=>g.vincolo_min_attivo!==false).length}${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (${mlab(get(D,V+'presidio_min_reparto'))})`],
   ['durata','Durata dei turni',ruleSummary(D,RULES.durata)],
   ['riposi','Riposi',ruleSummary(D,RULES.riposi)],
   ['spezzati','Turni spezzati',ruleSummary(D,RULES.spezzati)],
@@ -267,10 +266,10 @@ function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))re
 function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventListener('change',e=>onChange(e,box));
  box.addEventListener('toggle',e=>{if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').
-root.gopvOpenRules=function(topic){if(topic==='calcolo'){root.v68ShowFinal?.('colab');requestAnimationFrame(()=>{const d=document.querySelector('[data-ux03="calcolo"]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});return;}const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
+root.gopvOpenRules=function(topic){if(topic==='reparti'){root.gopvShowReparti?.();return;}if(topic==='calcolo'){root.v68ShowFinal?.('colab');requestAnimationFrame(()=>{const d=document.querySelector('[data-ux03="calcolo"]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});return;}const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
 // D-180: apre un reparto preciso (da «Prepara la settimana» e dalle criticità di copertura).
-root.gopvOpenReparto=function(name){const c=U.ctxFor({id:'rules'}),S=U.state(),k=(S?.gruppi_presidio||[]).findIndex(g=>String(g.nome).trim().toUpperCase()===String(name||'').trim().toUpperCase());
- c.topic='reparti';if(k>=0){c.r95sel=k;c.r95day='';c.r95pop='';}root.v68ShowDemand?.('rules');U.rerender();};
+// D-393: i reparti hanno una pagina propria (menu Persone): ui393-reparti.js ridefinisce gopvOpenReparto.
+root.GOPVRulesUI={onChange:(e,box)=>onChange(e,box),action:(a,b,ev)=>action(a,b,ev),mode:(D,path,label)=>mode(D,path,label),V};
 U.screen({id:'rules',title:'Regole e presidi',panels:['rules'],render,bind,action,
  sig:(D,c)=>JSON.stringify([D.scheduler_cfg,D.gruppi_presidio,D.week_start,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.causali,D.causali_week,Object.values(D.turni_db||{}).map(p=>[p.gruppo_presidio,p.reparti_abilitati]),c.topic,c.grpMore,c.r95sel,c.r95tab,c.r95day,c.r95pop])});
 })(typeof window!=='undefined'?window:globalThis);

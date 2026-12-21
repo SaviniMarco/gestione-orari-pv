@@ -71,7 +71,7 @@ const FAM={
   'La fascia sparisce da questo elenco e nella vista giorno la copertura diventa verde.',true],
  copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA','REPARTO_SOTTO_MINIMO_ACCETTATO'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
   'Per questi reparti hai accettato una copertura ridotta (es. 80% delle ore del minimo nella settimana), ma l’orario ne copre meno.',
-  'Pianificazione turni; Regole e presidi › Reparti (copertura accettata e fasce di presidio).',
+  'Pianificazione turni; Reparti e regole di reparto (copertura accettata e fasce di presidio).',
   'Sposta o allunga turni verso il reparto finché la percentuale torna sopra la soglia, oppure abbassa la soglia o le fasce del reparto.',
   'Il reparto sparisce da questo elenco.',true],
  chiavi:['personale',['CHIAVI_APERTURA','CHIAVI_CHIUSURA'],n=>`${n} ${n===1?'apertura o chiusura':'aperture o chiusure'} senza una persona con le chiavi`,
