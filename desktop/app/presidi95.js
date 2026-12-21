@@ -69,6 +69,8 @@ function lists(p){const out=[p.fasce.FERIALI,p.fasce.SAB,p.fasce.DOM];if(Array.i
 function migrate395(g,state){const p=g?.presidio_v95;if(!p||p.versione>=2)return false;
  const def=generalMode(state,g),m=modeOf(g,def),pct=reducedPct(g,def);
  for(const L of lists(p))for(const f of L){const mn=Math.max(0,int(f.min,0));f.obl=(m==='hard'&&!pct)||(pct&&f.ind)?mn:0;delete f.ind;}
+ // reparto messo «obbligatorio» a mano: le obbligatorie restano rigide anche nell'orario garantito (prima: IMPOSSIBILE)
+ if(String(p.modalita||'').toLowerCase()==='hard'&&!pct)p.obl_rigide=true;
  p.modalita=m==='off'&&p.modalita==='off'?'off':'';p.versione=2;
  // copertura ridotta: prima valeva solo con minimo obbligatorio; ora vale sulla parte preferibile
  if(!pct&&p.copertura_pct!=null&&int(p.copertura_pct,100)<100)p.copertura_pct=100;
@@ -96,6 +98,7 @@ function compileGroup(pg,g,weekStart,isFest,state){const p=ensure(g);if(!p)retur
   min:0,target:0,presidio_ore_attivo:false,presidio_ore:{},ore_dal:'',ore_al:''});
  // D-395: obbligatorio per fascia (obl, vincolo) + preferibile (min, morbido con la priorità dei minimi): reparto 'soft' o 'off'
  if(p.versione>=2){pg.v395=true;pg.modalita_v95=modeOf(g,generalMode(state,g));}else delete pg.v395;
+ if(pg.v395&&p.obl_rigide)pg.obl_rigide_v395=true;else delete pg.obl_rigide_v395;
  // D-180: copertura ridotta accettata. Minimo obbligatorio + soglia < 100% = minimo flessibile fascia per fascia
  // (modalita_v95 'soft') con un vincolo obbligatorio sul totale della settimana (copertura_min_pct_v96, motore v96.1).
  delete pg.copertura_min_pct_v96;const r=reducedPct(g,generalMode(state,g));if(r){pg.modalita_v95='soft';pg.copertura_min_pct_v96=r;}

@@ -2601,7 +2601,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 inderog = bool(group_pct and isinstance(gdef.get('fasce_v95'), dict)
                                and (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('inderogabile'))
                 if obl_req > 0 and not (req > 0 and group_mode == 'hard'):
-                    model.Add(sum(vars_req) >= obl_req)
+                    if guaranteed_a_mode and not gdef.get('obl_rigide_v395'):
+                        # orario garantito: come i minimi obbligatori rilassati, le obbligatorie diventano una mancanza
+                        # pesata (la Verifica del programma la segnala) invece di un vincolo senza soluzione.
+                        oshort = model.NewIntVar(0, obl_req, f'goshort_{gsafe}_{d}_{sl}')
+                        model.Add(oshort >= obl_req - sum(vars_req))
+                        obj_t1.append(-2 * max(1, _to_int(rule_weights_v63.get('cassa' if is_cash_group else 'presidio_reparto', 10), 10)) * oshort)
+                    else:
+                        model.Add(sum(vars_req) >= obl_req)
                 if req > 0 and (group_mode == 'hard' or (inderog and not guaranteed_a_mode)):
                     model.Add(sum(vars_req) >= req)
                 elif req > 0 and group_mode == 'soft':
