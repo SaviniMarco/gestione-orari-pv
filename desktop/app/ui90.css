@@ -197,7 +197,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-cal td.d{cursor:pointer}.u-cal td.d:hover{outline:2px solid var(--ds-acc);outline-offset:-2px}
 .u-cal td.sel{background:var(--ds-acc-bg)!important;outline:2px solid var(--ds-acc);outline-offset:-2px}
 .u-cal td .ev{display:block;margin:3px 1px;border-radius:3px;font:700 var(--ds-fs-xs)/20px var(--ds-font)}
-.ev.ferie{background:#d8ecff;color:#0b4a8b}.ev.malattia{background:#fde0dc;color:#9b1c13}.ev.permesso,.ev.permesso_ore,.ev.perm{background:#fff0cc;color:#7a4b00}.ev.formazione{background:#e5e0fb;color:#4b3a99}.ev.assenza,.ev.congedo{background:#e8ebef;color:#46525f}.ev.indisp_giornata,.ev.indisp{background:#f1e6d8;color:#6b4c1e}.ev.festivita{background:#dff3e8;color:#1b6b43}.ev.attesa{outline:2px dashed #c27c0e;outline-offset:-2px}
+.ev.maternita{background:#f6e3f3;color:#7a1f6d}.ev.ferie{background:#d8ecff;color:#0b4a8b}.ev.malattia{background:#fde0dc;color:#9b1c13}.ev.permesso,.ev.permesso_ore,.ev.perm{background:#fff0cc;color:#7a4b00}.ev.formazione{background:#e5e0fb;color:#4b3a99}.ev.assenza,.ev.congedo{background:#e8ebef;color:#46525f}.ev.indisp_giornata,.ev.indisp{background:#f1e6d8;color:#6b4c1e}.ev.festivita{background:#dff3e8;color:#1b6b43}.ev.attesa{outline:2px dashed #c27c0e;outline-offset:-2px}
 .u-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:var(--ds-fs-sm);color:var(--ds-muted);margin:6px 0}
 .u-legend .ev{display:inline-block;padding:0 6px;border-radius:3px;font-weight:700}
 
@@ -368,3 +368,5 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-turni{table-layout:fixed;width:100%;min-width:760px}.u-turni th,.u-turni td{padding:2px 3px;vertical-align:top}.u-turni .u-tt{width:100%;min-width:0;box-sizing:border-box;font:12px/1.3 var(--ds-font,inherit);padding:3px 4px;resize:none;overflow:hidden}.u-turni .u-err{display:block;font-size:11px}
 input.t95-fix,textarea.t95-fix,.u-turni [aria-invalid]{outline:3px solid #c62828;background:#fdecea}
 .u-scroll-x{overflow-x:auto;max-width:100%}
+/* D-391: indisponibilità fisse */
+.u-indf-new{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}.u-indf-new input[type=text]{width:80px}.u-indf-new input[data-if=motivo]{width:180px}.u-indf-new label{font-size:13px}

@@ -41,7 +41,7 @@ function parse(text,opt={}){
 
 /** Testo breve di una riga: "9–13 15–20", la causale, oppure "" (riposo). */
 const short=t=>{const [h,m]=String(t).split(':');return m==='00'?String(+h):(+h)+':'+m;};
-function text(row,sep='–'){if(!row)return '';const c=String(row.causale||'').trim();
+function text(row,sep='–'){if(!row)return '';const c=row.causale_sotto==='MATERNITA'&&/CONGEDO/i.test(row.causale||'')?'MATERNITÀ':String(row.causale||'').trim();// D-391
  const segs=H().segments(row);if(segs.length)return segs.map(s=>short(clockOf(s.from))+sep+short(clockOf(s.to))).join(' ')+(c&&!ABS.test(c)?'':c?' · '+c:'');
  if(c)return c;const t=String(row.turno||'').trim();return t&&ABS.test(t)?t:'';}
 const clockOf=m=>pad(Math.floor(m/60))+':'+pad(m%60);

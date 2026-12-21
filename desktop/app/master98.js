@@ -24,7 +24,7 @@ const G=()=>root.GOPVCal||req('./calendario330.js');
 const RS=()=>root.GOPVRisorse||req('./risorse100.js');
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],DAY_LONG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const MODEL='GOPV98-MASTER-1';
-const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce'};
+const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce',indf:'Indisponibilità fisse'};
 const HEAD={
  negozio:['Campo','Valore','Note'],
  orari:['Giorno','Aperto','Apertura','Chiusura'],
@@ -36,7 +36,9 @@ const HEAD={
   'Valida dal','Valida al','Persone minime','Persone desiderate','Persone massime','Responsabili minimi','Obbligatoria','Conta nel presidio vendita',
   'Anche fuori orario','Anche a negozio chiuso','Priorità','Stato','Descrizione','Continuità','Blocco minimo (min)','Blocco massimo (min)','Tutti abilitati'],
  attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
- attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime']};
+ attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime'],
+ // D-391: indisponibilità fisse del dipendente (foglio facoltativo: assente = invariate; presente = elenco completo)
+ indf:['Matricola','Persona','Giorno','Dalle','Alle','Motivo','Valida dal','Valida al']};
 // Attività operative (EV-12): stesse scelte della schermata Attività operative (ui100-attivita.js).
 const AMOD=[['fissa','Orario fisso'],['fascia','Fascia flessibile'],['monte_giorno','Monte ore al giorno'],['monte_settimana','Monte ore nella settimana'],
  ['matrice:fabbisogno','Matrice: persone per fascia'],['matrice:finestre:giorno','Matrice: monte ore al giorno nelle fasce'],['matrice:finestre:settimana','Matrice: monte ore nella settimana nelle fasce']];
@@ -93,7 +95,7 @@ const STORE=[['nome_pv','Nome punto vendita','text'],['codice_negozio','Codice n
 const PIAN=[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']];
 const LIMITS=[['max_chiusure_sett',4],['max_aperture_sett',5],['max_mattine_sett',6],['max_pomeriggi_sett',7]];
 // Stessi tipi di Ferie e assenze (ui90-absences.js) e di v73SaveCalendarEvent.
-const TYPES=[['ferie','Ferie'],['permesso','Permesso (giornata)'],['permesso_ore','Permesso a ore'],['malattia','Malattia'],['formazione','Formazione'],['congedo','Congedo'],['assenza','Assenza non retribuita'],['aspettativa','Aspettativa'],['festivita','Festività'],['indisp_giornata','Non disponibile (giornata)'],['indisp_oraria','Non disponibile (fascia oraria)'],['vincolo_pianif','Vincolo di pianificazione']];
+const TYPES=[['ferie','Ferie'],['permesso','Permesso (giornata)'],['permesso_ore','Permesso a ore'],['malattia','Malattia'],['formazione','Formazione'],['congedo','Congedo'],['maternita','Maternità'],['assenza','Assenza non retribuita'],['aspettativa','Aspettativa'],['festivita','Festività'],['indisp_giornata','Non disponibile (giornata)'],['indisp_oraria','Non disponibile (fascia oraria)'],['vincolo_pianif','Vincolo di pianificazione']];
 const PARTIAL_PAID=new Set(['permesso_ore']),PARTIAL_BLOCK=new Set(['indisp_oraria','vincolo_pianif']);
 const STATI=[['approvato','Approvata'],['da_approvare','In attesa'],['respinto','Respinta']];
 const ANAG=['Reparti','Fasce reparto','Regole reparto','Dipendenti','Turni ABC'];
@@ -134,7 +136,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ['NON SONO NEL FILE (si fanno nelle schermate): eccezioni delle singole settimane delle attività (annulla/sposta),  turni della settimana in griglia, causali di assenza e codici Zucchetti delle causali, scelte manuali delle singole fasce Money Time, richieste e approvazioni, storico e archivio delle settimane.']];}
 function assenzeRows(D,y){const out=[],fa=D?.ferie_annuali?.[y]||{},db=D?.turni_db||{};
  for(const [n,days] of Object.entries(fa)){const p=db[n];if(!p||!clean(p.matricola))continue;let run=null;
-  for(const d of Object.keys(days||{}).sort()){const e=days[d];if(!e||typeof e!=='object'||!TYPES.some(t=>t[0]===String(e.tipo).toLowerCase()))continue;
+  for(const d of Object.keys(days||{}).sort()){const e0=days[d];if(!e0||typeof e0!=='object'||e0.source==='fissa390'||!TYPES.some(t=>t[0]===String(e0.tipo).toLowerCase()))continue;const e=e0.sottotipo==='maternita'?{...e0,tipo:'maternita'}:e0;// D-391
    const f=(e.fasce_orarie||[])[0]||{},sig=JSON.stringify([e.tipo,e.ore,e.stato||'approvato',e.note||'',e.fasce_orarie||[]]);
    if(run&&run.sig===sig&&G().add(run.al,1)===d){run.al=d;continue;}
    if(run)out.push(run.row(run.al));
@@ -170,6 +172,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  const fr=[];for(const a of cat){if(a.modalita!=='matrice')continue;const fab=a.matrice?.tipo!=='finestre';
   for(const g of DAYS)for(const f of (a.matrice?.giorni||{})[g]||[])fr.push([a.id,a.nome,g,f.da,f.a,fab?f.min??'':'',fab?f.des??'':'',fab?f.max??'':'']);}
  out[S.attf]=[HEAD.attf,...fr];
+ out[S.indf]=[HEAD.indf,...ppl.flatMap(([n,p])=>(Array.isArray(p.indisp_fisse)?p.indisp_fisse:[]).map(r=>[clean(p.matricola),n,r.giorno,r.da||'',r.a||'',r.motivo||'',it(r.valida_dal),it(r.valida_al)]))];
  for(const n of ANNUAL)out[n]=an[n];
  return out;}
 const yn='"Sì,No"',q=a=>'"'+a.map(x=>String(x).replace(/"/g,'')).join(',')+'"';
@@ -177,8 +180,9 @@ function lists(n){const a=YR().lists(n);if(Object.keys(a).length)return a;const 
  if(n===S.att)return {4:q(AMOD.map(x=>x[1])),9:q(ARIC.map(x=>x[1])),20:yn,21:yn,22:yn,23:yn,25:q(ASTATI.map(x=>x[1])),27:q(ACONT.map(x=>x[1]))};
  if(n===S.attp)return {5:q(AROLE.map(x=>x[1])),6:yn};
  if(n===S.attf)return {3:q(DAYS)};
+ if(n===S.indf)return {3:q(DAYS)};
  if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q(TYPES.map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
-const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5]};
+const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5],[S.indf]:[1,4,5,7,8]};
 function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',{lists,text:TEXT});}
 
 // ---------- lettura dei singoli fogli ----------
@@ -308,17 +312,17 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   if(G().iso&&(new Date(al)-new Date(dal))/864e5>366)throw Error('Periodo più lungo di un anno: dividilo in più righe.');
   const fa=next.ferie_annuali??={};
   if(!unset(v.Elimina)&&X.yesNo(v.Elimina,'Elimina')){for(let d=dal;d<=al;d=G().add(d,1)){const m=fa[d.slice(0,4)]?.[n];if(m?.[d]){delete m[d];nd++;}}continue;}
-  const tipo=X.pick(v.Tipo,TYPES,'Tipo'),part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
+  const tipo0=X.pick(v.Tipo,TYPES,'Tipo'),mat=tipo0==='maternita',tipo=mat?'congedo':tipo0,part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
   if(part){const a=X.time(v.Dalle,'Dalle'),b=X.time(v.Alle,'Alle');if(b<=a)throw Error('«Alle» deve essere dopo «Dalle».');fs=[{dal:a,al:b}];}
   else if(!unset(v.Dalle)||!unset(v.Alle))throw Error('Dalle/Alle solo per Permesso a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione.');
   const pure=PARTIAL_BLOCK.has(tipo)||tipo==='indisp_giornata';
   const ore=pure?0:part?fs.reduce((s,f)=>s+(+f.al.slice(0,2)*60+ +f.al.slice(3)-(+f.dal.slice(0,2)*60+ +f.dal.slice(3)))/60,0):unset(v['Ore al giorno'])?Math.round(Number(p.fte||0)/giorniLav(p)*100)/100||8:numIn(v['Ore al giorno'],'Ore al giorno',0,24);
   const stato=unset(v.Stato)?'approvato':X.pick(v.Stato,STATI,'Stato'),note=clean(v.Nota).slice(0,250);
   for(let d=dal;d<=al;d=G().add(d,1)){const yy=d.slice(0,4),m=((fa[yy]??={})[n]??={}),old=m[d];
-   if(old&&old.tipo===tipo&&Number(old.ore)===ore&&(old.stato||'approvato')===stato&&(old.note||'')===note&&same(old.fasce_orarie||[],fs))continue;
+   if(old&&old.tipo===tipo&&(old.sottotipo||'')===(mat?'maternita':'')&&Number(old.ore)===ore&&(old.stato||'approvato')===stato&&(old.note||'')===note&&same(old.fasce_orarie||[],fs))continue;
    const ev={tipo,ore,note,stato,presidio:false,employee_id:empId(n,p),event_id:'evt-'+empId(n,p)+'-'+d+'-'+tipo,updated_at:new Date().toISOString(),source:'excel_unico',
     tipo_richiesta:part?'fascia':'giorno',fasce_orarie:fs,fascia_dal:fs[0]?.dal||'',fascia_al:fs[0]?.al||''};
-   if(tipo==='formazione')ev.lavorata=true;m[d]=ev;na++;
+   if(mat)ev.sottotipo='maternita';if(tipo==='formazione')ev.lavorata=true;m[d]=ev;na++;
    if(G().frozen(next,G().monday(d)))warnings.push({tab:S.assenze,row,message:n+' '+it(d)+': la settimana è validata o pubblicata, controlla l’orario dopo l’importazione.'});}
  }catch(e){err(S.assenze,row,e);}
  if(na)ch('Ferie e assenze',na+' giorni di assenza inseriti o aggiornati');if(nd)ch('Ferie e assenze',nd+' giorni di assenza eliminati');
@@ -410,6 +414,20 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    const now=G.clear&&!G.rows.length?[]:G.rows;if(same(gi[G.g]||[],now))continue;if(now.length)gi[G.g]=now;else delete gi[G.g];mtx.add(a.id);R.ensure(next).rev++;
    ch('Attività fasce',a.nome+' · '+G.g+': '+(now.length?now.map(f=>f.da+'–'+f.a+(f.min!=null?' ('+f.min+')':'')).join(', '):'nessuna fascia'));}
   for(const id of mtx){const a=R.byId(next,id),ve=R.validate(a,R.openFromCfg(next));if(ve.length)errors.push({tab:S.attf,row:0,message:a.nome+': '+ve.join(' ')});}}
+ // 7c) D-391 Indisponibilità fisse: con il foglio presente l'elenco di ogni persona con matricola è quello del foglio
+ const IF=root.GOPVIndispFisse||(typeof require==='function'?req('./indisp390.js'):null);
+ if(IF&&tab(tables,S.indf)){const by=new Map();let okRows=true;
+  for(const {row,v} of rowsOf(tables,S.indf,HEAD.indf,errors)||[])try{
+   const hit=personBy(next,v.Matricola);if(!hit)throw Error('Matricola «'+clean(v.Matricola)+'» non presente nel foglio Dipendenti né nel programma.');
+   const g=DAYS.find(d=>d===key(v.Giorno).slice(0,3));if(!g)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto (LUN … DOM).');
+   const r=IF.make({giorno:g,da:unset(v.Dalle)?'':X.time(v.Dalle,'Dalle'),a:unset(v.Alle)?'':X.time(v.Alle,'Alle'),motivo:clean(v.Motivo),valida_dal:unset(v['Valida dal'])?'':X.date(v['Valida dal'],'Valida dal'),valida_al:unset(v['Valida al'])?'':X.date(v['Valida al'],'Valida al')});
+   if(r.errors)throw Error(r.errors.join(' '));const n=hit[0];if(!by.has(n))by.set(n,[]);by.get(n).push(r.rule);
+  }catch(e){okRows=false;err(S.indf,row,e);}
+  if(okRows){let tot=0;const sig=r=>[r.giorno,r.da,r.a,r.motivo,r.valida_dal,r.valida_al].join('|');
+   for(const [n,p] of Object.entries(next.turni_db||{})){if(!clean(p?.matricola))continue;const old=Array.isArray(p.indisp_fisse)?p.indisp_fisse:[],nu=by.get(n)||[];
+    if(same(old.map(sig),nu.map(sig)))continue;nu.forEach((r,i)=>{const o=old.find(x=>sig(x)===sig(r));if(o)nu[i]=o;});
+    if(nu.length)p.indisp_fisse=nu;else delete p.indisp_fisse;tot++;ch(S.indf,n+': '+(nu.length?nu.map(r=>IF.label(r)).join(', '):'nessuna'));}
+   if(tot)IF.sync(next);}}
  // 8) Dati annuali (anno del foglio «Anno»)
  if(ANNUAL.some(n=>filled(tab(tables,n)))){
   if(!yt)errors.push({tab:'Anno',row:0,message:'Manca il foglio «Anno»: serve a sapere a quale anno appartengono Giorni, Settimane, Ingressi, Periodi e Festività.'});

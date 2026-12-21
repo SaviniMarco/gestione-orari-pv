@@ -28,7 +28,8 @@ Richiesta di Marco: un solo file con tutti i dati che oggi si inseriscono a mano
 | Reparti, Fasce reparto, Regole reparto | Struttura e presidi dei reparti | Regole › Reparti (T-267) |
 | Dipendenti, Turni ABC | Anagrafica e turni fissi | Dipendenti e contratti (T-267) |
 | Dipendenti altro | Chi pianifica, solo weekend, limiti per tipologia | Scheda persona |
-| Ferie e assenze | Periodi per matricola, tipo, fascia oraria, ore, stato | Ferie e assenze |
+| Ferie e assenze | Periodi per matricola, tipo (anche Maternità), fascia oraria, ore, stato. Le indisponibilità fisse generate non compaiono | Ferie e assenze |
+| Indisponibilità fisse (D-391) | Per matricola: giorno, dalle–alle (vuoti = tutto il giorno), motivo, valida dal/al. Foglio presente = elenco completo; assente = invariato | Scheda persona › Disponibilità |
 | Attività (EV-12, 98.1) | Catalogo attività operative: modalità, orari, durata/monte ore, ricorrenza, validità, persone min/desiderate/max, obbligatoria, presidio, stato. Codice vuoto = nuova; nessuna eliminazione (Stato = Archiviata) | Attività operative |
 | Attività fasce (EV-39, B2) | Fasce della matrice per attività e giorno (orari HH:MM o relativi A-60 / C+30; persone min/desiderate/max per «persone per fascia»). Un giorno presente nel file sostituisce le sue fasce; «-» in Dalle lo svuota | Attività operative › matrice |
 | Attività persone (EV-12, 98.1) | Ruolo per matricola (Obbligatoria, Preferenziale, Abilitata, Esclusa) e responsabile; persone non elencate invariate | Attività operative › Chi |
