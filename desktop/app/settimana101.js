@@ -85,6 +85,12 @@ function prodCheck(D,M){D=D||st();const num=v=>{const n=root.GOPV86?.numeric?roo
  const target=t1||t2,targetSrc=t1?'obiettivo del negozio':t2?'produttività a budget della settimana':'';
  const oreBudget=target>0&&sales>0?sales/target:0;
  return {sales,due,planned,target,targetSrc,attesa:due>0&&sales>0?sales/due:0,pianificata:planned>0&&sales>0?sales/planned:0,oreBudget,diff:oreBudget?due-oreBudget:0};}
+/** D-394 (Marco 21/12 16:56): totale delle percentuali scritte a mano, aggiornato mentre si scrive (verde a 100%). */
+function pctNum(v){const n=Number(String(v??'').trim().replace(',','.'));return Number.isFinite(n)&&n>0?n:0;}
+function pctTotHtml(t,dirty){const r=Math.round(t*10)/10,d=Math.round((100-r)*10)/10,ok=Math.abs(d)<0.05,f=v=>fmt(v,v%1?1:0);
+ const chip=ok?'<span class="u-chip ok">a posto</span>':r<=0?'<span class="u-chip bad">scrivi le percentuali</span>':`<span class="u-chip bad">${d>0?'mancano '+f(d)+'%':'avanzano '+f(-d)+'%'}</span>`;
+ return `<div class="s101-tot ${ok?'ok':'bad'}" data-s101-pct-tot><b>Totale: ${f(r)}%</b> ${chip}${dirty?' <span class="u-muted">· non ancora applicato: premi «Applica le percentuali»</span>':''}</div>
+ <p class="u-note" data-s101-pct-help>Il totale deve fare 100%: ogni giorno riceve quella quota delle ore che restano dopo le regole. Se non fa 100%, le quote vengono riportate in proporzione (es. totale 110%: ogni giorno × 100/110) e la colonna «Ore obiettivo» mostra il risultato. Un giorno vuoto o a 0 riceve solo le ore dei minimi.</p>`;}
 /** D-388: scelta immediata di come dividere tra i giorni le ore che restano dopo le regole. */
 function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m=null;try{m=K.compute(D);}catch(_){return '';}
  const r=K.ripWeek(D),S=m.summary,rp=S.ripartizione||{},pg=S.per_giorno||{},open=DAYS.filter(g=>pg[g]?.aperto);if(!open.length)return '';
@@ -102,7 +108,7 @@ function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m
   <div class="s101-segs" role="radiogroup" aria-label="Criterio">${opts}</div>${r.own?'<p class="u-note">Scelta solo per questa settimana · predefinito in Regole e presidi: '+esc(K.RIP_LABEL[K.ripGeneral(D)])+'.</p>':''}${note}
   <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th>Quota ingressi</th>${head?`<th>${head}</th>`:''}<th>Ore obiettivo</th><th>di cui minimi</th></tr></thead><tbody>
   ${open.map(g=>`<tr><td>${DL[g]}</td><td>${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td>${crit(g)}</td>`:''}<td><b>${fmt(pg[g].obiettivo||0,0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td>${fmt(pg[g].minimo||0,0)} h</td></tr>`).join('')}
-  </tbody></table>${man?(()=>{const t=open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0);return `<p class="u-note" data-s101-pct-tot>Totale scritto: ${fmt(t,t%1?1:0)}%${Math.abs(t-100)>0.05&&t>0?' · si riporta in proporzione a 100% (la colonna «Ore obiettivo» mostra il risultato)':''}.</p>`;})():''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
+  </tbody></table>${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
 function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class="u-note">Senza budget ricavi non si può controllare la produttività.</p>';
  const f1=v=>fmt(v,v%1?1:0),pl=!!o.pianificata&&x.planned>0,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
  let s=`<p data-s101-prod>${pl?'Produttività dell’orario pianificato':'Produttività attesa a orario completo'}: <b>${fmt(P,1)} €/h</b> (${fmt(x.sales)} € ÷ ${f1(Math.round(H*10)/10)} h ${pl?'pianificate':'da pianificare'})`;
@@ -190,13 +196,17 @@ if(typeof document!=='undefined'){
     if(tot>0)pct=Object.fromEntries(DAYS.filter(g=>m[g]?.aperto).map(g=>[g,Math.round((m[g].ingressi||0)/tot*1000)/10]));}
    K.setRipWeek(D,D.week_start,t.value,pct);});}catch(x){ripErr(x);}
   try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+ // D-394: totale in diretta mentre si scrivono le percentuali
+ document.addEventListener('input',e=>{const t=e.target;if(!t?.dataset?.s101Pct)return;const box=t.closest('[data-s101="rip"]'),el=box?.querySelector('[data-s101-pct-tot]');if(!el)return;
+  const tot=[...box.querySelectorAll('[data-s101-pct]')].reduce((a,i)=>a+pctNum(i.value),0);
+  const w=document.createElement('div');w.innerHTML=pctTotHtml(tot,true);el.replaceWith(w.firstElementChild);});
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-ripapply]');if(!b)return;e.preventDefault();const K=root.GOPV100Curve,box=b.closest('[data-s101="rip"]');
   const pct=Object.fromEntries([...box.querySelectorAll('[data-s101-pct]')].map(i=>[i.dataset.s101Pct,i.value.trim()]));
   try{U.commit(D=>K.setRipWeek(D,D.week_start,'manuale',pct));root.notify?.('Percentuali dei giorni applicate.');}catch(x){ripErr(x);}
   try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-go]');if(!b)return;e.preventDefault();try{const [fn,args]=JSON.parse(b.dataset.s101Go);U.run(fn,args);}catch(_){}});
  const css=document.createElement('style');css.textContent=`.s101-prep{margin:6px 0 14px}.s101-card{background:#fff;border:1px solid #dfe6ec;border-radius:10px;padding:10px 14px;margin:0 0 10px}
-.s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip td,.s101-rip th{text-align:left}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
+.s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip td,.s101-rip th{text-align:left}.s101-tot{margin:8px 0 4px;padding:6px 10px;border-radius:6px;font-size:14px}.s101-tot.ok{background:#e8f5e9;border:1px solid #66bb6a}.s101-tot.bad{background:#fdecea;border:1px solid #e57373}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
 .s101-days td,.s101-days th{padding:4px 8px;vertical-align:middle}.s101-days select{max-width:100%}.s101-list{margin:0 0 6px;padding-left:18px;font-size:13px}
 .s101-scroll{overflow-x:auto;margin-bottom:12px}.s101-lav{min-width:860px;table-layout:fixed;border-collapse:collapse}.s101-lav th:first-child{width:220px}
 .s101-lav th,.s101-lav td{border:1px solid #e3e9ef;padding:6px;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.s101-c b{white-space:pre-line}
