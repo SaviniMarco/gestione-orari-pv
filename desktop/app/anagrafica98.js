@@ -18,7 +18,7 @@ const HEAD={
  reparti:['Reparto','Conta nel presidio di sala','Pianificato da Colab','Reparto cassa','Festivi'],
  // D-395: Preferibili = ex «Minimo», Se avanzano ore = ex «Desiderato»; Obbligatorie in fondo (file vecchi senza: dal «Il minimo è»).
  fasce:['Reparto','Giorni','Dalle','Alle','Preferibili','Se avanzano ore','Inderogabile','Obbligatorie'],
- regole:['Reparto','Minimo attivo','Il minimo è','Copertura accettata','Preferisci le persone del reparto','Consenti prestiti da altri reparti','Preferisci pochi turni lunghi','Prima il reparto poi la curva','Priorità (1-10)','Blocco minimo (h)','Persone ideali al giorno','Persone tollerate al giorno']};
+ regole:['Reparto','Minimo attivo','Il minimo è','Copertura accettata','Preferisci le persone del reparto','Consenti prestiti da altri reparti','Preferisci pochi turni lunghi','Prima il reparto poi la curva','Priorità (1-10)','Blocco minimo (h)','Persone ideali al giorno','Persone tollerate al giorno','Peso sulla curva (%)']};
 const FEST=[['DOM','Come la domenica'],['GIORNO','Come il giorno della settimana'],['chiuso','Chiuso'],['PROPRIE','Fasce proprie']];
 const MODE=[['hard','Obbligatorio'],['soft','Preferibile'],['','Come la regola generale']];
 const PCTS=[100,90,80,70,60,50];
@@ -66,6 +66,7 @@ function diff(a,b){const P=PP(),pa=a.presidio_v95,pb=b.presidio_v95,out=[];
  cmp('minimo attivo',yn(pa.attivo),yn(pb.attivo));
  cmp('il minimo è',lab(MODE,pa.modalita||''),lab(MODE,pb.modalita||''));
  cmp('copertura accettata',P.pctOf(a)+'%',P.pctOf(b)+'%');
+ cmp('peso sulla curva',pa.peso!=null?pa.peso+'%':'automatico',pb.peso!=null?pb.peso+'%':'automatico');
  for(const [k,i] of ADV_B)cmp(HEAD.regole[i].toLowerCase(),yn(a[k]!==false),yn(b[k]!==false));
  for(const [k,i,,,d,div] of ADV_N)cmp(HEAD.regole[i].toLowerCase(),(a[k]??d*div)/div,(b[k]??d*div)/div);
  return out;}
@@ -120,6 +121,8 @@ function inspectReparti(state,data){
   if(!unset(v[1]))p.attivo=yesNo(v[1],HEAD.regole[1]);
   if(!unset(v[2])){p.modalita=pick(v[2],MODE,HEAD.regole[2]);if(p.modalita==='hard'||p.modalita==='soft')w.legacyMode=p.modalita;}
   if(!unset(v[3])){const n=pct(v[3]);if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;delete g.copertura_min_pct_v96;}
+  // D-396: colonna facoltativa (file precedenti senza colonna = invariato); vuota o «Automatico» = quota delle preferibili
+  if(v.length>12){const t=String(v[12]??'').trim();if(unset(v[12])||/^auto/i.test(t))delete p.peso;else{const n=Number(t.replace('%','').replace(',','.'));if(!isFinite(n)||n<0||n>100)throw Error('Peso sulla curva: scrivi un numero da 0 a 100 oppure lascia vuoto (automatico).');p.peso=Math.round(n);}}
   for(const [f,i] of ADV_B)if(!unset(v[i]))g[f]=yesNo(v[i],HEAD.regole[i]);
   for(const [f,i,a,b,,div] of ADV_N)if(!unset(v[i]))g[f]=Math.round(num(v[i],HEAD.regole[i],a,b,div===1)*div);
   if(g.max_persone_tollerate_giorno!=null&&g.max_persone_preferite_giorno!=null&&g.max_persone_tollerate_giorno<g.max_persone_preferite_giorno)
@@ -210,7 +213,7 @@ function tables(state,{filled=true}={}){const P=PP(),X=PX(),out={Istruzioni:ISTR
   put(g,'SAB',p.fasce.SAB||[],false);put(g,'DOM',p.fasce.DOM||[],false);if(Array.isArray(p.fasce.FESTIVI))put(g,'FESTIVI',p.fasce.FESTIVI,true);}
  out[SHEETS.fasce]=fr;
  out[SHEETS.regole]=[HEAD.regole,...gs.map(g=>{const p=g.presidio_v95,r=[g.nome,yn(p.attivo),lab(MODE,p.modalita||''),P.pctOf(g)+'%'];
-  for(const [k,i] of ADV_B)r[i]=yn(g[k]!==false);for(const [k,i,,,d,div] of ADV_N)r[i]=(g[k]??d*div)/div;return r;})];
+  for(const [k,i] of ADV_B)r[i]=yn(g[k]!==false);for(const [k,i,,,d,div] of ADV_N)r[i]=(g[k]??d*div)/div;r[12]=p.peso!=null&&p.peso!==''?p.peso:'';return r;})];
  const ppl=filled?Object.entries(state.turni_db||{}).filter(([,p])=>p&&typeof p==='object'):[];
  const skipped=ppl.filter(([,p])=>!clean(p.matricola)).map(([n])=>n);
  const ok=ppl.filter(([,p])=>clean(p.matricola));

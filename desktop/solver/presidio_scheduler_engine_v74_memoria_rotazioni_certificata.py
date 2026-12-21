@@ -1164,6 +1164,110 @@ def _v96_group_pct(gdef):
     v = _to_int((gdef or {}).get('copertura_min_pct_v96'), 0)
     return v if 0 < v < 100 else None
 
+def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days, gran):
+    """v98.6 (D-396): dopo il calcolo, in ogni fascia le persone in vendita si ridistribuiscono tra i reparti secondo
+    il peso %: si sposta (solo dove e' abilitata) chi e' in un reparto sopra il suo peso e sopra le sue preferibili,
+    verso i reparti sotto il peso. Blocchi di almeno un'ora, stessa persona nello stesso reparto finche' serve;
+    giorni bloccati o fissati a mano non si toccano. Orari e ore non cambiano: cambia solo il reparto."""
+    gdefs = {(g.get('nome') or '').strip().upper(): g for g in data.get('gruppi_presidio') or [] if not g.get('escludi')}
+    sale = {g for g, gd in gdefs.items() if _group_counts_curve(gd)}
+    emp = {e['nome']: e for e in counting}
+    open_ranges = {d: _day_open_range(data, d) for d in DAYS}
+    min_block = max(1, int(math.ceil(60 / max(1, gran))))
+    moved_total = 0
+    for d in DAYS:
+        cur = {}  # nome -> {slot: gruppo di vendita attuale}
+        for name, e in emp.items():
+            if _day_blocked(e, d, blocked_days, frozen_days):
+                continue
+            worked = set((solution['active'].get(name) or {}).get(d) or [])
+            gm = (solution['group_assignments'].get(name) or {}).get(d) or {}
+            at = {}
+            for g, sls in gm.items():
+                for sl in sls:
+                    at[sl] = g
+            nat = str(e.get('gruppo_presidio') or '').strip().upper()
+            mine = {}
+            for sl in worked:
+                g = at.get(sl, nat)
+                if g in sale:
+                    mine[sl] = g
+            if mine:
+                cur[name] = mine
+        plan = {n: {} for n in cur}
+        for sl in sorted({sl for v in cur.values() for sl in v}):
+            here = [n for n in cur if sl in cur[n]]
+            cnt = defaultdict(int)
+            for n in here:
+                cnt[cur[n][sl]] += 1
+            tot = len(here)
+            target = {g: int(math.floor(tot * w / 100.0 + 0.5)) for g, w in pesi.items() if g in sale}
+            keep = {g: _group_min_for_slot(gdefs[g], d, sl, open_ranges) for g in cnt if g in gdefs}
+            order = sorted(here, key=lambda n: (0 if plan[n].get(sl - gran) else 1, n))
+            for n in order:
+                src = cur[n][sl]
+                if cnt[src] <= max(target.get(src, cnt[src]), keep.get(src, 0)):
+                    continue
+                prev = plan[n].get(sl - gran)
+                need = sorted((g for g in target if cnt[g] < target[g] and g != src and _eligible_for_group(emp[n], gdefs.get(g) or {})),
+                              key=lambda g: (0 if g == prev else 1, cnt[g] - target[g], g))
+                if not need:
+                    continue
+                g = need[0]
+                plan[n][sl] = g
+                cnt[g] += 1
+                cnt[src] -= 1
+        for n, mp in plan.items():
+            if not mp:
+                continue
+            gm = solution['group_assignments'].setdefault(n, {}).setdefault(d, defaultdict(list))
+            by_g = defaultdict(list)
+            for sl, g in mp.items():
+                by_g[g].append(sl)
+            for g, sls in by_g.items():
+                for a, b in _all_segments(sorted(sls), gran):
+                    if (b - a) // gran < min_block:
+                        continue
+                    for sl in range(a, b, gran):
+                        old = cur[n][sl]
+                        if sl in (gm.get(old) or []):
+                            gm[old] = [x for x in gm[old] if x != sl]
+                        gm.setdefault(g, []).append(sl)
+                        moved_total += 1
+            for g in list(gm.keys()):
+                if not gm[g]:
+                    del gm[g]
+    return moved_total
+
+def _v396_pesi(data, day_slots, cash_mode, rep_mode):
+    """v98.6 (D-396, Marco 21/12): peso % dei reparti sulla curva ingressi, oltre obbligatorie e preferibili.
+    Solo con peso_reparti_v396 nel file. peso_v396 del reparto (0-100) se impostato, altrimenti quota delle
+    ore-persona preferibili del reparto sul totale dei reparti di vendita automatici, applicata a quanto resta dopo
+    i pesi impostati (cassa esclusa salvo peso impostato)."""
+    if not data.get('peso_reparti_v396'):
+        return {}
+    open_ranges = {d: _day_open_range(data, d) for d in DAYS}
+    mins, explicit = {}, {}
+    for g in data.get('gruppi_presidio') or []:
+        name = (g.get('nome') or '').strip().upper()
+        if not name or g.get('escludi') or not g.get('v395') or not _group_counts_curve(g):
+            continue
+        cash = bool(g.get('solo_cassa')) or name == 'CASSA'
+        if _group_mode_v95(g, cash_mode if cash else rep_mode) == 'off' or g.get('vincolo_min_attivo') is False:
+            continue
+        if g.get('peso_v396') is not None:
+            explicit[name] = max(0, min(100, _to_int(g.get('peso_v396'), 0)))
+        elif not cash:
+            mins[name] = sum(_group_min_for_slot(g, d, sl, open_ranges) for d in DAYS for sl in (day_slots.get(d) or ()))
+    out = {k: v for k, v in explicit.items() if v > 0}
+    tot = sum(mins.values())
+    rest = max(0.0, 100.0 - sum(explicit.values()))  # i reparti automatici si dividono il resto
+    if tot > 0 and rest > 0:
+        for k, v in mins.items():
+            if v > 0:
+                out[k] = rest * v / tot
+    return out
+
 def _group_target_for_slot(group, d, sl, open_ranges, req=None):
     """Persone desiderate nel reparto allo slot (>= minimo). v95: desiderato della fascia; storico: target fisso."""
     if req is None:
@@ -2553,6 +2657,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     obj_eq = []  # v96: livello equita' (D-143)
     group_assign = {}
     group_required_keys = set()
+    peso_v396 = _v396_pesi(data, day_slots, cassa_min_mode_v63, presidio_rep_mode_v63)
+    if peso_v396:
+        v91_rules_used['peso_reparti_v396'] = dict(peso_v396)
     for gdef in data.get('gruppi_presidio') or []:
         if gdef.get('escludi'):
             continue
@@ -2574,7 +2681,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             for sl in sorted(day_slots[d]):
                 req = _group_min_for_slot(gdef, d, sl, open_ranges)
                 target_req = _group_target_for_slot(gdef, d, sl, open_ranges, req) if presidio_target_rep_mode_v63 != 'off' else req
-                if req <= 0 and target_req <= 0:
+                peso_req = 0
+                if presidio_target_rep_mode_v63 != 'off' and gname_u in peso_v396:
+                    # v98.6 (D-396): oltre obbligatorie e preferibili, quota della curva ingressi del negozio per peso.
+                    peso_req = min(len(eligible), int(float(curve[d][sl]) * peso_v396[gname_u] / 100.0))
+                if req <= 0 and target_req <= 0 and peso_req <= 0:
                     continue
                 locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
                 # v98.6 (D-395): persone OBBLIGATORIE della fascia (obl <= min): vincolo anche con reparto preferibile.
@@ -2584,7 +2695,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     obl_req = max(0, obl_req - locked_req)
                 req = max(0, req - locked_req)
                 target_req = max(0, target_req - locked_req)
-                if req <= 0 and target_req <= 0:
+                peso_req = max(0, peso_req - locked_req)
+                if req <= 0 and target_req <= 0 and peso_req <= 0:
                     continue
                 if req > 0:
                     group_required_keys.add((gname_u, d, sl))
@@ -2620,6 +2732,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     if group_pct:
                         pct_shorts.append(short)
                         pct_need += req
+                if peso_req > max(req, target_req):
+                    # D-396: stesso livello della curva ingressi (decide in quale reparto vanno le persone in piu'),
+                    # peso minore della curva stessa, che resta a decidere quante persone servono.
+                    short_peso = model.NewIntVar(0, peso_req, f'gpeso_short_{gsafe}_{d}_{sl}')
+                    model.Add(short_peso >= peso_req - sum(vars_req))
+                    obj_t2.append(-max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_peso)
+                    _pd = v91_rules_used.setdefault('peso_reparti_v396_fasce', {}).setdefault(gname_u, [0, 0])
+                    _pd[0] += 1; _pd[1] += peso_req
                 if target_req > req and presidio_target_rep_mode_v63 == 'hard':
                     model.Add(sum(vars_req) >= target_req)
                 elif target_req > req and presidio_target_rep_mode_v63 == 'soft':
@@ -3896,6 +4016,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 solution['group_assignments'].setdefault(name, {}).setdefault(d, defaultdict(list))[gname_u].append(sl)
         except Exception:
             pass
+    if peso_v396:
+        moved = _v396_redistribute(solution, data, counting, peso_v396, blocked_days, frozen_days, gran)
+        v91_rules_used['peso_reparti_v396_spostate_fasce'] = moved
     # Converte defaultdict in dict semplice per serializzazione JSON/diagnostica.
     for name, per_day in list(solution.get('group_assignments', {}).items()):
         for d, gm in list(per_day.items()):

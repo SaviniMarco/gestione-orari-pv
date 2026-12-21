@@ -189,16 +189,26 @@ function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week
 
 // D-393 (Marco 21/12): pagina propria nel menu Persone. In alto il quadro di tutti i reparti (clic = apri); la scheda
 // segue l'ordine del lavoro: 1) quando e quante persone, 2) chi ci lavora, 3) come la tratta Colab (chiusa), poi «le ore bastano?».
+// D-396 (Marco 21/12): peso % sulla curva ingressi oltre obbligatorie e preferibili. Automatico = quota delle preferibili.
+const PESI=[5,10,15,20,25,30,40,50];
+function pesoOn(D){return D?.presidio_peso_v396!==false;}
+function pesiOf(D){const op=d=>{const o=root.GOPVOpening?.base?.(D,d);if(o===null)return null;const a=o?P.tm(o.a):540,b=o?(o.b==='24:00'?1440:P.tm(o.b)):1260;return[a??540,b??1260];};return P.autoPesi?P.autoPesi(D,op):{};}
+function pesoTxt(D,g,auto){const v=g.presidio_v95?.peso;if(!pesoOn(D)||!g.presidio_v95?.conta_commerciale)return'—';if(v!=null&&v!=='')return v+'%';const a=auto[g.nome];return a!=null?`<span class="u-muted" title="Automatico: quota delle preferibili">${a}%</span>`:'—';}
+function pesoBox(D,i,g){const p=g.presidio_v95,auto=pesiOf(D)[g.nome],v=p.peso;
+ if(!pesoOn(D))return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi</b><small>Spento per tutti i reparti.</small></div>`;
+ if(!p.conta_commerciale)return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi</b><small>Non vale: il reparto non conta nel presidio di sala.</small></div>`;
+ const cur=v==null||v===''?'auto':String(v);
+ return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi, oltre i minimi</b>${seg(i,'peso',cur,[['auto','Automatico'+(auto!=null?' · '+auto+'%':'')],...PESI.map(n=>[String(n),n+'%'])],'Peso del reparto sulla curva ingressi')}<small>Dopo obbligatorie e preferibili, le persone in più si distribuiscono tra i reparti seguendo la curva ingressi: con il 20% e 10 persone previste in quella fascia, il reparto ne chiede 2. Automatico = la sua quota delle preferibili sul totale dei reparti di vendita (cassa esclusa).</small></div>`;}
 function maxMin(L){const a=(Array.isArray(L)?L:[]).map(x=>+x.min||0);return a.length?Math.max(...a):null;}
 function maxObl(L){const a=(Array.isArray(L)?L:[]).map(x=>+x.obl||0);return a.length?Math.max(...a):null;}
 function overview(D,c,gs){const gm=gmode(D),ps=people(D),up=s=>String(s||'').trim().toUpperCase();
- const rows=gs.map((g,i)=>{const p=g.presidio_v95,G=up(g.nome),nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).length,ab=ps.filter(([,x])=>up(x.gruppo_presidio)!==G&&(x.reparti_abilitati||[]).map(up).includes(G)).length;
+ const auto=pesiOf(D);const rows=gs.map((g,i)=>{const p=g.presidio_v95,G=up(g.nome),nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).length,ab=ps.filter(([,x])=>up(x.gruppo_presidio)!==G&&(x.reparti_abilitati||[]).map(up).includes(G)).length;
   const ferL=[p.fasce.FERIALI,...Object.values(p.giorni||{})],mx=(f,Ls)=>{const v=Ls.map(f).filter(x=>x!=null);return v.length?Math.max(...v):null;};
   const cell=Ls=>{const m=mx(maxMin,Ls),o=mx(maxObl,Ls);return m==null?'<span class="u-muted">—</span>':m===0?'0':`${o||0} · ${m}`;};
   const st=!p.pianificato?'<span class="u-chip">fuori dal calcolo</span>':!p.attivo?'<span class="u-chip warn">minimo spento</span>':'';
   return `<tr class="${i===c.r95sel?'on':''}" data-u="r95sel" data-k="${i}" tabindex="0" aria-current="${i===c.r95sel}"><th scope="row">${esc(g.nome)} ${st}</th><td class="n">${nat}${ab?` <span class="u-muted">+${ab}</span>`:''}</td>
-   <td class="n">${cell(ferL)}</td><td class="n">${cell([p.fasce.SAB])}</td><td class="n">${cell([p.fasce.DOM])}</td><td>${P.modeOf(g,gm)==='off'?'spenti':'per fascia'}${P.pctOf(g)<100?` · preferibili ≥ ${P.pctOf(g)}%`:''}</td><td>${g.presidio_v95.conta_commerciale===false?'No':'Sì'}</td></tr>`;}).join('');
- return `<div class="r393-ov"><table class="u-tab r393-tab"><thead><tr><th>Reparto</th><th class="n" title="Assegnati + chi può coprirlo">Persone</th><th class="n">Feriali</th><th class="n">Sabato</th><th class="n">Domenica</th><th>Regola</th><th>Conta in sala</th></tr></thead><tbody>${rows}</tbody></table>
+   <td class="n">${cell(ferL)}</td><td class="n">${cell([p.fasce.SAB])}</td><td class="n">${cell([p.fasce.DOM])}</td><td>${P.modeOf(g,gm)==='off'?'spenti':'per fascia'}${P.pctOf(g)<100?` · preferibili ≥ ${P.pctOf(g)}%`:''}</td><td class="n">${pesoTxt(D,g,auto)}</td><td>${g.presidio_v95.conta_commerciale===false?'No':'Sì'}</td></tr>`;}).join('');
+ return `<div class="r393-ov"><table class="u-tab r393-tab"><thead><tr><th>Reparto</th><th class="n" title="Assegnati + chi può coprirlo">Persone</th><th class="n">Feriali</th><th class="n">Sabato</th><th class="n">Domenica</th><th>Regola</th><th class="n" title="Peso sulla curva ingressi oltre i minimi">Peso</th><th>Conta in sala</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="r95-row" style="margin:6px 0 0"><button type="button" class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button><span class="u-muted">Persone: assegnate (+ altre che possono coprirlo). Feriali/Sabato/Domenica: obbligatorie · preferibili nella fascia più richiesta.</span></div>${archived(D,c)}</div>`;}
 function peopleHtml(D,i,g,nat,oth){const up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome),on=oth.filter(([,x])=>(x.reparti_abilitati||[]).map(up).includes(G)),off=oth.filter(([,x])=>!(x.reparti_abilitati||[]).map(up).includes(G));
  return `<div class="r393-ppl"><div><b>Assegnate</b> <span class="u-muted">(reparto principale: si cambia nella scheda della persona)</span><div class="r95-chips">${nat.map(n=>`<span class="r95-chip nat">${esc(n)}</span>`).join('')||'<span class="u-muted">nessuna</span>'}</div></div>
@@ -219,7 +229,7 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   <div class="r95-row r393-h"><h3>1. Quando servono e quante persone</h3>${D.gruppi_presidio.length>1?'<button type="button" class="ds-btn link" data-u="r95pop" data-k="rep">Copia da un altro reparto…</button>':''}</div>
   <div class="r95-tabs" role="tablist">${TABS.map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${c.r95tab===k?'on':''}" aria-selected="${c.r95tab===k}">${l}</button>`).join('')}</div>
   ${c.r95tab==='FERIALI'?`<div class="r95-row" style="margin:8px 0 0"><span class="u-muted">Vale per:</span><div class="u-mode" role="group" aria-label="Giorno feriale">${[['','Tutti i feriali'],...DAYS.slice(0,5).map(d=>[d,LAB[d]+(p.giorni[d]?' •':'')])].map(([k,l])=>`<button type="button" data-u="r95day" data-k="${k}" class="${c.r95day===k?'on':''}" aria-pressed="${c.r95day===k}">${l}</button>`).join('')}</div><span class="u-muted">scegli un giorno solo se è diverso dagli altri</span></div>${!c.r95day&&Object.keys(p.giorni).length?`<p class="u-note">• = giorno con fasce proprie (${Object.keys(p.giorni).map(d=>LAB[d]).join(', ')}).</p>`:''}`:''}
-  ${table(D,i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}
+  ${table(D,i,p,c)}${popup(D,i,c)}<div class="r95-say">${say(D,g)}</div>${week(D,g)}${pesoBox(D,i,g)}
   <h3 class="r393-h">2. Chi ci lavora</h3>${peopleHtml(D,i,g,nat,oth)}
   <details class="r95-adv r393-colab" data-key="colab|${i}"><summary><b>3. Come la tratta Colab</b> <span class="u-muted">${P.pctOf(g)<100?'preferibili almeno al '+P.pctOf(g)+'% nella settimana, ':''}${p.conta_commerciale===false?'non conta':'conta'} in sala</span></summary>
    <div class="r95-opt" data-ux12="domande" style="margin-top:8px">
@@ -273,6 +283,7 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;c
  if(a==='r95set'){const [f,v]=rest.split('|');const val=v==='true'?true:v==='false'?false:v;
   if(f==='festivi')edit(p=>{p.fasce.FESTIVI=v==='PROPRIE'?(Array.isArray(p.fasce.FESTIVI)?p.fasce.FESTIVI:P.clone(p.fasce.DOM||[])):v;});
   else if(f==='copertura_pct')edit(p=>{const n=+v;if(n>=100)delete p.copertura_pct;else p.copertura_pct=n;});
+  else if(f==='peso')edit(p=>{if(v==='auto')delete p.peso;else p.peso=Math.max(0,Math.min(100,+v||0));});
   else edit(p=>{p[f]=val;});return true;}
  if(a==='r95ab'){const name=rest;U.commit(D=>{const G=String(D.gruppi_presidio[+i].nome).trim().toUpperCase(),p=D.turni_db[name];if(!p)return;
   const s=(p.reparti_abilitati||[]).filter(x=>String(x).trim().toUpperCase()!==G);if(s.length===(p.reparti_abilitati||[]).length)s.push(D.gruppi_presidio[+i].nome);p.reparti_abilitati=s;});return true;}

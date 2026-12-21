@@ -201,5 +201,8 @@
 "test_reparti395.js": 1,
 "test_reparti395_ui.js": 25,
 "test_reparti395_motore.py": 300,
-"test_fuori392_motore.py": 440
+"test_fuori392_motore.py": 440,
+"test_peso396.js": 1,
+"test_peso396_ui.js": 20,
+"test_peso396_motore.py": 260
 }

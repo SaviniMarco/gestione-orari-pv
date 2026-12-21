@@ -107,7 +107,18 @@ function compilePayload(D,payload,isFest){if(!payload)return payload;ensureAll(D
  const ws=payload.week_start||D?.week_start;
  payload.gruppi_presidio=(payload.gruppi_presidio||[]).filter(pg=>{const g=by[up(pg.nome)];return !(g&&g.presidio_v95&&!g.presidio_v95.pianificato);});
  for(const pg of payload.gruppi_presidio){const g=by[up(pg.nome)];if(g)compileGroup(pg,g,ws,isFest,D);}
+ // D-396: peso % dei reparti sulla curva ingressi oltre i minimi (predefinito: quota delle preferibili, calcolata dal motore)
+ if(D?.presidio_peso_v396!==false)payload.peso_reparti_v396=true;else delete payload.peso_reparti_v396;
+ for(const pg of payload.gruppi_presidio){const g=by[up(pg.nome)],v=g?.presidio_v95?.peso;if(pg.v395&&v!=null&&v!==''&&isFinite(+v))pg.peso_v396=Math.max(0,Math.min(100,Math.round(+v)));else delete pg.peso_v396;}
  payload.presidi_reparto_v95=true;return payload;}
+/** D-396: peso % automatico per reparto = quota delle ore-persona preferibili (cassa esclusa), come il motore. */
+function autoPesi(D,openFn){ensureAll(D);const m={};let tot=0,fixed=0;
+ for(const g of D?.gruppi_presidio||[]){const p=g.presidio_v95;if(!p||!isV2(g)||!p.attivo||!p.pianificato||!p.conta_commerciale)continue;
+  {const pv=p.peso;if(pv!=null&&pv!==''&&isFinite(+pv)){fixed+=Math.max(0,Math.min(100,+pv));continue;}}
+  if(up(g.nome)==='CASSA'||g.solo_cassa)continue;
+  let s=0;for(const d of DAYS){const o=openFn?openFn(d):[540,1200];if(!o)continue;for(const f of dayFasce(p,d,false)||[]){const a=f.dal===''?o[0]:tm(f.dal),b=f.al===''?o[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&b>a)s+=int(f.min,0)*(b-a);}}
+  m[g.nome]=s;tot+=s;}
+ const rest=Math.max(0,100-fixed),out={};for(const k in m)out[k]=tot>0?Math.round(rest*m[k]/tot):0;return out;}
 
 // ---------- lettura per i controlli ----------
 function fasciaAt(list,sl,open){for(const f of list||[]){const a=f.dal===''?open[0]:tm(f.dal),b=f.al===''?open[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&a<=sl&&sl<b)return f;}return null;}
@@ -151,7 +162,7 @@ function validate(list){const errs=[];const L=list||[];
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);
