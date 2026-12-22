@@ -26,6 +26,9 @@ const run=s=>audit.forState(s).auditSchedule();
 {const ui=fs.readFileSync(path.join(__dirname,'../app/ui90-rules.js'),'utf8');
  a.ok(!/numIn\(D,\[L\+'presidio_target_default'/.test(ui),'«obiettivo persone» non è più un numero modificabile che nessun calcolo legge');
  const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
- a.ok(/rules_v61\|\|=\{\}\)\.limiti\|\|=\{\}\)\.apertura_min_chiavi=\+this\.value/.test(html),'campo chiavi apertura della scheda motore scrive anche nelle Regole (prima veniva sovrascritto)');
- a.ok(/limiti\|\|=\{\}\)\.chiusura_min_chiavi=\+this\.value/.test(html));
+ // D-399: la vecchia scheda motore (pagina Scheduler) non c'è più; il minimo chiavi si scrive solo in Regole (limiti)
+ // e il calcolo legge prima le Regole: un vecchio valore in scheduler_cfg non le sovrascrive.
+ a.ok(!/D\.scheduler_cfg\.apertura_min_chiavi=\+this\.value/.test(html),'nessun campo scrive più il minimo chiavi fuori dalle Regole');
+ a.ok(/\[L\+'apertura_min_chiavi','almeno'/.test(ui)&&/\[L\+'chiusura_min_chiavi','almeno'/.test(ui),'minimo chiavi apertura e chiusura modificabile in Regole');
+ a.ok(/const _kmin=k=>\{const l=cfg\.rules_v61\?\.limiti\?\.\[k\]/.test(html),'il calcolo legge prima il valore delle Regole');
  console.log('PASS interfaccia: niente comandi senza effetto (obiettivo persone, minimo chiavi nella scheda motore)');}
