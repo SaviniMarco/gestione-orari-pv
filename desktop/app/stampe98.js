@@ -13,6 +13,7 @@ const st=()=>typeof D!=='undefined'?D:root.D;
 const call=(fn,...a)=>{const f=root[fn];if(typeof f!=='function'){root.alert?.('Stampa non disponibile in questa finestra.');return;}return f(...a);};
 // [id, gruppo, titolo, descrizione, controllo, azione(valore)]
 const ITEMS=[
+ ['chi','Orario della settimana','Chi fa cosa nel giorno','Una riga per persona: in quale reparto e in quale attività, da che ora a che ora (un foglio per giorno).','day-all',v=>stampaChiFaCosa(v)],
  ['settimana','Orario della settimana','Tutti i giorni','Un foglio per giorno, in un unico documento (A4 orizzontale).',null,()=>call('stampaSettimana')],
  ['giorno','Orario della settimana','Un giorno','Foglio del giorno scelto, con turni, note e orari.','day',v=>call('stampaSingoloGiorno',v)],
  ['riepilogo','Orario della settimana','Riepilogo della settimana','Ore per persona e per giorno, totali e differenze dalle ore dovute.',null,()=>call('stampaRiepilogo')],
@@ -88,14 +89,36 @@ function stampaCopertura(){const S=st()||{},A=root.GOPVWeekAudit;const wk=docume
 const fh=h=>(Math.round(h*10)/10).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
 const span=(a,b)=>hm(a)+'–'+hm(b);
 // fasce contigue nello stesso reparto = una sola (il dettaglio «conta/non conta nel presidio» non serve sul foglio)
-const mergeSegs=segs=>{const o=[];for(const x of segs){const l=o[o.length-1];if(l&&l.b===x.a&&l.group===x.group)l.b=x.b;else o.push({...x});}return o;};
-// giornata di una persona: fasce di reparto con le attività tolte e messe al loro posto (chi è allo scarico non è in reparto)
+const mergeSegs=segs=>{const o=[];for(const x of segs){const l=o[o.length-1];if(l&&l.b===x.a&&l.group===x.group&&l.act===x.act)l.b=x.b;else o.push({...x});}return o;};
+// giornata di una persona: fasce di reparto con le attività tolte e messe al loro posto (chi è allo scarico non è in reparto).
+// Se l'attività «conta nel presidio del reparto» la persona resta anche nel reparto: si vedono entrambi, come nella copertura.
 function timeline(segs,acts){const A=acts.filter(x=>x.a!=null&&x.b>x.a),out=[];
- for(const x of mergeSegs(segs.filter(y=>y.group))){let parts=[[x.a,x.b]];for(const t of A)parts=parts.flatMap(([a,b])=>t.b<=a||t.a>=b?[[a,b]]:[[a,Math.min(b,t.a)],[Math.max(a,t.b),b]].filter(([u,v])=>v>u));
+ for(const x of mergeSegs(segs.filter(y=>y.group))){let parts=[[x.a,x.b]];for(const t of A.filter(t=>!t.rep))parts=parts.flatMap(([a,b])=>t.b<=a||t.a>=b?[[a,b]]:[[a,Math.min(b,t.a)],[Math.max(a,t.b),b]].filter(([u,v])=>v>u));
   for(const [a,b] of parts)out.push({...x,a,b});}
- for(const t of A)out.push({a:t.a,b:t.b,act:t.nome});return mergeSegs(out.sort((u,v)=>u.a-v.a));}
+ for(const t of A)out.push({a:t.a,b:t.b,act:t.nome,rep:!!t.rep});return mergeSegs(out.sort((u,v)=>u.a-v.a));}
 function actsOf(S,row){const R=root.GOPVRisorse;if(!row)return [];return (R?R.rowActivities(row):(row.attivita||[])).map(x=>{const d=R?.byId?.(S,x.id);
- const a=typeof x.a==='number'?x.a:null,b=typeof x.b==='number'?x.b:null;return {nome:d?.nome||x.id,a,b,txt:(d?.nome||x.id)+' '+(a!=null?span(a,b):(x.da||'')+'–'+(x.a||''))};});}
+ const a=typeof x.a==='number'?x.a:null,b=typeof x.b==='number'?x.b:null;return {nome:d?.nome||x.id,a,b,rep:d?.presidio_reparto===true,txt:(d?.nome||x.id)+' '+(a!=null?span(a,b):(x.da||'')+'–'+(x.a||''))};});}
+const ANCHE=' <small>(conta anche nel reparto)</small>';
+/* «Chi fa cosa» (Marco 22/12): elenco unico del giorno, una riga per persona con le fasce di reparto e le attività.
+ * Stessa fonte per la vista Giorno › Chi fa cosa e per la stampa; nessun calcolo nuovo (Presidio per reparto + attività). */
+function chiFaCosa(S,g,names){const W=root.GOPVWeek;if(!W)return null;const m=W.model(S),A=root.GOPVWeekAudit;let dc=null;try{dc=A?A.forState(S).deptCoverage(g):null;}catch(_){}
+ const righe=[],assenti=[];
+ for(const p of m.people){if(names&&!names.includes(p.name))continue;const c=p.days[g]||{};if(c.kind==='abs'){assenti.push({name:p.name,text:c.text||'assenza'});if(!c.hours)continue;}
+  const row=c.row||{},turno=c.kind==='abs'?[]:(root.GOPVHours?.segments(row)||[]);if(!turno.length)continue;
+  const acts=actsOf(S,row),segs=dc?.people?.[p.name]?.segs||turno.map(s=>({a:s.from,b:s.to,group:p.group}));
+  const tl=timeline(segs.map(x=>x.group?x:{...x,group:p.group}),acts);
+  righe.push({name:p.name,group:p.group||'',ore:c.hours,turno:turno.map(s=>[s.from,s.to]),reparti:tl.filter(x=>!x.act),attivita:tl.filter(x=>x.act),senzaOra:acts.filter(x=>x.a==null).map(x=>x.txt)});}
+ return {righe,assenti,chiuso:!dc};}
+function chiFaCosaHtml(d,cls){if(!d.righe.length)return '<p class="u-empty">Nessun turno in questo giorno.</p>';
+ // un orario leggibile ha poche fasce a persona: con molte, le fasce scorrono sulla stessa riga e lo si dice (non si nasconde)
+ const ln=a=>a.join(a.length>4?' · ':'<br>')||'—',cambi=r=>r.reparti.filter((x,i,L)=>i&&x.group!==L[i-1].group).length,tanti=d.righe.filter(r=>cambi(r)>4);
+ const avviso=tanti.length?`<p class="chi-av" role="note"><b>${tanti.length} ${tanti.length===1?'persona cambia':'persone cambiano'} reparto più di 4 volte</b> (es. ${esc(tanti[0].name)}: ${cambi(tanti[0])} cambi). Un elenco così non è applicabile in negozio: sistema i reparti o ricalcola la settimana prima di stampare.</p>`:'';
+ return `${avviso}<table class="${cls}" data-chi="1"><thead><tr><th>Persona</th><th>Turno</th><th>Reparto</th><th>Attività</th><th class="n">Ore</th></tr></thead><tbody>${d.righe.map(r=>`<tr data-key="${esc('chi|'+r.name)}"><td><b>${esc(r.name)}</b></td><td>${ln(r.turno.map(([a,b])=>span(a,b)))}</td><td>${ln(r.reparti.map(x=>`${span(x.a,x.b)} <b>${esc(x.group||'da assegnare')}</b>${x.moved?' <span class="mv" title="non è il reparto principale">↔</span>':''}`))}</td><td>${ln([...r.attivita.map(x=>`${span(x.a,x.b)} <span class="act">◆ ${esc(x.act)}</span>${x.rep?ANCHE:''}`),...r.senzaOra.map(x=>`<span class="act">◆ ${esc(x)}</span>`)])}</td><td class="n">${fh(r.ore)}</td></tr>`).join('')}</tbody></table>
+ <p class="u-note" style="font-size:11px">↔ = reparto diverso dal principale. Durante un’attività la persona non è in reparto, salvo dove è scritto «conta anche nel reparto».</p>${d.assenti.length?`<p style="font-size:11px"><b>Assenti</b>: ${d.assenti.map(x=>esc(x.name)+' ('+esc(x.text)+')').join(' · ')}</p>`:''}`;}
+function stampaChiFaCosa(sel){const S=st()||{};if(!root.GOPVWeek)return;const days=DAYS.map((g,i)=>[g,i]).filter(([g])=>!sel||sel==='*'||g===sel);let html='',first=true;
+ for(const [g,i] of days){const d=chiFaCosa(S,g);if(d.chiuso&&!d.righe.length&&days.length>1)continue;
+  html+=`<div class="p98d"${first?'':' style="page-break-before:always"'}><b style="font-size:15px">${DAY_LONG[i]}</b> · ${d.righe.length} ${d.righe.length===1?'persona':'persone'} in turno</div>${chiFaCosaHtml(d,'p98t p98c')}`;first=false;}
+ return doc(days.length===1?'Chi fa cosa · '+DAY_LONG[days[0][1]]:'Chi fa cosa','Settimana '+wkLabel(S),'<style>.p98c td{vertical-align:top;font-size:11px;line-height:1.4}.p98c tr{break-inside:avoid}.p98c .mv{color:#b26a00;font-weight:700}.chi-av{font-size:11px;color:#8a4b00}.p98c .act{color:#5b2a86;font-weight:600}</style>'+(html||'<p>Nessun turno nella settimana.</p>'));}
 function weekDocs(S){const A=root.GOPVWeekAudit,au=A?A.forState(S):null,dc={};for(const g of DAYS){try{dc[g]=au?au.deptCoverage(g):null;}catch(_){dc[g]=null;}}return dc;}
 function wkLabel(S){return document.getElementById('wklbl')?.textContent||S.week_start||'';}
 function stampaPersona(sel){const S=st()||{},W=root.GOPVWeek;if(!W)return;const m=W.model(S),dc=weekDocs(S);
@@ -106,7 +129,7 @@ function stampaPersona(sel){const S=st()||{},W=root.GOPVWeek;if(!W)return;const 
    else if(!c.hours&&!(pd&&pd.segs.length))orario=c.row&&c.row.riposo_esplicito?'riposo':'—';
    else{orario=esc(c.text||'');
     const tl=timeline(pd?.segs||[],acts);
-    dove=tl.length?tl.map(x=>x.act?`${span(x.a,x.b)} <span class="act">◆ ${esc(x.act)}</span>`:`${span(x.a,x.b)} <b>${esc(x.group)}</b>${x.moved?' <span class="mv" title="non è il reparto principale">↔</span>':''}`).join('<br>'):esc(p.group||'');
+    dove=tl.length?tl.map(x=>x.act?`${span(x.a,x.b)} <span class="act">◆ ${esc(x.act)}</span>${x.rep?ANCHE:''}`:`${span(x.a,x.b)} <b>${esc(x.group)}</b>${x.moved?' <span class="mv" title="non è il reparto principale">↔</span>':''}`).join('<br>'):esc(p.group||'');
     const lost=acts.filter(x=>x.a==null);if(lost.length)dove+=(dove?'<br>':'')+lost.map(x=>'<span class="act">◆ '+esc(x.txt)+'</span>').join('<br>');}
    return `<tr><td><b>${DAY_LONG[i]}</b></td><td>${orario}</td><td>${dove}</td><td class="n">${c.hours?fh(c.hours):''}</td></tr>`;}).join('');
   return `<div class="${first?'':'pg'}" style="${first?'':'page-break-before:always'}"><div class="p98d"><b style="font-size:16px">${esc(p.name)}</b> · reparto principale ${esc(p.group||'—')} · contratto ${fh(p.contract)} h · settimana ${esc(wkLabel(S))}</div>
@@ -125,18 +148,18 @@ function stampaReparti(sel){const S=st()||{},dc=weekDocs(S);const days=DAYS.map(
   const lists=c.groups.filter(gr=>gr.kind!=='escluso').map(gr=>{const L=Object.entries(c.people).map(([n,pp])=>({n,segs:timeline(pp.segs,actsOf(S,(S.entries?.[g]||[]).find(r=>r?.dipendente===n))).filter(x=>!x.act&&x.group===gr.name),pp})).filter(x=>x.segs.length)
     .sort((x,y)=>x.segs[0].a-y.segs[0].a||x.n.localeCompare(y.n,'it'));
    return `<tr><th>${esc(gr.label||gr.name)}</th><td>${L.length?L.map(x=>`${esc(x.n)} <span class="t">${x.segs.map(s2=>span(s2.a,s2.b)).join(', ')}</span>${x.pp.native&&x.pp.native!==gr.name?` <small>(da ${esc(x.pp.native)})</small>`:''}`).join(' · '):'<small>nessuno</small>'}</td></tr>`;}).join('');
-  const acts=[];for(const r of S.entries?.[g]||[]){if(!r?.dipendente)continue;for(const x of actsOf(S,r))acts.push(`${esc(r.dipendente)}: ${esc(x.txt)}`);}
+  const acts=[];for(const r of S.entries?.[g]||[]){if(!r?.dipendente)continue;for(const x of actsOf(S,r))acts.push(`${esc(r.dipendente)}: ${esc(x.txt)}${x.rep?ANCHE:''}`);}
   html+=`<div class="p98d"${brk}><b>${DAY_LONG[i]}</b> · apertura ${span(c.open,c.close)} · ogni cella = persone presenti nel reparto per tutta l’ora / minimo richiesto</div>
   <table class="p98t p98r"><thead><tr><th>Reparto</th>${hours.map(h=>`<th class="n">${hm(Math.max(h,c.open)).slice(0,2)}</th>`).join('')}</tr></thead><tbody>${grid}<tr class="tot"><th>Totale negozio</th>${tot}</tr></tbody></table>
   <table class="p98t p98l"><thead><tr><th style="width:14%">Reparto</th><th>Chi c’è e quando</th></tr></thead><tbody>${lists}</tbody></table>
-  ${acts.length?`<p style="font-size:11px;margin:0 0 4mm"><b>In attività</b> (non in reparto): ${acts.join(' · ')}</p>`:''}`;}
+  ${acts.length?`<p style="font-size:11px;margin:0 0 4mm"><b>In attività</b>: ${acts.join(' · ')}</p>`:''}`;}
  return doc(days.length===1?'Presenze per reparto · '+DAY_LONG[days[0][1]]:'Presenze per reparto','Settimana '+wkLabel(S),
   '<style>.p98r td small{color:#55697d;font-size:9px}.p98r tr.tot th,.p98r tr.tot td{background:#eef3f8}.p98l td{font-size:11px;line-height:1.5}.p98l .t{color:#1f4e8c;font-weight:600}.p98l small{color:#7a4a00}</style>'+html);}
-root.stampaPersona98=stampaPersona;root.stampaReparti98=stampaReparti;
+root.stampaChiFaCosa98=stampaChiFaCosa;root.stampaPersona98=stampaPersona;root.stampaReparti98=stampaReparti;
 root.stampaAttivita98=stampaAttivita;root.stampaCopertura98=stampaCopertura;
 root.stampaDB=stampaAnagrafica;
 root.apriMenuStampa=open;
-root.GOPVStampe={open,ITEMS:ITEMS.map(x=>({id:x[0],gruppo:x[1],titolo:x[2]}))};
+root.GOPVStampe={open,chiFaCosa,chiFaCosaHtml,ITEMS:ITEMS.map(x=>({id:x[0],gruppo:x[1],titolo:x[2]}))};
 if(!document.getElementById('p98-css')){const s=document.createElement('style');s.id='p98-css';s.textContent=`
 dialog.p98{width:min(760px,94vw);max-height:88vh;overflow:auto;border:1px solid #c9d6e2;border-radius:12px;padding:18px 20px;color:#18324a;font:inherit}
 dialog.p98::backdrop{background:rgba(20,35,50,.45)}

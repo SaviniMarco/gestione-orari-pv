@@ -9,6 +9,7 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 | Gruppo | Documento | Scelta | Funzione (index.html) |
 |---|---|---|---|
 | Orario della settimana | Tutti i giorni (un foglio per giorno) | — | `stampaSettimana` |
+| | **Chi fa cosa nel giorno** (22/12, D-400): una riga per persona con turno, reparti e attività con orario; anche a schermo in Pianificazione › Giorno › Chi fa cosa | giorno o «tutti» | `stampaChiFaCosa98` (stampe98.js) |
 | | Un giorno | giorno | `stampaSingoloGiorno(g)` |
 | | Riepilogo della settimana (ore per persona e giorno) | — | `stampaRiepilogo` |
 | | Organizzazione delle attività (per giorno: attività, chi, orario) — EV-29 | — | `stampaAttivita98` (stampe98.js) |
@@ -34,4 +35,4 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 
 Fonti delle due stampe nuove (nessun calcolo nuovo): orari = `GOPVWeek.model` (griglia), reparto per fascia = `GOPVWeekAudit.deptCoverage` (Presidio per reparto), attività = `GOPVRisorse.rowActivities`. Anteprime sullo scenario Ravenna: `node tests/ux/stampe.js <home> <uscita> persona:* reparto:LUN`.
 
-Test: `tests/test_stampe98_ui.js` (13 documenti).
+Test: `tests/test_stampe98_ui.js` (14 documenti), `tests/test_chifacosa2212_ui.js`.

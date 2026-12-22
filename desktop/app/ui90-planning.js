@@ -102,6 +102,8 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
  const edit=ctx.edit;
  const working=vis.filter(p=>p.days[g].kind!=='off'||(edit&&edit.name===p.name&&edit.g===g));
  const resting=vis.filter(p=>!working.includes(p));
+ // «Chi fa cosa» (Marco 22/12): stesso giorno come elenco leggibile e stampabile; se si modifica un turno torna il grafico
+ const SP=root.GOPVStampe,lista=u.dv==='lista'&&!!SP?.chiFaCosa&&!(edit&&edit.g===g);
  const row=p=>{const c=p.days[g],segs=GOPVHours.segments(c.row||{}),ed=edit&&edit.name===p.name&&edit.g===g;
   const nt=String(c.row?.note||'').trim(),pd=dc?.people?.[p.name],mvs=pd?pd.segs.filter(x=>x.moved):[],dp=mvs.length?[...new Set(mvs.map(x=>x.group))].join(', '):'';
   return `<div class="u-tl" data-key="${esc('tl|'+p.name)}"><div class="nm"><b>${esc(p.name)}</b><small title="${esc(p.group)}">${fmt(c.hours,1)} h${dp?` · <span class="warn" title="Reparto effettivo diverso dal principale in una parte del turno">→ ${esc(dp)}</span>`:''}${nt?` · <span title="${esc(nt)}">nota</span>`:''}</small>${c.row?`<button type="button" class="ds-btn link u-info" data-u="info" data-k="${esc(p.name+'|'+g)}" title="Nota e reparto del giorno di ${esc(p.name)}" aria-label="Nota e reparto del giorno di ${esc(p.name)}">✎</button>`:''}</div>
@@ -118,12 +120,12 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
  const issues=(m.issues||[]).filter(x=>x.day===g||String(x.key||'').includes('|'+g));
  const short=cov.slots.filter(s=>s.short).length;
  return chips+`<div class="u-day${rep&&dc?' r280-big':''}">
- <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions">${SB()?`<button class="ds-btn sec" data-u="opt-open" data-k="${g}|${cov.open}|${cov.close}" title="Copre le fasce sotto il minimo con pochi cambiamenti, solo nella fascia scelta">Migliora la copertura</button>`:''}${U.moreActions('Altro',`<button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button>`)}</span></div>
-  <div class="u-tl head"><div class="nm"></div>${axis}</div>
+ <div class="u-card u-gantt"><div class="u-gh"><h2>${DAY_LONG[i]} ${U.dayDate(D,i)?.toLocaleDateString('it-IT',{day:'numeric',month:'long'})||''}</h2><span class="u-muted">apertura ${hhmm(cov.open)}–${hhmm(cov.close)} · ${working.filter(p=>p.days[g].hours>0).length} persone · ${fmt(t.hours,1)} h</span><span class="u-actions">${SP?.chiFaCosa?U.seg([['graf','Grafico'],['lista','Chi fa cosa']],lista?'lista':'graf','data-u="dv"'):''}${lista?`<button class="ds-btn" ${U.go('stampaChiFaCosa98',[g])} title="Stampa o salva in PDF l’elenco di ${DAY_LONG[i]}">Stampa elenco</button>`:''}${SB()?`<button class="ds-btn sec" data-u="opt-open" data-k="${g}|${cov.open}|${cov.close}" title="Copre le fasce sotto il minimo con pochi cambiamenti, solo nella fascia scelta">Migliora la copertura</button>`:''}${U.moreActions('Altro',`<button class="ds-btn sec" ${U.go('apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true])} title="Indisponibilità o vincolo di una persona per la pianificazione">+ Vincolo</button><button class="ds-btn sec" ${U.go('stampaSingoloGiorno',[g])} title="Stampa o salva in PDF il ${DAY_LONG[i]}">Stampa giorno</button>`)}</span></div>
+  ${lista?`<div class="u-chi" data-key="chi">${SP.chiFaCosaHtml(SP.chiFaCosa(D,g,vis.map(p=>p.name)),'u-tab')}</div>`:`<div class="u-tl head"><div class="nm"></div>${axis}</div>
   ${rep&&dc?RU().dayRows(dc,{pct,w},u):`<div class="u-tl cov" data-key="cov"><div class="nm"><b>Presidio</b><small><span class="lg hv"></span>presenti <span class="lg rq"></span>minimo <span class="lg nd"></span>obiettivo</small></div><div class="tr cv">${bars}</div></div>`}
   ${''/* UX ciclo 2 (16/12): il filtro «Mostra» sta nella barra comandi anche nella vista giorno (prima una riga in più sopra le persone) */}
   ${working.map(row).join('')||'<p class="u-empty">Nessun turno in questo giorno.</p>'}
-  ${resting.length?`<details class="u-rest"><summary>Senza turno: ${resting.length} ${resting.length===1?'persona':'persone'} (clicca un nome per assegnare un turno)</summary><div class="u-chips">${resting.map(p=>`<button class="ds-btn sec" data-u="edit" data-k="${esc(p.name+'|'+g)}">${esc(p.name)}</button>`).join('')}</div></details>`:''}
+  ${resting.length?`<details class="u-rest"><summary>Senza turno: ${resting.length} ${resting.length===1?'persona':'persone'} (clicca un nome per assegnare un turno)</summary><div class="u-chips">${resting.map(p=>`<button class="ds-btn sec" data-u="edit" data-k="${esc(p.name+'|'+g)}">${esc(p.name)}</button>`).join('')}</div></details>`:''}`}
  </div>
  <div class="u-side">${infoCard(D,m,g)}${rep&&dc?RU().detail(D,dc,u,RW.audit):''}
   <div class="u-card"><h2>Copertura del giorno</h2>
@@ -137,7 +139,7 @@ function dayView(D,m,g){const i=DAYS.indexOf(g),t=m.dayTotals[i],cov=W.dayCovera
    <p class="u-note">Il presidio è calcolato per fasce di ${cov.gran} minuti, come il motore. «Pres. (min)» è il minimo dell’ora; il grafico mostra ogni fascia. «Manca» somma le fasce: il totale coincide con «Obiettivo non coperto».</p></div>
   <div class="u-card"><h2>Criticità del giorno <span class="ds-pill ${issues.length?'bozza':'validata'}">${issues.length}</span></h2>${issues.slice(0,8).map(x=>`<div class="u-issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Bloccante':'Avviso'}</span><span>${esc(x.message)}</span></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}${issues.length>8?`<p class="u-muted">… altre ${issues.length-8}</p>`:''}</div>
  </div></div>
- <p class="u-hint">Clicca la barra di una persona per modificare il turno (stesso formato della griglia: <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>R</kbd>). La barra «Presidio» mostra ogni fascia: verde coperta, rossa sotto il minimo, arancio sotto l’obiettivo.</p>`;}
+ ${lista?'<p class="u-hint">Per modificare un turno torna a «Grafico».</p>':`<p class="u-hint">Clicca la barra di una persona per modificare il turno (stesso formato della griglia: <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>R</kbd>). La barra «Presidio» mostra ogni fascia: verde coperta, rossa sotto il minimo, arancio sotto l’obiettivo.</p>`}`;}
 
 /** T-160: nota e reparto del giorno di una riga (prima solo nella griglia classica: colonne NOTE e reparto della riga). */
 function infoCard(D,m,g){const k=ctx.info;if(!k)return '';const [n,day]=k.split('|');if(day!==g)return '';const p=m.people.find(x=>x.name===n),row=W.rowFor(D,g,n);
@@ -245,6 +247,7 @@ function action(a,b){const u=ui();
  if(a==='full'){u.full=!u.full;fullScreen(u.full);U.rerender();return;}
  if(a==='mode'){u.mode=b.dataset.k;if(u.mode==='day'&&root.v68ShowPlanning&&!DAYS.includes(U.activeId()))root.v68ShowPlanning(u.day);U.rerender();return;}
  if(a==='day'){u.mode='day';u.day=b.dataset.k;ctx.edit=null;if(U.activeId()!==u.day)open(u.day);else U.rerender();return;}
+ if(a==='dv'){u.dv=b.dataset.k;ctx.edit=null;U.rerender();return;}
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
  if(a==='sub-close'){ctx.sub=null;U.rerender();return;}

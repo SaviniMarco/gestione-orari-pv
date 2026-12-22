@@ -14,11 +14,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // da Verifica e pubblica
  await p.locator('#gopv-nav [data-nav="controls"]').click();await p.getByRole('button',{name:'Stampa / PDF'}).first().click();
  const dlg=p.locator('#p98-dialog');await dlg.waitFor();
- a.equal(await dlg.locator('.p98-row').count(),13,'13 documenti (EV-29: + attività e copertura; ciclo 2: + foglio per dipendente e presenze per reparto)');
- a.equal(await dlg.locator('[data-p98go]').count(),13,'un solo pulsante per documento');
+ a.equal(await dlg.locator('.p98-row').count(),14,'14 documenti (EV-29: + attività e copertura; ciclo 2: + foglio per dipendente e presenze per reparto; 22/12: + chi fa cosa)');
+ a.equal(await dlg.locator('[data-p98go]').count(),14,'un solo pulsante per documento');
  a.equal(await dlg.getByText(/^PDF$/).count(),0,'niente più pulsanti PDF doppi');
  const colors=await dlg.locator('[data-p98go]').evaluateAll(bs=>[...new Set(bs.map(b=>getComputedStyle(b).backgroundColor))]);a.equal(colors.length,1,'un solo colore');
- console.log('PASS finestra «Stampa e PDF»: 13 documenti, un pulsante «Apri anteprima» per riga, un solo colore');
+ console.log('PASS finestra «Stampa e PDF»: 14 documenti, un pulsante «Apri anteprima» per riga, un solo colore');
  const preview=async(id,re,pick)=>{if(!await dlg.isVisible())await p.evaluate(()=>apriMenuStampa());const row=p.locator(`#p98-dialog [data-p98="${id}"]`);
   if(pick)await row.locator('select').selectOption(pick);
   const [w]=await Promise.all([ctx.waitForEvent('page'),row.locator('[data-p98go]').click()]);await w.waitForLoadState();
