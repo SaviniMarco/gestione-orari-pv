@@ -52,9 +52,11 @@ const done=[];const ok=(k,msg)=>{done.push(k);console.log('PASS '+k+' '+msg);};
  D.entries.LUN=[row('A',[['09:00','13:00']]),row('B',[['09:00','13:00']],{att:[['att-web','09:00','13:00']]}),row('C',[['09:00','13:00']])];
  const lost=S.lostShift(D.entries.LUN[2]);Object.assign(D.entries.LUN[2],{e1:'',u1:'',causale:'MALATTIA'});const snap=JSON.stringify(D);
  const r=S.propose(D,'C','LUN',lost);a.equal(JSON.stringify(D),snap,'simulazione senza scritture');
- const pb=r.proposte.find(p=>p.nome==='B');a.ok(!pb||pb.recuperati===0,'B occupato sul web non recupera presidio: '+JSON.stringify(pb&&{rec:pb.recuperati,tipo:pb.tipo}));
+ // D-402: B può tornare in vendita SOLO rinviando l'attività web, e la proposta deve dirlo; nessun'altra proposta lo conta.
+ const pb=r.proposte.filter(p=>p.nome==='B');a.ok(pb.filter(p=>p.tipo!=='attivita').every(p=>p.recuperati===0),'B occupato sul web non recupera presidio');
+ for(const p of pb.filter(p=>p.tipo==='attivita')){a.equal(p.att?.id,'att-web','la proposta nomina l’attività da rinviare');a.equal(p.aggiunti,0,'nessuna ora in più');}
  a.equal(cov(D)[0].have,1,'B in attività web non conta nel presidio');
- ok('D','sostituto impegnato sul web: non conta nel presidio e non viene proposto come copertura della vendita');}
+ ok('D','sostituto impegnato sul web: non conta nel presidio e torna in vendita solo rinviando l’attività (proposta dichiarata)');}
 
 // E. Attività ricorrente modificata solo per una settimana (spostata a MAR 10–11): questa settimana cambia, la successiva no.
 {const D=base();D.attivita_v100.catalogo[0].ricorrenza={tipo:'settimanale',giorni:['LUN']};
