@@ -23,7 +23,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   else D.entries.MAR.push({dipendente:n,causale:'FERIE'});},nm0);
  const snap=await p.evaluate(()=>JSON.stringify(D.entries.MAR));
  await card.locator('[data-u="sub-apply"]').first().click();await p.waitForSelector('[data-sub-note]',{timeout:8000});
- a.match(await p.locator('[data-sub-note]').innerText(),/proposte ricalcolate, scegli di nuovo/);a.equal(await p.evaluate(()=>JSON.stringify(D.entries.MAR)),snap,'nessuna scrittura');
+ a.match(await p.locator('[data-sub-note]').innerText(),/proposte ricalcolate, scegli di nuovo/);
+ // I campi di servizio della riga «malattia» (solver_mode, solo_calendario…) li completa il calendario poco dopo l'inserimento,
+ // anche a proposta non applicata: si confronta tutto il resto (persone, orari, reparto, causale, turno, attività).
+ const SERV=['solver_mode','generated_by_solver','solo_calendario','preserva_orario_causale'],vis=t=>JSON.parse(t).map(r=>Object.fromEntries(Object.entries(r).filter(([k])=>!SERV.includes(k))));
+ a.deepEqual(vis(await p.evaluate(()=>JSON.stringify(D.entries.MAR))),vis(snap),'nessuna scrittura');
  a.ok(!(await p.locator('.u-sub tr[data-sub]').evaluateAll(L=>L.map(x=>x.dataset.sub))).includes(nm0),'la persona in ferie non è più proposta');
  console.log(`PASS proposta non più valida (${nm0} in ferie nel frattempo): nessuna scrittura, «proposte ricalcolate, scegli di nuovo»`);
  // si torna ai turni di prima (la ferie era solo per la prova) e la scheda ricalcola le proposte
