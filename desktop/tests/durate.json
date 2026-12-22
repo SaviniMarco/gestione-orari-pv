@@ -208,5 +208,6 @@
 "test_turni397.js": 1,
 "test_turni397_ui.js": 25,
 "test_turni397_motore.py": 330,
-"test_inputs_fluidi_ui.js": 15
+"test_inputs_fluidi_ui.js": 15,
+"test_giro_schede_ui.js": 360
 }

@@ -69,6 +69,10 @@ root.addEventListener?.('keydown',e=>{if(e.defaultPrevented||e.key!=='Enter'||e.
  if(tb){const rows=[...tb.rows],c=[...tr.cells].indexOf(td);for(let i=rows.indexOf(tr)+1;i<rows.length&&!to;i++)to=cellInput(rows[i].cells[c]);}
  if(!to)to=nextField(t);
  if(to&&to.isConnected){to.focus();to.select?.();}else t.blur();});// l'uscita dal campo salva, come con Tab
+// ---------- 5) Esc chiude la finestra in primo piano (finestre «Chiudi» che si toglievano solo con il pulsante) ----------
+root.addEventListener?.('keydown',e=>{if(e.key!=='Escape'||e.defaultPrevented)return;const m=[...document.querySelectorAll('.v60-modal-bg')].pop();if(!m)return;
+ // solo finestre informative: hanno un pulsante «Chiudi» che le toglie; chi chiede una scelta resta aperta
+ const close=[...m.querySelectorAll('button')].find(x=>/^\s*(Chiudi|Annulla|×|✕)\s*$/i.test(x.textContent));if(!close)return;e.preventDefault();close.click();});
 // ---------- 4) frecce nelle tabelle: su/giù = riga sopra/sotto; sinistra/destra = cella vicina solo a inizio/fine testo ----------
 function cellAt(tb,ri,ci){const R=tb.rows[ri];return R?cellInput(R.cells[ci]):null;}
 root.addEventListener?.('keydown',e=>{if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key))return;
