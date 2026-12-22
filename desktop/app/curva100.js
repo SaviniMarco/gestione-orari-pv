@@ -70,7 +70,10 @@ function moneyTime(rows,cfg,week){cfg=cfg||mtConfig({});
 
 // ───────────────────────── Arrotondamento senza perdere ore ─────────────────────────
 /** items [{key,day,value,duration,lo,hi}] → {key:intero}. Per ogni giorno conserva le ore-persona (resti più grandi),
- *  rispetta lo ≤ x ≤ hi (hi = persone disponibili, mai sotto il minimo). */
+ *  rispetta lo ≤ x ≤ hi (hi = persone disponibili, mai sotto il minimo).
+ *  D-401: gli scarti dei giorni (fino a ±½ fascia ciascuno) si sommavano (fino a ±2,7 h la settimana): dopo il giorno si
+ *  compensa sulla settimana, spostando di una persona le fasce con il resto più adatto, senza mai uscire dall'intero sotto o
+ *  sopra il valore calcolato e con ogni giorno entro una fascia dal suo totale. */
 function roundByDay(items){const out={},byDay={};
  for(const it of items)(byDay[it.day]??=[]).push(it);
  for(const list of Object.values(byDay)){
@@ -81,6 +84,13 @@ function roundByDay(items){const out={},byDay={};
   for(let pass=0;pass<3&&left>1e-6;pass++)for(const x of order){if(left<x.duration/2-1e-9)continue;if(out[x.key]>=x.hiE)continue;
    if(pass===0&&out[x.key]>x.value+1e-9)continue;out[x.key]++;left-=x.duration;}
  }
+ const err=list=>list.reduce((a,x)=>a+(out[x.key]-Math.max(0,x.value))*x.duration,0);
+ let e=err(items);const day=Object.fromEntries(Object.entries(byDay).map(([g,l])=>[g,err(l)]));
+ while(Math.abs(e)>1e-6){const s=e>0?-1:1;let best=null;
+  for(const x of items){const v=Math.max(0,x.value),n=out[x.key]+s;if(n<x.lo||n>x.hiE||Math.abs(n-v)>=1-1e-9)continue;
+   if(Math.abs(e+s*x.duration)>=Math.abs(e)-1e-9)continue;const d=Math.abs(day[x.day]+s*x.duration);if(d>1+1e-9)continue;
+   const c=Math.abs(n-v)-Math.abs(out[x.key]-v)+d*0.01;if(!best||c<best.c-1e-12)best={x,c};}
+  if(!best)break;out[best.x.key]+=s;e+=s*best.x.duration;day[best.x.day]+=s*best.x.duration;}
  return out;}
 
 // ───────────────────────── Obiettivi impostati a mano ─────────────────────────

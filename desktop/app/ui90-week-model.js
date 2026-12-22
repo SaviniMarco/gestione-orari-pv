@@ -88,7 +88,7 @@ function model(D){
   // direttore) riceve l'orario: le sue ore restano dovute (contratto), anche se il controllo finale non le verifica.
   const gn=String(db.gruppo_presidio||'').trim().toUpperCase();
   const excl=!!db.escluso_pianificazione||gn==='REGIA'||db.pianificazione==='non_disponibile';
-  const due=excl&&!audit.due?.[n]?planned:(audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??contract);
+  const due=H().dueOf(db,audit.due?.[n],planned);
   return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,excl,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
  const groups=[...new Set(people.map(p=>p.group))];
  const cfg=root.GOPVWeekAudit?.effectiveConfig?root.GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{});

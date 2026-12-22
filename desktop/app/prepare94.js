@@ -400,11 +400,11 @@ function render(force){
  const sumH=root.GOPVSettimana101?.prepHtml?root.GOPVSettimana101.prepHtml(S()):'';
  const s=JSON.stringify([week(),notice,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
- const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${a.mancanze-a.mancanze_aperte} presa/e in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
+ const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${plural(a.mancanze-a.mancanze_aperte,'presa','prese')} in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':r.payload?'Manca qualche dato per verificare la settimana.':'Il file per Colab non si può ancora creare: sistema i punti qui sotto. Ogni punto spiega cosa fare e il controllo si ripete da solo dopo ogni correzione.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
   'Nessuna impossibilità evidente':'Persone, ore, reparti, cassa e chiavi bastano per i minimi richiesti. Colab costruirà l\'orario.'}[a.stato];
  const order=['mancanza','dati','obiettivo','avviso'],rows=a.righe.map((x,i)=>({x,i})).sort((u,v)=>order.indexOf(u.x.categoria)-order.indexOf(v.x.categoria)||(u.x.presa_in_carico-v.x.presa_in_carico)||(!!v.x.manuale-!!u.x.manuale)||(DAYS.indexOf(u.x.giorno)+1||9)-(DAYS.indexOf(v.x.giorno)+1||9)||String(u.x.dal||'').localeCompare(String(v.x.dal||'')));
- const canGo=!!r.payload&&!a.manuali&&a.mancanze_aperte===0;// i dati da completare sono segnalati ma non bloccano
+ const canGo=gateOf(a,r.payload).go;// i dati da completare sono segnalati ma non bloccano
  const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
  p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button>${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
  ${sumH}<h2 class="p94-h2">Controllo prima del calcolo</h2>
@@ -493,17 +493,25 @@ function show(){
 }
 const visible=()=>document.getElementById('p-prepara94')?.classList.contains('on');
 
-/** Ingresso dalla Home: riquadro in cima con lo stato della settimana e il pulsante. */
-function homeCard(){
- const host=document.getElementById('p-dashboard');if(!host||!host.classList.contains('on'))return;
- let card=host.querySelector('#p94-home');if(!card){card=document.createElement('section');card.id='p94-home';card.className='p94-state';host.prepend(card);}
- let a;try{a=compute().analisi;}catch(_){return;}
- // UX-10: senza nulla da decidere il riquadro ripeteva la voce «Prepara la settimana» della lista «Cosa manca».
- if(a.stato==='Nessuna impossibilità evidente'&&!a.mancanze_aperte){card.remove();return;}
- const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];card.className='p94-state '+cls;
- card.innerHTML=`<b>Prepara la settimana</b> · ${esc(a.stato)}${a.mancanze?` · ${plural(a.mancanze_aperte,'mancanza da decidere','mancanze da decidere')}`:''} <button class="ds-btn" data-p94-open style="margin-left:10px">Apri</button>`;
- card.querySelector('[data-p94-open]').onclick=show;
-}
+/** D-401: UN SOLO esito «si può creare il file?» per Home, fasi, Genera orario e questa pagina.
+ *  gate() → {go, k, n, aperte, manuali, dati, stato, t (azione), text}. L'analisi è costosa: si ripete solo quando cambiano i
+ *  dati da cui dipende. gate({peek:true}) non calcola mai se per la settimana c'è già un esito (barra delle fasi mentre si
+ *  scrive in griglia): l'esito si aggiorna in Home, in Genera orario e in Prepara. */
+const GATE_SKIP=new Set(['storico_settimane','storico_turni_draft','rotazioni_draft','curve_snapshots_v100','calendar_audit','ui_v66','_v63','_v62']);
+let gcache={sig:null,w:null,r:null};
+function gateSig(d){return JSON.stringify(d,(k,v)=>GATE_SKIP.has(k)?undefined:v);}
+/** Stesso criterio del pulsante «Crea il file per Colab»: i dati da completare avvisano, non bloccano. */
+function gateOf(a,payload){const m=a.manuali||0,o=a.mancanze_aperte||0,go=!!payload&&!m&&!o;
+ const r={go,k:'ok',n:0,aperte:o,manuali:m,dati:a.dati||0,stato:a.stato,t:'',text:''};if(go)return r;
+ if(!payload)return Object.assign(r,{k:'dati',n:a.dati||1,t:'Completa i dati della settimana',text:'Mancano dati senza i quali il file per Colab non si può creare.'});
+ if(m)return Object.assign(r,{k:'manuali',n:m,t:m===1?'Correggi 1 turno a mano':`Correggi ${m} turni a mano`,text:`${m===1?'Un turno inserito':m+' turni inseriti'} a mano ${m===1?'è':'sono'} fuori dalle regole obbligatorie: Colab non può calcolare.`});
+ return Object.assign(r,{k:'mancanze',n:o,t:`Risolvi ${plural(o,'mancanza','mancanze')}`,text:`${plural(o,'mancanza certa','mancanze certe')}: con le persone e le ore di questa settimana il minimo non si può rispettare. Risolvi o prendi atto prima di creare il file.`});}
+function gate({peek=false}={}){const d=S();if(!d?.week_start)return null;
+ if(!Object.keys(d.turni_db||{}).length)return {go:false,k:'dati',n:1,aperte:0,manuali:0,dati:1,stato:'Dati da completare',t:'Inserisci i dipendenti',text:'Inserisci prima i dipendenti.'};
+ if(peek&&gcache.w===d.week_start&&gcache.r)return gcache.r;
+ const s=gateSig(d);if(gcache.sig===s)return gcache.r;
+ let r=null;try{const c=compute();r=gateOf(c.analisi,c.payload);}catch(_){r=null;}
+ gcache={sig:s,w:d.week_start,r};return r;}
 
 function install(){
  if(root.__gopv94)return;root.__gopv94=true;ensureCss();
@@ -522,19 +530,17 @@ function install(){
  const exp=root.v66ExportForColab;
  if(typeof exp==='function'){root.__gopv94Export=()=>{root.__gopv94Bypass=true;try{return exp.apply(root,[]);}finally{root.__gopv94Bypass=false;}};
   root.v66ExportForColab=function(){if(root.__gopv94Bypass)return exp.apply(this,arguments);let a;try{a=compute().analisi;}catch(_){return exp.apply(this,arguments);}
-   if(a.stato==='Nessuna impossibilità evidente'||a.stato==='Obiettivo a rischio')return exp.apply(this,arguments);show();};
+   if(gateOf(a,last.payload).go)return exp.apply(this,arguments);show();};
   try{v66ExportForColab=root.v66ExportForColab;}catch(_){}}
  root.v66RunPrecheck=function(){show();};try{v66RunPrecheck=root.v66RunPrecheck;}catch(_){}
  // il controllo storico (Fase 9) resta disponibile come GOPV92Coverage.openCheck
- const H=root.GOPVHome;if(H&&typeof H.render==='function'&&!H.__p94){const old=H.render;H.render=function(){const r=old.apply(this,arguments);try{homeCard();}catch(_){}return r;};H.__p94=true;}
  // aggiornamento immediato quando cambiano i dati (nessun refresh, nessun Colab)
  const oldSet=root.setMod;if(typeof oldSet==='function'){root.setMod=function(){const r=oldSet.apply(this,arguments);schedule();return r;};try{setMod=root.setMod;}catch(_){}}
  setInterval(()=>{if(visible())render(false);},1500);
- setTimeout(()=>{try{homeCard();}catch(_){}},300);
 }
-let tmr;function schedule(){clearTimeout(tmr);tmr=setTimeout(()=>{if(visible())render(false);else homeCard();},200);}
+let tmr;function schedule(){clearTimeout(tmr);tmr=setTimeout(()=>{if(visible())render(false);},200);}
 
-const api={actInSlot,actPreview,actApply,repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,locked,ackKey,DAY_NAME};
+const api={actInSlot,actPreview,actApply,repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,gate,gateOf,locked,ackKey,DAY_NAME};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV94Prepare=api;
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0));else setTimeout(install,0);}

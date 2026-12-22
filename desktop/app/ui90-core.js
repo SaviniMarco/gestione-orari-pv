@@ -114,9 +114,11 @@ function kpi(label,value,detail='',tone=''){return `<div class="u-kpi ${tone}"><
 function provisional(planned,due,sales){planned=+planned||0;due=+due||0;sales=+sales||0;const missing=Math.max(0,due-planned);const incomplete=due>0&&missing>0.25;
  // Verifica esterna 18/12 (V18-05): sotto il 10% la percentuale si legge con un decimale (0,4%, non 0%); a orario completo = ricavi budget ÷ ore dovute.
  const raw=due>0?Math.min(100,planned/due*100):0,pctTxt=raw>0&&raw<10?fmt(raw,1):String(Math.round(raw)),est=incomplete&&sales>0&&due>0?sales/due:0;
- return {incomplete,planned,due,missing,pct:Math.round(raw),pctTxt,est,
+ // D-401: a settimana incompleta il numero principale è quello a orario completo; il rapporto sulle sole ore già scritte resta nel dettaglio.
+ const now=planned>0&&sales>0?sales/planned:0;
+ return {incomplete,planned,due,missing,pct:Math.round(raw),pctTxt,est,now,value:`${incomplete&&est?'≈ '+fmt(est,1):fmt(now,1)} €/h`,
   short:incomplete?`provvisoria · ${pctTxt}%`:'',
-  note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${fmt(planned,1)} h su ${fmt(due,1)} h (${pctTxt}%), mancano ${fmt(missing,1)} h${est?` · a orario completo ≈ ${fmt(est,1)} €/h`:''}</span>`:''};}
+  note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${fmt(planned,1)} h su ${fmt(due,1)} h (${pctTxt}%), mancano ${fmt(missing,1)} h${est?` · a orario completo ≈ ${fmt(est,1)} €/h`:''}${now?` · sulle sole ore già scritte ${fmt(now,1)} €/h`:''}</span>`:''};}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
 /** Menu contestuale «Altro» per le azioni secondarie (ripreso dalla PR #9, T-162). items: html di pulsanti. */
 function moreActions(label,html,badge){if(!html)return '';return `<details class="u-tools u-more-actions"><summary class="ds-btn sec">${esc(label)}${badge?` <span class="u-chip warn">${badge}</span>`:''} ▾</summary><div class="u-tools-m" role="menu">${html}</div></details>`;}

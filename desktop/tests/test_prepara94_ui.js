@@ -31,8 +31,9 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  await saved(d=>d.turni_db?.['DIRETTORE DEMO']&&d.week_start===W,'scenario');
 
  // 1. dalla Home
- const card=p.locator('#p94-home');await card.waitFor();a.match(await card.innerText(),/Prepara la settimana · Mancanza certa · 1 mancanza da decidere/);
- await card.locator('[data-p94-open]').click();
+ // D-401: in Home un solo avviso (elenco «Cosa manca») con lo stesso esito di Genera orario
+ const row=p.locator('.gopv-home [data-todo="prepara"]');await row.waitFor();a.match(await row.innerText(),/1 mancanza certa/);a.equal(await p.locator('#p94-home').count(),0);
+ await row.getByRole('button').click();
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  a.equal(await pan.locator('.p94-state').getAttribute('data-stato'),'Mancanza certa');
  const rows=pan.locator('.p94-row:not(.obiettivo)');a.equal(await rows.count(),1,'una sola riga: fasce consecutive unite');

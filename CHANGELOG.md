@@ -1,6 +1,17 @@
 # CHANGELOG.md
 
-## In sviluppo (19–20/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
+## 98.8.0 (22/12/2026) — Un solo controllo, confronto prima/dopo, sostituzioni complete (PR #26; motore v98.8, NB-98.8)
+- Numeri di versione aggiornati: programma 98.8.0, motore v98.8, notebook NB-98.8. Il motore era cambiato dal 21/12 (fasce, peso dei reparti, regole part time) tenendo il vecchio numero: ora il programma riconosce un notebook non aggiornato. **Su Colab va caricato il notebook NB-98.8.**
+- Un solo esito prima del calcolo: Home, barra delle fasi, Genera orario e Prepara usano lo stesso controllo. Con una mancanza da decidere il pulsante è «Risolvi 1 mancanza» ovunque e «Prepara» non risulta fatta; con le mancanze prese in carico «Crea il file per Colab» crea subito il file (D-401).
+- Home: tolto il riquadro doppio di «Prepara la settimana»; un solo pulsante per l'azione da fare. Ore mancanti uguali a Pianificazione (contano anche quelle di chi è escluso solo dal presidio).
+- Obiettivi per fascia: l'arrotondamento conserva il totale della settimana (prima poteva scostarsi fino a circa 2,7 h).
+- Produttività: finché l'orario non è completo si vede il valore a orario completo; quello sulle sole ore già scritte è nel suggerimento.
+- Pianificazione: dopo ogni turno cambiato a mano (o reparto spostato) una riga sotto la griglia mostra prima e dopo: turno, ore della settimana, presidio del negozio e dei reparti, criticità nuove e risolte, con «Annulla» (D-402).
+- Sostituzione per malattia: propone anche di spostare un'attività di chi è già in turno (nello stesso giorno o, per i monte ore settimanali, in un altro giorno; saltarla solo se facoltativa) e di mettere in copertura direttore, vice o colleghi fuori presidio, registrando la decisione (D-402).
+- Controllo finale 3–5 volte più veloce a parità di risultati: proposte di sostituzione da 5–10 secondi a 1–3 secondi su 33 persone.
+- Colonna dei nomi più larga; singolari e plurali corretti.
+
+## Dentro la 98.8.0 (19–22/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
 - Calendario annuale: per ogni festività chiusa e per ogni singola data chiusa si sceglie come contano le ore dei dipendenti (scala a tutti, riposo per tutti, riposo solo per chi ha il flag). Festività chiusa senza scelta = scala le ore a tutti (D-385).
 - Attività: le fa solo chi è indicato. Un’attività senza persone resta «da completare» (Prepara e Verifica la segnalano) e Colab non la pianifica (D-386).
 - Menu per la settimana: «La settimana» (Prepara, Lavori della settimana, Genera, Pianificazione, Verifica) e «Il negozio» per quello che si imposta una volta (Calendario, Catalogo attività, Budget, Regole) (D-387).

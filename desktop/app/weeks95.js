@@ -195,12 +195,12 @@ function groups(issues){const by=new Map();
 
 /** Fase della settimana selezionata (modello completo della Home). */
 let pcache={m:null,sig:null,r:null};
-function phase(D,m,opt={}){D=D||state();const withPrep=!!opt.prep;m=m||(root.GOPVHome?root.GOPVHome.current(D):{issues:[],rows:0,blocking:0});const w=D?.week_start||'';
+function phase(D,m,opt={}){D=D||state();let prep=null;if(opt.prep){try{prep=root.GOPV94Prepare?.gate?.()||null;}catch(_){prep=null;}}m=m||(root.GOPVHome?root.GOPVHome.current(D):{issues:[],rows:0,blocking:0});const w=D?.week_start||'';
  // Cache: il modello della Home è già memorizzato per stato dei dati; qui si aggiungono decisioni e importazione Colab.
- const sig=JSON.stringify([withPrep,w,statusOf(D,w),...DEC_KEYS.map(k=>(D?.[k]||{})[w]||[]),(D?.riposi_v94||{})[w]||{},D?.last_solver_import_v70?.week_start||'']);
+ const sig=JSON.stringify([prep,w,statusOf(D,w),...DEC_KEYS.map(k=>(D?.[k]||{})[w]||[]),(D?.riposi_v94||{})[w]||{},D?.last_solver_import_v70?.week_start||'']);
  if(pcache.m===m&&pcache.sig===sig&&pcache.r)return pcache.r;
- const r=phaseCalc(D,m,w,withPrep);pcache={m,sig,r};return r;}
-function phaseCalc(D,m,w,withPrep){
+ const r=phaseCalc(D,m,w,prep);pcache={m,sig,r};return r;}
+function phaseCalc(D,m,w,prep){
  const st=statusOf(D,w),issues=m.issues||[];
  const sched=issues.filter(x=>FAM[famOf(x.code)][7]);// controlli che dipendono dai turni
  const todo=[{k:'negozio',a:'Configura il negozio',t:'Negozio configurato (nome, codice, direttore)',ok:!!m.shop,fn:'v68ShowPeople',args:['db']},
@@ -210,8 +210,7 @@ function phaseCalc(D,m,w,withPrep){
  todo.push({k:'richieste',a:'Decidi le richieste in attesa',t:'Richieste di ferie, permessi e cambi turno decise',ok:!pendingReq,fn:'v68ShowPeople',args:['ferie']});
  // L'analisi di «Prepara la settimana» crea in memoria il file per Colab e inizializza alcune chiavi della settimana:
  // solo quando una schermata visibile la chiede (Home, Verifica e pubblica), mai dai controlli periodici (barra, menu).
- let prep=null;if(withPrep){try{prep=root.GOPV94Prepare?.compute?.().analisi||null;}catch(_){prep=null;}}
- if(prep)todo.push({k:'prepara',a:'Apri Prepara la settimana',t:'Prepara la settimana: nessuna mancanza da decidere',ok:(m.headcount||0)>0&&!prep.mancanze_aperte&&!prep.manuali,fn:'gopvPrepare94',args:[],note:prep.stato});
+ if(prep)todo.push({k:'prepara',a:prep.t||'Apri Prepara la settimana',t:prep.go?'Controllo prima del calcolo superato':'Controllo prima del calcolo: '+(prep.text||prep.stato),ok:(m.headcount||0)>0&&prep.go,fn:'gopvPrepare94',args:[]});
  todo.push({k:'orario',a:'Genera l’orario',t:'Orario generato (o completato a mano)',ok:false,fn:'v68ShowFinal',args:['colab']});
  const started=(m.rows||0)>0||(m.sales||0)>0||decisions(D,w)>0;
  const missing=todo.filter(x=>['negozio','persone','ricavi'].includes(x.k)&&!x.ok);
@@ -318,8 +317,10 @@ function rowsHtml(gs,{go,limit=6}={}){const call=go||((fn,args)=>`data-gopv-go="
   ${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}
   <details class="w95-rd"><summary>Dettagli</summary><dl class="w95-help"><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Se resta così</dt><dd>${esc(CONSEG[g.fam]||CONSEG.altro)}</dd></dl>
   <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Bloccante':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo.</p>`:''}</div></details></div>`).join('')}</div>`;}
-function todoHtml(ph,{go}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
- return `<ol class="w95-todo">${ph.todo.map(x=>`<li class="${x.ok?'ok':''}" data-todo="${x.k}"><span class="ck" aria-hidden="true">${x.ok?'✓':'○'}</span><span class="t">${esc(x.t)}${x.note&&!x.ok?` <small>(${esc(x.note)})</small>`:''}</span>${x.ok?'':`<button type="button" class="ds-btn sec" ${call(x.fn,x.args)}>Apri</button>`}</li>`).join('')}</ol>`;}
+function todoHtml(ph,{go,main}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
+ // main: l'azione principale sta già in testata, la sua voce nell'elenco non ripete il pulsante
+ const mk=main?ph.todo.find(x=>!x.ok&&x.a===ph.next?.t)?.k:null;
+ return `<ol class="w95-todo">${ph.todo.map(x=>`<li class="${x.ok?'ok':''}" data-todo="${x.k}"><span class="ck" aria-hidden="true">${x.ok?'✓':'○'}</span><span class="t">${esc(x.t)}${x.note&&!x.ok?` <small>(${esc(x.note)})</small>`:''}</span>${x.ok?'':x.k===mk?'<span class="w95-now">adesso</span>':`<button type="button" class="ds-btn sec" ${call(x.fn,x.args)}>Apri</button>`}</li>`).join('')}</ol>`;}
 function waitingHtml(ph){if(!ph.waiting.length)return '';const n=ph.waiting.length;
  return `<details class="w95-wait" data-w95-wait><summary>${n} ${n===1?'controllo dell’orario in attesa':'controlli dell’orario in attesa'} (coperture, chiavi, ore) — non sono errori da correggere ora</summary>
  <p>Con la settimana ${ph.code==='A'?'vuota':'non ancora generata'} questi controlli segnalano solo che mancano i turni. Diventano criticità vere quando l’orario è generato o completo. Riepilogo: ${ph.waitingGroups.map(g=>esc(g.titolo)).join(' · ')}.</p></details>`;}

@@ -51,10 +51,10 @@ function header(D,m,mode){const st=U.status(D),pi=phaseInfo(D);early=pi&&pi.earl
  `<div class="u-kpis t">${kpiT('Ore',fmt(m.planned,1)+' h',`di ${fmt(m.due,1)} · <b class="${Math.abs(d)>.25?(d>0?'warn':'bad'):'ok'}">${sgn(d)}</b>`,'',`dovute ${fmt(m.due,1)} h · differenza ${sgn(d)} h`)}
   ${kpiT('In turno',`${m.people.filter(p=>p.planned>0).length} / ${m.people.length}`,`${m.people.reduce((a,p)=>a+p.absDays,0)} gg ass.`,'',`${m.people.reduce((a,p)=>a+p.absDays,0)} giorni di assenza`)}
   ${kpiT('Presidio',m.presidioH>0?`<span class="bad">⚠ ${fmt(m.presidioH,1)} h scoperte</span>`:'<span class="ok">✓ coperto</span>','',m.presidioH>0?'':'')}
-  ${kpiT('Produttività pianificata',p.prod?fmt(p.prod,1)+' €/h':'—',(p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target&&!pv.incomplete?' · <b class="bad">sotto</b>':''):'')+(p.prod&&pv.incomplete?` <span class="u-prov" data-u-prov="1">${pv.short}</span>`:''),p.prod&&!pv.incomplete?'':'na',p.prod&&pv.incomplete?pv.note:undefined)}
+  ${kpiT(p.prod&&pv.incomplete?'Produttività a orario completo':'Produttività pianificata',p.prod?pv.value:'—',(p.target?`target ${fmt(p.target,1)} €/h`+(p.prod&&p.prod<p.target&&!pv.incomplete?' · <b class="bad">sotto</b>':''):'')+(p.prod&&pv.incomplete?` <span class="u-prov" data-u-prov="1">${pv.short}</span>`:''),p.prod&&!pv.incomplete?'':'na',p.prod&&pv.incomplete?pv.note:undefined)}
   ${kpiT('Criticità bloccanti',blocking?`<button class="ds-btn link bad" ${U.go('v68ShowFinal',['controls'])}>${blocking} · vedi elenco →</button>`:'<span class="ok">0</span>','')}</div>`;}
 /** Altezza della griglia = spazio visibile restante (niente doppia barra di scorrimento della pagina). */
-function fitGrid(box){const w=box.querySelector('.u-gridwrap');if(!w)return;const top=w.getBoundingClientRect().top;const h=Math.max(260,Math.floor(innerHeight-top-8));if(w.style.maxHeight!==h+'px')w.style.maxHeight=h+'px';}
+function fitGrid(box){const w=box.querySelector('.u-gridwrap');if(!w)return;const top=w.getBoundingClientRect().top,cmp=box.querySelector('.u-cmp');const h=Math.max(260,Math.floor(innerHeight-top-8-(cmp?cmp.offsetHeight+parseFloat(getComputedStyle(w).marginBottom||0):0)));if(w.style.maxHeight!==h+'px')w.style.maxHeight=h+'px';}
 
 // ---------- Vista settimana ----------
 function cellHtml(D,p,g,i,edit){const c=p.days[g],key=p.name+'|'+g;
@@ -87,7 +87,7 @@ function weekView(D,m){const edit=ctx.edit;const tot=m.dayTotals;const vis=shown
  return `${ui().cov==='rep'&&RW&&RU()?RU().weekMatrix(D,RW):''}<div class="u-card u-gridwrap"><table class="u-grid" id="u-week"><colgroup><col class="nm">${DAYS.map(()=>"<col>").join("")}<col class="t"><col class="d"></colgroup><thead><tr><th class="nm">Persona</th>${DAYS.map((g,i)=>{const d=U.dayDate(D,i),t=tot[i];
    return `<th class="${t.closed?'closed':''}"><button class="u-dayh" data-u="day" data-k="${g}" title="Apri la vista giorno di ${DAY_LONG[i]}: presidi e copertura per fascia${t.closed?'':` · apertura ${t.open}–${t.close}`}">${DS[i]} ${d?d.getDate():''}</button>${t.closed?'<small>chiuso</small>':''}${t.closed?'':`<span class="tot">${fmt(t.hours,0)} h · ${t.people} p. ${t.presidioH>0?`<button class="u-flag" data-u="day" data-k="${g}" title="Ore sotto il presidio minimo: apri il giorno">⚠ ${fmt(t.presidioH,1)} h</button>`:'<span class="ok" title="Presidio minimo coperto">✓</span>'}</span>`}</th>`;}).join('')}<th class="n">Ore</th><th class="n" title="Ore pianificate meno ore dovute">Δ</th></tr></thead>
   <tbody>${rows||(m.people.length?'<tr><td colspan="10" class="u-empty">Nessun dipendente con questo filtro.</td></tr>':'')||'<tr><td colspan="10" class="u-empty">Nessun dipendente. <button class="ds-btn link" '+U.go('v68ShowPeople',['db'])+'>Inserisci i dipendenti →</button></td></tr>'}</tbody>
-  <tfoot><tr><th class="nm">Totale settimana</th>${tot.map(t=>`<td class="n">${fmt(t.hours,1)}${t.abs?` <small title="assenze">· ${t.abs} ass.</small>`:''}</td>`).join('')}<td class="n"><b>${fmt(m.planned,1)}</b></td><td class="n">${sgn(m.planned-m.due)}</td></tr></tfoot></table></div>
+  <tfoot><tr><th class="nm">Totale settimana</th>${tot.map(t=>`<td class="n">${fmt(t.hours,1)}${t.abs?` <small title="assenze">· ${t.abs} ass.</small>`:''}</td>`).join('')}<td class="n"><b>${fmt(m.planned,1)}</b></td><td class="n">${sgn(m.planned-m.due)}</td></tr></tfoot></table></div>${cmpCard(D,m)}
  <p class="u-hint">Clicca una cella (o Invio) e scrivi <kbd>9-13 15-20</kbd>, <kbd>ferie</kbd>, <kbd>mal</kbd>, <kbd>perm</kbd>, <kbd>R</kbd> per riposo o il codice turno <kbd>A</kbd>/<kbd>B</kbd>/<kbd>C</kbd>. Invio conferma, Tab passa al giorno dopo, Esc annulla, Canc svuota.</p>`;}
 
 // ---------- Vista giorno ----------
@@ -162,7 +162,7 @@ function actEditor(D,row,g){const R=RS();if(!R||!R.hasActivities(D))return '';co
 function render(c,D){ctx=c;const u=ui();const m=W.model(D);
  try{RW=RP()?RP().week(D):null;}catch(e){console.error('T-280 copertura reparti',e);RW=null;}
  if(c.panel&&DAYS.includes(c.panel)&&u.mode==='day')u.day=c.panel;
- return `<div class="u-page u-plan">${header(D,m,u.mode)}${cpCard(D)}${subCard(D)}${optCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}</div>`;}
+ return `<div class="u-page u-plan">${header(D,m,u.mode)}${cpCard(D)}${subCard(D)}${optCard(D)}${u.mode==='day'?dayView(D,m,u.day):weekView(D,m)}${u.mode==='day'?cmpCard(D,m):''}</div>`;}
 
 /** EV-23: sostituzione di un'assenza. Si apre da sola quando nella griglia un turno diventa malattia/ferie/permesso,
  * oppure dalla scheda del giorno di una persona assente («Cerca un sostituto»). Proposte simulate (GOPVSostituzioni,
@@ -216,7 +216,9 @@ function subCard(D){const s=ctx.sub;if(!s||!SB())return '';if(s.week!=null&&s.we
  if(s.done)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-ok" data-sub-done>${esc(s.done)}</p><p class="u-hint">Per tornare indietro: <kbd>Ctrl</kbd>+<kbd>Z</kbd> (Annulla).${pub?' La settimana era pubblicata: dopo la modifica va validata e ripubblicata.':''}</p></div>`;
  if(!r)return `<div class="u-card u-sub" data-key="sub">${head}<p class="u-err">Proposte non disponibili: ${esc(s.err||'')}</p></div>`;
  const lostTxt=r.turno_perso?r.turno_perso.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' '):'non noto: considero le fasce scoperte del giorno';
- const rows=r.proposte.slice(0,6).map((p,k)=>`<tr data-sub="${esc(p.nome)}"><td><button type="button" class="ds-btn sec" data-u="sub-apply" data-k="${k}">Applica ${esc(p.lettera)}</button></td><td>${esc(p.nome)}</td><td>${p.tipo==='estendi'?'allunga il turno':p.tipo==='scambia'?`lavora qui e riposa ${esc(p.riposo.giorno)} (tolto ${p.riposo.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')})`:'chiamata nel giorno libero'}</td><td>${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')}</td><td>${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h</td><td>${p.scoperto_dopo?fmtH(p.scoperto_dopo):'nessuno'}</td><td class="u-sub-c"><small>${p.conseguenze.slice(1).map(esc).join('<br>')}</small></td></tr>`).join('');
+ // le prime 6, più sempre la migliore con un'attività da spostare e la migliore con la direzione in copertura (D-402)
+ const att=r.proposte.findIndex(p=>p.tipo==='attivita'),dir=r.proposte.findIndex(p=>p.dir),vis=[...new Set([0,1,2,3,4,5,att,dir])].filter(k=>r.proposte[k]);
+ const rows=vis.map(k=>[r.proposte[k],k]).map(([p,k])=>`<tr data-sub="${esc(p.nome)}"><td><button type="button" class="ds-btn sec" data-u="sub-apply" data-k="${k}">Applica ${esc(p.lettera)}</button></td><td>${esc(p.nome)}</td><td>${p.tipo==='attivita'?`${p.att.verso?'sposta':'salta'} «${esc(p.att.nome)}»${p.att.verso?` ${p.att.verso.giorno===p.giorno?'alle':esc(p.att.verso.giorno)} ${esc(p.att.verso.da)}–${esc(p.att.verso.a)}`:' (facoltativa)'}`:p.tipo==='copertura'?`copre ${esc(p.reparto_nome)} nel suo turno`:p.dir?`in copertura ${esc(p.reparto_nome)}${p.tipo==='estendi'?', allunga il turno':', giorno libero'}`:p.tipo==='estendi'?'allunga il turno':p.tipo==='scambia'?`lavora qui e riposa ${esc(p.riposo.giorno)} (tolto ${p.riposo.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')})`:'chiamata nel giorno libero'}</td><td>${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')}</td><td>${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h</td><td>${p.scoperto_dopo?fmtH(p.scoperto_dopo):'nessuno'}</td><td class="u-sub-c"><small>${p.conseguenze.slice(1).map(esc).join('<br>')}</small></td></tr>`).join('');
  return `<div class="u-card u-sub" data-key="sub">${head}${s.note?`<p class="u-warn" data-sub-note>${esc(s.note)}</p>`:''}
   <p>Turno perso: <b>${esc(lostTxt)}</b>${r.turno_perso?.attivita?.length?` · attività: ${r.turno_perso.attivita.map(x=>esc((RS()?.byId(D,x.id)||{}).nome||x.id)).join(', ')}`:''}. Presidio minimo mancante nel giorno: <b data-sub-before>${r.scoperto.tot?fmtH(r.scoperto.tot):'nessuno'}</b> (ore × persone).</p>
   ${r.proposte.length?`<table class="u-tab u-sub-t"><thead><tr><th></th><th>Chi</th><th>Come</th><th>Nuovo turno</th><th>Ore in più</th><th>Presidio mancante dopo</th><th>Conseguenze</th></tr></thead><tbody>${rows}</tbody></table>`
@@ -225,6 +227,27 @@ function subCard(D){const s=ctx.sub;if(!s||!SB())return '';if(s.week!=null&&s.we
   ${r.scartate.length?`<details><summary>Non proposte (${r.scartate.length})</summary><ul>${r.scartate.slice(0,20).map(x=>`<li>${esc(x.nome)}: ${esc(x.motivo)}</li>`).join('')}</ul></details>`:''}</div>`;}
 
 
+// ---------- D-402: confronto prima/dopo di una modifica a mano ----------
+const CF=()=>root.GOPVConfronto;
+/** Solo ciò che si vede nell'orario: i campi di servizio completati dopo il salvataggio non contano come nuova modifica. */
+const sigE=D=>JSON.stringify([D.week_start||'',DAYS.map(g=>(D.entries?.[g]||[]).filter(r=>r?.dipendente).map(r=>[r.dipendente,r.e1,r.u1,r.e2,r.u2,r.e3,r.u3,r.e4,r.u4,r.causale,r.riposo_esplicito,r.reparti_assegnati,r.attivita].map(x=>x||'')).filter(x=>x.slice(1).some(Boolean)).sort((x,y)=>String(x[0]).localeCompare(String(y[0]))))]);
+/** Modifica a mano di una giornata di una persona: misura prima, applica, e la riga di confronto compare sotto la griglia. */
+function change(name,g,mut){const D=U.state();let b=null;try{b=CF()?.measure(D,name,g,root.GOPVHome?.current?.(D)?.audit);}catch(_){b=null;}
+ ctx.cmp=b?{name,g,b,week:D.week_start||'',sig:null}:null;return U.commit(mut);}
+function cmpCard(D,m){const c=ctx.cmp;if(!c||!CF())return '';const s=sigE(D);
+ if(c.sig==null){c.sig=s;try{c.d=CF().diff(c.b,CF().measure(D,c.name,c.g,m.audit),early);}catch(_){c.d=null;}}
+ // un'altra modifica (o Annulla) dopo questa: il confronto non vale più
+ if(c.sig!==s||!c.d?.cambiato){ctx.cmp=null;return '';}
+ const d=c.d,day=DAY_LONG[DAYS.indexOf(c.g)],n1=x=>fmt(x,1),h=x=>x?fmtH(x):'0';
+ const cov=(l,p,q)=>`<span class="${q<p?'ok':'bad'}">${esc(l)}: ${p?'mancano '+h(p):'coperto'} → <b>${q?'mancano '+h(q):'coperto'}</b></span>`;
+ const list=(L,k,one,many)=>L.length?`<span class="${k}" title="${esc(L.join('\n'))}">${L.length===1?one:L.length+' '+many}: ${esc(L[0])}${L.length>1?'…':''}</span>`:'';
+ const same=d.negozio[0]===d.negozio[1]&&!d.reparti.length&&!d.chiuso?`<span class="u-muted">Presidio di ${day} invariato${d.negozio[1]?` (mancano ${h(d.negozio[1])})`:' (coperto)'}</span>`:'';
+ return `<div class="u-cmp" data-key="cmp" role="status"><span class="who"><b>${esc(c.name)}</b> · ${day}: ${esc(d.cella[0])}${d.cella[0]!==d.cella[1]?` → <b>${esc(d.cella[1])}</b>`:''}</span>
+  <span class="${d.ore[1]-d.dovute>.25?'warn':''}">Settimana: ${n1(d.ore[0])} h${d.ore[0]!==d.ore[1]?` → <b>${n1(d.ore[1])} h</b>`:''} di ${n1(d.dovute)}</span>
+  ${d.negozio[0]!==d.negozio[1]?cov('Presidio negozio',...d.negozio):''}${d.reparti.slice(0,4).map(x=>cov(x.reparto,x.prima,x.dopo)).join('')}${same}
+  ${list(d.nuove,'bad','Nuova criticità','nuove criticità')}${list(d.avvisi,'warn','Avviso','avvisi')}${list(d.risolte,'ok','Risolta','risolte')}
+  <span class="btns"><button type="button" class="ds-btn sec sm" data-u="cmp-undo">Annulla</button><button type="button" class="ds-btn link sm" data-u="cmp-close" aria-label="Chiudi il confronto">Chiudi</button></span></div>`;}
+
 // ---------- Modifica ----------
 function startEdit(name,g,value){ctx.edit={name,g,value};ctx.err='';U.rerender();}
 function cancelEdit(){const e=ctx.edit;ctx.edit=null;ctx.err='';U.rerender();focusCell(e?.name,e?.g);}
@@ -232,11 +255,12 @@ function save(input,move){const e=ctx.edit;if(!e)return;const D=U.state();
  const parsed=W.parse(input.value,{standard:stdFor(D,e.name,e.g),causali:D.causali});
  if(parsed.error){ctx.err=parsed.error;e.value=input.value;U.rerender();input.setAttribute('aria-invalid','true');return false;}
  ctx.edit=null;ctx.err='';
- const old=W.rowFor(D,e.g,e.name);const before=old?JSON.stringify([W.editText(old),old.causale||'']):'';
+ const old=W.rowFor(D,e.g,e.name);
  const lost=parsed.kind==='abs'&&old&&SB()?SB().lostShift(JSON.parse(JSON.stringify(old))):null;
  if(lost)ctx.sub={name:e.name,g:e.g,lost,week:D.week_start||''};
- U.commit(D=>{const row=W.writeCell(D,e.name,e.g,parsed);if(row&&parsed.kind==='abs')root._syncEntryToCalendario?.(e.name,e.g,row);});
- void before;
+ const mut=D=>{const row=W.writeCell(D,e.name,e.g,parsed);if(row&&parsed.kind==='abs')root._syncEntryToCalendario?.(e.name,e.g,row);};
+ // con un turno perso si apre la Sostituzione, che mostra già prima e dopo
+ if(lost)U.commit(mut);else change(e.name,e.g,mut);
  const next=move&&neighbour(e.name,e.g,move);focusCell(next?.[0]??e.name,next?.[1]??e.g);return true;}
 function neighbour(name,g,dir){const D=U.state(),names=W.model(D).people.map(p=>p.name);let r=names.indexOf(name),c=DAYS.indexOf(g);
  if(dir==='right')c=Math.min(6,c+1);else if(dir==='left')c=Math.max(0,c-1);else if(dir==='down')r=Math.min(names.length-1,r+1);else if(dir==='up')r=Math.max(0,r-1);
@@ -250,6 +274,8 @@ function action(a,b){const u=ui();
  if(a==='dv'){u.dv=b.dataset.k;ctx.edit=null;U.rerender();return;}
  if(a==='edit'){const [n,g]=b.dataset.k.split('|');startEdit(n,g);return;}
  if(a==='info'){ctx.info=b.dataset.k||'';U.rerender();return;}
+ if(a==='cmp-close'){ctx.cmp=null;U.rerender();return;}
+ if(a==='cmp-undo'){const c=ctx.cmp;ctx.cmp=null;root.undo?.();U.rerender();if(c)focusCell(c.name,c.g);return;}
  if(a==='sub-close'){ctx.sub=null;U.rerender();return;}
  if(a==='opt-open'){const [g,o1,c1]=String(b.dataset.k||'').split('|');ctx.opt={g,a:+o1,b:+c1,rep:'',week:U.state().week_start||''};U.rerender();return;}
  if(a==='opt-close'){ctx.opt=null;U.rerender();return;}
@@ -271,9 +297,9 @@ function action(a,b){const u=ui();
    // altrimenti si dice perché (audit 14/12: prima il clic veniva scartato in silenzio, CircleCI test_ev_sostituzioni_ui)
    const sig=JSON.stringify([D0.week_start||'',s.name,s.g,D0.entries||{},D0.scheduler_cfg?.rules_v61||null]);
    if(s.sig!==sig){let res=null;try{res=SB().propose(D0,s.name,s.g,s.lost);}catch(_){res=null;}s.res=res;s.sig=sig;
-    const same=x=>x&&x.nome===p.nome&&x.tipo===p.tipo&&JSON.stringify(x.segs)===JSON.stringify(p.segs);const q=(res?.proposte||[]).find(same);
+    const same=x=>x&&x.nome===p.nome&&x.tipo===p.tipo&&JSON.stringify([x.segs,x.att])===JSON.stringify([p.segs,p.att]);const q=(res?.proposte||[]).find(same);
     if(!q){s.note='I dati del giorno sono cambiati: proposte ricalcolate, scegli di nuovo.';U.rerender();return;}p=q;}}
-  s.note='';U.commit(D=>{SB().apply(D,p);});s.done=`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h)${p.riposo?`, riposo spostato a ${p.riposo.giorno}`:''}.`;U.rerender();return;}
+  s.note='';U.commit(D=>{SB().apply(D,p);});s.done=p.tipo==='attivita'||p.tipo==='copertura'?`Applicata la proposta ${p.lettera}: ${p.conseguenze[0]}.`:`Applicata la proposta ${p.lettera}: ${p.nome} ${p.segs.map(x=>hhmm(x.a)+'–'+hhmm(x.b)).join(' ')} (${p.ore_aggiuntive>=0?'+':''}${String(p.ore_aggiuntive).replace('.',',')} h)${p.riposo?`, riposo spostato a ${p.riposo.giorno}`:''}.`;U.rerender();return;}
  // EV-13: assegna / togli un'attività operativa nella riga della persona (stesse ore, cambia solo l'impiego)
  if(a==='att-add'||a==='att-rm'){if(!ctx.info)return;const [n,g]=ctx.info.split('|'),card=b.closest('[data-key="info"]');
   if(a==='att-rm'){const i=+b.dataset.i;U.commit(D=>{const r=W.rowFor(D,g,n);if(r?.attivita){r.attivita.splice(i,1);if(!r.attivita.length)delete r.attivita;}});return;}
@@ -288,7 +314,7 @@ function action(a,b){const u=ui();
  if(a==='rgrp'){u.rg=b.dataset.k||'';u.ri=null;U.rerender();if(u.rg)showDet();return;}
  if(a==='rslot'){const k=b.dataset.k,j=k.lastIndexOf('|');u.rg=k.slice(0,j);u.ri=+k.slice(j+1);U.rerender();showDet();return;}
  if(a==='rweek'){const [gr,g]=b.dataset.k.split('|');u.cov='rep';u.rg=gr;u.ri=null;u.mode='day';u.day=g;ctx.edit=null;if(U.activeId()!==g)open(g);else U.rerender();return;}
- if(a==='rmove'){const [n,f,t,gr]=b.dataset.k.split('|');U.commit(D=>RP().moveSlot(D,u.day,n,+f,+t,gr));}}
+ if(a==='rmove'){const [n,f,t,gr]=b.dataset.k.split('|');change(n,u.day,D=>RP().moveSlot(D,u.day,n,+f,+t,gr));}}
 let internal=false;
 function open(g){internal=true;try{root.v68ShowPlanning(g);}finally{internal=false;}}
 
@@ -300,7 +326,7 @@ function bind(box){
  const inp=box.querySelector('input.u-cell-in');if(inp&&document.activeElement!==inp){inp.focus();const v=inp.value;if(ctx.edit&&ctx.edit.value===undefined)inp.select();else inp.setSelectionRange(v.length,v.length);}
  if(box.__u90plan)return;box.__u90plan=true;
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.pinfo||!ctx.info)return;const [n,g]=ctx.info.split('|'),f=t.dataset.pinfo,v=String(t.value||'').trim();
-  U.commit(D=>{const r=W.rowFor(D,g,n);if(!r)return;if(f==='note')r.note=v;else if(f==='dept'){r.dept=v;RP()?.moveDay(D,g,n,v);}});});
+  const mut=D=>{const r=W.rowFor(D,g,n);if(!r)return;if(f==='note')r.note=v;else if(f==='dept'){r.dept=v;RP()?.moveDay(D,g,n,v);}};if(f==='dept')change(n,g,mut);else U.commit(mut);});
  box.addEventListener('change',e=>{const t=e.target;if(t.dataset?.pact!=='id')return;const o=t.selectedOptions?.[0],card=t.closest('[data-key="info"]');if(!o||!card)return;
   const a=card.querySelector('[data-pact="da"]'),b=card.querySelector('[data-pact="a"]');if(a&&o.dataset.da)a.value=o.dataset.da;if(b&&o.dataset.a)b.value=o.dataset.a;});
  box.addEventListener('change',e=>{const t=e.target;if(box.dataset.screen!=='planning'||!t.dataset?.cp||!ctx.cp)return;if(t.dataset.cp==='from')ctx.cp.from=t.value;else if(t.dataset.cp==='sost')ctx.cp.sost=t.checked;ctx.cp.done='';U.rerender();});

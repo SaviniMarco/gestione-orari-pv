@@ -43,17 +43,20 @@ const delay=t=>new Promise(r=>setTimeout(r,t));
   // 3.4 settimana pianificata in parte: 6 persone lunedì 9–18
   await p.evaluate(()=>{const n=Object.keys(D.turni_db).slice(0,6);D.entries.LUN=n.map(x=>({dipendente:x,e1:'09:00',u1:'13:00',e2:'14:00',u2:'18:00',_grp:D.turni_db[x].gruppo_presidio}));gopvSaveNow?.('manual');});
   await p.locator('#gopv-nav [data-nav="planning"]').click();await delay(1500);
-  const kp=await p.locator('.u-kpi:visible',{hasText:'Produttività pianificata'}).first().innerText();
+  const kp=await p.locator('.u-kpi:visible',{hasText:'Produttività a orario completo'}).first().innerText();
   a.match(kp,/provvisoria · [\d,]+%/i,'3.4 pianificazione: provvisoria con % sempre visibile (V18-05/08)');
-  {const tip=await p.locator('.u-kpi:visible',{hasText:'Produttività pianificata'}).first().getAttribute('title');// dettaglio completo nel suggerimento della riga indicatori
+  {const tip=await p.locator('.u-kpi:visible',{hasText:'Produttività a orario completo'}).first().getAttribute('title');// dettaglio completo nel suggerimento della riga indicatori
    a.match(tip,/48[,.]0 h su \d/,'3.4 ore pianificate su dovute');a.match(tip,/\([\d,]+%\)/,'3.4 % completamento');a.match(tip,/mancano [\d.,]+ h/,'3.4 ore mancanti');}
   await p.locator('#gopv-nav [data-nav="prod"]').click();await delay(800);
   a.match(await p.locator('.u-kpi:visible',{hasText:'Produttività pianificata'}).first().innerText(),/provvisoria/i,'3.4 produttività: provvisoria');
   await p.locator('#gopv-nav [data-nav="home"]').click();await delay(1200);
   a.match(await p.locator('.gopv-home .kpi:visible',{hasText:'Produttività pianificata'}).first().innerText(),/provvisoria/i,'3.4 home: provvisoria');
-  // formula invariata: ricavi budget ÷ ore pianificate
-  const f=await p.evaluate(()=>{const s=D.produttivita.giorni.reduce((a,x)=>a+(x.ricavi_bdg||0),0);return s/48;});
-  {const t=await p.locator('.gopv-home .kpi:visible',{hasText:'Produttività pianificata'}).first().innerText();const v=Number(/([\d.]+,\d) €\/h/.exec(t)[1].replace(/\./g,'').replace(',','.'));a.ok(Math.abs(v-f)<0.06,'formula invariata '+v+' vs '+f);}
+  // D-401: il numero principale è a orario completo (ricavi budget ÷ ore dovute); la formula sulle ore scritte (ricavi ÷ ore
+  // pianificate) è invariata e resta leggibile nel suggerimento
+  const f=await p.evaluate(()=>{const s=D.produttivita.giorni.reduce((a,x)=>a+(x.ricavi_bdg||0),0);return {due:s/GOPVHome.current(D).due,ora:s/48};});
+  {const k=p.locator('.gopv-home .kpi:visible',{hasText:'Produttività pianificata'}).first(),n=t=>Number(t.replace(/\./g,'').replace(',','.'));
+   const v=n(/≈ ([\d.]+,\d) €\/h/.exec(await k.innerText())[1]);a.ok(Math.abs(v-f.due)<0.06,'a orario completo '+v+' vs '+f.due);
+   const w=n(/ore già scritte ([\d.]+,\d) €\/h/.exec(await k.getAttribute('title'))[1]);a.ok(Math.abs(w-f.ora)<0.06,'formula invariata '+w+' vs '+f.ora);}
   a.deepEqual(errs,[],'errori pagina');
   console.log('PASS test_ux_a_ui');
  }finally{await b.close();srv.kill();}

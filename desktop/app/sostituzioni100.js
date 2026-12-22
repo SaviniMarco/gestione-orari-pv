@@ -25,7 +25,50 @@ function lostShift(row){if(!row)return null;const segs=segsOf(row);if(!segs.leng
  return {segs,attivita:(row.attivita||[]).map(x=>({...x})),reparto:row.dept||row._grp||''};}
 
 /** Copia della settimana su cui simulare: solo le righe sono copiate in profondità (il resto è in sola lettura). */
-function clone(D){return {...D,entries:JSON.parse(JSON.stringify(D.entries||{}))};}
+function clone(D){return {...D,entries:JSON.parse(JSON.stringify(D.entries||{})),...(D.coperture_forzate_v92?{coperture_forzate_v92:JSON.parse(JSON.stringify(D.coperture_forzate_v92))}:{})};}
+const up=v=>String(v||'').trim().toUpperCase();
+
+// ---------- D-402: direttore, vice e colleghi esclusi dal presidio ----------
+/** Non contano nel presidio: possono coprire solo con una decisione del direttore per quel giorno, orario e reparto
+ *  (stessa «Assegna copertura» di Prepara: coperture_forzate_v92 + segmento forzato). In cassa solo se abilitati. */
+function coverDept(D,n,g,lost){const db=D.turni_db?.[n]||{},defs=D.gruppi_presidio||[],def=k=>defs.find(x=>up(x.nome)===k);
+ const miss={};for(const s of A().forState(D).coverage(g)?.slots||[])for(const [k,v] of Object.entries(s.groups||{}))miss[up(k)]=(miss[up(k)]||0)+Math.max(0,v.required-v.have);
+ const L=[up(lost?.reparto),...Object.entries(miss).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0])];
+ const abil=k=>[db.gruppo_presidio,...(db.reparti_abilitati||[])].map(up).includes(k);
+ for(const k of L){const d=def(k);if(!k||!d||d.escludi)continue;const cassa=k==='CASSA'||d.solo_cassa;if(cassa&&!db.indennita_cassa&&!abil(k))continue;return {reparto:k,nome:d.nome,abil:cassa||abil(k)};}
+ return null;}
+function overlap(segs,win){const o=[];for(const s of segs)for(const w of win){const a=Math.max(s.a,w.a),b=Math.min(s.b,w.b);if(b>a)o.push({a,b});}return o;}
+function force(D,row,p){const w=D.week_start||'',all=D.coperture_forzate_v92=D.coperture_forzate_v92||{},L=all[w]=all[w]||[];
+ for(const f of p.forza){const da=hh(f.a),al=hh(f.b);
+  row.reparti_assegnati=[...(row.reparti_assegnati||[]).filter(x=>!(String(x.da)<al&&da<String(x.a))),{gruppo:p.reparto_forza,da,a:al,forzata:true}].sort((x,y)=>String(x.da).localeCompare(String(y.da)));
+  L.push({nome:p.nome,giorno:p.giorno,dal:da,al,reparto:p.reparto_forza,ore_aggiunte:p.aggiunti>0,turno_nuovo:null,tipo:p.aggiunti>0?'nuovo':'in_turno',creata:new Date().toISOString()});}}
+
+// ---------- D-402: attività rinviabili di chi è già in turno ----------
+/** Chi è già in turno ma impegnato in un'attività può tornare in reparto se l'attività si può spostare (altro orario dello
+ *  stesso giorno o, per i monte ore settimanali, un altro suo giorno) oppure, solo se facoltativa, saltare. Il giudizio è del
+ *  controllo finale: nessun errore nuovo o peggiorato, quindi un'attività obbligatoria non viene mai tolta. */
+function activityProposals(D,assente,g,window,before,baseAudit,opt){const R=RS(),out=[];if(!R?.occurrences||!before.tot)return out;
+ let occ=[];try{occ=R.occurrences(D,D.week_start,R.openFromCfg(D));}catch(_){return out;}
+ const today=opt.oggi||localToday(),iso=h=>new Date(Date.parse(D.week_start+'T00:00:00Z')+DAYS.indexOf(h)*864e5).toISOString().slice(0,10);
+ const had=new Map(baseAudit.errors.map(x=>[x.key,Number(x.impact)||0]));
+ for(const row of D.entries?.[g]||[]){const n=row?.dipendente;if(!n||n===assente||isAbs(row)||(opt.names&&!opt.names.includes(n))||A().forState(D).isExcluded(n))continue;const segs=segsOf(row);
+  for(const x of R.rowActivities(row)){const d=R.byId(D,x.id);if(!d||!overlap([x],window).length||(d.presidio_vendita===true&&d.presidio_reparto===true))continue;
+   const mk=verso=>({nome:n,tipo:'attivita',giorno:g,segs:segs.map(s=>({...s})),aggiunti:0,attivita:[],att:{id:x.id,nome:d.nome,da:hh(x.a),a:hh(x.b),verso}});
+   const t0=clone(D);applyTo(t0,mk(null));if(shortage(t0,g).tot>=before.tot)continue;
+   const o=occ.find(z=>z.id===x.id&&(z.giorno===g||!z.giorno));const len=x.b-x.a,dest=[];
+   const bands=h=>!o?[]:o.modalita==='fascia'?[{a:o.da,b:o.a}]:o.modalita==='monte_giorno'?[{a:0,b:1440}]:o.modalita==='monte_settimana'?((o.giorni||DAYS).includes(h)?[{a:0,b:1440}]:[]):o.modalita==='matrice'&&o.tipo!=='fabbisogno'?(R.windowsOf?R.windowsOf(o,h):[]):[];
+   const days=[g,...(o&&!o.giorno?DAYS.filter(h=>h!==g&&iso(h)>today):[])];
+   for(const h of days){const r=h===g?row:rowFor(D,h,n);if(!r||isAbs(r)||(h!==g&&up(r.solver_mode)==='LOCKED'))continue;
+    const busy=[...(h===g?window:[]),...R.rowActivities(r).filter(y=>!(h===g&&y.id===x.id&&y.a===x.a))];
+    for(const free of overlap(segsOf(r),bands(h))){const starts=[];if(h!==g&&free.a<=x.a&&x.b<=free.b)starts.push(x.a);for(let a=free.a;a+len<=free.b;a+=30)starts.push(a);
+     const a=starts.find(s=>!busy.some(y=>y.a<s+len&&s<y.b)&&!(h===g&&s===x.a));if(a!=null)dest.push({giorno:h,da:hh(a),a:hh(a+len)});}}
+   if(d.obbligatoria===false)dest.push(null);
+   for(const v of dest.slice(0,8)){const p=mk(v),sim=clone(D);applyTo(sim,p);const after=shortage(sim,g);if(after.tot>=before.tot)continue;
+    if(v&&v.giorno!==g&&shortage(sim,v.giorno).tot>shortage(D,v.giorno).tot)continue;
+    const au=A().forState(sim).auditSchedule();if(au.errors.some(e=>!had.has(e.key)||(Number(e.impact)||0)>had.get(e.key)+1e-6))continue;
+    const w0=new Set(baseAudit.warnings.map(e=>e.key));
+    out.push({p,after,nuove:newGaps(baseAudit,au,D).filter(e=>!/^ATTIVITA/.test(e.codice)),avvisi:au.warnings.filter(e=>!w0.has(e.key)&&/^ATTIVITA/.test(e.code)).map(e=>e.message||e.code)});break;}}}
+ return out;}
 
 /** Minuti-persona sotto il minimo (negozio + reparti) in una giornata, dal controllo finale. */
 function shortage(D,g){const c=A().forState(D).coverage(g);if(!c)return {tot:0,store:0,dept:0,slots:[]};let store=0,dept=0;const slots=[];
@@ -64,7 +107,11 @@ function ensureRow(D,g,n){D.entries[g]=D.entries[g]||[];let row=rowFor(D,g,n);
  return row;}
 
 /** Applica una proposta a uno stato (copia o stato vero). */
-function applyTo(D,p){const row=ensureRow(D,p.giorno,p.nome);writeSegs(row,p.segs);
+function applyTo(D,p){const row=ensureRow(D,p.giorno,p.nome);
+ if(p.tipo==='attivita'){const x=p.att;row.attivita=(row.attivita||[]).filter(y=>!(y.id===x.id&&y.da===x.da&&y.a===x.a));if(!row.attivita.length)delete row.attivita;
+  if(x.verso){const r2=rowFor(D,x.verso.giorno,p.nome);r2.attivita=[...(r2.attivita||[]),{id:x.id,da:x.verso.da,a:x.verso.a}].sort((a,b)=>a.da.localeCompare(b.da));}
+  if(p.nota)row.note=String(row.note?row.note+' · ':'')+p.nota;return row;}
+ if(p.tipo!=='copertura')writeSegs(row,p.segs);if(p.forza?.length)force(D,row,p);
  if(p.riposo?.giorno){const r2=rowFor(D,p.riposo.giorno,p.nome);if(r2){writeSegs(r2,[]);delete r2.attivita;r2.note=String(r2.note?r2.note+' · ':'')+`riposo spostato da ${p.giorno}`;}}// MO-2: scambio del riposo
  if(p.attivita?.length){row.attivita=[...(row.attivita||[]).filter(x=>!p.attivita.some(y=>y.id===x.id&&y.da===x.da)),...p.attivita.map(x=>({...x}))];}
  if(p.nota)row.note=String(row.note?row.note+' · ':'')+p.nota;return row;}
@@ -86,6 +133,12 @@ function propose(D,assente,g,lost,opt={}){
   if(row&&row.riposo_esplicito&&!H().rowMinutes(row)){out.scartate.push({nome:n,motivo:'riposo deciso («R»)'});continue;}
   if(isAbs(row)){out.scartate.push({nome:n,motivo:'assente'});continue;}
   const cur=segsOf(row);
+  if(A().forState(D).isExcluded(n)){// D-402: direttore, vice, colleghi fuori presidio: solo con una copertura decisa
+   if(opt.direzione===false)continue;const dep=coverDept(D,n,g,lost);if(!dep){out.scartate.push({nome:n,motivo:'fuori presidio e non abilitato alla cassa scoperta'});continue;}
+   const x={nome:n,dir:true,reparto_forza:dep.reparto,reparto_nome:dep.nome,abil:dep.abil};
+   if(overlap(cur,window).length)cands.push({...x,tipo:'copertura',varianti:[{segs:cur,aggiunti:0}]});
+   const vs=cur.length?variants(cur,window,opt.gap??60):[{segs:window.map(s=>({...s})),aggiunti:window.reduce((a,s)=>a+s.b-s.a,0)}];
+   if(vs.length)cands.push({...x,tipo:cur.length?'estendi':'chiama',varianti:vs});continue;}
   if(cur.length){const vs=variants(cur,window,opt.gap??60);if(vs.length)cands.push({nome:n,tipo:'estendi',varianti:vs});}
   else{const all={segs:window.map(s=>({...s})),aggiunti:window.reduce((a,s)=>a+s.b-s.a,0)};
    const one=window.length>1?[...window].sort((x,y)=>(y.b-y.a)-(x.b-x.a)).map(s=>({segs:[{...s}],aggiunti:s.b-s.a,parziale:true})):[];
@@ -93,14 +146,14 @@ function propose(D,assente,g,lost,opt={}){
  for(const c0 of cands){
   const base=personIssues(D,c0.nome,baseAudit);let c=c0,sim,p,after,iss,auSim,why='';
   // estensione: dalla più lunga alla più corta, la prima che non aggiunge errori bloccanti alla persona
-  for(const v of (c0.varianti||[c0])){c={...c0,...v};delete c.varianti;sim=clone(D);p={...c,giorno:g,attivita:actsFor(D,c.nome,lost,c.segs)};applyTo(sim,p);
+  for(const v of (c0.varianti||[c0])){c={...c0,...v};delete c.varianti;sim=clone(D);p={...c,giorno:g,attivita:c.dir?[]:actsFor(D,c.nome,lost,c.segs),...(c.dir?{forza:overlap(c.segs,window)}:{})};applyTo(sim,p);
    after=shortage(sim,g);auSim=A().forState(sim).auditSchedule();iss=personIssues(sim,c.nome,auSim);
    const bad=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
    if(!bad.length)break;why=why||bad.map(x=>x.message||x.code).join('; ');}
   // MO-2 (17/12): chi è libero quel giorno ma non può aggiungere un giorno di lavoro (riposi, giorni di fila, ore): si prova
   // a SPOSTARE il suo riposo, cioè lavora il giorno scoperto e riposa in uno dei suoi giorni di lavoro successivi, solo se
   // togliere quel turno non apre nessuna scopertura (controllo finale). Cambiano 2 celle, il resto della settimana no.
-  if(c0.tipo==='chiama'&&opt.scambi!==false){const sw0=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
+  if(c0.tipo==='chiama'&&!c0.dir&&opt.scambi!==false){const sw0=iss.errors.filter(x=>!(x.code==='ORE_CONTRATTUALI'||x.code==='ORE_CONTRATTUALI_GRANULARITA')&&!base.errors.some(y=>y.code===x.code&&y.key===x.key));
    if(sw0.length){const sw=swapFor(D,c0,g,lost,base,baseAudit,opt);if(sw){({c,p,sim,after,auSim,iss}=sw);}}}
   // Ore oltre il contratto: conseguenza attesa di una sostituzione (ore aggiuntive), non un motivo per scartarla.
   // La regola non cambia: finché restano, il controllo finale le segnala e il direttore le compensa in un altro giorno.
@@ -118,7 +171,12 @@ function propose(D,assente,g,lost,opt={}){
   out.proposte.push({...p,recuperati:recovered,scoperto_dopo:after.tot,ore_aggiuntive:Math.round((c.aggiunti-(p.riposo?p.riposo.segs.reduce((z,x)=>z+x.b-x.a,0):0))/0.6)/100,
    oltre_contratto:Math.max(0,Math.round((planned-due)*100)/100),avvisi:newWarn.map(x=>x.message||x.code),
    attivita_coperte:p.attivita.length,blocca_ore:hoursErr&&iss.errors.some(isHours),attivita_perse:(lost?.attivita?.length||0)-p.attivita.length,nuove_scoperture:nuove});}
- out.proposte.sort((x,y)=>(x.nuove_scoperture.length-y.nuove_scoperture.length)||(y.recuperati-x.recuperati)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
+ if(opt.attivita!==false)for(const z of activityProposals(D,assente,g,window,before,baseAudit,opt)){const due=dueOf(D,z.p.nome,baseAudit),pl=plannedOf(D,z.p.nome);
+  out.proposte.push({...z.p,recuperati:before.tot-z.after.tot,scoperto_dopo:z.after.tot,ore_aggiuntive:0,oltre_contratto:Math.max(0,Math.round((pl-due)*100)/100),avvisi:z.avvisi,attivita_coperte:0,blocca_ore:false,attivita_perse:lost?.attivita?.length||0,nuove_scoperture:z.nuove});}
+ // stessa persona della direzione: allungare il turno si propone solo se copre più di quanto copre già restando nel suo
+ out.proposte=out.proposte.filter(p=>!(p.dir&&p.tipo==='estendi'&&out.proposte.some(q=>q.nome===p.nome&&q.tipo==='copertura'&&q.recuperati>=p.recuperati)));
+ // a parità di copertura recuperata la direzione viene dopo i colleghi del presidio
+ out.proposte.sort((x,y)=>(x.nuove_scoperture.length-y.nuove_scoperture.length)||(y.recuperati-x.recuperati)||(!!x.dir-!!y.dir)||(y.attivita_coperte-x.attivita_coperte)||(x.avvisi.length-y.avvisi.length)||(x.oltre_contratto-y.oltre_contratto)||(x.ore_aggiuntive-y.ore_aggiuntive)||x.nome.localeCompare(y.nome));
  out.proposte.forEach((p,i)=>{p.lettera=i<26?String.fromCharCode(65+i):String(i+1);p.conseguenze=consequences(p,before);});
  return out;}
 
@@ -138,9 +196,11 @@ function dueOf(D,n,r){try{const d=(r||A().forState(D).auditSchedule()).due?.[n];
 function plannedOf(D,n){let h=0;for(const g of DAYS){const r=rowFor(D,g,n);if(r&&!isAbs(r))h+=H().rowHours(r);}return h;}
 const fmtMin=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${pad(r)}`:`${h} h`;};
 function consequences(p,before){const c=[];
- c.push(p.tipo==='scambia'?`${p.nome} lavora ${p.giorno} (${fmtMin(p.aggiunti)}) e riposa ${p.riposo.giorno} al posto del turno ${p.riposo.segs.map(x=>hh(x.a)+'–'+hh(x.b)).join(' ')}: cambiano solo queste 2 giornate`:p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)}${p.parziale?', solo una parte':''})`);
+ c.push(p.tipo==='attivita'?`${p.nome} torna in reparto ${p.att.da}–${p.att.a}: «${p.att.nome}» ${p.att.verso?`si sposta ${p.att.verso.giorno===p.giorno?'alle':p.att.verso.giorno} ${p.att.verso.da}–${p.att.verso.a}`:'non si fa (facoltativa): da riprogrammare'}`
+  :p.tipo==='copertura'?`${p.nome} resta nel suo turno e copre ${p.reparto_nome} ${p.forza.map(x=>hh(x.a)+'–'+hh(x.b)).join(', ')}`:p.tipo==='scambia'?`${p.nome} lavora ${p.giorno} (${fmtMin(p.aggiunti)}) e riposa ${p.riposo.giorno} al posto del turno ${p.riposo.segs.map(x=>hh(x.a)+'–'+hh(x.b)).join(' ')}: cambiano solo queste 2 giornate`:p.tipo==='estendi'?`${p.nome} allunga il turno di ${fmtMin(p.aggiunti)}${p.parziale?' (copertura parziale: oltre non lo permettono le regole)':''}`:`${p.nome} viene chiamata/o nel giorno libero (${fmtMin(p.aggiunti)}${p.parziale?', solo una parte':''})`);
  c.push(p.scoperto_dopo?`presidio mancante: da ${fmtMin(before.tot)} a ${fmtMin(p.scoperto_dopo)}`:'presidio minimo coperto');
- if(p.oltre_contratto>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
+ if(p.dir)c.push(`fuori dal presidio: conta solo per questa decisione, in ${p.reparto_nome}${p.abil?'':' (reparto non tra i suoi abilitati)'}`);
+ if(p.tipo==='attivita'){/* ore invariate */}else if(p.oltre_contratto>0&&p.ore_aggiuntive>0)c.push(`settimana ${String(p.oltre_contratto).replace('.',',')} h oltre il contratto`+(p.blocca_ore?': per validare togli le stesse ore in un altro giorno della persona':''));
  if(p.attivita_perse>0)c.push(`${p.attivita_perse} attività del turno perso restano da riassegnare`);
  for(const x of p.nuove_scoperture||[])c.push(x.testo);
  return c.concat(p.avvisi);}
@@ -160,7 +220,7 @@ function optimize(D,g,sel={},opt={}){
  const start=shortage(D,g),startIn=inside(start,a0,b0);let last=null,conAvvisi=false;
  for(let k=0;k<max;k++){const cur=shortage(sim,g);const win=mergeSlots(cur.slots.filter(x=>x.t>=a0&&x.t<b0),cur.gran||15).map(inSel).filter(s=>s.b>s.a);
   if(!win.length)break;
-  const r=propose(sim,null,g,{segs:win,attivita:[]},{gap:0,names:sel.names,scambi:false});last=r;
+  const r=propose(sim,null,g,{segs:win,attivita:[]},{gap:0,names:sel.names,scambi:false,direzione:false,attivita:false});last=r;
   // prima i cambiamenti senza avvisi (turni regolari), poi gli altri: meno copertura per passo ma orari puliti
   const best=r.proposte.find(p=>p.recuperati>0&&!p.avvisi.length)||(opt.soloPuliti===false?r.proposte.find(p=>p.recuperati>0):null);
   if(!best&&r.proposte.some(p=>p.recuperati>0))conAvvisi=true;

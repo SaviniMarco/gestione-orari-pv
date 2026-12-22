@@ -212,5 +212,7 @@
 "test_inputs_fluidi_ui.js": 15,
 "test_revisione2212_ui.js": 10,
 "test_scheduler_regole2212_ui.js": 30,
-"test_giro_schede_ui.js": 360
+"test_giro_schede_ui.js": 360,
+"test_correzioni2212.js": 2,
+"test_correzioni2212_ui.js": 30
 }

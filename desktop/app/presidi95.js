@@ -79,7 +79,9 @@ function migrate395(g,state){const p=g?.presidio_v95;if(!p||p.versione>=2)return
 function syncLegacy(g){const p=g.presidio_v95;if(!p)return;g.vincolo_min_attivo=!!p.attivo;g.segue_curva_ingressi=!!p.conta_commerciale;g.escludi=!p.pianificato;}
 
 // ---------- fasce di una data ----------
-function dateOf(ws,i){const d=new Date(String(ws)+'T00:00:00');if(isNaN(d))return'';d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+const DATE=new Map();
+function dateOf(ws,i){const k=ws+'|'+i;let v=DATE.get(k);if(v===undefined){v=dateOf0(ws,i);if(DATE.size<5000)DATE.set(k,v);}return v;}
+function dateOf0(ws,i){const d=new Date(String(ws)+'T00:00:00');if(isNaN(d))return'';d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 const FEST=()=>root.GOPVFestivi||(typeof require==='function'?(()=>{try{return require('./festivi95.js');}catch(_){return null;}})():null);
 function festivoFn(state){const F=FEST(),S=state||(typeof D!=='undefined'?D:root.D);return F?ds=>F.nome(ds,S):()=>null;}
 function typeOf(p,d,festivo){if(festivo&&p.fasce.FESTIVI!=='GIORNO')return'FESTIVI';return d==='SAB'||d==='DOM'?d:(p.giorni?.[d]?d:'FERIALI');}

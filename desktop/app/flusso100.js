@@ -16,8 +16,10 @@ const STEPS=[
  ['consuntiva','Consuntiva','Resoconto settimane: preventivo e consuntivo',['gopvShowResoconto']]];
 /** Passo corrente dalla fase della settimana (weeks95): C → configura, A/B → prepara o genera, E → correggi,
  * D → verifica, F → pubblica, G → consuntiva (dal lunedì successivo) o pubblica. */
-function current(D,ph){const code=ph?.code||ph||'A';
+function current(D,ph,gate){const code=ph?.code||ph||'A';
  if(code==='C')return 'configura';if(code==='A')return 'prepara';
+ // D-401: finché il file per Colab non si può creare (mancanze o turni a mano da decidere) la settimana è ancora in «Prepara»
+ if(code==='B'&&gate&&!gate.go)return 'prepara';
  if(code==='B'){const hasRows=Object.values(D?.entries||{}).some(L=>(L||[]).some(r=>r?.dipendente&&(r.e1||r.e2)));return hasRows?'correggi':'genera';}
  if(code==='E')return 'correggi';if(code==='D')return 'verifica';if(code==='F')return 'pubblica';
  if(code==='G'){const w=D?.week_start;const today=root.GOPVWeeks?.today?.()||new Date().toISOString().slice(0,10);
@@ -35,9 +37,9 @@ const phaseOf=step=>PHASES.find(p=>p[2].includes(step))?.[0]||'prepara';
 /** Testo breve sotto la fase corrente: lo stato della settimana, senza lettere. */
 function note(D,ph,k,cur){if(k!==cur)return '';const W=root.GOPVWeeks;if(!ph||!W)return '';
  const t=W.stateText?W.stateText(D,D?.week_start,ph.code):'';const nb=ph.early?ph.blockingShown:ph.blocking??ph.blockingShown;
- return t+(nb&&!ph.early?` · ${nb} bloccanti`:'');}
+ return t+(nb&&!ph.early?` · ${nb} ${nb===1?'bloccante':'bloccanti'}`:'');}
 /* V18-07 (verifica 18/12): la fase evidenziata è quella della SETTIMANA; la pagina aperta, se diversa, è segnata «sei qui». */
-function bar(D,here){let ph=null;try{ph=root.GOPVWeeks?.phase?.(D);}catch(_){}const step=current(D,ph),cur=phaseOf(step),ci=PHASES.findIndex(p=>p[0]===cur),hp=here?phaseOf(here):'';
+function bar(D,here){let ph=null;try{ph=root.GOPVWeeks?.phase?.(D);}catch(_){}let gate=null;try{gate=ph?.code==='B'?root.GOPV94Prepare?.gate?.({peek:true}):null;}catch(_){}const step=current(D,ph,gate),cur=phaseOf(step),ci=PHASES.findIndex(p=>p[0]===cur),hp=here?phaseOf(here):'';
  // Pianifica porta a Colab finché la settimana non ha turni
  const go=(k,g)=>k==='pianifica'&&step==='genera'?['v68ShowFinal','colab']:g;
  return `<nav class="f100" aria-label="Fasi della settimana" data-f100="${step}" data-f100-fase="${cur}"><ol>${PHASES.map(([k,l,,t,g],i)=>`<li class="${i<ci?'done':i===ci?'cur':''}${k===hp?' here':''}" data-fase="${k}"><button type="button" data-f100go="${esc(JSON.stringify(go(k,g)))}" title="${esc(t)}" aria-label="Fase ${i+1}: ${esc(l)}${i<ci?' (fatta)':i===ci?' (fase della settimana)':''}${k===hp?' (pagina aperta)':''}" ${i===ci?'aria-current="step"':''}><b aria-hidden="true">${i<ci?'✓':i+1}</b><span class="t">${esc(l)}</span>${i===ci?`<small>${esc(note(D,ph,k,cur))}</small>`:k===hp?'<small class="f100-here">sei qui</small>':''}</button></li>`).join('')}</ol></nav>`;}

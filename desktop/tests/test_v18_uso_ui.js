@@ -36,7 +36,7 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
  a.equal(await p.evaluate(()=>Object.keys(D.turni_db).length),33);
  await go('planning');await p.locator('.u-grid td.c').first().click();await delay(250);await p.keyboard.type('9-13');await p.keyboard.press('Enter');await delay(2000);
  const kp=await p.evaluate(()=>({t:document.querySelector('.u-kpis.t').innerText.replace(/\s+/g,' '),cut:[...document.querySelectorAll('.u-kpis.t *')].filter(e=>e.getBoundingClientRect().width>0&&e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.slice(0,40))}));
- a.match(kp.t,/Produttività pianificata [\d.]+,\d €\/h provvisoria · 0,4%/,'V18-05 provvisoria con % leggibile: '+kp.t);
+ a.match(kp.t,/Produttività a orario completo ≈ 2\d\d,\d €\/h provvisoria · 0,4%/,'V18-05 provvisoria con % leggibile, D-401 valore a orario completo: '+kp.t);
  a.match(await p.locator('.u-kpis.t .u-kpi',{hasText:'Produttività'}).getAttribute('title'),/a orario completo ≈ [\d.]+,\d €\/h/,'V18-05 stima a orario completo');
  a.deepEqual(kp.cut,[],'V18-08 indicatori non tagliati a 1366×768');
  // CircleCI (Linux) usa caratteri più larghi di Windows (DejaVu Sans): gli indicatori vanno a capo, non si tagliano.
@@ -51,7 +51,7 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
  if(note)a.equal(Number(note[1]||1),chip,'V18-03 stesso numero nel riquadro e nella nota');
  a.match(ct,/restano fermi finché l’orario non è completo: \d+ controlli dell’orario sono ancora in attesa/,'V18-03 nota coerente con i controlli in attesa');
  const fl=await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on .f100 li')].map(l=>l.className+':'+l.innerText.replace(/\s+/g,' ')));
- a.ok(fl.some(x=>/\bcur\b/.test(x)&&/Pianifica/.test(x))&&fl.some(x=>/\bhere\b/.test(x)&&/Controlla sei qui/.test(x)),'V18-07 fase e pagina: '+fl.join(' | '));
+ a.ok(fl.some(x=>/\bcur\b/.test(x)&&/Prepara/.test(x))&&fl.some(x=>/\bhere\b/.test(x)&&/Controlla sei qui/.test(x)),'V18-07 fase e pagina (D-401: con 1 mancanza da decidere la settimana è ancora in Prepara): '+fl.join(' | '));
  const st=await p.evaluate(async()=>{scrollTo(0,99999);await new Promise(r=>setTimeout(r,250));const r=document.getElementById('gopv-top').getBoundingClientRect();const y=scrollY;scrollTo(0,0);return {y,top:r.top,bottom:r.bottom};});
  a.ok(st.y>0,'pagina scorrevole');a.equal(st.top,0,'V18-06 barra superiore visibile dopo lo scorrimento');
  console.log('PASS V18-03/06/07 Verifica e pubblica coerente, barra superiore fissa, «sei qui»');

@@ -126,7 +126,10 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(await p.locator('#p-colab .ui90').innerText(),/BRUNI LIA: manca un turno fisso/);
  a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),true);
  await p.evaluate(()=>{D.turni_db['BRUNI LIA'].fless=true;setMod();GOPVUI.refresh();});await delay(250);
- a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),false);
+ // D-401: tolti i dati mancanti decide lo stesso esito di «Prepara»: o si crea il file, o il pulsante porta alla decisione
+ const gt=await p.evaluate(()=>GOPV94Prepare.gate());console.log('   esito unico:',JSON.stringify(gt));
+ if(gt.go)a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),false);
+ else{a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:gt.t}).isEnabled(),true);a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).count(),0);}
  console.log('PASS Colab: blocchi calcolati da GOPVColab.blockers, pulsante attivo solo quando i dati sono pronti');
 
  // 11. Pubblicazione: Valida con criticità bloccanti viene respinta dal controllo esistente.

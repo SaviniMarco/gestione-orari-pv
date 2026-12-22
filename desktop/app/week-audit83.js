@@ -6,7 +6,10 @@ const V='v71_COLLAUDO_COMPLETO',DAYS70=['LUN','MAR','MER','GIO','VEN','SAB','DOM
 const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const endTime=t=>t==='24:00'?1440:pt(t);
-const pt=t=>{const m=String(t||'').trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):-1;};
+// 22/12: il controllo legge gli stessi pochi orari centinaia di migliaia di volte (una proposta di sostituzione = decine di
+// controlli completi): gli orari già letti si tengono in memoria. Stesso risultato, solo più veloce.
+const PT=new Map();
+const pt=t=>{const s=String(t||'');let v=PT.get(s);if(v!==undefined)return v;const m=s.trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);v=m?Number(m[1])*60+Number(m[2]):-1;if(PT.size<5000)PT.set(s,v);return v;};
 const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/;
 // v95: fasce per reparto (presidi95.js, fonte unica)
@@ -100,7 +103,10 @@ function rawSegments(row){
   }
   return out;
 }
-function validSegments(row){return rawSegments(row).filter(s=>s.a>=0&&s.b>s.a).sort((a,b)=>a.a-b.a);}
+// Fasce valide per riga: riutilizzate finché gli otto orari della riga sono gli stessi (la chiave si ricontrolla a ogni lettura).
+const VS=new WeakMap();
+function validSegments(row){if(!row||typeof row!=='object')return [];const k=row.e1+'|'+row.u1+'|'+row.e2+'|'+row.u2+'|'+row.e3+'|'+row.u3+'|'+row.e4+'|'+row.u4,c=VS.get(row);
+  if(c&&c.k===k)return c.v.slice();const v=rawSegments(row).filter(s=>s.a>=0&&s.b>s.a).sort((a,b)=>a.a-b.a);VS.set(row,{k,v});return v.slice();}
 function effectiveConfig(D,base=D.scheduler_cfg||{}){
  try{const C=CAL();if(C)base=C.patchConfig(D,base);}catch(e){if(typeof console!=='undefined')console.warn('Calendario annuale',e);}
  const a=D.produttivita?.annual86,week=D.week_start;
@@ -193,7 +199,9 @@ function limits(){return rules().limiti||{};}
 function pyRound(x){const f=Math.floor(x),d=x-f;if(Math.abs(d-.5)<1e-9)return f%2===0?f:f+1;return Math.round(x);}
 function fmtMin(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,"0")} min`:`${h} h`;}
 function dbFor(name){return D.turni_db?.[name]||{};}
-function isExcluded(name){
+const EXC=new Map();
+function isExcluded(name){let v=EXC.get(name);if(v===undefined){v=isExcluded0(name);EXC.set(name,v);}return v;}
+function isExcluded0(name){
   const db=dbFor(name),gn=String(db.gruppo_presidio||'').trim().toUpperCase();
   const gd=(D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===gn);
   return !!db.escluso_pianificazione||!!db.escluso_presidio||gn==='REGIA'||!!gd?.escludi;
@@ -237,7 +245,14 @@ function fullUnavailable(e){
   const t=eventType(e);
   return ['ferie','malattia','assenza','permesso','festivita','formazione','indisp_giornata'].includes(t)&&!eventRanges(e).length;
 }
+const AR=new WeakMap();
 function assignedRanges(row,name){
+  if(!row||typeof row!=='object')return [];
+  const L=Array.isArray(row.reparti_assegnati)?row.reparti_assegnati:null;let k='';if(L)for(const x of L)k+=(x?.gruppo||'')+'|'+x?.da+'|'+x?.a+'|'+(x?.forzata?1:0)+';';
+  k+='#'+(row.nota_reparto_solver||row.nota_reparto||'');const c=AR.get(row);if(c&&c.k===k)return c.v;
+  const v=assignedRanges0(row,name);AR.set(row,{k,v});return v;
+}
+function assignedRanges0(row,name){
   let arr=Array.isArray(row?.reparti_assegnati)?row.reparti_assegnati:[];
   const out=arr.map(x=>({group:String(x.gruppo||'').trim().toUpperCase(),a:pt(x.da),b:pt(x.a),forzata:!!x.forzata}))
     .filter(x=>x.group&&x.a>=0&&x.b>x.a);
@@ -260,7 +275,8 @@ function minOverride(g,sl,group){const L=(D.minimi_fascia_v92||{})[D.week_start]
 function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math.max(0,Math.round(num(c.presidio_min_fasce?.[g]?.[hourKey(sl)],def)));}
 // T-280: chi conta in un reparto in una fascia (una persona conta in un solo reparto per fascia). groupHas = quanti.
 function countsIn(r,sl,gn,g){if(!covers(r,sl))return false;const ro=role(r,sl);if(ro?.attivita&&!((gn==='CASSA'||groupDef(gn)?.solo_cassa)?ro.cassa:ro.reparto))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}
-function groupHas(rows,sl,gn,g){return rows.filter(r=>countsIn(r,sl,gn,g)).length;}
+/** Persone che contano in ogni reparto nella fascia, in una sola passata (una persona conta in un solo reparto): {reparto:n}. */
+function groupCounts(rows,sl,g){const n={};for(const r of rows){if(!covers(r,sl))continue;const k=forcedAt(r,sl)||groupAt(r,r.dipendente,sl);if(countsIn(r,sl,k,g))n[k]=(n[k]||0)+1;}return n;}
 function groupDef(group){return (D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===String(group||'').trim().toUpperCase())||null;}
 function forcedValid(row,f,sl,g){return (!(f==='CASSA'||groupDef(f)?.solo_cassa)||canCover(row.dipendente,f))&&(!isExcluded(row.dipendente)||decided(row.dipendente,g,{group:f,a:sl,b:sl+1}));}
 function countsGeneral(row,sl,giorno){
@@ -305,7 +321,8 @@ function keyMoments(rows){const iv=[];for(const r of rows)for(const s of validSe
 function makeIssue(code,key,message,impact=1,extra={}){
   return {code,key:code+'|'+key,message,impact:Math.max(0,num(impact,1)),...extra};
 }
-function pushUnique(out,issue){if(!out.some(x=>x.key===issue.key))out.push(issue);}
+const SEEN=new WeakMap();
+function pushUnique(out,issue){let s=SEEN.get(out);if(!s||s.n!==out.length){s={k:new Set(out.map(x=>x.key)),n:out.length};SEEN.set(out,s);}if(!s.k.has(issue.key)){s.k.add(issue.key);out.push(issue);s.n=out.length;}}
 
 function auditSchedule(){
   const errors=[],warnings=[],c=cfg(),lim=limits();
@@ -429,7 +446,7 @@ function auditSchedule(){
     const op=opening(g);if(!op)return;
     const slots=[];for(let sl=op.a;sl<op.b;sl+=gran)slots.push(sl);
     const activeRows=rows.filter(r=>!isAbsRow(r)&&validSegments(r).length);
-    slots.forEach(sl=>{
+    slots.forEach(sl=>{let counts=null;
       if(hard('presidio_min_generale')){
         const def=Math.max(0,Math.round(num(c.presidio_min_default??lim.presidio_min_default,3)));
         const req=storeMin(c,g,sl,def);
@@ -460,7 +477,7 @@ function auditSchedule(){
         const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);
         const target=v95?Math.max(req,v95.des):Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
         if(req<=0&&(!checkTarget||target<=0))return;
-        const have=groupHas(activeRows,sl,gn,g);
+        const have=(counts=counts||groupCounts(activeRows,sl,g))[gn]||0;
         if(pctR&&req>0){const t=reduced[gn]=reduced[gn]||{pct:pctR,need:0,have:0,slots:0};t.need+=req*gran;t.have+=Math.min(have,req)*gran;if(have<req)t.slots++;}
         // P1-3 (D-320): fascia inderogabile = minimo al 100% anche con copertura ridotta accettata (blocca la validazione).
         // D-395: persone obbligatorie della fascia (anche con reparto preferibile o copertura ridotta): bloccano la validazione.
@@ -621,12 +638,13 @@ function coverage(g){
   const minOn=hard('presidio_min_generale');
   const slots=[];
   for(let sl=op.a;sl<op.b;sl+=gran){
+    const counts=groupCounts(activeRows,sl,g);
     const have=activeRows.filter(r=>countsGeneral(r,sl,g)).length,present=activeRows.filter(r=>covers(r,sl)).length,inAct=activeRows.filter(r=>covers(r,sl)&&role(r,sl)?.attivita).length;
     const required=minOn?storeMin(c,g,sl,def):0;
     const tr=c.presidio_bdg?.[g]?.[hourKey(sl)],mr=c.presidio_max_fasce?.[g]?.[hourKey(sl)];
     const groups={};
     (D.gruppi_presidio||[]).forEach(gd=>{const gn=String(gd.nome||'').trim().toUpperCase(),req=reqGroup(gd,g,sl,op);if(req<=0)return;
-      groups[gn]={required:req,have:groupHas(activeRows,sl,gn,g)};});
+      groups[gn]={required:req,have:counts[gn]||0};});
     slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,in_attivita:inAct,required,
       target:tr===undefined||tr===null||tr===''?null:Math.max(0,Math.round(num(tr,0))),
       max:mr===undefined||mr===null||mr===''?null:Math.max(0,Math.round(num(mr))),groups});

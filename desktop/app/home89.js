@@ -43,8 +43,8 @@ function groupPresidio(list){const out=[],open=new Map();
 function label(r){const what=r.code==='PRESIDIO_MINIMO'?'presidio minimo':r.code==='TARGET_REPARTO_HARD'?'target '+r.group:r.group+' minimo';r.message=`${r.day} ${r.time}–${r.until}: ${what} ${r.have}/${r.required}.`;}
 function model(D){
  const H=root.GOPVHours,P=root.GOPV86,names=Object.keys(D.turni_db||{}),ft=P?.fullTimeHours?P.fullTimeHours(D):40;
- let planned=0,rows=0;const worked=new Set(),absent=new Set();let absDays=0;
- const byDay=DAYS.map(g=>{let h=0,abs=0;const ppl=new Set();for(const r of D.entries?.[g]||[]){const x=H?H.rowHours(r):0;if(x>0){h+=x;rows++;if(r.dipendente){ppl.add(r.dipendente);worked.add(r.dipendente);}}
+ let planned=0,rows=0;const hoursBy={};const worked=new Set(),absent=new Set();let absDays=0;
+ const byDay=DAYS.map(g=>{let h=0,abs=0;const ppl=new Set();for(const r of D.entries?.[g]||[]){const x=H?H.rowHours(r):0;if(x>0){h+=x;rows++;if(r.dipendente){hoursBy[r.dipendente]=(hoursBy[r.dipendente]||0)+x;ppl.add(r.dipendente);worked.add(r.dipendente);}}
   else if(r?.dipendente&&ABS.test(String(r.causale||''))){absent.add(r.dipendente);absDays++;abs++;}}planned+=h;return {g,h,people:ppl.size,abs,closed:!!D.scheduler_cfg?.chiuso_gg?.[g]};});
  const contract=names.reduce((a,n)=>a+num(D.turni_db[n]?.fte),0);
  const pr=D.produttivita||{},giorni=pr.giorni||[];
@@ -53,8 +53,8 @@ function model(D){
  let avail=0;try{if(typeof root.calcOreDispo==='function')avail=num(root.calcOreDispo());}catch(_){}
  const prodTarget=num(pr.prod_bdg);
  let audit={errors:[],warnings:[]};try{if(root.GOPVWeekAudit)audit=root.GOPVWeekAudit.forState(D).auditSchedule();}catch(e){audit={errors:[{code:'CONTROLLO',message:'Controllo non eseguibile: '+e.message}],warnings:[]};}
- const hours=[...audit.errors,...audit.warnings].filter(x=>x.code==='ORE_CONTRATTUALI'&&Number.isFinite(x.planned));
- const over=hours.reduce((a,x)=>a+Math.max(0,x.planned-x.target),0),under=hours.reduce((a,x)=>a+Math.max(0,x.target-x.planned),0);
+ // D-401: ore dovute e mancanti con la stessa regola di Pianificazione (GOPVHours.dueOf), anche per chi il controllo finale non verifica
+ let over=0,under=0,due=0;for(const n of names){const p=hoursBy[n]||0,d=H?.dueOf?H.dueOf(D.turni_db[n],audit.due?.[n],p):p;due+=d;over+=Math.max(0,p-d);under+=Math.max(0,d-p);}
  const pres=[...audit.errors,...audit.warnings].filter(x=>x.code==='PRESIDIO_MINIMO');
  const presMissing=pres.reduce((a,x)=>a+Math.max(0,num(x.required)-num(x.have)),0);
  const issues=groupPresidio([...audit.errors.map(x=>({...x,sev:'blocca'})),...audit.warnings.map(x=>({...x,sev:'avviso'}))]).map(x=>({...x,area:AREA[x.code]||'Regole',go:target(x,D)}));
@@ -62,7 +62,7 @@ function model(D){
  byDay.forEach(d=>{d.presH=pres.filter(x=>x.day===d.g).reduce((a,x)=>a+Math.max(0,(toMin(x.until)-toMin(x.time))/60),0);});
  const status=D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
  return {week:D.week_start||'',store:D.nome_pv||'',shop:!!(D.nome_pv&&D.codice_negozio&&D.nome_manager),status,headcount:names.length,worked:worked.size,absentPeople:absent.size,absDays,ft,contract,fte:ft?contract/ft:0,
-  planned,due:names.reduce((a,n)=>a+num(audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??D.turni_db[n]?.fte),0),rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
+  planned,due,rows,avail,sales,prod:planned&&sales?sales/planned:0,prodTarget,over,under,presSlots:pres.length,presHours,presMissing,issues,byDay,audit,
   blocking:issues.filter(x=>x.sev==='blocca').length,pending:issues.filter(x=>x.area==='Assenze').length};}
 
 function nextAction(m){
@@ -107,7 +107,7 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  ${kpi('Ore pianificate',fmt(m.planned,1)+' h',`contratto ${fmt(m.contract,1)} h`+(m.avail?` · disponibili ${fmt(m.avail,1)} h`:''))}
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
  ${m.rows?kpi('Straordinari / mancanti',`+${fmt(m.over,1)} / −${fmt(m.under,1)} h`,'rispetto alle ore dovute'):kpi('Straordinari / mancanti','—','nessun turno pianificato',true)}
- ${m.prod?kpi('Produttività pianificata'+(pv.incomplete?` <small>(provvisoria · ${pv.pctTxt}% delle ore)</small>`:''),fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'')+(pv.incomplete?' '+pv.note:''),pv.incomplete,m.prodTarget&&m.prod<m.prodTarget&&!pv.incomplete):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
+ ${m.prod?kpi('Produttività pianificata'+(pv.incomplete?` <small>(a orario completo · provvisoria · ${pv.pctTxt}% delle ore)</small>`:''),pv.incomplete?pv.value:fmt(m.prod,1)+' €/h',(m.prodTarget?`target ${fmt(m.prodTarget,1)} €/h`+(m.prod<m.prodTarget&&!pv.incomplete?' · <span class="bad">sotto target</span>':''):'')+(pv.incomplete?' '+pv.note:''),pv.incomplete,m.prodTarget&&m.prod<m.prodTarget&&!pv.incomplete):kpi('Produttività pianificata','—',m.sales?'mancano i turni':'servono i ricavi budget',true)}
  ${kpi('Ricavi budget',m.sales?fmt(m.sales)+' €':'—',m.sales?'':'non inseriti',!m.sales)}
  </div>`;
  return `<div class="gopv-home" data-gopv-home="1">
@@ -124,9 +124,9 @@ function legacyCard(m){const show=m.issues.slice(0,12);return `<section class="c
 /** Riquadro in alto: nelle fasi iniziali cosa manca; poi le criticità, una riga per tipo con «Correggi». */
 function phaseCard(ph){const W=root.GOPVWeeks,nb=ph.blockingShown;
  if(ph.early){const left=ph.todo.filter(x=>!x.ok).length;
-  return `<section class="card todo" data-w95-home="${ph.code}"><h2>Cosa manca <span class="ds-pill ${left?'bozza':'validata'}">${left} da fare</span></h2><p class="sub">${esc(ph.text)}</p>${W.todoHtml(ph)}${ph.groups.length?`<h3>Da sistemare già adesso</h3>${W.rowsHtml(ph.groups,{limit:4})}`:''}${W.waitingHtml(ph)}</section>`;}
+  return `<section class="card todo" data-w95-home="${ph.code}"><h2>Cosa manca <span class="ds-pill ${left?'bozza':'validata'}">${left} da fare</span></h2><p class="sub">${esc(ph.text)}</p>${W.todoHtml(ph,{main:true})}${ph.groups.length?`<h3>Da sistemare già adesso</h3>${W.rowsHtml(ph.groups,{limit:4})}`:''}${W.waitingHtml(ph)}</section>`;}
  if(!ph.groups.length)return `<section class="card ok" data-w95-home="${ph.code}"><h2>Criticità <span class="ds-pill validata">0 bloccanti</span></h2><p class="ok">Nessuna criticità: la settimana si può controllare e pubblicare.</p></section>`;
- return `<section class="card crit" data-w95-home="${ph.code}"><h2>Criticità <span class="ds-pill ${nb?'bozza':'validata'}">${nb} bloccanti</span><button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>tutte in Verifica e pubblica →</button></h2>${W.rowsHtml(ph.groups,{limit:4})}</section>`;}
+ return `<section class="card crit" data-w95-home="${ph.code}"><h2>Criticità <span class="ds-pill ${nb?'bozza':'validata'}">${nb} ${nb===1?'bloccante':'bloccanti'}</span><button class="ds-btn link" ${call('v68ShowFinal',['controls'])}>tutte in Verifica e pubblica →</button></h2>${W.rowsHtml(ph.groups,{limit:4})}</section>`;}
 let lastSig='',cache={sig:null,m:null};
 const sigOf=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.last_solver_import_v70,D.straordinari_v375]);
 /** Modello calcolato una sola volta per stato dei dati (condiviso da Home e menu). */

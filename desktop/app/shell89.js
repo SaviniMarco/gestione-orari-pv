@@ -62,7 +62,7 @@ function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!na
  let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già reali
  if(String(n)===badgeSig&&!!nav.querySelector('[data-nav="controls"] .badge')===!!n)return;badgeSig=String(n);// T-182: il commento inghiottiva questa riga
  const b=nav.querySelector('[data-nav="controls"]');let s=b.querySelector('.badge');if(!n){s?.remove();return;}
- if(!s){s=document.createElement('span');s.className='badge';b.append(s);}s.textContent=n;s.title=n+' criticità bloccanti';}
+ if(!s){s=document.createElement('span');s.className='badge';b.append(s);}s.textContent=n;s.title=n+(+n===1?' criticità bloccante':' criticità bloccanti');}
 function toggleCompact(force){const on=force??!document.body.classList.contains('gopv-nav-compact');document.body.classList.toggle('gopv-nav-compact',on);try{localStorage.setItem('gopv-nav-compact',on?'1':'0');}catch(_){}}
 
 // ---------- Ricerca Ctrl+K ----------
