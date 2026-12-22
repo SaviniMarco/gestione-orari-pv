@@ -58,17 +58,19 @@ BLOCK = [
 ]
 
 
-def run(block):
+def run(block, secondi=30):
     d = settimana.base()
     if block:
         d['attivita_v100'] = copy.deepcopy(block)
-    d['config'].update(tempo_max_a_s=int(30 * SCALE), n_workers=int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '4') or 4))
+    d['config'].update(tempo_max_a_s=int(secondi * SCALE), n_workers=int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '4') or 4))
     d['config'].setdefault('solver_strategy', {})['random_seed'] = 7
     inp = copy.deepcopy(d)
     return inp, E.run_scheduler(copy.deepcopy(d), allow_overtime=False, solution_label='A')
 
 
-inp, out = run(BLOCK)
+# 90 s (erano 30): il primo orario completo arriva in ~5 s su questa macchina, ma su CircleCI (22/12) 60 s non bastavano a
+# completare le pulizie (14 fasce su 16). Più tempo di calcolo, stesse soglie.
+inp, out = run(BLOCK, 90)
 es = out.get('esito_v93') or {}
 ok(es.get('importabile'), f"con attività: orario calcolato e importabile ({es.get('codice')}, {out.get('solver_solution_mode')})")
 for sl in range(600, 720, 15):
