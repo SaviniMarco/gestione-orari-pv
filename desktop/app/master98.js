@@ -76,6 +76,8 @@ const RULES=[
  ['Turni spezzati','Durata minima di ogni parte',V+'min_parte_spezzato','mode'],['Turni spezzati','Durata minima di ogni parte (h)',L+'min_parte_spezzato_h','num',1,5],
  ['Turni spezzati','Turno con pausa breve (non è uno spezzato)',V+'parti_turno_con_pausa','mode'],['Turni spezzati','Pausa breve fino a (min)',L+'pausa_breve_max_min','num',15,120],
  ['Turni spezzati','Pausa tra le due parti',V+'max_pausa_spezzato','mode'],['Turni spezzati','Pausa minima tra le parti (h)',L+'min_pausa_spezzato_h','num',0,4],['Turni spezzati','Pausa massima tra le parti (h)',L+'max_pausa_spezzato_h','num',.5,6],
+ // revisione 22/12: prima solo nella vecchia pagina Scheduler
+ ['Turni spezzati','Pausa minima da contratto (min)',L+'pausa_ccnl_min','num',0,60,5],['Turni spezzati','Spezzato lungo: pausa da (h)','soglia_conteggio_spezzato_h','num',.25,5],
  ['Turni spezzati','Massimo per tipologia di turno',V+'tipologie_settimana','mode'],
  ['Turni spezzati','Massimo chiusure a settimana (0 = nessun limite)',L+'max_chiusure_sett','num',0,7,1],['Turni spezzati','Massimo aperture a settimana (0 = nessun limite)',L+'max_aperture_sett','num',0,7,1],
  ['Turni spezzati','Massimo mattine a settimana (0 = nessun limite)',L+'max_mattine_sett','num',0,7,1],['Turni spezzati','Massimo pomeriggi a settimana (0 = nessun limite)',L+'max_pomeriggi_sett','num',0,7,1],
@@ -86,6 +88,7 @@ const RULES=[
  ['Assenze e turni fissati','Turni bloccati',V+'turni_manual_locked','mode'],['Assenze e turni fissati','Turni preferiti',V+'turni_manual_preferred','mode'],
  ['Equità e stabilità','Distribuire le chiusure',V+'equita_chiusure','mode'],['Equità e stabilità','Distribuire sabati e domeniche',V+'equita_weekend','mode'],
  ['Equità e stabilità','Distribuire gli spezzati',V+'equita_spezzati','mode'],['Equità e stabilità','Cambiare poco dopo la pubblicazione',V+'stabilita_post_pubblicazione','mode'],
+ ['Equità e stabilità','Ruotare i turni standard A/B/C','fixed_template_rotation','sel',[[true,'Sì'],[false,'No']]],
  ['Calcolo Colab','Giorni da conservare','freeze_mode','sel',[['nessuno','Ricalcola tutti i giorni'],['prima_oggi','Conserva i giorni prima di oggi'],['fino_oggi','Conserva fino a oggi incluso']]],
  ['Calcolo Colab','Tipo di calcolo','solver_strategy.mode','sel',[['heavy_colab','Calcolo completo'],['feasible_first','Prima una soluzione possibile'],['diagnostic_30min','Controllo rapido a 30 minuti'],['quality_refine','Migliora una soluzione esistente']]],
  ['Calcolo Colab','Precisione dell’orario (minuti)','solver_strategy.gran_slot_final','sel',[[15,'15'],[30,'30']]],
