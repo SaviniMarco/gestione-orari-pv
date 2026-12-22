@@ -60,7 +60,7 @@ function generated(D,entries,w){const imp=D?.last_solver_import_v70;if(imp&&imp.
 
 // ---------- 3. criticità per tipo ----------
 const TIPI=[['tecnico','Errori tecnici del programma'],['dati','Dati mancanti o decisioni in attesa'],['regole','Errori bloccanti nei turni'],
- ['personale','Coperture insufficienti (personale o turni da spostare)'],['preferenze','Preferenze ed equità non rispettate'],['avvisi','Avvisi non bloccanti']];
+ ['personale','Coperture insufficienti: servono persone o turni da spostare'],['preferenze','Preferenze ed equità non rispettate'],['avvisi','Avvisi non bloccanti']];
 const TIPO_LABEL=Object.fromEntries(TIPI);
 // famiglia: [tipo, codici, problema(n), perché, dove, cosa fare, come verificare, dipende dai turni]
 const FAM={
@@ -303,9 +303,9 @@ function close(){document.getElementById('gopv-weeks95')?.remove();}
 
 /** Blocco criticità raggruppate (usato da Verifica e pubblica e dalla Home). */
 function groupsHtml(gs,{go,limit=8,open:openFirst=false}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
- return gs.map((g,gi)=>`<details class="w95-grp t-${g.tipo}" data-w95-grp="${esc(g.fam)}" data-tipo="${esc(g.tipo)}" ${openFirst&&gi===0?'open':''}><summary><span class="w95-tipo">${esc(g.tipoLabel)}</span><b>${esc(g.titolo)}</b>${g.blocking?`<span class="sev blocca">${g.blocking} ${g.blocking===1?'bloccante':'bloccanti'}</span>`:'<span class="sev avviso">non blocca</span>'}</summary>
+ return gs.map((g,gi)=>`<details class="w95-grp t-${g.tipo}" data-w95-grp="${esc(g.fam)}" data-tipo="${esc(g.tipo)}" ${openFirst&&gi===0?'open':''}><summary>${gi===0||gs[gi-1].tipo!==g.tipo?`<span class="w95-tipo">${esc(g.tipoLabel)}</span>`:''}<b>${esc(g.titolo)}</b>${g.blocking?`<span class="sev blocca">${g.blocking} ${g.blocking===1?'bloccante':'bloccanti'}</span>`:'<span class="sev avviso">non blocca</span>'}</summary>
  <div class="w95-acts">${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}${g.extra?`<button type="button" class="ds-btn sec" ${call(g.extra.fn,g.extra.args)}>${esc(g.extra.label)}</button>`:''}</div>
- <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}
+ <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Bloccante':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}
  ${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo: si risolvono allo stesso modo.</p>`:''}</div>
  <details class="w95-why"><summary>Perché succede, dove e cosa modificare</summary><dl class="w95-help"><dt>Problema</dt><dd>${esc(g.titolo)}.</dd><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Dati interessati</dt><dd>${esc(g.items.slice(0,3).map(x=>x.message).join(' · '))}${g.items.length>3?` e altri ${g.items.length-3}`:''}</dd><dt>Dove intervenire</dt><dd>${esc(g.dove)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Blocca?</dt><dd>${esc(bloccaTxt(g))}</dd><dt>Se resta così</dt><dd>${esc(CONSEG[g.fam]||CONSEG.altro)}</dd><dt>Come verificare</dt><dd>${esc(g.verifica)} Il controllo si aggiorna da solo dopo ogni modifica.</dd></dl></details></details>`).join('');}
 /* UX ciclo 2 (16/12): nel gruppo prima «Correggi» e i casi, poi la spiegazione (chiusa in «Perché succede…»). */
@@ -317,7 +317,7 @@ function rowsHtml(gs,{go,limit=6}={}){const call=go||((fn,args)=>`data-gopv-go="
   <span class="w95-rt"><b>${esc(g.titolo)}</b><small>${esc(g.items.slice(0,2).map(x=>x.message).join(' · '))}${g.items.length>2?` e altri ${g.items.length-2}`:''}</small></span>
   ${g.go?`<button type="button" class="ds-btn" ${call(g.go.fn,g.go.args)}>Correggi: ${esc(g.go.label||'apri')}</button>`:''}
   <details class="w95-rd"><summary>Dettagli</summary><dl class="w95-help"><dt>Perché</dt><dd>${esc(g.perche)}</dd><dt>Cosa modificare</dt><dd>${esc(g.cosa)}</dd><dt>Se resta così</dt><dd>${esc(CONSEG[g.fam]||CONSEG.altro)}</dd></dl>
-  <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Blocca':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo.</p>`:''}</div></details></div>`).join('')}</div>`;}
+  <div class="w95-items">${g.items.slice(0,limit).map(x=>`<div class="w95-it"><span class="sev ${x.sev}">${x.sev==='blocca'?'Bloccante':'Avviso'}</span><span class="t">${esc(x.message)}</span>${x.go?`<button type="button" class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Correggi</button>`:''}</div>`).join('')}${g.items.length>limit?`<p class="w95-more">Altri ${g.items.length-limit} casi dello stesso tipo.</p>`:''}</div></details></div>`).join('')}</div>`;}
 function todoHtml(ph,{go}={}){const call=go||((fn,args)=>`data-gopv-go="${esc(JSON.stringify([fn,args||[]]))}"`);
  return `<ol class="w95-todo">${ph.todo.map(x=>`<li class="${x.ok?'ok':''}" data-todo="${x.k}"><span class="ck" aria-hidden="true">${x.ok?'✓':'○'}</span><span class="t">${esc(x.t)}${x.note&&!x.ok?` <small>(${esc(x.note)})</small>`:''}</span>${x.ok?'':`<button type="button" class="ds-btn sec" ${call(x.fn,x.args)}>Apri</button>`}</li>`).join('')}</ol>`;}
 function waitingHtml(ph){if(!ph.waiting.length)return '';const n=ph.waiting.length;

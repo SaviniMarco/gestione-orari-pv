@@ -96,14 +96,17 @@ function weekOccHtml(D,a){if(!D.week_start)return '';const L=R.occurrences(D,D.w
   <td>${o.data?`<button class="ds-btn sec" data-u="att-skip" data-d="${o.data}">Annulla solo questa</button> <button class="ds-btn sec" data-u="att-move" data-d="${o.data}">Sposta…</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="u-note">Nessuna occorrenza in questa settimana.</p>'}
   ${ex.length?`<p class="u-note">Eccezioni: ${ex.map(e=>`${e.data} ${e.tipo==='annulla'?'annullata':'spostata al '+e.nuova_data} <button class="ds-btn sec" data-u="att-unex" data-d="${e.data}">ripristina</button>`).join(' · ')}</p>`:''}
   <p><button class="ds-btn sec" data-u="att-series">Cambia da questa settimana in poi…</button> <small class="u-note">le settimane precedenti (anche consuntivate) restano come erano</small></p>`;}
+const f0=v=>(Math.round((Number(v)||0)*10)/10).toLocaleString('it-IT');
 function balanceHtml(D,occ){const A=root.GOPVWeekAudit;if(!A||!D.week_start)return '';let due={};try{due=A.forState(D).auditSchedule().due||{};}catch(_){}
+ // revisione 22/12: chi ha un orario ma non conta nel presidio (es. il direttore) non entra in questo bilancio della vendita: lo diciamo
+ let fuori=[];try{const w=A.forState(D);fuori=Object.entries(D.turni_db||{}).filter(([n,x])=>w.isExcluded?.(n)&&!x.escluso_pianificazione&&String(x.gruppo_presidio||'').trim().toUpperCase()!=='REGIA'&&x.pianificazione!=='non_disponibile').map(([n,x])=>n+' '+f0(x.fte)+' h');}catch(_){}
  // AU-02: riconciliazione per attività e giorno (risorse100.balance); una sola fonte per richieste, assegnate e mancanti
  const b=R.balance(D,{due,occ}),f=v=>v==null?'—':(Math.round(v*100)/100).toLocaleString('it-IT');
  const short=b.per_attivita.filter(x=>!x.vendita&&(x.mancanti>0||x.eccedenti>0));
  return `<div class="u-card"><h3>Bilancio ore della settimana</h3><table class="u-table att-bal"><tbody>
-  <tr><td>Ore contrattuali</td><td class="n">${f(b.contrattuali)}</td></tr><tr><td>− ferie e assenze</td><td class="n">${f(b.assenze)}</td></tr><tr><td>− permessi a ore</td><td class="n">${f(b.permessi)}</td></tr>
+  <tr><td>Ore contrattuali di chi conta nel presidio</td><td class="n">${f(b.contrattuali)}</td></tr><tr><td>− ferie e assenze</td><td class="n">${f(b.assenze)}</td></tr><tr><td>− permessi a ore</td><td class="n">${f(b.permessi)}</td></tr>
   ${b.formazione_registrata?`<tr><td>− formazione registrata come assenza</td><td class="n">${f(b.formazione_registrata)}</td></tr>`:''}${b.chiusure?`<tr><td>− chiusure</td><td class="n">${f(b.chiusure)}</td></tr>`:''}
-  <tr class="tot"><td>= Ore lavorabili</td><td class="n">${f(b.lavorabili)}</td></tr>
+  <tr class="tot"><td>= Ore lavorabili</td><td class="n">${f(b.lavorabili)}</td></tr>${fuori.length?`<tr><td colspan="2" class="u-note" data-r2212="fuori-presidio">Hanno un orario ma non contano nel presidio, quindi non sono in questo bilancio: ${esc(fuori.join(', '))}.</td></tr>`:''}
   <tr><td>− attività operative previste (già nei turni + ancora da garantire, fascia per fascia)</td><td class="n">${f(b.operative)}</td></tr>
   <tr class="tot"><td>= Ore disponibili per la vendita (previste)</td><td class="n">${f(b.commerciali)}</td></tr>
   <tr><td colspan="2" class="u-note">Attività richieste ${f(b.operative_richieste)} h (obbligatorie ${f(b.operative_obbligatorie)}, facoltative ${f(b.operative_facoltative)}) · assegnate nei turni ${f(b.operative_assegnate)} h (utili al minimo ${f(b.operative_utili)} h) · ancora da assegnare ${f(b.operative_mancanti)} h${b.operative_eccedenti?` · oltre il minimo ${f(b.operative_eccedenti)} h`:''}${b.operative_oltre_massimo?` · <b>oltre il massimo ${f(b.operative_oltre_massimo)} h</b>`:''}${b.operative_fuori_fascia?` · fuori dalle fasce richieste ${f(b.operative_fuori_fascia)} h`:''}</td></tr>

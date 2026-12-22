@@ -52,7 +52,7 @@ function readiness(D){D=D||state();let a=null;try{a=root.v63AnalyzeZucchetti?.()
  const rows=a.rows.length,bad=a.issues.filter(x=>x.level==='bad'),warn=a.issues.filter(x=>x.level==='warn');
  if(!D.week_start)return {key:'noweek',cls:'bad',text:'Settimana non selezionata: niente da esportare.',ready:false,rows,bad:bad.length,warn:warn.length};
  if(!rows)return {key:'empty',cls:'u-muted',text:'Niente da esportare: la settimana non ha ancora turni né assenze. Il controllo del tracciato partirà quando l’orario sarà compilato.',ready:false,rows,bad:0,warn:warn.length};
- if(bad.length)return {key:'bad',cls:'bad',text:`Non esportabile: ${bad.length} ${bad.length===1?'errore bloccante':'errori bloccanti'} nel tracciato. Apri l’anteprima per vedere chi correggere.`,ready:false,rows,bad:bad.length,warn:warn.length};
+ if(bad.length)return {key:'bad',cls:'bad',text:`Non esportabile: ${bad.length} ${bad.length===1?'errore bloccante':'errori bloccanti'} nel tracciato (es. ${String(bad[0]?.msg||'').replace(/\.$/,'')}). Apri l’anteprima per vedere chi correggere.`,ready:false,rows,bad:bad.length,warn:warn.length};
  const prof=warn.length?' Profilo Zucchetti non ancora verificato sul tracciato aziendale.':'';
  if((st==='validata'||st==='pubblicata')&&reviewIssues(D))return {key:'review',cls:'bad',text:'Settimana da ricontrollare: dopo la validazione sono cambiati dati da cui dipende il controllo. Esportazione bloccata finché non è di nuovo valida.',ready:false,rows,bad:0,warn:warn.length};
  if(st!=='validata'&&st!=='pubblicata')return {key:'notvalid',cls:'warn',text:`Tracciato corretto (${rows} righe). L’esportazione si sblocca quando la settimana è validata.${prof}`,ready:false,rows,bad:0,warn:warn.length};

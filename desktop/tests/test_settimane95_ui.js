@@ -60,7 +60,7 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
  // 3. settimana vuota = fase A ovunque
  a.match(await p.locator('#gopv-top-state').innerText(),/^Da preparare$/);
  await p.evaluate(()=>v68ShowHome());await p.waitForFunction(()=>document.querySelector('#p-dashboard [data-w95-home]'));
- await shot(p,'2-home-settimana-vuota-A');const home=await p.locator('#p-dashboard').innerText();a.match(home,/4–10 gen 2027/);a.match(home,/Sett\. 1\/2027/);a.match(home,/Cosa manca/);a.ok(!/Blocca\b/.test(await p.locator('#p-dashboard [data-w95-home]').innerText()),'Home: nessuna riga «Blocca» a settimana vuota');
+ await shot(p,'2-home-settimana-vuota-A');const home=await p.locator('#p-dashboard').innerText();a.match(home,/4–10 gen 2027/);a.match(home,/Sett\. 1\/2027/);a.match(home,/Cosa manca/);a.ok(!/Bloccante\b/.test(await p.locator('#p-dashboard [data-w95-home]').innerText()),'Home: nessuna riga «Blocca» a settimana vuota');
  await p.evaluate(()=>v68ShowFinal('controls'));const pub=p.locator('[data-w95-publish]');await pub.waitFor();
  await p.waitForTimeout(300);await shot(p,'3-verifica-settimana-vuota-A');a.equal(await pub.getAttribute('data-w95-publish'),'A');const pt=await pub.innerText();a.match(pt,/0 bloccanti/);a.match(pt,/controlli dell’orario in attesa/);
  const nWait=await p.evaluate(()=>GOPVWeeks.phase(D).waiting.length),nAll=await p.evaluate(()=>GOPVHome.current(D).blocking);

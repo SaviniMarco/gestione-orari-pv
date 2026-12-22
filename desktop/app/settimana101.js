@@ -48,9 +48,8 @@ function oreSelect(D,x,dis){const G=C(),L=G.ORE_LABEL;
  return `<select data-s101-ore="${x.date}" ${dis} aria-label="Ore dei dipendenti ${esc(dm(x.date))}">${Object.keys(L).map(k=>`<option value="${k}" ${x.ore.v===k?'selected':''}>${esc(L[k])}${!x.ore.own&&x.ore.v===k&&x.ore.src==='F'?' (predefinito festività)':''}${!x.ore.own&&x.ore.v===k&&x.ore.src==='G'?' (regola generale)':''}</option>`).join('')}</select>`;}
 function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWeek(D)?'disabled':'';
  const sd=specialDays(D);let M=null;try{M=root.GOPVWeek?.model?root.GOPVWeek.model(D):null;}catch(_){}
- // revisione 22/12: solo chi è pianificato (come il bilancio ore dei Lavori): prima contava anche gli esclusi dal presidio
- // (es. il direttore), quindi «Ore da pianificare» e «contratti» non coincidevano con le altre pagine.
- let XW=null;try{XW=root.GOPVWeekAudit?.forState?.(D);}catch(_){}const inP=p=>!XW?.isExcluded?.(p.name);
+ // revisione 22/12: solo chi riceve un orario (p.excl = non pianificato da Colab, ui90-week-model), stesso totale della Pianificazione.
+ const inP=p=>!p.excl;
  const contract=M?M.people.filter(inP).reduce((t,p)=>t+(p.contract||0),0):0,due=M?M.people.filter(inP).reduce((t,p)=>t+(p.due||0),0):0;
  const days=sd.length?`<table class="u-tab s101-days"><thead><tr><th>Giorno</th><th>Che cosa</th><th>Orario</th><th>Ore dei dipendenti</th></tr></thead><tbody>${sd.map(x=>`<tr data-s101-day="${x.date}"><td>${DL[x.g]} ${esc(dm(x.date))}</td>
    <td>${esc(x.festa||'')}${x.festa&&x.changed?' · ':''}${x.changed?(x.closed?(x.festa?'negozio chiuso':'chiusura straordinaria'):x.genClosed?'aperto (di solito chiuso)':'orario diverso dal solito'):''}${extra(x,x.festa||x.changed)}</td>
@@ -112,7 +111,7 @@ function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m
   ${inTot>0||man||(r.mode==='ricavi'&&!rp.fallback)?'':'<p class="u-chip warn" data-s101-noin>Ingressi della settimana non inseriti: le ore si dividono in parti uguali tra i giorni aperti. Inseriscili in Budget e produttività (curva ingressi) o con l’Excel dell’anno.</p>'}
   <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th>Quota ingressi</th>${head?`<th>${head}</th>`:''}<th>Ore obiettivo</th><th>di cui minimi</th></tr></thead><tbody>
   ${open.map(g=>`<tr><td>${DL[g]}</td><td>${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td>${crit(g)}</td>`:''}<td><b>${fmt(pg[g].obiettivo||0,0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td>${fmt(pg[g].minimo||0,0)} h</td></tr>`).join('')}
-  </tbody></table>${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
+  </tbody></table>${obTot>0?`<p class="u-note" data-s101-obtot>Totale ore obiettivo ${fmt(obTot,0)} h: sono le ore di vendita da distribuire: solo chi conta in sala, al netto delle attività. Le ore di chi non conta in sala (es. magazzino) non sono in questa tabella.</p>`:''}${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
 function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class="u-note">Senza budget ricavi non si può controllare la produttività.</p>';
  const f1=v=>fmt(v,v%1?1:0),pl=!!o.pianificata&&x.planned>0,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
  let s=`<p data-s101-prod>${pl?'Produttività dell’orario pianificato':'Produttività attesa a orario completo'}: <b>${fmt(P,1)} €/h</b> (${fmt(x.sales)} € ÷ ${f1(Math.round(H*10)/10)} h ${pl?'pianificate':'da pianificare'})`;

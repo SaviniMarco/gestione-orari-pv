@@ -83,10 +83,11 @@ function model(D){
  const people=names.map(n=>{const db=D.turni_db[n]||{};let planned=0,absDays=0,workDays=0;const days={};
   DAYS.forEach(g=>{const row=rowFor(D,g,n),h=row?H().rowHours(row):0,k=kindOf(row);planned+=h;if(h>0)workDays++;if(k==='abs'||k==='mix')absDays++;days[g]={row,hours:h,kind:k,text:text(row)};});
   const contract=Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;
-  // revisione 22/12: chi è fuori dal calcolo (escluso dal presidio/pianificazione, gruppo REGIA o escluso: stessa regola di
-  // week-audit83 isExcluded) non ha ore «dovute»: prima valeva il contratto, quindi «Ore … di 941» e Δ −40 al direttore.
-  const gn=String(db.gruppo_presidio||'').trim().toUpperCase(),gd=(D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===gn);
-  const excl=!!db.escluso_pianificazione||!!db.escluso_presidio||gn==='REGIA'||!!gd?.escludi;
+  // revisione 22/12: chi NON riceve un orario da Colab (escluso dalla pianificazione, gruppo REGIA, «temporaneamente non
+  // disponibile»: stessa regola di equita96 «Chi la pianifica») non ha ore dovute. Chi è solo «escluso dal presidio» (es. il
+  // direttore) riceve l'orario: le sue ore restano dovute (contratto), anche se il controllo finale non le verifica.
+  const gn=String(db.gruppo_presidio||'').trim().toUpperCase();
+  const excl=!!db.escluso_pianificazione||gn==='REGIA'||db.pianificazione==='non_disponibile';
   const due=excl&&!audit.due?.[n]?planned:(audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??contract);
   return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,excl,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
  const groups=[...new Set(people.map(p=>p.group))];
