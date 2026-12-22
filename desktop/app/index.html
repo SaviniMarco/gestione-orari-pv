@@ -1041,59 +1041,10 @@ async function avviaCheckout(plan){
 }
 
 // Controlla se l'URL ha ?payment=success dopo redirect da Stripe
-async function checkPaymentReturn(){
-  const params    = new URLSearchParams(window.location.search);
-  const payment   = params.get('payment');
-  const sessionId = params.get('session_id');
 
-  if(payment === 'success' && sessionId){
-    window.history.replaceState({}, '', window.location.pathname);
-    notify('🎉 Pagamento ricevuto! Attivazione in corso...', true);
-
-    // Attendi webhook (max 8 tentativi ogni 2s = 16s)
-    let attempts = 0;
-    const poll = setInterval(async ()=>{
-      attempts++;
-      const { data: az } = await _sb.from('aziende')
-        .select('piano,stato,expiration_date,stripe_customer_id')
-        .eq('id', _companyId).single();
-
-      if(az && az.stato === 'active'){
-        clearInterval(poll);
-        _AZ = az;
-        const badge = document.getElementById('user-plan-badge');
-        if(badge) badge.textContent = _getPianoLabel(az);
-        document.getElementById('subscription-screen').style.display = 'none';
-        document.getElementById('trial-banner')?.remove();
-        notify('✅ Abbonamento attivato! Benvenuto.');
-        await caricaDaCloud();
-        return;
-      }
-
-      if(attempts >= 8){
-        clearInterval(poll);
-        notify('⏳ Attivazione in corso — ricarica la pagina tra qualche secondo', true);
-      }
-    }, 2000);
-
-  } else if(payment === 'cancelled'){
-    window.history.replaceState({}, '', window.location.pathname);
-    notify('ℹ️ Pagamento annullato — puoi riprovare quando vuoi');
-  }
-}
 
 // Controlla expiration_date per abbonamenti non-trial
-function _checkExpiration(az){
-  if(az.piano === 'trial') return null; // gestito separatamente
-  if(!az.expiration_date) return null;
-  const exp = new Date(az.expiration_date);
-  const now = new Date();
-  if(exp < now){
-    return 'scaduto'; // abbonamento scaduto
-  }
-  const daysLeft = Math.ceil((exp - now) / 86400000);
-  return daysLeft; // numero giorni rimanenti
-}
+
 
 // ═══════════════════════════════════════════════════════════════════
 // ONBOARDING WIZARD — Gestione Orari PV
@@ -1124,9 +1075,7 @@ async function _obTrack(event, data){
 }
 
 // Controlla se serve onboarding (DB vuoto)
-function _needsOnboarding(){
-  return Object.keys(D.turni_db || {}).length === 0;
-}
+
 
 // Entry point: chiamato dopo caricaDaCloud
 async function checkOnboarding(){
@@ -1672,38 +1621,7 @@ function _obOpenFirstShift(){
 }
 
 // ── Ghost data per DB vuoto ──
-function _renderGhostPlaceholders(containerId){
-  const el = document.getElementById(containerId);
-  if(!el) return;
-  if(Object.keys(D.turni_db||{}).length > 0) return; // dati reali presenti
 
-  el.innerHTML = `
-    <div style="pointer-events:none;opacity:.35;filter:grayscale(.3)">
-      ${[
-        ['Mario Rossi','40h','Cassa'],
-        ['Sara Bianchi','30h','Abbigliamento'],
-        ['Luca Verdi','24h','Calzature']
-      ].map(([n,h,r])=>`
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-          background:#F5F5F5;border-radius:6px;margin-bottom:4px;border:1px dashed #CCC">
-          <span style="color:#888">👤</span>
-          <span style="font-weight:600;flex:1;color:#AAA">${n}</span>
-          <span style="font-size:11px;background:#EEE;color:#AAA;padding:2px 8px;border-radius:10px">${h}</span>
-          <span style="font-size:11px;color:#BBB">${r}</span>
-        </div>`).join('')}
-    </div>
-    <div style="text-align:center;padding:16px;background:#FFF9C4;border:1px dashed #FFD54F;border-radius:8px;margin-top:8px">
-      <div style="font-size:14px;font-weight:700;color:#F57F17;margin-bottom:6px">
-        👆 Nessun dipendente ancora
-      </div>
-      <div style="font-size:12px;color:#795548;margin-bottom:12px">
-        Aggiungi il tuo team per iniziare a pianificare i turni
-      </div>
-      <button onclick="switchTab('db')" style="padding:8px 20px;background:#F57F17;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer">
-        → Vai al DB dipendenti
-      </button>
-    </div>`;
-}
 
 // ── Trial notifications ──
 function _checkTrialNotifications(){
@@ -1744,10 +1662,7 @@ let _isCloud      = false;
 // SUPABASE CRUD — funzioni modulari
 // ═══════════════════════════════════════════════════════════════════
 
-function initSupabase(){
-  // _sb già inizializzato sopra — questa funzione è per compatibilità
-  return _sb;
-}
+
 
 // Crea o aggiorna record azienda
 async function createAzienda(nome){
@@ -1932,14 +1847,7 @@ async function doLogout(){
 }
 
 // ── Demo mode (Supabase non configurato) ──
-function _demoMode(){
-  _isCloud = false;
-  _loginScreenOff();
-  document.getElementById('user-bar').style.display = 'flex';
-  document.getElementById('user-email-lbl').textContent = 'Modalità demo';
-  document.getElementById('user-plan-badge').textContent = 'DEMO';
-  if(typeof notify==='function') notify('⚠️ Modalità demo — i dati non vengono salvati online');
-}
+
 
 // ── Dopo login riuscito ──
 async function _onLogin(user){
@@ -2144,27 +2052,7 @@ function _getOrarioStandard(nome, g){
 }
 
 // ── Causali calendario: combina causali giornaliere + causali week per colori/toolbar ──
-function _calCausali(){
-  const tipoColors={
-    ferie:    {bg:'#C8E6C9',border:'#A5D6A7',color:'#1B5E20'},
-    permesso: {bg:'#BBDEFB',border:'#90CAF9',color:'#1565C0'},
-    malattia: {bg:'#FFCDD2',border:'#EF9A9A',color:'#C62828'},
-    assenza:  {bg:'#FFF9C4',border:'#FFE082',color:'#795548'},
-    festivita:{bg:'#B2EBF2',border:'#80DEEA',color:'#006064'},
-    formazione:{bg:'#D7CCC8',border:'#A1887F',color:'#4E342E'},
-  };
-  const result=[];
-  (D.causali||[]).forEach(nome=>{
-    const b=CAUSALE_BEHAVIOR[nome]||{tipo:null};
-    const cols=tipoColors[b.tipo]||{bg:'#FFF9C4',border:'#FFE082',color:'#795548'};
-    result.push({nome,tipo:b.tipo||'assenza',bg:cols.bg,border:cols.border,color:cols.color,isWeek:false});
-  });
-  (D.causali_week||[]).forEach(cw=>{
-    const cols=tipoColors[cw.tipo]||{bg:'#E1BEE7',border:'#CE93D8',color:'#6A1B9A'};
-    result.push({nome:cw.nome,tipo:cw.tipo,bg:cols.bg,border:cols.border,color:cols.color,isWeek:true});
-  });
-  return result;
-}
+
 
 function _calCellBg(tipo){
   const m={ferie:'#C8E6C9',permesso:'#BBDEFB',permesso_parziale:'#E3F2FD',malattia:'#FFCDD2',assenza:'#FFF9C4',festivita:'#B2EBF2',formazione:'#D7CCC8'};
@@ -2488,9 +2376,7 @@ function oreGG(entry){
 }
 // Ore festività// Ore festività (pagate ma non presidio)
 
-function _entryHasTimes(e){
-  return !!(e.e1||e.u1||e.e2||e.u2||e.e3||e.u3||e.e4||e.u4);
-}
+
 function _entryWeekType(e){
   if(!e) return null;
   if(isCausaleWeek(e.turno)) return causaleWeekInfo(e.turno)?.tipo||null;
@@ -2536,10 +2422,7 @@ function _normalizeCalendarEntriesCurrentWeek(){
   });
 }
 
-function oreFest(entry){
-  if(entry.causale==='FESTIVITA')return oreGG(entry);
-  return 0;
-}
+
 // Classificazione
 function tipoOre(entry){
   if(isCausaleWeek(entry.turno)){
@@ -3939,36 +3822,9 @@ function toggleGrp(g,grp){
   _open[key]=!_open[key];
   renderDay(g);
 }
-function editSel(g){
-  if(selG!==g||selGrp===null){notify('Seleziona prima una riga');return}
-  openEntryDirect(g,selGrp,selIdx);
-}
-function clearSelAllDays(g){
-  if(selG!==g||selGrp===null){notify('Seleziona prima una riga (click singolo)');return}
-  const e=D.entries[g].filter(r=>r._grp===selGrp)[selIdx];
-  if(!e||!e.dipendente){notify('Riga già vuota');return}
-  const nome=e.dipendente;
-  if(!confirm('Svuotare '+nome+' da tutti i giorni della settimana?'))return;
-  // Svuota in TUTTI i giorni
-  GG.forEach(gg=>{
-    const rigaDip=(D.entries[gg]||[]).find(r=>r.dipendente===nome);
-    if(rigaDip)Object.assign(rigaDip,{dipendente:'',turno:'',dept:rigaDip._grp,note:'',causale:'',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:''});
-  });
-  selG=null;selGrp=null;selIdx=null;
-  setMod();GG.forEach(gg=>renderDay(gg));
-  notify(nome+' rimosso da tutti i giorni ✓');
-}
-function applicaStdAll(g){
-  let n=0;
-  (D.entries[g]||[]).forEach(e=>{
-    if(!e.turno||!['A','B','C'].includes(e.turno)||!e.dipendente)return;
-    const db=D.turni_db[e.dipendente];if(!db)return;
-    const or=db.turni[e.turno]?.[g];if(!or)return;
-    e.e1=or.e1||'';e.u1=or.u1||'';e.e2=or.e2||'';e.u2=or.u2||'';
-    e.e3='';e.u3='';e.e4='';e.u4='';n++;
-  });
-  setMod();renderDay(g);notify(n>0?`Applicati standard a ${n} dip.`:'Nessun turno A/B/C da applicare');
-}
+
+
+
 function openEntryDirect(g,grp,idx){
   const e=D.entries[g].filter(r=>r._grp===grp)[idx];
   if(!e)return;
@@ -3981,12 +3837,7 @@ function openEntryGrp(g){
   _fillEntryModal({},'➕ Aggiungi turno');
   document.getElementById('mbgEntry').classList.add('open');
 }
-function configGruppiDelRow(i){
-  D.gruppi_presidio.splice(i,1);
-  const el=document.getElementById('cfg-body');
-  if(el)el.innerHTML=window._cfgRows();
-  setMod();
-}
+
 function configGruppiAdd(){
   if(typeof _schGroupCompactDefaultObj==='function') D.gruppi_presidio.push(_schGroupCompactDefaultObj('NUOVO'));
   else D.gruppi_presidio.push({nome:'NUOVO',righe:4,escludi:false});
@@ -4155,18 +4006,7 @@ function updateTurnoHint(){
   prev.textContent=_orStr;
   hint.style.display='block';
 }
-function applicaStd(){
-  const nome=document.getElementById('me-nome').value.trim();
-  const turno=document.getElementById('me-turno').value;
-  const db=D.turni_db[nome];if(!db)return;
-  const or=db.turni[turno]?.[meG];if(!or)return;
-  document.getElementById('me-e1').value=or.e1||'';
-  document.getElementById('me-u1').value=or.u1||'';
-  document.getElementById('me-e2').value=or.e2||'';
-  document.getElementById('me-u2').value=or.u2||'';
-  readShiftEditor('me');
-  notify('Orari standard applicati ✓');
-}
+
 function saveEntry(){
   const nome=document.getElementById('me-nome').value.trim();
   if(!nome){alert('Inserisci il nome');return}
@@ -4855,9 +4695,9 @@ function addReparto(){
   const nota=prompt('Nota (opzionale):','')||'';
   D.reparti.push(r.trim().toUpperCase());D.note_reparti.push(nota.trim());setMod();renderDB();
 }
-function delReparto(i){if(!confirm('Eliminare il reparto "{n}"?'.replace('{n}',D.reparti[i])))return;D.reparti.splice(i,1);D.note_reparti.splice(i,1);setMod();renderDB()}
-function addCausale(){const c=prompt('Nome causale:','');if(!c?.trim())return;D.causali.push(c.trim().toUpperCase());setMod();renderDB()}
-function delCausale(i){D.causali.splice(i,1);setMod();renderDB()}
+
+
+
 function deleteCausale(nome){
   if(!confirm('Eliminare la causale {n}?'.replace('{n}',nome)))return;
   const idx=D.causali.indexOf(nome);
@@ -6356,7 +6196,7 @@ function _formatTurnoEntry(e){
   return parts.length ? parts.join(' ') : null;
 }
 
-function selezionaFerieDip(nome){_ferieNome=nome;renderFerie();}
+
 
 let _ferieModalTipo=undefined; // undefined=usa modal, null=cancella, 'ferie'|'permesso'|'malattia'=inserimento rapido
 
@@ -7307,133 +7147,7 @@ function buildDayRows(g){
   }
   return html;
 }
-function apriStampa(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
 
-  // Helper: costruisce le righe di un giorno raggruppate per reparto
-  // buildDayRows is now global
-
-  // Pagine giornaliere — stampa TUTTI i giorni, anche quelli con poche entrate
-  let pagesHtml='';
-  // Calcola date della settimana
-  const lunedi=D.week_start?new Date(D.week_start):null;
-  GG.forEach((g,gi)=>{
-    const rows=buildDayRows(g);
-    const dataStr=lunedi?new Date(lunedi.getTime()+gi*86400000).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'}):'';
-    pagesHtml+='<div class="ppage">'
-      +'<div class="ptitle">'+GGI(gi)+'<span class="ptitle-sub"> — '+wkLabel+(dataStr?' ('+dataStr+')':'')+'</span></div>'
-      +'<table>'
-      +'<thead><tr>'
-      +'<th style="min-width:110px">DIPENDENTE</th>'
-      +'<th style="min-width:55px">'+'TURNO'+'</th>'
-      +'<th style="min-width:80px">'+'NOTE'+'</th>'
-      +'<th style="min-width:130px">ORARI</th>'
-      +'<th style="min-width:90px">'+'CAUSALE'+'</th>'
-      +'<th style="min-width:45px;text-align:right">'+'H.GG'+'</th>'
-      +'<th style="min-width:45px;text-align:right">'+'H.WK'+'</th>'
-      +'<th style="min-width:50px;text-align:right">'+'DELTA'+'</th>'
-      +'</tr></thead>'
-      +'<tbody>'+rows+'</tbody>'
-      +'</table>'
-      +'</div>';
-  });
-
-  // Pagina riepilogo
-  const nm=Object.keys(D.turni_db).sort();
-  const riepRows=nm.map(nome=>{
-    const wk=wkTotali(nome);
-    const cells=GG.map(g=>{
-      const e=(D.entries[g]||[]).find(r=>r.dipendente===nome);
-      if(!e)return '<td class="rc">—</td>';
-      const tipo=tipoOre(e);
-      const bg=tipo==='malattia'?'#FFCDD2':tipo==='ferie'?'#C8E6C9':tipo==='assenza'?'#FFF9C4':'';
-      let txt='';
-      if(tipo==='malattia') txt='MALATTIA';
-      else if(e.turno==='FERIE WEEK') txt='FERIE WEEK';
-      else if(tipo==='ferie'&&e.causale==='FERIE') txt='FERIE';
-      else{
-        const orParts=[
-          e.e1&&e.u1?e.e1+'–'+e.u1:'',
-          e.e2&&e.u2?e.e2+'–'+e.u2:'',
-          e.e3&&e.u3?e.e3+'–'+e.u3:''
-        ].filter(Boolean);
-        txt=orParts.join('<br>')||'—';
-      }
-      return '<td class="rc" style="background:'+bg+'">'+txt+'</td>';
-    }).join('');
-    const delta=r2(wk.eff-wk.fteRidotto);
-    const dipAziNR=r2(wk.malat+wk.assenza);
-    const dipFerPerm=r2(wk.ferie+wk.perm);
-    const dColor=delta>=0?'#2E7D32':'#C62828';
-    return '<tr>'
-      +'<td class="rnm">'+nome+'</td>'
-      +cells
-      +'<td class="rc rtot">'+GOPVHours.fmt(wk.eff)+'</td>'
-      +'<td class="rc">'+wk.fte+'</td>'
-      +'<td class="rc" style="color:'+dColor+';font-weight:700">'+(delta>=0?'+':'')+GOPVHours.fmt(delta)+'</td>'
-      +'<td class="rc" style="background:#FFCDD2">'+(dipAziNR>0?GOPVHours.fmt(dipAziNR):'')+'</td>'
-      +'<td class="rc" style="background:#C8E6C9">'+(dipFerPerm>0?GOPVHours.fmt(dipFerPerm):'')+'</td>'
-      +'<td class="rc" style="background:#B2EBF2">'+(wk.strao>0?GOPVHours.fmt(wk.strao):'')+'</td>'
-      +'</tr>';
-  }).join('');
-
-  pagesHtml+='<div class="ppage ppage-riep">'
-    +'<div class="ptitle">RIEPILOGO SETTIMANALE<span class="ptitle-sub"> — '+wkLabel+'</span></div>'
-    +'<table>'
-    +'<thead><tr>'
-    +'<th style="min-width:110px">DIPENDENTE</th>'
-    +GG.map((g,i)=>'<th class="rc" style="min-width:80px">'+GGIS(i)+'.</th>').join('')
-    +'<th class="rc" style="background:#1565C0;min-width:50px">TOT H</th>'
-    +'<th class="rc" style="min-width:50px">CONTR</th>'
-    +'<th class="rc" style="min-width:50px">'+'DELTA'+'</th>'
-    +'<th class="rc" style="background:#C62828;min-width:55px">'+'ASS.NR'+'</th>'
-    +'<th class="rc" style="background:#2E7D32;min-width:55px">'+'FER+PER'+'</th>'
-    +'<th class="rc" style="background:#006064;min-width:55px">STRAO</th>'
-    +'</tr></thead>'
-    +'<tbody>'+riepRows+'</tbody>'
-    +'</table>'
-    +'</div>';
-
-  const css=
-    'body{font-family:Arial,sans-serif;font-size:10px;margin:0;color:#222}'+
-    '.toolbar{text-align:center;padding:10px 0;background:#E3F2FD;position:sticky;top:0;z-index:99;border-bottom:1px solid #90CAF9}'+
-    '@media print{.toolbar{display:none}}'+
-    '.ppage{padding:10mm 10mm 8mm;box-sizing:border-box;min-height:190mm}'+
-    '@media print{'+
-      '.ppage{page-break-after:always;padding:8mm}'+
-      '.ppage:last-child{page-break-after:auto}'+
-      '@page{size:A4 landscape;margin:6mm}'+
-    '}'+
-    '.ptitle{font-size:14px;font-weight:700;color:#1565C0;border-bottom:2px solid #1565C0;padding-bottom:4px;margin-bottom:8px}'+
-    '.ptitle-sub{font-size:11px;font-weight:400;color:#666}'+
-    'table{width:100%;border-collapse:collapse;font-size:9.5px}'+
-    'thead th{background:#1565C0;color:#fff;padding:5px 6px;text-align:left;font-size:9px}'+
-    'td{padding:4px 6px;border-bottom:1px solid #EBEBEB;vertical-align:top}'+
-    'tr:hover td{background:rgba(21,101,192,.04)}'+
-    '.nm{font-weight:600}'+
-    '.note-cell{font-size:8.5px;color:#555;white-space:pre-wrap;word-break:break-word;max-width:100px}'+
-    '.grp-hdr td{background:#455A64!important;color:#fff;font-weight:700;font-size:9px;padding:3px 6px;letter-spacing:.5px}'+
-    '.rc{text-align:center;font-size:9px;vertical-align:middle;white-space:pre-wrap;line-height:1.4}'+
-    '.rnm{font-weight:700;padding:4px 6px;vertical-align:middle}'+
-    '.rtot{background:#E3F2FD!important;font-weight:700}'+
-    '.ppage-riep table{font-size:9px}'+
-    'tr:nth-child(even) td{background:rgba(0,0,0,.015)}'+
-    '.grp-hdr+tr td,.grp-hdr+tr td:nth-child(even){background:transparent}';
-
-  const win=window.open('','_blank','width=1100,height=800');
-  win.document.write(
-    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Orari '+wkLabel+'</title>'
-    +'<style>'+css+'</style></head><body>'
-    +'<div class="toolbar">'
-    +'<button onclick="window.print()" style="padding:8px 28px;background:#1565C0;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:13px;margin-right:8px">🖨️ Stampa / Salva PDF</button>'
-    +'<button onclick="window.close()" style="padding:8px 18px;border:1px solid #CCC;border-radius:4px;cursor:pointer;font-size:12px">✕ Chiudi</button>'
-    +'<span style="margin-left:16px;font-size:11px;color:#555">Scegli <b>Stampa come PDF</b> come stampante &nbsp;·&nbsp; Orientamento: <b>Orizzontale</b> &nbsp;·&nbsp; Margini: Minimi</span>'
-    +'</div>'
-    +pagesHtml
-    +'</body></html>'
-  );
-  win.document.close();
-}
 
 
 
@@ -8744,52 +8458,11 @@ document.addEventListener('keydown',function(e){
 let _slotDragState = null; // {g, grp, ri, startSlot}
 let _slotClickX = 0, _slotClickY = 0;
 
-function onSlotMousedown(ev, g, grp, ri, slotIdx) {
-  ev.preventDefault();
-  _slotClickX = ev.clientX + 10;
-  _slotClickY = ev.clientY + 10;
-  _slotDragState = {g, grp, ri, startSlot: slotIdx, endSlot: slotIdx};
-  ev.currentTarget.style.outline = '2px solid #FFC107';
-}
 
-function onSlotMouseover(ev, g, grp, ri, slotIdx) {
-  if (!_slotDragState) return;
-  if (_slotDragState.g !== g || _slotDragState.grp !== grp || _slotDragState.ri !== ri) return;
-  _slotDragState.endSlot = slotIdx;
-  // Highlight range
-  const table = ev.currentTarget.closest('table');
-  if (!table) return;
-  const rowId = 'r-' + g + '-' + grp + '-' + ri;
-  const row = document.getElementById(rowId);
-  if (!row) return;
-  const slotCells = row.querySelectorAll('[data-slot-idx]');
-  const s = Math.min(_slotDragState.startSlot, slotIdx);
-  const e = Math.max(_slotDragState.startSlot, slotIdx);
-  slotCells.forEach(cell => {
-    const idx = parseInt(cell.dataset.slotIdx);
-    cell.style.outline = (idx >= s && idx <= e) ? '2px solid #FFC107' : '';
-  });
-}
 
-function onSlotMouseup(ev, g, grp, ri, slotIdx) {
-  if (!_slotDragState) return;
-  _slotDragState.endSlot = slotIdx;
-  const {startSlot, endSlot} = _slotDragState;
-  const s = Math.min(startSlot, endSlot);
-  const e = Math.max(startSlot, endSlot);
-  _slotDragState = null;
 
-  // Clear highlights
-  document.querySelectorAll('[data-slot-idx]').forEach(c => c.style.outline = '');
 
-  // Convert slot indices to times
-  const timeStart = SLOTS[s];
-  // endSlot + 1 quarter = end time
-  const endSlotPlus = Math.min(e + 1, SLOTS.length - 1);
-  const timeEnd = SLOTS[endSlotPlus] || SLOTS[e];
 
-  _apriSlotInput(g, grp, ri, timeStart, timeEnd);
-}
 
 const shiftFields=['e1','u1','e2','u2','e3','u3','e4','u4'];
 function readShiftEditor(prefix){
@@ -8935,21 +8608,17 @@ function _cellKey(g, grpName, ri, slotIdx) {
   return g + '\x1F' + grpName + '\x1F' + ri + '\x1F' + slotIdx;
 }
 
-function onSlotCellClick(){}
+
 
 // Drag selection: mousedown → mousemove → mouseup
 
-function onSlotCellMousedown(){}
 
-function onSlotCellMouseover(){}
 
-function onSlotCellMouseup(){}
 
-function _updateSlotSelection(g) {
-  // Aggiorna visivamente tutte le celle slot nel giorno corrente
-  // Richiama renderDay per aggiornare (leggero perché è già veloce)
-  renderDay(g);
-}
+
+
+
+
 
 function clearSlotSelection() {
   if (_selCells.size === 0) return;
@@ -9050,16 +8719,7 @@ function applySlotColor(color) {
   }
 }
 
-function setSlotColor(g, grpName, ri, slotTime, color) {
-  // Compatibilità con chiamate legacy
-  if (!D.slot_colors) D.slot_colors = {};
-  const si = SLOTS.indexOf(slotTime);
-  if (si < 0) return;
-  const key = g+'_'+grpName+'_'+ri+'_'+si;
-  if (color) D.slot_colors[key] = color;
-  else delete D.slot_colors[key];
-  setMod(); renderDay(g);
-}
+
 
 // Unified slot cell handlers — left=orario drag, shift/ctrl=color select, right=color picker
 function onSlotUnifiedMousedown(ev, g, grpName, ri, slotIdx) {
@@ -9113,19 +8773,7 @@ document.addEventListener('keydown', ev => {
 // ═══════════════════════════════════════════════════════════════════
 // SVUOTA GIORNO INTERO
 // ═══════════════════════════════════════════════════════════════════
-function clearEntireDay(g){
-  if(!confirm('Svuotare TUTTI i turni del giorno '+g+'?\nOperazione annullabile con ↩ Undo.'))return;
-  _pushHistory();
-  (D.entries[g]||[]).forEach(e=>{
-    e.dipendente='';e.turno='';e.note='';e.causale='';
-    e.e1='';e.u1='';e.e2='';e.u2='';e.e3='';e.u3='';e.e4='';e.u4='';
-    // Reset anche campi nascosti che potrebbero contenere dati residui
-    delete e._scheduler_imported; delete e.nota_reparto_solver; e.reparti_assegnati=[];
-  });
-  setMod();
-  renderDay(g);
-  notify('🗑️ '+g+' svuotato — ↩ per annullare');
-}
+
 
 
 
@@ -9798,27 +9446,9 @@ function autoFillFromCalendario(weekStart){
 // ═══════════════════════════════════════════════════════════════════
 const _CURVA_ORE=['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00'];
 
-function navCurvaInput(ev, el, g, ora){
-  if(ev.key==='Enter'){
-    ev.preventDefault();
-    const oi=_CURVA_ORE.indexOf(ora);
-    const next=_CURVA_ORE[oi+1];
-    if(next) document.getElementById('ci-'+g+'-'+next)?.focus();
-  } else if(ev.key==='Tab'){
-    ev.preventDefault();
-    const gi=GG.indexOf(g);
-    const nextG=GG[gi+1];
-    if(nextG) document.getElementById('ci-'+nextG+'-'+ora)?.focus();
-    else{
-      const oi=_CURVA_ORE.indexOf(ora);
-      const next=_CURVA_ORE[oi+1];
-      if(next) document.getElementById('ci-'+GG[0]+'-'+next)?.focus();
-    }
-  }
-}
 
-function pasteCurvaInput(ev,el,startG,startOra){return _curvaPaste(ev,startG,startOra);
-}
+
+
 
 // ═══════════════════════════════════════════════════════════════════
 // SINCRONIZZAZIONE BIDIREZIONALE COMPLETA
@@ -10829,117 +10459,7 @@ async function apriPortaleCliente(){
     alert('Errore apertura portale: ' + err.message);
   }
 }
-function apriMenuAccount(){
-  const existing = document.getElementById('account-menu-overlay');
-  if(existing){ existing.remove(); return; }
 
-  const az    = _AZ || {};
-  const level = _getAccessLevel(az);
-  const label = _getPianoLabel(az);
-  const email = document.getElementById('user-email-lbl')?.textContent || '—';
-
-  // Colore badge per livello
-  const badgeColor = {
-    full:     {bg:'#E8F5E9', color:'#2E7D32', border:'#A5D6A7'},
-    trial:    {bg:'#E3F2FD', color:'#1565C0', border:'#90CAF9'},
-    past_due: {bg:'#FFF3E0', color:'#E65100', border:'#FFCC80'},
-    blocked:  {bg:'#FFEBEE', color:'#C62828', border:'#EF9A9A'},
-  }[level] || {bg:'#F5F5F5', color:'#555', border:'#DDD'};
-
-  const overlay = document.createElement('div');
-  overlay.id = 'account-menu-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:8000;background:transparent;'
-    +'display:flex;align-items:flex-start;justify-content:flex-end;padding-top:52px;padding-right:12px';
-  overlay.addEventListener('click', e=>{ if(e.target===overlay) overlay.remove(); });
-
-  const canPortal  = level === 'full' || level === 'past_due';
-  const canUpgrade = level === 'trial' || level === 'blocked';
-  const isSpecial  = ['owner','interno'].includes(az.piano);
-
-  // Calcola info abbonamento
-  let subInfo = '';
-  if(az.expiration_date && level === 'full'){
-    const exp  = new Date(az.expiration_date);
-    const days = Math.ceil((exp - new Date()) / 86400000);
-    subInfo = `Rinnovo il ${exp.toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'})} (${days}gg)`;
-  } else if(az.trial_end && level === 'trial'){
-    const exp  = new Date(az.trial_end);
-    const days = Math.max(0, Math.ceil((exp - new Date()) / 86400000));
-    subInfo = `Prova scade il ${exp.toLocaleDateString('it-IT',{day:'2-digit',month:'long'})} (${days}gg)`;
-  }
-
-  overlay.innerHTML = `
-    <div style="background:#fff;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.2);
-      min-width:280px;max-width:320px;overflow:hidden">
-
-      <!-- Header account -->
-      <div style="background:#1565C0;padding:14px 16px;color:#fff">
-        <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;
-          white-space:nowrap">${email}</div>
-        <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
-          <span style="background:${badgeColor.bg};color:${badgeColor.color};border:1px solid ${badgeColor.border};
-            border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700">${label}</span>
-        </div>
-        ${subInfo ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${subInfo}</div>` : ''}
-      </div>
-
-      <!-- Azioni -->
-      <div style="padding:8px">
-
-        ${canUpgrade && !isSpecial ? `
-        <button onclick="document.getElementById('subscription-screen').style.display='flex';document.getElementById('account-menu-overlay').remove()"
-          style="width:100%;padding:11px 14px;text-align:left;background:#1565C0;border:none;
-            border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#fff;margin-bottom:6px;
-            display:flex;align-items:center;gap:8px">
-          🚀 <span>Attiva abbonamento</span>
-          <span style="margin-left:auto;background:rgba(255,255,255,.2);border-radius:10px;
-            padding:1px 8px;font-size:10px">da €9,90/mese</span>
-        </button>` : ''}
-
-        ${canPortal ? `
-        <button onclick="apriPortaleCliente();document.getElementById('account-menu-overlay').remove()"
-          style="width:100%;padding:10px 14px;text-align:left;background:#E8F5E9;border:1px solid #A5D6A7;
-            border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;color:#2E7D32;margin-bottom:6px;
-            display:flex;align-items:center;gap:8px">
-          💳 <span>Pagamenti e abbonamento</span>
-        </button>` : ''}
-
-        ${level === 'past_due' ? `
-        <button onclick="apriPortaleCliente();document.getElementById('account-menu-overlay').remove()"
-          style="width:100%;padding:10px 14px;text-align:left;background:#FFF3E0;border:1px solid #FFCC80;
-            border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#E65100;margin-bottom:6px;
-            display:flex;align-items:center;gap:8px">
-          ⚠️ <span>Aggiorna metodo di pagamento</span>
-        </button>` : ''}
-
-        ${isSpecial ? `
-        <div style="padding:8px 12px;background:#F3E5F5;border-radius:8px;font-size:11px;
-          color:#6A1B9A;margin-bottom:6px">
-          ${az.piano === 'owner' ? '👑 Account proprietario — accesso completo' : '🏢 Account interno — accesso gratuito'}
-        </div>` : ''}
-
-        <button onclick="apriMenuSalva();document.getElementById('account-menu-overlay').remove()"
-          style="width:100%;padding:9px 14px;text-align:left;background:#F5F5F5;border:1px solid #EEE;
-            border-radius:8px;cursor:pointer;font-size:12px;color:#555;margin-bottom:6px;
-            display:flex;align-items:center;gap:8px">
-          💾 <span>Opzioni salvataggio</span>
-        </button>
-
-        <button onclick="doLogout();document.getElementById('account-menu-overlay')?.remove()"
-          style="width:100%;padding:9px 14px;text-align:left;background:#fff;border:1px solid #FFCDD2;
-            border-radius:8px;cursor:pointer;font-size:12px;color:#C62828;
-            display:flex;align-items:center;gap:8px">
-          ↩ <span>Esci dall'account</span>
-        </button>
-
-      </div>
-    </div>`;
-
-  document.body.appendChild(overlay);
-  setTimeout(()=> document.addEventListener('click', function h(e){
-    if(!overlay.contains(e.target)){ overlay.remove(); document.removeEventListener('click',h); }
-  }), 100);
-}
 
 // Chiusura ESC globale per tutti i modal/overlay
 document.addEventListener('keydown', function(e){
@@ -12194,75 +11714,10 @@ async function _archRifiuta(id){
   _archCarica();
 }
 
-async function _archCarica_legacy_disabled_2(){
-  const dip   = document.getElementById('arch-dip')?.value || '';
-  const dal   = document.getElementById('arch-dal')?.value;
-  const al    = document.getElementById('arch-al')?.value;
-  const stato = document.getElementById('arch-stato')?.value;
-  const body  = document.getElementById('arch-body');
-  if(!body) return;
 
-  body.innerHTML = '<div style="text-align:center;padding:20px;color:#888">⏳</div>';
-  const list = await caricaRichiesteFerie({ dipendente:dip||null, dal, al, stato:stato||null });
 
-  if(!list.length){
-    body.innerHTML = '<div style="text-align:center;padding:32px;color:#888">Nessuna richiesta trovata</div>';
-    return;
-  }
 
-  const TIPO_COL = {
-    ferie:'#C8E6C9', permesso:'#BBDEFB', permesso_parziale:'#E3F2FD', assenza:'#FFF9C4'
-  };
-  const STATO_COL = {
-    richiesto:{bg:'#FFF9C4',c:'#795548'}, approvato:{bg:'#C8E6C9',c:'#1B5E20'},
-    rifiutato:{bg:'#FFCDD2',c:'#C62828'}, archiviato:{bg:'#F5F5F5',c:'#888'}
-  };
 
-  body.innerHTML = list.map(r=>{
-    const fmtD  = d => new Date(d+'T00:00:00').toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'});
-    const sc    = STATO_COL[r.stato] || STATO_COL.richiesto;
-    const safe  = JSON.stringify(r).replace(/"/g,'&quot;');
-    return `<div style="border:1px solid #E0E0E0;border-radius:8px;padding:10px 14px;
-      margin-bottom:6px;display:flex;align-items:center;gap:10px">
-      <div style="background:${TIPO_COL[r.tipo]||'#F5F5F5'};border-radius:6px;padding:4px 10px;
-        font-size:11px;font-weight:700;white-space:nowrap">${r.tipo}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:13px">${r.dipendente}</div>
-        <div style="font-size:11px;color:#555">${fmtD(r.data_dal)} → ${fmtD(r.data_al)}
-          ${r.ore?` · ${r.ore}h`:''}</div>
-        ${r.note?`<div style="font-size:10px;color:#888;font-style:italic">${r.note}</div>`:''}
-      </div>
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
-        <span style="background:${sc.bg};color:${sc.c};border-radius:10px;padding:2px 8px;
-          font-size:10px;font-weight:700">${r.stato}</span>
-        <div style="display:flex;gap:4px">
-          <button onclick="generaDocumentoRichiesta(${safe},'pdf')"
-            style="background:#1565C0;color:#fff;border:none;border-radius:4px;padding:3px 8px;
-              font-size:10px;cursor:pointer">⬇️ PDF</button>
-          ${r.stato==='richiesto'?`
-          <button onclick="_archApprova('${r.id}')"
-            style="background:#2E7D32;color:#fff;border:none;border-radius:4px;padding:3px 8px;
-              font-size:10px;cursor:pointer">✓ Approva</button>
-          <button onclick="_archRifiuta('${r.id}')"
-            style="background:#C62828;color:#fff;border:none;border-radius:4px;padding:3px 8px;
-              font-size:10px;cursor:pointer">✗</button>`:''}
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-async function _archApprova_legacy_disabled_2(id){
-  const manager = D.nome_manager || '';
-  await aggiornaStatoRichiesta(id, 'approvato', manager);
-  notify('✅ Richiesta approvata');
-  await _archCarica();
-}
-async function _archRifiuta_legacy_disabled_2(id){
-  await aggiornaStatoRichiesta(id, 'rifiutato', null);
-  notify('❌ Richiesta rifiutata');
-  await _archCarica();
-}
 
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape')return;
@@ -12321,213 +11776,13 @@ async function _archEsportaTutte(){
 
 // Apre modal completo per richiesta permesso dipendente
 // Chiamato dal calendario ferie O direttamente
-function apriRichiestaPermesso(nome, dateKey, entryExisting){
-  document.getElementById('perm-req-overlay')?.remove();
 
-  const db     = D.turni_db[nome]||{};
-  const fte    = db.fte||40;
-  const wdCount= GG.filter(g=>db.turni?.A?.[g]?.e1||db.turni?.B?.[g]?.e1||db.turni?.C?.[g]?.e1).length||5;
-  const oreGG  = r2(fte/wdCount);
-  const oreHalf= r2(oreGG/2);
-  const oggi   = dateKey||new Date().toISOString().split('T')[0];
-  const dFmt   = new Date(oggi+'T00:00:00').toLocaleDateString('it-IT',
-    {weekday:'long',day:'2-digit',month:'long',year:'numeric'});
 
-  // Leggi eventuale entry esistente nel planning
-  const gg    = ['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-  const dow   = new Date(oggi+'T00:00:00').getDay();
-  const gName = gg[dow===0?6:dow-1];
-  const entry = entryExisting || (D.entries[gName]||[]).find(e=>e.dipendente===nome);
-  const hasEntry = entry && (entry.e1||entry.e2);
 
-  // Calcola ore turno se esiste
-  let oreTurno=0, turnoStr='';
-  if(hasEntry){
-    [1,2,3,4].forEach(i=>{
-      oreTurno+=mb(entry['e'+i],entry['u'+i]);
-    });
-    if(entry.e1&&entry.u1) turnoStr=entry.e1+'–'+(entry.u4||entry.u3||entry.u2||entry.u1);
-  }
 
-  const overlay = document.createElement('div');
-  overlay.id = 'perm-req-overlay';
-  overlay.style.cssText='position:fixed;inset:0;z-index:8600;background:rgba(0,0,0,.55);'
-    +'display:flex;align-items:center;justify-content:center;font-family:inherit';
-  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
 
-  overlay.innerHTML=`
-    <div style="background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);
-      width:520px;max-width:95vw;max-height:92vh;overflow-y:auto">
-      <div style="background:#5C6BC0;color:#fff;padding:13px 18px;display:flex;
-        align-items:center;position:sticky;top:0;z-index:1">
-        <span style="font-size:15px;font-weight:700">🔔 Richiesta permesso — ${nome}</span>
-        <div style="flex:1"></div>
-        <button onclick="document.getElementById('perm-req-overlay').remove()"
-          style="background:rgba(255,255,255,.2);border:none;color:#fff;
-            border-radius:5px;padding:3px 10px;cursor:pointer;font-size:15px">✕</button>
-      </div>
-      <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
 
-        <!-- Info giorno -->
-        <div style="background:#E8EAF6;border-radius:8px;padding:10px 14px;font-size:12px;color:#3949AB">
-          📅 <b>${dFmt}</b>
-          ${hasEntry?` · Turno: <b>${turnoStr}</b> (${GOPVHours.fmt(oreTurno)}h)`:'· Nessun turno inserito'}
-        </div>
 
-        <!-- Tipo richiesta -->
-        <div>
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:8px">
-            Tipo permesso</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px" id="perm-tipo-grid">
-            ${[
-              ['giorno','☀️','Giorno intero',''+GOPVHours.fmt(oreGG)+'h (FTE÷'+wdCount+')','#C8E6C9','#1B5E20'],
-              ['mattina','🌅','Mezza mattina',''+GOPVHours.fmt(oreHalf)+'h','#BBDEFB','#0D47A1'],
-              ['pomeriggio','🌇','Mezza giornata',''+GOPVHours.fmt(oreHalf)+'h','#BBDEFB','#0D47A1'],
-              ['fascia','🕐','Fascia oraria','personalizzata','#FFF9C4','#795548'],
-              ['custom','✏️','Ore custom','inserisci ore','#F3E5F5','#6A1B9A'],
-            ].map(([v,ico,lbl,sub,bg,c])=>`
-              <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-                background:${bg};border-radius:7px;cursor:pointer;border:2px solid transparent"
-                id="lbl-perm-${v}" onclick="_permSelTipo('${v}')">
-                <input type="radio" name="perm-tipo" value="${v}" style="accent-color:${c}">
-                <div>
-                  <div style="font-weight:700;font-size:12px;color:${c}">${ico} ${lbl}</div>
-                  <div style="font-size:10px;color:#888">${sub}</div>
-                </div>
-              </label>`).join('')}
-          </div>
-        </div>
-
-        <!-- Fascia oraria (solo se tipo=fascia) -->
-        <div id="perm-fascia-row" style="display:none">
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:6px">
-            Fascia oraria del permesso</label>
-          <div style="display:flex;align-items:center;gap:10px">
-            <input type="time" id="perm-dal" value="${hasEntry&&entry?.u2?entry.u2:''}"
-              style="padding:7px;border:1px solid #DDD;border-radius:6px;font-size:13px">
-            <span style="color:#888">→</span>
-            <input type="time" id="perm-al" value="${hasEntry&&(entry?.u4||entry?.u3||entry?.u2||entry?.u1)||''}"
-              style="padding:7px;border:1px solid #DDD;border-radius:6px;font-size:13px">
-            <button onclick="_permCalcolaFascia()"
-              style="padding:7px 12px;background:#5C6BC0;color:#fff;border:none;
-                border-radius:6px;font-size:11px;cursor:pointer;font-weight:600">
-              = Calcola ore</button>
-          </div>
-          <div id="perm-fascia-info" style="font-size:11px;color:#5C6BC0;margin-top:6px"></div>
-        </div>
-
-        <!-- Ore custom -->
-        <div id="perm-custom-row" style="display:none">
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:6px">
-            Ore di permesso</label>
-          <div style="display:flex;align-items:center;gap:8px">
-            <input type="number" id="perm-ore-custom" min="0.5" max="8" step="0.5" value="2"
-              style="width:80px;padding:7px;border:1px solid #DDD;border-radius:6px;font-size:13px">
-            <span style="font-size:12px;color:#888">ore</span>
-          </div>
-        </div>
-
-        <!-- Ore calcolate (recap) -->
-        <div id="perm-ore-recap" style="background:#E8F5E9;border-radius:7px;padding:9px 12px;
-          font-size:12px;font-weight:700;color:#2E7D32;display:none">
-          ⏱ Ore permesso: <span id="perm-ore-val">—</span>
-        </div>
-
-        <!-- Stato approvazione -->
-        <div>
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:6px">
-            Stato approvazione</label>
-          <div style="display:flex;gap:6px">
-            ${[['da_approvare','⏳','In attesa','#FFF9C4','#795548'],
-               ['approvato','✅','Approvato','#C8E6C9','#1B5E20'],
-               ['respinto','✗','Respinto','#FFCDD2','#C62828']].map(([v,ico,lbl,bg,c])=>`
-              <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;
-                background:${bg};border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;color:${c}">
-                <input type="radio" name="perm-stato" value="${v}" style="accent-color:${c}"
-                  ${v==='da_approvare'?'checked':''}> ${ico} ${lbl}
-              </label>`).join('')}
-          </div>
-        </div>
-
-        <!-- Note -->
-        <div>
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">
-            Note / Motivazione</label>
-          <textarea id="perm-note" rows="2" placeholder="Motivo del permesso..."
-            style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;
-              font-size:12px;box-sizing:border-box;resize:vertical"></textarea>
-        </div>
-
-        <!-- Opzione stampa -->
-        <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;
-          background:#F3E5F5;border-radius:7px;cursor:pointer;font-size:12px;color:#6A1B9A">
-          <input type="checkbox" id="perm-stampa" style="accent-color:#6A1B9A">
-          🖨️ Genera documento richiesta (con firma dipendente e SM) dopo il salvataggio
-        </label>
-
-        <!-- Azioni -->
-        <div style="display:flex;gap:8px">
-          <button onclick="_salvaPermesso('${nome}','${oggi}','${gName}')"
-            style="flex:1;padding:11px;background:#5C6BC0;color:#fff;border:none;
-              border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">
-            ✅ Salva permesso</button>
-          <button onclick="document.getElementById('perm-req-overlay').remove()"
-            style="padding:11px 14px;background:#fff;border:1px solid #DDD;
-              border-radius:8px;font-size:12px;cursor:pointer">Annulla</button>
-        </div>
-      </div>
-    </div>`;
-
-  document.body.appendChild(overlay);
-  // Seleziona giorno intero di default
-  _permSelTipo('giorno');
-}
-
-function _permSelTipo(tipo){
-  // Aggiorna selezione visiva
-  ['giorno','mattina','pomeriggio','fascia','custom'].forEach(v=>{
-    const el=document.getElementById('lbl-perm-'+v);
-    if(el) el.style.borderColor = v===tipo?'#5C6BC0':'transparent';
-    const radio=document.querySelector(`input[name="perm-tipo"][value="${v}"]`);
-    if(radio&&v===tipo) radio.checked=true;
-  });
-  // Mostra/nascondi sezioni
-  document.getElementById('perm-fascia-row').style.display  = tipo==='fascia'?'block':'none';
-  document.getElementById('perm-custom-row').style.display  = tipo==='custom'?'block':'none';
-  // Aggiorna recap ore
-  _permAggiornaRiepilogo(tipo);
-}
-
-function _permAggiornaRiepilogo(tipo){
-  const recap = document.getElementById('perm-ore-recap');
-  const val   = document.getElementById('perm-ore-val');
-  if(!recap||!val) return;
-  let ore=0;
-  if(tipo==='giorno')      ore=parseFloat(recap.dataset.oregg)||0;
-  else if(tipo==='mattina'||tipo==='pomeriggio') ore=parseFloat(recap.dataset.orehalf)||0;
-  else if(tipo==='custom') ore=GOPV85.parse(document.getElementById('perm-ore-custom')?.value)||0;
-  else if(tipo==='fascia') return; // calcolato separatamente
-  if(ore>0){
-    val.textContent=GOPVHours.fmt(ore)+'h';
-    recap.style.display='block';
-  }
-}
-
-function _permCalcolaFascia(){
-  const dal=document.getElementById('perm-dal')?.value;
-  const al =document.getElementById('perm-al')?.value;
-  const info=document.getElementById('perm-fascia-info');
-  const recap=document.getElementById('perm-ore-recap');
-  const val  =document.getElementById('perm-ore-val');
-  if(!dal||!al){ if(info) info.textContent='Inserisci orario inizio e fine'; return; }
-  const [hd,md]=dal.split(':').map(Number);
-  const [ha,ma]=al.split(':').map(Number);
-  let ore=((ha*60+ma)-(hd*60+md))/60;
-  if(ore<=0) ore+=24;
-  if(info) info.textContent=`= ${GOPVHours.fmt(ore)}h di permesso`;
-  if(recap) recap.style.display='block';
-  if(val)   val.textContent=GOPVHours.fmt(ore)+'h';
-}
 
 async function _salvaPermesso(nome, dateKey, gName){
   const tipo   = document.querySelector('input[name="perm-tipo"]:checked')?.value||'giorno';
@@ -12793,29 +12048,7 @@ function _permBgColor(entry){
 }
 
 // ── Controlli granularità e visibilità presidio ──
-function renderDayControls(g){
-  const bar = document.getElementById('day-controls-'+g);
-  if(!bar) return;
-  bar.innerHTML = `
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0">
-      <span style="font-size:10px;color:#888;font-weight:600">⏱ Granularità:</span>
-      ${[['15min',1],['30min',2],['1h',4]].map(([lbl,v])=>
-        `<button onclick="_slotGran=${v};GG.forEach(g=>renderDay(g))"
-          style="padding:3px 8px;border:1px solid ${_slotGran===v?'#1565C0':'#DDD'};
-            border-radius:4px;font-size:10px;cursor:pointer;font-weight:600;
-            background:${_slotGran===v?'#1565C0':'#fff'};
-            color:${_slotGran===v?'#fff':'#555'}">${lbl}</button>`
-      ).join('')}
-      <span style="font-size:10px;color:#888;font-weight:600;margin-left:8px">👥 Presidio:</span>
-      <button onclick="_presidioRowsVisible=!_presidioRowsVisible;GG.forEach(g=>renderDay(g))"
-        style="padding:3px 10px;border:1px solid ${_presidioRowsVisible?'#1565C0':'#888'};
-          border-radius:4px;font-size:10px;cursor:pointer;font-weight:600;
-          background:${_presidioRowsVisible?'#E3F2FD':'#F5F5F5'};
-          color:${_presidioRowsVisible?'#1565C0':'#888'}">
-        ${_presidioRowsVisible?'👁 Visibile':'🚫 Nascosto'}
-      </button>
-    </div>`;
-}
+
 
 function _archModifica(req){
   // Apre il modal richiesta precompilato con i dati esistenti per modifica
@@ -13774,25 +13007,7 @@ function _sanificaLocalStorage(){
   }catch(e){ /* silenzioso */ }
 }
 
-function _cancellaSett(){
-  if(!D.week_start){notify('Seleziona prima una settimana');return;}
-  if(!confirm('🗑 Cancellare tutti gli orari inseriti per questa settimana?\n\n'+
-              'I dati delle altre settimane restano intatti.\nContinuare?')) return;
 
-  GG.forEach(g=>{
-    (D.entries[g]||[]).forEach(e=>{
-      if(!e.dipendente) return;
-      e.turno=''; e.causale=''; e.note='';
-      e.e1=''; e.u1=''; e.e2=''; e.u2=''; e.e3=''; e.u3='';
-      _clearSolverRepartoFields(e);
-    });
-  });
-
-  setMod();
-  GG.forEach(g=>renderDay(g));
-  if(typeof renderRiep==='function') renderRiep();
-  notify('🗑 Settimana '+D.week_start+' cancellata');
-}
 
 // ── Griglia curva ingressi ──
 
@@ -13850,8 +13065,8 @@ document.addEventListener('focusout',e=>{
  if(Number.isFinite(v))el.value=String(v);
 },true);
 
-function _setCurva(input,g,h){_prod85Input(input);}
-function _setCurvaAndRefresh(input,g,h){_prod85Input(input);_prod85Request();}
+
+
 function _curvaKeydown(e, input){
   // Tab / Shift+Tab: navigazione orizzontale tra giorni
   // Enter / ArrowDown: riga successiva (ora successiva)
@@ -14312,11 +13527,7 @@ function ripristinaImpostazioniAvanzate(){
 
 let _mggIdx = -1;  // indice gruppo corrente nel modal
 
-function _grpHasGrid(i) {
-  const g = (D.gruppi_presidio||[])[i];
-  if (!g || !g.presidio_ore) return false;
-  return Object.values(g.presidio_ore).some(gg => Object.values(gg||{}).some(v => v > 0));
-}
+
 
 function _grpOpenGrid(i) {
   const g = (D.gruppi_presidio||[])[i];
@@ -14608,14 +13819,7 @@ function _schCfg(){
   return D.scheduler_cfg;
 }
 
-function _schClosurePolicyLabel(v){
-  return ({
-    default:'Default',
-    riposo_flag_scala_ore:'Riposo se flag dip.',
-    riposo_tutti:'Riposo per tutti',
-    scala_tutti:'Scala ore tutti'
-  })[v] || 'Default';
-}
+
 function _schClosurePolicyOptions(sel, includeDefault=true){
   const opts=[
     ...(includeDefault?[['default','Default']]:[]),
@@ -14626,9 +13830,7 @@ function _schClosurePolicyOptions(sel, includeDefault=true){
   return opts.map(([v,l])=>`<option value="${v}" ${sel===v?'selected':''}>${l}</option>`).join('');
 }
 
-function _schDipClosureModeLabel(v){
-  return ({default:'Default', riposo:'Riposo', scala:'Scala ore'})[v] || 'Default';
-}
+
 function _schDipClosureModeOptions(sel){
   const opts=[
     ['default','Default'],
@@ -16856,7 +16058,7 @@ header{border-bottom:1px solid rgba(255,255,255,.18)}
     return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
   }
   function fmtDate(d){return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
-  function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+  
   function normTime(t){
     t=String(t||'').trim();
     if(!t) return '';
@@ -16868,29 +16070,15 @@ header{border-bottom:1px solid rgba(255,255,255,.18)}
     return t;
   }
   function validTime(t){return !t || /^([01]\d|2[0-3]):[0-5]\d$/.test(normTime(t));}
-  function timeMin(t){t=normTime(t); if(!validTime(t)||!t) return null; const [h,m]=t.split(':').map(Number); return h*60+m;}
+  
   function rowHours(e){try{return typeof oreGG==='function'?Number(oreGG(e)||0):0;}catch(_){return 0;}}
   function isWorkRow(e){
     if(!e||!e.dipendente) return false;
     const t=(typeof tipoOre==='function')?tipoOre(e):'effettive';
     return t==='effettive'||t==='festivita'||t==='formazione';
   }
-  function codeFor(e){
-    if(!e) return '';
-    if(typeof isCausaleWeek==='function'&&isCausaleWeek(e.turno)){
-      const cw=typeof causaleWeekInfo==='function'?causaleWeekInfo(e.turno):null;
-      return cw?.zucchetti||String(e.turno||'').slice(0,5).toUpperCase();
-    }
-    const c=String(e.causale||'').trim();
-    return ZMAP[c]||c.slice(0,5).toUpperCase();
-  }
-  function splitName(full,db){
-    const cognome=(db?.cognome||'').trim();
-    const nome=(db?.nome_dip||db?.nome||'').trim();
-    if(cognome||nome) return {cognome,nome};
-    const parts=String(full||'').trim().split(/\s+/).filter(Boolean);
-    return {cognome:parts[0]||'',nome:parts.slice(1).join(' ')};
-  }
+  
+  
   // C5: analizzatore/anteprima/export Zucchetti v59 rimossi: unica implementazione in v63 (analyzeZ63/csvZ63).
   window.v59ExportZucchettiControllo=()=>window.v63ExportZucchettiControllo();
 
@@ -17053,12 +16241,7 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
     blobDownload('backup_emergenza_localstorage_'+stamp()+'.json',JSON.stringify(payload,null,2),'application/json;charset=utf-8');
   };
 
-  function normalizeTime(t){
-    t=String(t||'').trim(); if(!t) return '';
-    const m=t.match(/^(\d{1,2})[:.]?(\d{2})$/); if(!m)return t;
-    const h=Math.max(0,Math.min(23,parseInt(m[1],10))); const mi=Math.max(0,Math.min(59,parseInt(m[2],10)));
-    return pad(h)+':'+pad(mi);
-  }
+  
   function validTime(t){return !t || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t));}
   function mins(t){ if(!validTime(t)||!t)return null; const [h,m]=t.split(':').map(Number);return h*60+m; }
   function rowHours(r){return GOPVHours.r2(GOPVHours.rowHours(r));}
@@ -17066,18 +16249,8 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
     if(typeof D==='undefined'||!D.week_start||!Array.isArray(GG)) return '';
     const i=GG.indexOf(g); const d=new Date(D.week_start+'T00:00:00'); d.setDate(d.getDate()+i); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
   }
-  function isAbsence(r){
-    const turno=String(r.turno||'').toUpperCase(), caus=String(r.causale||'').toUpperCase();
-    return ['FERIE','MALATTIA','CONGEDO','PERMESSO','FESTIVITA','ASSENZA'].some(x=>turno.includes(x)||caus.includes(x));
-  }
-  function findCausaleCode(r){
-    const caus=String(r.causale||'').toUpperCase(); const turno=String(r.turno||'').toUpperCase();
-    if(caus.includes('MAL')) return 'MAL'; if(caus.includes('FER')) return 'FER'; if(caus.includes('PER')) return 'PER'; if(caus.includes('FES')) return 'FES'; if(caus.includes('CON')) return 'CON';
-    try{ const cw=(D.causali_week||[]).find(c=>String(c.nome||'').toUpperCase()===turno); if(cw?.zucchetti) return String(cw.zucchetti).toUpperCase(); }catch(_){ }
-    if(caus) return caus.slice(0,5).toUpperCase();
-    if(turno && !['A','B','C'].includes(turno)) return turno.slice(0,5).toUpperCase();
-    return '';
-  }
+  
+  
   // C5: analizzatore e CSV Zucchetti v60 rimossi (sostituiti da v63).
   function showZucchettiPreviewV60(){
     const report=window.v63AnalyzeZucchetti?.();
@@ -17942,7 +17115,7 @@ function showColab(){
 window.v66ShowColab=showColab;
 window.buildTabs=function(){const r=oldBuild?.apply(this,arguments);addColabTab();setTimeout(()=>decorateCurrent(),20);return r;};try{buildTabs=window.buildTabs;}catch(_){ }
 window.switchTab=function(id){if(id==='colab')return showColab();const r=oldSwitch?.apply(this,arguments);setTimeout(()=>decoratePage(id),25);return r;};try{switchTab=window.switchTab;}catch(_){ }
-function stepClass(done,current){return done?'done':current?'current':'';}
+
 function renderColab(){
   const p=document.getElementById('p-colab');if(!p)return;const u=ensure(),{exported,imported}=solverProgress(),hasInput=!!exported,hasOutput=!!imported,ready=peopleCount()>0&&!!D.week_start&&pending()===0;
   const history=Object.entries(u.solver_history84||{}).filter(([id,r])=>r.week===D.week_start).reverse();
