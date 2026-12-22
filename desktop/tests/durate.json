@@ -214,5 +214,6 @@
 "test_scheduler_regole2212_ui.js": 30,
 "test_giro_schede_ui.js": 360,
 "test_correzioni2212.js": 2,
-"test_correzioni2212_ui.js": 30
+"test_correzioni2212_ui.js": 30,
+"test_avvio403_ui.js": 20
 }

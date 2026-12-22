@@ -54,6 +54,8 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
   try{root.gopvHistorySync?.('nav');}catch(_){}// RS-18: cambi non tracciati (importazioni, ricalcoli) mai dentro l'Annulla successivo
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
+/** Riapre la pagina che possiede il pannello p-<id> con la sua voce di menu. false se nessuna voce la conosce. */
+function openPanel(id){const it=ITEMS.find(x=>x.panels?.includes(id));if(!it)return false;call(it.fn,it.args);sync();return true;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
 function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();if(!DAYS.includes(p))document.body.classList.remove('u-full');
  for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=!['gopvSettings','gopvOpenStore','gopvImportArchive'].includes(it.fn)&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
@@ -110,7 +112,7 @@ if(typeof document!=='undefined'){
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,e=>{if(e.isTrusted)root.__gopvUserActed=true;},true);
  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&document.getElementById('gopv-nav')){e.preventDefault();openPalette();}});
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();}
-const api={NAV,ITEMS,icon,sync,badges,openPalette,openSettings,openStore,importArchive,toggleCompact,palFilter};
+const api={openPanel,NAV,ITEMS,icon,sync,badges,openPalette,openSettings,openStore,importArchive,toggleCompact,palFilter};
 root.GOPVShell=api;root.gopvSettings=openSettings;root.gopvOpenStore=openStore;root.gopvImportArchive=importArchive;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

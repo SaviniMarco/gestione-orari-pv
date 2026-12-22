@@ -9,6 +9,7 @@
 - Pianificazione: dopo ogni turno cambiato a mano (o reparto spostato) una riga sotto la griglia mostra prima e dopo: turno, ore della settimana, presidio del negozio e dei reparti, criticità nuove e risolte, con «Annulla» (D-402).
 - Sostituzione per malattia: propone anche di spostare un'attività di chi è già in turno (nello stesso giorno o, per i monte ore settimanali, in un altro giorno; saltarla solo se facoltativa) e di mettere in copertura direttore, vice o colleghi fuori presidio, registrando la decisione (D-402).
 - Controllo finale 3–5 volte più veloce a parità di risultati: proposte di sostituzione da 5–10 secondi a 1–3 secondi su 33 persone.
+- Corretto: dopo un cambio di settimana, un'importazione o un clic nel primo secondo dall'avvio, Prepara, Reparti, Calendario annuale e Backup finivano su «Genera orario». Ora resta aperta la pagina in cui si è (BUG-403).
 - Colonna dei nomi più larga; singolari e plurali corretti.
 
 ## Dentro la 98.8.0 (19–22/12/2026) — Revisione delle schede: settimana più fluida (PR #26)
