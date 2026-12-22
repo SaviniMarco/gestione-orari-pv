@@ -48,6 +48,8 @@ async function exportColab(p){await p.evaluate(()=>{window.__gopv94Export();});a
  await exportColab(p);
  const staged=path.join(colabDir,`scheduler_input_${week}.json`);
  await until(()=>fs.existsSync(staged),'file nella cartella Colab');
+ // Il server scrive il file e poi risponde: la pagina registra i percorsi solo alla risposta (su CPU lente il file si vede prima).
+ await p.waitForFunction(w=>D.ui_v66?.colab_stage200?.[w]?.id,week);
  const st=await p.evaluate(w=>D.ui_v66.colab_stage200[w],week);
  const arch=path.join(root,'Documents','Gestione Orari PV','Solver','Calcoli',week,st.id,'input.json');
  a.equal(fs.readFileSync(staged,'utf8'),fs.readFileSync(arch,'utf8'),'copia identica all\'archivio del calcolo');
