@@ -152,7 +152,7 @@ function onChange(e,box){const t=e.target,D=U.state(),n=ctx.sel;
  else if(type==='text'||type==='group'||type==='sel'||type==='area')v=t.value.trim();
  else if(type==='opt'){const raw=t.value.trim();if(raw===''){setErr(box,k,'');U.commit(D=>{delete D.turni_db[n][k];});return;}
   v=Number(raw);if(!Number.isInteger(v)||v<min||v>max){setErr(box,k,`Scrivi un numero intero tra ${min} e ${max}, oppure lascia vuoto.`);return;}}
- else{v=U.num(t.value,'decimal');const raw=t.value.trim();if(!raw&&k==='ore_cassa_max_sett')v=0;
+ else{v=U.parse(t.value,'decimal');const raw=t.value.trim();if(!raw&&k==='ore_cassa_max_sett')v=0;
   if(!Number.isFinite(v)||(raw===''&&k!=='ore_cassa_max_sett')||v<min||v>max||(type==='int'&&!Number.isInteger(v))){setErr(box,k,`Inserisci un valore ${type==='int'?'intero ':''}tra ${min} e ${max}.`);return;}}
  setErr(box,k,'');
  U.commit(D=>{D.turni_db[n][k]=v;if(k==='gruppo_presidio')root._ensureDipRowsInHomeGroup?.(n);});}

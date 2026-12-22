@@ -63,7 +63,7 @@ function render(c,D){const cur=c.panel==='pda'?'report':c.panel,people=Object.ke
  ${cur==='report'?`<div class="u-card" id="report-out">${storico(c,D,people)}</div>`:''}</div>`;}
 function bind(box,c){root.GOPV96Equita?.bindReport?.(box,c,()=>U.rerender());if(box.__u19)return;box.__u19=true;
  box.addEventListener('change',e=>{const t=e.target,k=t.dataset?.u19;if(!k)return;const st=RS()||{};
-  if(k==='dip')c.dip=t.value;else if(k==='pausa'){const v=U.num(t.value);if(!(v>=0&&v<=12)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');st.pausa=String(v);}
+  if(k==='dip')c.dip=t.value;else if(k==='pausa'){const v=U.parse(t.value);if(!(v>=0&&v<=12)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');st.pausa=String(v);}
   else if(k==='apertura'||k==='chiusura'){if(!/^\d\d:\d\d$/.test(t.value)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');st[k]=t.value;}
   c.u19=(c.u19||0)+1;U.rerender();});}
 function action(a,b){if(a!=='r19')return;const k=b.dataset.k;b.closest('details')?.removeAttribute('open');

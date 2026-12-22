@@ -14,6 +14,8 @@ const fmt=(n,d=0)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,
 const sgn=(n,d=1)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),d);
 const state=()=>typeof D!=='undefined'?D:root.D;
 const num=(v,kind)=>{const n=root.GOPV86?.numeric?root.GOPV86.numeric(v,kind):Number(v);return Number.isFinite(n)?n:0;};
+/** Numero scritto in un campo (6,5 · 6.5 · € 2.500): NaN se vuoto o non valido. num() dà 0 e un testo sbagliato verrebbe salvato come 0. */
+const parse=(v,kind)=>{const s=String(v??'').trim();if(!s)return NaN;const n=root.GOPV86?.numeric?root.GOPV86.numeric(s,kind):Number(s.replace(',','.'));return Number.isFinite(n)?n:NaN;};
 
 // ---------- Registro schermate ----------
 const screens=[];
@@ -127,7 +129,7 @@ function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
 // UX-01: lo stato della settimana si mostra sempre con la fase A–G (come in alto e in Home), non con «bozza».
 function phasePill(D){const W=root.GOPVWeeks;try{if(W&&D?.week_start){const c=W.lightPhase(D,D.week_start);return W.pillHtml(c);}}catch(_){}return pill(status(D));}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,sgn,num,parse,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

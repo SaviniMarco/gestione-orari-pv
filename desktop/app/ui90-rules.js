@@ -174,8 +174,6 @@ function ptBlock(D,p,lim){const k=p.split('.').pop(),r=PTK().get(k);if(!r)return
 const L0=L;
 function edRules(D,rows){const tipiOn=!!T7()?.tipi(D);
  return rows.filter(([p])=>!(tipiOn&&REPLACED.has(p))).map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):LEGGE.has(p)?legalRow(l,h):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${PTK().has(p.split('.').pop())||PTK().has((lim[0]||[''])[0].split('.').pop())?'<span class="u-muted" style="margin-right:6px">Tempo pieno</span>':''}${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div>${T7()?ptBlock(D,p,lim):''}</div>`).join('');}
-/** Numero scritto dall'utente (6,5 o 6.5); NaN se non è un numero (U.num darebbe 0). */
-const pnum=v=>{const x=String(v??'').trim().replace(',','.');return /^-?\d+(\.\d+)?$/.test(x)?Number(x):NaN;};
 const fmtN=v=>v==null||v===''?'':String(v).replace('.',',');
 /** Tipologie di spezzato: elenco modificabile (o il pulsante per crearle dalle regole di oggi). */
 function tipiHtml(D){const T=T7();if(!T)return '';const L=T.tipi(D);
@@ -202,7 +200,7 @@ function edCalcolo(D){ensure();return `${CALC.map(([p,l,h,opts])=>`<div class="u
  <p class="u-note">Valori consigliati: calcolo completo, precisione 15 minuti, A 25 min, B 12 min, 2 thread.</p>`;}
 // UX-03: unico punto delle impostazioni del calcolo = «Genera con Colab» (riquadro «Impostazioni avanzate», chiuso).
 function calcChange(e){const t=e.target;if(!t?.closest?.('[data-ux03="calcolo"]'))return false;
- if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return true;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return true;}
+ if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return true;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return true;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return true;}
  return false;}
 function calcSummary(D){const c=D.scheduler_cfg||{},st=c.solver_strategy||{};return `${STRAT[st.mode]||'calcolo completo'} · precisione ${st.gran_slot_final||15} min · A ${n(st.tempo_max_a_min??25)} min · B ${n(st.tempo_max_b_min??12)} min · ${n(st.n_workers??2)} thread`;}
@@ -264,17 +262,17 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   if(t.checked){for(const [lk] of r[2])delete P.limiti[lk];if(r[1])delete P.vincoli[r[1]];}
   else{for(const [lk] of r[2])P.limiti[lk]=R6.limiti?.[lk]??null;if(r[1])P.vincoli[r[1]]=R6.vincoli?.[r[1]]||'soft';}});return;}
  if(t.dataset.t397){const [i,f]=t.dataset.t397.split('|'),bool=f==='ft'||f==='pt';let v=bool?t.checked:t.value.trim();
-  if(!bool&&f!=='nome'){if(v===''){v=null;}else{v=pnum(v);if(!Number.isFinite(v)||v<0||v>24){t.setAttribute('aria-invalid','true');err(box,'t397','Scrivi un numero di ore, ad esempio 6,5.');return;}}}
+  if(!bool&&f!=='nome'){if(v===''){v=null;}else{v=U.parse(v);if(!Number.isFinite(v)||v<0||v>24){t.setAttribute('aria-invalid','true');err(box,'t397','Scrivi un numero di ore, ad esempio 6,5.');return;}}}
   t.removeAttribute('aria-invalid');err(box,'t397','');U.commit(D=>{const x=D.scheduler_cfg.tipi_turno_v397?.[+i];if(x)x[f]=v;});return;}
- if(t.dataset.p397){const [i,f]=t.dataset.p397.split('|'),bool=f==='ft'||f==='pt';let v=bool?t.checked:pnum(t.value);
+ if(t.dataset.p397){const [i,f]=t.dataset.p397.split('|'),bool=f==='ft'||f==='pt';let v=bool?t.checked:U.parse(t.value);
   if(!bool&&(!Number.isFinite(v)||v<0||v>(f==='oltre'?12:480))){t.setAttribute('aria-invalid','true');err(box,'p397',f==='oltre'?'Durata del turno in ore, da 0 a 12.':'Pausa in minuti, da 0 a 480.');return;}
   t.removeAttribute('aria-invalid');err(box,'p397','');U.commit(D=>{const x=D.scheduler_cfg.regole_pausa_v397?.[+i];if(x)x[f]=v;});return;}
- if(t.dataset.num){const v=U.num(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
+ if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');err(box,'store','Patrono: scrivi mese e giorno, ad esempio 06-24.');return;}
   if(STORE.find(x=>x[0]===k)?.[2]&&!v){t.setAttribute('aria-invalid','true');err(box,'store','Campo obbligatorio: serve per report, PDF e backup.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D[k]=v;});return;}
  if(t.dataset.ripgen!==undefined){const v=t.value;U.commit(D=>{D.scheduler_cfg=D.scheduler_cfg||{};if(v==='ingressi')delete D.scheduler_cfg.ripartizione_giorni;else D.scheduler_cfg.ripartizione_giorni=v;});return;}
- if(t.dataset.prodtarget!==undefined){const raw=t.value.trim(),v=raw===''?0:U.num(raw);if(!(v>=0&&v<100000)){t.setAttribute('aria-invalid','true');err(box,'store','Obiettivo di produttività: scrivi un numero in euro all’ora, ad esempio 230.');return;}
+ if(t.dataset.prodtarget!==undefined){const raw=t.value.trim(),v=raw===''?0:U.parse(raw);if(!(v>=0&&v<100000)){t.setAttribute('aria-invalid','true');err(box,'store','Obiettivo di produttività: scrivi un numero in euro all’ora, ad esempio 230.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D.wfm_v69=D.wfm_v69||{schema:'v69_wfm_daily',config:{},daily:{},calibration:{}};D.wfm_v69.config=D.wfm_v69.config||{};D.wfm_v69.config.target_productivity=v;});return;}
  if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
@@ -289,12 +287,12 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   try{if(!v)throw new Error(`${g}: orario non valido (formato 09:00).`);GOPVOpening.set(JSON.parse(JSON.stringify({scheduler_cfg:D.scheduler_cfg})),g,isA?{a:v}:{b:v});}
   catch(x){t.setAttribute('aria-invalid','true');err(box,'orari',x.message);return;}
   t.removeAttribute('aria-invalid');err(box,'orari','');U.commit(D=>GOPVOpening.set(D,g,isA?{a:v}:{b:v}));return;}
- if(t.dataset.pf){const [g,h]=t.dataset.pf.split('|'),raw=t.value.trim(),v=raw===''?null:U.num(raw);if(raw!==''&&(!Number.isInteger(v)||v<0||v>30)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');
+ if(t.dataset.pf){const [g,h]=t.dataset.pf.split('|'),raw=t.value.trim(),v=raw===''?null:U.parse(raw);if(raw!==''&&(!Number.isInteger(v)||v<0||v>30)){t.setAttribute('aria-invalid','true');return;}t.removeAttribute('aria-invalid');
   U.commit(D=>{const c=D.scheduler_cfg,f=c.presidio_min_fasce=c.presidio_min_fasce||{};f[g]=f[g]||{};if(v===null)delete f[g][h];else f[g][h]=v;});return;}
  if(t.dataset.gb){const [i,k,inv]=t.dataset.gb.split('|');U.commit(D=>{const g=D.gruppi_presidio[+i];g[k]=inv?!!t.checked:t.checked;});return;}
  if(t.dataset.g){const [i,k,type,min,max]=t.dataset.g.split('|');const raw=t.value.trim();let v=raw;
   if(k==='nome'){v=raw.toUpperCase();if(!v||D.gruppi_presidio.some((x,j)=>j!==+i&&String(x.nome).toUpperCase()===v)){t.setAttribute('aria-invalid','true');err(box,'grp','Nome reparto vuoto o già usato.');return;}}
-  else if(type==='int'){if(raw===''&&k==='target_persone')v=null;else{v=U.num(raw);if(!Number.isInteger(v)||v<+min||v>+max){t.setAttribute('aria-invalid','true');err(box,'grp',`Valore intero tra ${min} e ${max}.`);return;}}}
+  else if(type==='int'){if(raw===''&&k==='target_persone')v=null;else{v=U.parse(raw);if(!Number.isInteger(v)||v<+min||v>+max){t.setAttribute('aria-invalid','true');err(box,'grp',`Valore intero tra ${min} e ${max}.`);return;}}}
   else if(type==='time'){if(raw===''){v='';}else{v=time(raw)||root.GOPVWeek.clock(raw,true);if(!v){t.setAttribute('aria-invalid','true');err(box,'grp','Orario non valido (es. 09:00).');return;}}}
   t.removeAttribute('aria-invalid');err(box,'grp','');
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}

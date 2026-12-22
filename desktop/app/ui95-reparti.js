@@ -259,7 +259,7 @@ function err(box,m){const e=box.querySelector('[data-err="r95"]');if(e)e.textCon
 /** Modifica di un campo di fascia: valida l'elenco risultante; se non è valido non salva e spiega perché. */
 function onChange(e,box,c){const t=e.target;
  if(t.dataset.r95adv){const [i,k]=t.dataset.r95adv.split('|');U.commit(D=>{D.gruppi_presidio[+i][k]=!!t.checked;});return true;}
- if(t.dataset.r95advn){const [i,k,a,b,div]=t.dataset.r95advn.split('|'),v=U.num(t.value);
+ if(t.dataset.r95advn){const [i,k,a,b,div]=t.dataset.r95advn.split('|'),v=U.parse(t.value);
   if(!Number.isFinite(v)||v<+a||v>+b||(+div===1&&!Number.isInteger(v))){t.setAttribute('aria-invalid','true');err(box,`Valore tra ${a} e ${b}.`);return true;}
   t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i][k]=Math.round(v*(+div));});return true;}
  if(t.dataset.r393add!=null){const i=+t.dataset.r393add,name=t.value;if(!name)return true;U.commit(D=>{const p=D.turni_db[name],G=String(D.gruppi_presidio[i].nome).trim().toUpperCase();if(!p)return;const s=(p.reparti_abilitati||[]).filter(x=>String(x).trim().toUpperCase()!==G);s.push(D.gruppi_presidio[i].nome);p.reparti_abilitati=s;});return true;}
