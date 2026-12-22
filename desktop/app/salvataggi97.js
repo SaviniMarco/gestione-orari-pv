@@ -18,7 +18,10 @@ const WD=()=>root.GOPVWeekData||(typeof require==='function'?require('./settiman
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const REASONS={giornaliero:'Apertura del giorno',manuale:'Creato a mano',validata:'Settimana validata',pubblicata:'Settimana pubblicata',
  prima_del_ripristino:'Prima di un ripristino',prima_recupero_modifiche:'Prima del recupero di modifiche',prima_cancella_settimana:'Prima di cancellare una settimana',
- prima_del_reset:'Prima del reset',prima_import_json:'Prima di un’importazione',aggiornamento:'Prima di un aggiornamento del programma',precedente:'Copia precedente'};
+ prima_del_reset:'Prima del reset',prima_import_json:'Prima di un’importazione',aggiornamento:'Prima di un aggiornamento del programma',precedente:'Copia precedente',
+ // revisione 22/12: motivi che comparivano grezzi (es. «prima excel unico»)
+ prima_disinstallazione:'Prima della disinstallazione',prima_excel_anno:'Prima dell’import dell’Excel dell’anno',prima_excel_unico:'Prima dell’import dell’Excel unico',
+ prima_import_dipendenti_excel:'Prima dell’import dei dipendenti da Excel',prima_import_produttivita:'Prima dell’import della produttività',prima_import_solver:'Prima dell’import del risultato Colab',prima_modifica_reparti:'Prima di una modifica ai reparti'};
 const SCOPES=[['tutto','Tutto'],['settimana','Una settimana'],['persone','Persone e contratti'],['assenze','Ferie e assenze'],['regole','Regole, calendario e budget']];
 const KEYS={persone:['turni_db','_dipOrdine'],assenze:['ferie_annuali','richieste_ferie'],
  regole:['scheduler_cfg','gruppi_presidio','causali','causali_week','calendario_v330','nome_pv','codice_negozio','nome_manager','patrono_data','patrono_nome','ore_full_time']};

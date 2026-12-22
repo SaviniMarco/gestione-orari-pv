@@ -83,8 +83,12 @@ function model(D){
  const people=names.map(n=>{const db=D.turni_db[n]||{};let planned=0,absDays=0,workDays=0;const days={};
   DAYS.forEach(g=>{const row=rowFor(D,g,n),h=row?H().rowHours(row):0,k=kindOf(row);planned+=h;if(h>0)workDays++;if(k==='abs'||k==='mix')absDays++;days[g]={row,hours:h,kind:k,text:text(row)};});
   const contract=Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;
-  const due=audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??contract;
-  return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
+  // revisione 22/12: chi è fuori dal calcolo (escluso dal presidio/pianificazione, gruppo REGIA o escluso: stessa regola di
+  // week-audit83 isExcluded) non ha ore «dovute»: prima valeva il contratto, quindi «Ore … di 941» e Δ −40 al direttore.
+  const gn=String(db.gruppo_presidio||'').trim().toUpperCase(),gd=(D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===gn);
+  const excl=!!db.escluso_pianificazione||!!db.escluso_presidio||gn==='REGIA'||!!gd?.escludi;
+  const due=excl&&!audit.due?.[n]?planned:(audit.due?.[n]?.dovute_h??audit.due?.[n]?.target??contract);
+  return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,excl,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
  const groups=[...new Set(people.map(p=>p.group))];
  const cfg=root.GOPVWeekAudit?.effectiveConfig?root.GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{});
  const dayTotals=DAYS.map(g=>{let hours=0,ppl=0,abs=0;for(const p of people){hours+=p.days[g].hours;if(p.days[g].hours>0)ppl++;if(p.days[g].kind==='abs')abs++;}
