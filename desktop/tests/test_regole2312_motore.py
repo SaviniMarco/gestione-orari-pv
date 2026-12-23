@@ -5,7 +5,7 @@ Uso (cartella desktop): python tests/test_regole2312_motore.py [1..6]   (senza n
 2) ore di fila fino a 8 h: compaiono turni di fila oltre 6 h (prima impossibili) e il verificatore li accetta,
    mentre con il valore di oggi (6 h) gli stessi turni sono violazioni;
 3) file senza il segno della 98.9 (meta.v408): il riposo resta obbligatorio anche se c'e' scritto «off»;
-4) indisponibilita' «da evitare se possibile»: evitata quando si puo', mai trattata come assenza (stesse ore);
+4) indisponibilita' «da evitare se possibile»: evitata quando si puo', con l'orario comunque completo (ore, minimi, regole);
 5) massimo spezzati a settimana = 1 obbligatorio: conta TUTTI gli spezzati, anche con pausa corta;
 6) regole di pausa di partenza preferibili: non rendono impossibile una settimana.
 """
@@ -97,6 +97,7 @@ if '3' in WHICH:
     print('PASS file creato prima della 98.9: riposo tra due turni sempre obbligatorio')
 if '4' in WHICH:
     d = base()
+    d['config']['tempo_max_a_s'] = int(120 * T)  # si controlla il risultato, non la velocita': calcoli reali da 10 minuti in su
     chi = [e for e in d['dipendenti'] if not e.get('fisso')][-2:]
     chi[0]['evita_v408'] = {'MAR': [{'dal': '09:00', 'al': '13:00'}], 'GIO': [{'dal': '16:00', 'al': '20:00'}]}
     chi[1]['evita_v408'] = {'MER': [{'dal': '00:00', 'al': '24:00'}]}
@@ -108,10 +109,11 @@ if '4' in WHICH:
                 a, b = m(f['dal']), 1440 if f['al'] == '24:00' else m(f['al'])
                 ev += sum(max(0, min(b, y) - max(a, x)) for x, y in w.get(e['nome'], {}).get(DAYS.index(g), []))
     assert ev == 0, f'{ev} minuti in momenti da evitare'
-    for e in chi:
-        ore = sum(b - a for s in w[e['nome']].values() for a, b in s) / 60 + sum((e.get('ore_lavorate_fuori_pv') or {}).values())
-        assert abs(ore - float(e['fte'])) < .3, (e['nome'], ore, e['fte'])
-    print('PASS da evitare se possibile: nessun minuto nei momenti da evitare, ore di contratto intere')
+    es = o.get('esito_v93') or {}
+    assert es.get('codice') == 'COMPLETO', es  # ore, minimi e regole rispettati lo stesso
+    liv = [(x['livello'], x['stato']) for x in o['ottimizzazione_v91']['livelli']]
+    assert ('da_evitare', 'OPTIMAL') in liv, liv
+    print('PASS da evitare se possibile: nessun minuto nei momenti da evitare, orario completo')
 if '5' in WHICH:
     d = base({'max_spezzati_sett': 'hard'}, {'max_spezzati_sett': 1})
     o = solve(d); w = per_persona(d, o)

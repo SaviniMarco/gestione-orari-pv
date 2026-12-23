@@ -49,7 +49,7 @@ def _apply_solver_strategy_params(solver, cfg):
 # Livello 3 «qualita'»: equita' rotazioni, continuita' reparti, spezzati, stabilita', modelli A/B/C, riposi consecutivi.
 # Ogni livello e' ottimizzato tenendo fermo il risultato dei livelli precedenti, ripartendo dalla soluzione trovata.
 # Con solver_strategy.obiettivo = 'pesato' si torna alla somma pesata unica delle versioni precedenti.
-_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10, 6: 0.12}
+_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10, 6: 0.25}
 _V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita', 6: 'da_evitare'}
 # v96 (D-143): livello «equita'» tra fabbisogno e qualita'. Con il fabbisogno gia' fissato decide CHI lavora sabato,
 # domenica, mattina, pomeriggio, spezzato a parita' di copertura: prima questi termini erano pochi punti in un obiettivo
@@ -445,14 +445,29 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
                 max_first = max(slice_s, min(remaining, float(cfg['_v94_estensione_prima_completa_s'])))
             solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
         else:
-            solver = _v91_new_solver(cfg, max(1.0, slice_s))
-            st = solver.StatusName(_V96.solve(solver, model))
+            solver = st = None
+            if k == 6 and best_solver.Value(expr) < 0:
+                # D-408: prima si cerca direttamente un orario che non tocca nessun momento da evitare (molto piu' rapido che
+                # ridurli un quarto d'ora alla volta); solo se non si trova si passa a ridurli il piu' possibile.
+                prova = model.Clone()
+                prova.ClearObjective()
+                prova.Add(expr >= 0)
+                solver = _v91_new_solver(cfg, max(1.0, slice_s * 0.8))
+                st = solver.StatusName(_V96.solve(solver, prova))
+                if st in ('OPTIMAL', 'FEASIBLE'):
+                    st = 'OPTIMAL'  # zero e' il massimo possibile di questo livello
+                else:
+                    slice_s = max(1.0, slice_s - solver.WallTime())
+                    solver = None
+            if solver is None:
+                solver = _v91_new_solver(cfg, max(1.0, slice_s))
+                st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
         if st in ('OPTIMAL', 'FEASIBLE'):
             value = int(round(solver.Value(expr)))
-            row.update(valore=value, limite=round(solver.BestObjectiveBound(), 2))
+            row.update(valore=value, limite=0.0 if k == 6 and value == 0 else round(solver.BestObjectiveBound(), 2))
             best_solver, best_status = solver, st
             all_optimal = all_optimal and st == 'OPTIMAL'
             tol = int(math.floor(abs(value) * tolerance.get(k, 0.0)))

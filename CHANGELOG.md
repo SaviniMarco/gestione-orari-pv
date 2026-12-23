@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## 98.9.0 (23/12/2026) — Nessuna regola fissa, spezzati in quattro domande, «Cancella orario» (PR #26; motore v98.9, NB-98.9)
+- **Su Colab va caricato il notebook NB-98.9.** Il programma riconosce un notebook non aggiornato.
+- Regole: riposo tra due turni (11 h), ore di fila senza pausa (6 h), domeniche di riposo nel mese (2) e ore da cui si può spezzare (6 h) si cambiano in valore e livello, come le altre. Se si scende sotto la legge di oggi il programma chiede conferma e poi applica la scelta. Restano fissi ferie, malattia, permessi, formazione e turni bloccati. Chi aggiorna riparte dai valori di prima (D-408).
+- Indisponibilità, una per una: «Tassativa» oppure «Da evitare se possibile» (scheda, Ferie e assenze, Excel unico). Quella da evitare non è un'assenza: Colab ci mette un turno solo se serve per minimi, ore o altre regole, e Verifica avvisa (D-408).
+- Turni spezzati: quattro domande con esempi calcolati sui valori scritti; il resto in «Casi particolari». Più tipi di spezzato come schede che non escono dalla pagina. Il massimo a settimana conta tutti gli spezzati. Le regole di pausa aggiunte avvisano e non bloccano, finché non si sceglie «Obbligatoria» (D-409).
+- Se una regola cambia dopo il calcolo, Pianificazione e Verifica dicono quale, quanti controlli ora bloccano per questo, e permettono di generare di nuovo o rimettere le regole del calcolo (D-410). Vale per i file creati dalla 98.9.0.
+- Pre-apertura e post-chiusura: quello che si scrive non si cancella più; un valore per tutti i giorni; «di cui almeno N responsabili / con le chiavi», obbligatoria o preferibile. Nuovo campo «Figura di responsabilità» nella scheda (D-405). Stessa protezione nel Calendario e nei Lavori della settimana.
+- Pianificazione › «Cancella orario…»: torna a prima di Colab, solo i turni calcolati, oppure tutta la settimana, con riepilogo prima e Annulla in un clic (D-406).
+- Cassa: tolta l'indennità, basta l'abilitazione al reparto cassa. Chi aveva solo l'indennità viene abilitato da solo; i file Excel vecchi restano validi (D-407).
+- Dalla verifica esterna: totale settimanale degli obiettivi esatto, produttività a orario completo anche in Verifica, tabella della curva e nomi interi a 1366 (D-404).
+
 ## 98.8.0 (22/12/2026) — Un solo controllo, confronto prima/dopo, sostituzioni complete (PR #26; motore v98.8, NB-98.8)
 - Numeri di versione aggiornati: programma 98.8.0, motore v98.8, notebook NB-98.8. Il motore era cambiato dal 21/12 (fasce, peso dei reparti, regole part time) tenendo il vecchio numero: ora il programma riconosce un notebook non aggiornato. **Su Colab va caricato il notebook NB-98.8.**
 - Un solo esito prima del calcolo: Home, barra delle fasi, Genera orario e Prepara usano lo stesso controllo. Con una mancanza da decidere il pulsante è «Risolvi 1 mancanza» ovunque e «Prepara» non risulta fatta; con le mancanze prese in carico «Crea il file per Colab» crea subito il file (D-401).
