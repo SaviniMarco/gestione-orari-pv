@@ -94,6 +94,15 @@ def group_min(gd, d, sl):
         return 0
 
 
+def group_off(modes, gname, gd):
+    """D-415: minimo del reparto spento nelle Regole (generale «reparti» o «cassa»), salvo scelta propria del reparto."""
+    norm = lambda v: str(v or '').strip().lower()
+    own = norm(gd.get('modalita_v95'))
+    if own in ('hard', 'soft', 'off'):
+        return own == 'off'
+    return norm(modes.get('cassa_min' if gd.get('solo_cassa') or gname == 'CASSA' else 'presidio_min_reparto')) == 'off'
+
+
 def evaluate(inp, out, previous=None, dettaglio=None):
     """dettaglio: lista facoltativa; se passata riceve una riga per giorno/fascia (minimo, presenti, obiettivo,
     Money Time, reparti {nome: [presenti, minimo]})."""
@@ -319,7 +328,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                            'obiettivo': tgt, 'money_time': bool((money.get(d) or {}).get(hour(sl))), 'reparti': {}}
                 dettaglio.append(row_det)
             for gname, gd in gdefs.items():
-                if gd.get('vincolo_min_attivo') is False:
+                if gd.get('vincolo_min_attivo') is False or group_off(modes, gname, gd):
                     continue
                 if isinstance(gd.get('fasce_v95'), dict):
                     r_req = group_min_v95(gd, d, sl, op)

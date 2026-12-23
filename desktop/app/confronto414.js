@@ -1,0 +1,48 @@
+/* D-414 (secondo calcolo vero 23/12: copriva meno del primo e nessuno lo diceva) — Prima di applicare un risultato di Colab lo si
+ * confronta con l'orario già in griglia, sulle stesse persone e sugli stessi obiettivi per fascia:
+ *  copertura  quota dell'obiettivo per fascia coperta (GOPV100Curve, stessi numeri della pagina Budget e produttività)
+ *  minimo     ore-persona sotto il presidio minimo, negozio e reparti (controllo finale, GOPVWeekAudit)
+ * Se il nuovo copre meno lo dice nella finestra di scelta. Non applica e non impedisce niente: decide il direttore.
+ */
+(function(root){
+'use strict';
+const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],TK=['e1','u1','e2','u2','e3','u3','e4','u4'];
+const req=(k,f)=>root[k]||(typeof require==='function'?require(f):null);
+const time=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v||'').trim());return m?(+m[1])*60+(+m[2]):null;};
+/** La griglia come sarebbe dopo l'importazione: restano bloccati e assenze, il resto è il risultato (nomi già ripristinati). */
+function simulate(D,sol){const C=req('GOPVCancella','./cancella406.js'),out={};
+ for(const g of DAYS){const rows=(D.entries?.[g]||[]).filter(r=>r?.dipendente),keep=new Map();
+  for(const r of rows)if(['assenza','bloccato'].includes(C.classify(D,r)))keep.set(r.dipendente,r);
+  const L=[...keep.values()];for(const s of sol?.turni?.[g]||[]){if(!s?.nome||keep.has(s.nome)||s.causale||!(s.e1||s.e2))continue;
+   const r={dipendente:s.nome,dept:D.turni_db?.[s.nome]?.gruppo_presidio||s.gruppo||'',causale:'',solver_mode:'auto',generated_by_solver:true,reparti_assegnati:s.reparti_assegnati||[]};
+   for(const k of TK)r[k]=s[k]||'';if(s.attivita?.length)r.attivita=s.attivita;L.push(r);}
+  out[g]=L;}
+ return Object.assign({},D,{entries:out});}
+function measure(D,rows,ok){let copertura=null,minimo=0,ore=0;
+ if(rows?.length){const C=root.GOPV100Curve,need=rows.reduce((t,r)=>t+r.sent*r.duration,0);
+  if(need>0)copertura=rows.reduce((t,r)=>t+Math.min(r.sent,C.plannedAt(D,r.day,time(r.from),time(r.to),ok))*r.duration,0)/need*100;}
+ const A=req('GOPVWeekAudit','./week-audit83.js').forState(D);
+ for(const g of DAYS){const c=A.coverage(g);for(const s of c?.slots||[]){minimo+=Math.max(0,s.required-s.have)*c.gran/60;for(const v of Object.values(s.groups||{}))minimo+=Math.max(0,v.required-v.have)*c.gran/60;}}
+ for(const g of DAYS)for(const r of D.entries?.[g]||[])if(r?.dipendente)for(const i of [1,2,3,4]){const a=time(r['e'+i]),b=time(r['u'+i]);if(a!=null&&b>a)ore+=(b-a)/60;}
+ return {copertura,minimo:Math.round(minimo*100)/100,ore};}
+/** {prima,dopo,peggio,motivi} oppure null se in griglia non c'è un orario da confrontare (nessun turno calcolato o scritto a mano). */
+function compare(D,sol){const n=req('GOPVCancella','./cancella406.js').count(D);if(n.colab+n.mano<1||!sol?.turni)return null;
+ let rows=null,ok=()=>true;try{const C=root.GOPV100Curve;if(C&&root._prod85Slots){rows=C.compute(D).rows;const curve=C.curvePeople(D);ok=x=>curve(x)&&(typeof root._isDipPresidioAttivo!=='function'||root._isDipPresidioAttivo(x));}}catch(_){rows=null;}
+ const prima=measure(D,rows,ok),dopo=measure(simulate(D,sol),rows,ok);
+ // Un orario appena iniziato a mano non è un termine di paragone: servono almeno i tre quarti delle ore del risultato.
+ if(prima.ore<dopo.ore*0.75)return {prima,dopo,peggio:false,incompleto:true,motivi:[]};
+ const f=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1}),h=v=>req('GOPVHours','./hours.js').fmtIt(v),motivi=[];
+ if(prima.copertura!=null&&dopo.copertura!=null&&dopo.copertura<prima.copertura-1)motivi.push(`copre il ${f(dopo.copertura)}% dell’obiettivo per fascia, l’orario in griglia il ${f(prima.copertura)}%`);
+ if(dopo.minimo>prima.minimo+0.5)motivi.push(`lascia ${h(dopo.minimo)} ore sotto il presidio minimo, l’orario in griglia ${h(prima.minimo)}`);
+ return {prima,dopo,peggio:motivi.length>0,motivi};}
+function text(c,k){return `${k?'La soluzione '+k:'Il nuovo calcolo'} copre meno dell’orario che hai in griglia: ${c.motivi.join('; ')}.`;}
+function restored(raw,sol){const P=root.GOPV84Privacy;return P?.restore?P.restore({turni:sol.turni},root.GOPV96Runs?root.GOPV96Runs.identityMap(raw):{}):sol;}
+/** Avviso per la finestra «Scegli soluzione»: '' se il nuovo non è peggiore o non c'è niente da confrontare. */
+function html(raw,D){const L=[];for(const [k,s] of Object.entries(raw?.soluzioni||{})){if(!s?.turni)continue;let c=null;try{c=compare(D,restored(raw,s));}catch(e){console.error('confronto prima di importare',e);}if(c?.peggio)L.push(text(c,k));}
+ if(!L.length)return '';const e=root.GOPVUI?.esc||(x=>x);
+ return `<div data-c414="peggio" role="alert" style="border:1px solid #f0c36d;border-left:4px solid #E65100;background:#fff8e6;border-radius:6px;padding:8px 12px;margin:0 0 10px;font-size:13px"><b>Attenzione: il nuovo calcolo è peggiore di quello che hai.</b>${L.map(x=>`<div>${e(x)}</div>`).join('')}<div style="color:#555;margin-top:4px">Se applichi, l’orario in griglia viene sostituito. Con «Annulla» resta com’è. Per migliorarlo crea un nuovo file con questo orario in griglia: il calcolo riparte da qui.</div></div>`;}
+/** Risultato con una sola soluzione: true = si può proseguire. */
+function confirmSingle(raw,D){let c=null;try{c=compare(D,restored(raw,raw));}catch(e){console.error('confronto prima di importare',e);}
+ return !c?.peggio||!root.confirm||root.confirm(text(c)+'\n\nOK = importa comunque · Annulla = tieni l’orario in griglia');}
+const api={simulate,compare,html,confirmSingle,text};root.GOPVConfronto414=api;if(typeof module==='object'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

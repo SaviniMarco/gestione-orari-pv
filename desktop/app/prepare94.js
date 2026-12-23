@@ -170,6 +170,11 @@ function analyze(payload,dry,opt={}){
  for(const c of lev.avvisi_manuali||[])rows.push({categoria:'avviso',tipo:'Turno inserito a mano fuori regola',persona:c.persona,giorno:c.giorno,fascia:c.fascia,regola:c.regola,regola_tipo:c.tipo,
   testo:`${c.persona} · ${c.giorno} ${c.fascia}: ${c.regola}`,perche:'È una tua decisione: Colab lo mantiene così com\'è e distribuisce solo le ore restanti, tenendo conto di riposi, mattine/pomeriggi e presidi. Non impedisce il calcolo.',
   dove_correggere:'Se non era voluto: Pianificazione turni, cella del giorno; oppure Regole e presidi › la regola indicata.'});
+ // D-413: turni già fissati fuori dall'orario del negozio di quel giorno: si vedono prima del calcolo, con lo spostamento pronto
+ for(const x of lev.turni_fuori||[])rows.push({categoria:'dati',tipo:'Turno fisso fuori orario',persona:x.persona,giorno:x.giorno,fuori:x,
+  testo:`${x.persona} · ${x.giorno} ${x.turno}: il negozio quel giorno è aperto ${hm(x.op[0])}–${hm(x.op[1])}`,
+  perche:'Il turno è fisso o bloccato: Colab lo lascia così e in Verifica risulterà «fuori dall’orario di apertura».'+(x.proposta?'':' È più lungo dell’orario di apertura: va accorciato a mano.'),
+  dove_correggere:'Pianificazione turni, cella del giorno; oppure Calendario annuale › il giorno, se l’orario del negozio è sbagliato'});
  // D-386: attività senza persone indicate = ferma (Colab non la pianifica) finché il direttore non sceglie chi la fa
  try{const R=root.GOPVRisorse,d=S();if(R?.toComplete){const L=R.toComplete(d);if(L.length)rows.push({categoria:'dati',tipo:'Dati da completare',gruppo:'attivita_persone',n:L.length,
   testo:`Attività senza persone indicate: ${L.map(x=>x.nome).join(', ')}`,
@@ -321,6 +326,16 @@ function actPreview(payload,p,o,k,da,a){const R=root.GOPVRisorse,ex=actException
  return{eccezione:ex,righe:[riga,`Mancanze certe della settimana: ${nb} prima → ${na} dopo.`],nuove:cons.nuove,risolte:cons.risolte,errore:cons.errore,ok:!cons.errore};}
 function actApply(o,ex){if(locked())return false;const R=root.GOPVRisorse;if(!R?.setException(S(),o.id,ex).ok)return false;saved();return true;}
 
+/** D-413: sposta il turno fisso dentro l'orario del negozio solo in quel giorno (stesse ore, lucchetto invariato). */
+function shiftIn(x){if(locked()||!x?.delta)return false;const row=(S().entries?.[x.giorno]||[]).find(r=>r?.dipendente===x.persona);if(!row)return false;
+ const mv=t=>{const v=tm(t);return v==null?t:hm(v+x.delta);};
+ const go=D=>{const r=(D.entries?.[x.giorno]||[]).find(q=>q?.dipendente===x.persona);if(!r)return;for(const i of [1,2,3,4])for(const k of ['e'+i,'u'+i])if(r[k])r[k]=mv(r[k]);
+  for(const L of [r.attivita,r.reparti_assegnati])for(const z of L||[])if(z){if(z.da)z.da=mv(z.da);if(z.a)z.a=mv(z.a);}
+  if(r.turno)r.turno='';};
+ if(root.GOPVUI?.commit)root.GOPVUI.commit(go);else{go(S());saved();}
+ try{root.renderDay?.(x.giorno);}catch(_){}
+ const t=`${x.persona} · ${x.giorno}: turno spostato a ${x.proposta}.`;if(root.GOPVCancella?.undoToast)root.GOPVCancella.undoToast(t);else root.notify?.(t);return true;}
+
 // ---------- azioni ----------
 function assign(p,c,o){if(locked())return false;list('coperture_forzate_v92').push(coverageDecision(p,c,o));saved();return true;}
 function acknowledge(r){if(locked())return false;const L=acks();if(!L.some(x=>ackKey(x)===ackKey(r)))L.push({giorno:r.giorno||'',dal:r.dal||'',al:r.al||'',reparto:up(r.reparto||''),tipo:r.tipo_base||r.tipo,testo:r.testo,creata:new Date().toISOString()});saved();return true;}
@@ -368,7 +383,7 @@ function rowHtml(r,i){
  const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Reparti e regole di reparto › «Se le ore non bastano».</p>`,r.disponibilita&&`<p class="p94-disp"><b>Alle ${esc(r.disponibilita.fascia)}:</b> ${r.disponibilita.teorica} persone in organico, ${r.disponibilita.effettiva} disponibili, ${r.disponibilita.fissate} già fissate, ${r.disponibilita.attivita_fuori_presidio} in attività fuori dal presidio, richieste ${r.disponibilita.richiesta} → <b>margine ${r.disponibilita.residua}</b>${r.disponibilita.assenti.length?' · assenti: '+esc(r.disponibilita.assenti.slice(0,6).map(x=>x.nome+' ('+x.motivo+')').join(', ')):''}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
   r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
  const rep=r.reparto&&r.settimana?`<button class="ds-btn sec" data-reparto="${esc(r.reparto)}" title="Fasce di presidio del reparto o copertura ridotta accettata (es. 80%)">Apri il reparto</button>`:'';// D-180
- const act=(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
+ const act=(r.fuori?.proposta&&!locked()?`<button class="ds-btn" data-shiftin="${i}">Sposta a ${esc(r.fuori.proposta)}</button>`:r.fuori?`<button class="ds-btn sec" data-shiftday="${esc(r.giorno)}">Apri il giorno</button>`:'')+(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
  return `<div class="p94-row ${cls}" data-row="${i}"><div class="t"><div class="tag">${esc(tag)}</div><div class="txt">${esc(r.testo)}</div>${det?`<details><summary>Dettagli</summary>${det}</details>`:''}</div>${act}</div>`;
 }
 /** Chiave di raggruppamento: stessa causa = un solo blocco (es. 26 turni a mano senza pausa). */
@@ -430,6 +445,8 @@ function render(force){
  p.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.fix.split(':').map(Number);const x=a.righe[i]?.dati?.[j];if(x?.fix)root.GOPV95Turni?.openFix(...x.fix);});
  p.querySelectorAll('[data-reparto]').forEach(b=>b.onclick=()=>root.gopvOpenReparto?.(b.dataset.reparto));
  p.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{const z=a.righe[+b.dataset.goto]?.azione;if(z&&typeof root[z.fn]==='function')root[z.fn](...(z.args||[]));});
+ p.querySelectorAll('[data-shiftin]').forEach(b=>b.onclick=()=>{if(shiftIn(a.righe[+b.dataset.shiftin]?.fuori))render(true);});
+ p.querySelectorAll('[data-shiftday]').forEach(b=>b.onclick=()=>root.v68ShowPlanning?.(b.dataset.shiftday));
  p.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.undo.split(':');undo(k,+i);render(true);});
  p.querySelector('[data-home]').onclick=()=>root.v68ShowHome?.();
  p.querySelector('[data-p94-weeks]')?.addEventListener('click',()=>root.GOPVWeeks?.open?.());

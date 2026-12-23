@@ -134,14 +134,14 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
  const rows=cat.filter(a=>ids.includes(a.id)||ex(a).length).map(a=>{const todo=Rs.needsPeople?Rs.needsPeople(a):false,named=Rs.namedPeople?Rs.namedPeople(a):[];
   const cells=wd.map(({g,date})=>{const o=occ.find(x=>x.id===a.id&&x.giorno===g),e=ex(a).find(x=>x.data===date);
    if(o){const who=assigned(a.id,g);return `<td class="s101-c on"><b>${esc(occLabel(o))}</b><small>${esc(hp(o.ore_persona_min))}${o.persone_min>1?` · ${o.persone_min} pers.`:''}</small>${who.length?`<small class="u-muted">${esc(who.join(', '))}</small>`:''}
-     ${lock||!o.data?'':`<button type="button" class="ds-btn link" data-u="lav-skip" data-id="${esc(a.id)}" data-d="${o.data}" title="Annulla solo in questa data">annulla</button>`}</td>`;}
-   if(e)return `<td class="s101-c off"><small>${e.tipo==='annulla'?'annullata':e.tipo==='sposta'?'spostata al '+esc(dm(e.nuova_data)):'modificata'}</small>${lock?'':`<button type="button" class="ds-btn link" data-u="lav-unex" data-id="${esc(a.id)}" data-d="${e.data}">ripristina</button>`}</td>`;
+     ${lock||!o.data?'':`<button type="button" class="ds-btn link" data-u="lav-skip" data-id="${esc(a.id)}" data-d="${o.data}" title="Elimina solo in questa data">elimina</button>`}</td>`;}
+   if(e)return `<td class="s101-c off"><small>${e.tipo==='annulla'?'eliminata':e.tipo==='sposta'?'spostata al '+esc(dm(e.nuova_data)):'modificata'}</small>${lock?'':`<button type="button" class="ds-btn link" data-u="lav-unex" data-id="${esc(a.id)}" data-d="${e.data}">ripristina</button>`}</td>`;
    return '<td class="s101-c"></td>';}).join('');
   const w=weekly.filter(o=>o.id===a.id);
   return `<tr data-s101-att="${esc(a.id)}"><th scope="row"><span class="dot" style="background:${esc(a.colore||'#888')}"></span>${esc(a.nome)}
    <small>${todo?'<span class="u-chip bad">da completare: nessuna persona indicata</span>':(a.persone?.tutti?`tutti${(a.persone.escluse||[]).length?' tranne '+a.persone.escluse.length:''}`:`${named.length} ${named.length===1?'persona indicata':'persone indicate'}`)}${a.obbligatoria===false?' · facoltativa':''}</small>
    ${w.length?`<small>${esc(w.map(o=>occLabel(o)+' nella settimana').join(' · '))}</small>`:''}
-   <button type="button" class="ds-btn link" data-u="lav-open" data-id="${esc(a.id)}">${todo?'Scegli chi lo fa →':'Dettagli →'}</button></th>${cells}</tr>`;}).join('');
+   <button type="button" class="ds-btn link" data-u="lav-open" data-id="${esc(a.id)}">${todo?'Scegli chi lo fa →':'Dettagli →'}</button>${lock?'':` <button type="button" class="ds-btn link" data-u="lav-del" data-id="${esc(a.id)}">Elimina…</button>`}</th>${cells}</tr>`;}).join('');
  const tpl=R().ESEMPI||[];
  const form=lock?'':`<details class="s101-card s101-new" ${ctx.newOpen?'open':''}><summary data-u="lav-newtoggle">+ Lavoro solo per questa settimana</summary>
   <div class="u-form s101-form" data-draft="lav-nuovo"><label class="u-field"><span>Che cosa</span><input type="text" data-lav="nome" list="s101-tpl" value="${esc(ctx.nf?.nome||'')}" placeholder="es. Inventario calzature"><datalist id="s101-tpl">${tpl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
@@ -169,7 +169,8 @@ function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
   if(!res?.ok){ctx.err=(res?.errors||['Attività non salvata.']).join(' ');U.rerender();return;}
   root.gopvOpenAttivita?.(res.id);return;}
  if(act==='lav-open'){root.gopvOpenAttivita?.(b.dataset.id);return;}
- if(act==='lav-skip'){U.commit(D=>{Rs.setException(D,b.dataset.id,{data:b.dataset.d,tipo:'annulla'});Rs.ensure?.(D);});return;}
+ if(act==='lav-del'){root.GOPV100Att?.askRemove(b.dataset.id);return;}
+ if(act==='lav-skip'){if(root.GOPV100Att?.doRemove){root.GOPV100Att.doRemove(b.dataset.id,'giorno',b.dataset.d);return;}U.commit(D=>{Rs.setException(D,b.dataset.id,{data:b.dataset.d,tipo:'annulla'});Rs.ensure?.(D);});return;}
  if(act==='lav-unex'){U.commit(D=>{Rs.clearException(D,b.dataset.id,b.dataset.d);Rs.ensure?.(D);});return;}
  if(act==='lav-add'){const f=readForm(box);ctx.nf=f;const a=tm(f.da),z=tm(f.a),n=Math.max(1,Math.min(20,Math.round(Number(f.n)||1)));
   if(!f.nome){ctx.err='Scrivi che lavoro è (es. Inventario calzature).';U.rerender();return;}

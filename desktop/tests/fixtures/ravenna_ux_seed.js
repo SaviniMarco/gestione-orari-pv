@@ -39,7 +39,8 @@ module.exports=function seed(opt){opt=opt||{};
  D.attivita_v100={rev:1,catalogo:[]};
  const defs=[
   {nome:'Scarico merce',modalita:'fissa',ora_da:'07:30',ora_a:'09:30',persone_min:2,persone_desiderate:2,persone_max:3,obbligatoria:true,ricorrenza:RIC(['LUN','GIO']),persone:P([...byG('MAGAZZINO'),...byG('ECOMM'),...byG('SOPPALCO').slice(0,2)])},
-  {nome:'Riassortimento',modalita:'matrice',obbligatoria:true,ricorrenza:RIC([]),matrice:{tipo:'fabbisogno',monte_min:0,monte_per:'settimana',giorni:{MAR:[B('07:30','08:15',3),B('08:45','09:30',2),B('14:15','14:45',1),B('17:00','18:00',2)]}},persone:P([...byG('SOPPALCO'),...byG('UOMO-DONNA'),...byG('ACTIVE')])},
+  // Riassortimento, D-413: senza buco prima dell'apertura, altrimenti è un'attività impossibile (nessun turno può contenerla) e il controllo la segnala.
+  {nome:'Riassortimento',modalita:'matrice',obbligatoria:true,ricorrenza:RIC([]),matrice:{tipo:'fabbisogno',monte_min:0,monte_per:'settimana',giorni:{MAR:[B('07:30','08:45',3),B('08:45','09:30',2),B('14:15','14:45',1),B('17:00','18:00',2)]}},persone:P([...byG('SOPPALCO'),...byG('UOMO-DONNA'),...byG('ACTIVE')])},
   {nome:'Preparazione ordini web',modalita:'fissa',ora_da:'14:00',ora_a:'16:00',persone_min:1,persone_desiderate:1,persone_max:1,obbligatoria:true,ricorrenza:RIC(DAYS.slice(0,6)),persone:P(byG('ECOMM'))}];
  const actErr=[];for(const x of defs){const r=GOPVRisorse.upsert(D,GOPVRisorse.blank(x));if(!r.ok)actErr.push(x.nome+': '+JSON.stringify(r.errors));}
  Object.assign(D,{nome_pv:'Ravenna (sintetico)',codice_negozio:'RA01',nome_manager:'Direttore Demo',week_start:W,week_status:'bozza',week_status_by_week:{[W]:'bozza'},entries,

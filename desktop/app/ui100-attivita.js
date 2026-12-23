@@ -18,9 +18,21 @@ const op=m=>{const v=Math.round((m||0)/60*100)/100;return String(v).replace('.',
 const hm=v=>{const m=R.pt(v);return m<0?'':R.hh(m);};
 const people=D=>Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.cessato).sort((a,b)=>a.localeCompare(b,'it'));
 
+const isR=a=>R.isRel(a.ora_da)||R.isRel(a.ora_a);
+/** D-411: orario abituale del negozio nel primo giorno dell'attività (non quello della settimana aperta: una data speciale sposterebbe il riferimento). */
+function baseOpen(D,a){const B=root.GOPVOpening?.base,L=(a.ricorrenza?.giorni||[]).length?a.ricorrenza.giorni:(a.ricorrenza?.date||[]).map(R.dayCode),m=t=>R.pt(t);
+ for(const g of [...L,...DAYS]){const o=B?B(D,g):null;if(o)return {a:m(o.a),b:m(o.b)};}return R.typicalOpen(R.openFromCfg(D));}
+/** Dalle/alle legati al negozio: minuti + «prima/dopo dell'apertura/chiusura». */
+const REFS=[['A-','prima dell’apertura'],['A+','dopo l’apertura'],['C-','prima della chiusura'],['C+','dopo la chiusura']];
+function relField(k,v,label){const m=String(v||'A').toUpperCase().replace(/\s+/g,'').match(/^([AC])([+-])?(\d{1,3})?$/)||[null,'A','-','0'],n=+(m[3]||0),ref=m[1]+(m[2]||'-');
+ return `<label class="att-f"><span>${label}</span><span class="att-rel"><input type="number" data-rel="${k}" data-part="n" min="0" max="600" step="15" value="${n}" aria-label="${label}: minuti"> min <select data-rel="${k}" data-part="ref" aria-label="${label}: rispetto a">${REFS.map(([x,l])=>`<option value="${x}" ${x===ref?'selected':''}>${l}</option>`).join('')}</select></span></label>`;}
+function whenHtml(D,a){const rel=isR(a),fissa=a.modalita==='fissa';if(!fissa&&a.modalita!=='fascia')return '';
+ return (rel?relField('ora_da',a.ora_da,fissa?'Inizia':'Fascia dalle')+relField('ora_a',a.ora_a,fissa?'Finisce':'alle')
+  :field(fissa?'Dalle':'Fascia dalle',inp('ora_da',a.ora_da,'time'))+field('alle',inp('ora_a',a.ora_a,'time')))
+  +`<label class="att-c att-follow"><input type="checkbox" data-att-follow ${rel?'checked':''}> <span>Segue l’orario del negozio<small>${rel?'si sposta da sola nei giorni con apertura o chiusura diversa':'spunta se deve spostarsi quando il negozio apre o chiude a un’altra ora'}</small></span></label>`;}
 function freq(a){const r=a.ricorrenza||{},g=(r.giorni||[]).map(x=>DL[x]||x).join(' ');
  const base={una_tantum:'il '+(r.date||[])[0],date:(r.date||[]).length+' date',giornaliera:'ogni giorno',giorni:g,settimanale:'ogni '+g,ogni_n_settimane:`ogni ${r.ogni_n||1} settimane (${g})`,mensile:'il giorno '+(r.giorno_mese||1)+' del mese',periodo:'periodo'+(g?' · '+g:'')}[r.tipo]||'';
- const when=a.modalita==='fissa'?`${a.ora_da}–${a.ora_a}`:a.modalita==='fascia'?`${h(a.durata_min)} tra ${a.ora_da} e ${a.ora_a}`:a.modalita==='monte_giorno'?`${h(a.monte_min)} al giorno`:a.modalita==='matrice'?mxWhen(a):`${h(a.monte_min)} a settimana`;
+ const when=a.modalita==='fissa'?(isR(a)?`da ${R.relText(a.ora_da)} a ${R.relText(a.ora_a)}`:`${a.ora_da}–${a.ora_a}`):a.modalita==='fascia'?`${h(a.durata_min)} tra ${R.relText(a.ora_da)} e ${R.relText(a.ora_a)}`:a.modalita==='monte_giorno'?`${h(a.monte_min)} al giorno`:a.modalita==='matrice'?mxWhen(a):`${h(a.monte_min)} a settimana`;
  return `${when} · ${base}`;}
 function weekOcc(D){return D.week_start?R.occurrences(D,D.week_start,R.openFromCfg(D)):[];}
 
@@ -39,7 +51,7 @@ function render(ctx,D){const L=R.catalog(D).filter(a=>ctx.arch||a.stato!=='archi
 function field(label,inner,help){return `<label class="att-f"><span>${label}</span>${inner}${help?`<small>${help}</small>`:''}</label>`;}
 function inp(k,v,type='text',extra=''){return `<input type="${type}" data-f="${k}" value="${esc(v??'')}" ${extra}>`;}
 function chk(k,v,label){return `<label class="att-c"><input type="checkbox" data-f="${k}" ${v?'checked':''}> ${label}</label>`;}
-function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrences({attivita_v100:{catalogo:[a]}},D.week_start||R.mondayOf(new Date().toISOString().slice(0,10)),()=>({a:0,b:1440}))[0];
+function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrences({attivita_v100:{catalogo:[a]}},D.week_start||R.mondayOf(new Date().toISOString().slice(0,10)),isR(a)?()=>baseOpen(D,a):()=>({a:0,b:1440}))[0];
  const errs=R.validate(a,R.openFromCfg(D)),roleOf=n=>{for(const [k] of ROLES.slice(1))if((P[k]||[]).includes(n))return k;return '';};
  const dur=o?(a.modalita==='monte_settimana'?`${h(a.monte_min)} di lavoro nella settimana${a.monte_per==='persona'?' per ciascuna persona':' in totale'}`:`durata ${h(o.durata_min)} × ${o.persone_min} ${o.persone_min===1?'persona':'persone'} = <b>${op(o.ore_persona_min)}</b>`):'';
  const groups=(D.gruppi_presidio||[]).map(g=>g.nome).filter(Boolean),all=people(D);
@@ -58,11 +70,11 @@ function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrence
   :`<p class="u-chip warn" data-att-todo>Nessuno indicato: l’attività resta «da completare» e Colab non la pianifica. Scegli «Tutti» o indica le persone.</p>`;
  const advOpen=ctx.adv?'open':'',ppOpen=ctx.pp?'open':'';
  return `<div class="u-card att-card"><div class="att-acts"><button class="ds-btn sec" data-u="att-dup">Duplica</button>${a.stato==='attiva'?'<button class="ds-btn sec" data-u="att-state" data-s="sospesa">Sospendi</button>':'<button class="ds-btn sec" data-u="att-state" data-s="attiva">Riattiva</button>'}
-  ${a.stato!=='archiviata'?'<button class="ds-btn sec" data-u="att-state" data-s="archiviata">Archivia</button>':''}<button class="ds-btn sec" data-u="att-del">Elimina</button></div>
+  ${a.stato!=='archiviata'?'<button class="ds-btn sec" data-u="att-state" data-s="archiviata">Archivia</button>':''}<button class="ds-btn sec" data-u="att-del">Elimina…</button></div>
   ${errs.length?`<div class="u-alert bad">${errs.map(esc).join('<br>')}</div>`:''}
   <h3>Cosa</h3><div class="att-grid">${field('Nome',inp('nome',a.nome))}${qty}${chk('obbligatoria',a.obbligatoria!==false,'Obbligatoria (se manca, la settimana non si valida)')}</div>
   <h3>Quando</h3><div class="att-grid">${field('Tipo di orario',`<select data-f="modalita">${Object.entries(MOD).map(([k,l])=>`<option value="${k}" ${k===a.modalita?'selected':''}>${l}</option>`).join('')}</select>`)}
-   ${a.modalita==='fissa'||a.modalita==='fascia'?field(a.modalita==='fissa'?'Dalle':'Fascia dalle',inp('ora_da',a.ora_da,'time'))+field('alle',inp('ora_a',a.ora_a,'time')):''}
+   ${whenHtml(D,a)}
    ${a.modalita==='fascia'?field('Durata da collocare (minuti)',inp('durata_min',a.durata_min,'number','min="15" step="15"'),'il programma sceglie il momento migliore nella fascia'):''}
    ${mx?mxTipoHtml(a):''}
    ${a.modalita.startsWith('monte')?field('Monte ore (minuti)',inp('monte_min',a.monte_min,'number','min="15" step="15"'))+field('Il monte ore è',`<select data-f="monte_per"><option value="complessive" ${a.monte_per!=='persona'?'selected':''}>ore di lavoro complessive</option><option value="persona" ${a.monte_per==='persona'?'selected':''}>per ciascuna persona</option></select>`):''}
@@ -93,7 +105,7 @@ function detail(D,a,ctx){const r=a.ricorrenza||{},P=a.persone||{},o=R.occurrence
 function weekOccHtml(D,a){if(!D.week_start)return '';const L=R.occurrences(D,D.week_start,R.openFromCfg(D)).filter(o=>o.id===a.id);
  const ex=(a.eccezioni||[]).filter(e=>e.data>=D.week_start&&e.data<=R.addDays(D.week_start,6));
  return `<h3>Questa settimana</h3>${L.length?`<table class="u-table"><tbody>${L.map(o=>`<tr><td>${o.giorno?DL[o.giorno]+' '+o.data.slice(8)+'/'+o.data.slice(5,7):'settimana'}</td><td>${o.modalita==='fissa'?R.hh(o.da)+'–'+R.hh(o.a):h(o.durata_min)}</td><td>${op(o.ore_persona_min)}</td>
-  <td>${o.data?`<button class="ds-btn sec" data-u="att-skip" data-d="${o.data}">Annulla solo questa</button> <button class="ds-btn sec" data-u="att-move" data-d="${o.data}">Sposta…</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="u-note">Nessuna occorrenza in questa settimana.</p>'}
+  <td>${o.data?`<button class="ds-btn sec" data-u="att-skip" data-d="${o.data}">Elimina solo questo giorno</button> <button class="ds-btn sec" data-u="att-move" data-d="${o.data}">Sposta…</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="u-note">Nessuna occorrenza in questa settimana.</p>'}
   ${ex.length?`<p class="u-note">Eccezioni: ${ex.map(e=>`${e.data} ${e.tipo==='annulla'?'annullata':'spostata al '+e.nuova_data} <button class="ds-btn sec" data-u="att-unex" data-d="${e.data}">ripristina</button>`).join(' · ')}</p>`:''}
   <p><button class="ds-btn sec" data-u="att-series">Cambia da questa settimana in poi…</button> <small class="u-note">le settimane precedenti (anche consuntivate) restano come erano</small></p>`;}
 const f0=v=>(Math.round((Number(v)||0)*10)/10).toLocaleString('it-IT');
@@ -216,6 +228,36 @@ function mxBind(box,ctx){let drag=false;const cellOf=e=>{const td=e.target.close
 
 function mutate(fn){U.commit(D=>{fn(D);R.ensure(D);});}
 function setField(a,k,v){const p=k.split('.');let o=a;for(let i=0;i<p.length-1;i++){o[p[i]]=o[p[i]]||{};o=o[p[i]];}o[p[p.length-1]]=v;}
+/** D-412: «Elimina» toglie davvero, per un giorno, per la settimana aperta o per sempre; un clic su «Annulla» rimette tutto. */
+function doRemove(id,dove,data){const a=R.byId(st(),id);if(!a)return;const nome=a.nome,w=st().week_start;let res=null;
+ {const t=JSON.parse(JSON.stringify({attivita_v100:st().attivita_v100,entries:st().entries,week_archive:st().week_archive,week_start:w,week_status:st().week_status,week_status_by_week:st().week_status_by_week}));const p=R.removeScope(t,id,dove,data);
+  if(!p.ok){root.alert?.(p.msg);return;}}
+ mutate(D=>{res=R.removeScope(D,id,dove,data);});if(!res?.ok)return;
+ try{DAYS.forEach(g=>root.renderDay?.(g));}catch(_){}
+ const D=st(),open=R.openFromCfg(D),out=new Set();
+ for(const t of res.turni){const r=(D.entries?.[t.g]||[]).find(x=>x?.dipendente===t.nome),o=open(t.g);if(!r||!o)continue;
+  for(const i of [1,2,3,4]){const x=R.pt(r['e'+i]),y=R.pt(r['u'+i]);if(x<0||y<=x||(x>=o.a&&y<=o.b))continue;if(!R.outsideCovered(D,r,{a:x,b:y},o)&&!root.GOPVFuori?.allowed?.(D,null,t.g,t.nome,x,y,o))out.add(t.g+' '+t.nome);}}
+ const dg=data?DL[R.dayCode(data)]+' '+data.slice(8)+'/'+data.slice(5,7):'';
+ const txt=`«${nome}» ${dove==='giorno'?'eliminata '+dg:dove==='settimana'?'eliminata da questa settimana':res.archiviata?'eliminata; resta leggibile solo nelle settimane già validate o pubblicate':'eliminata per sempre'}.`
+  +(res.turni.length?` Tolta da ${res.turni.length} ${res.turni.length===1?'turno':'turni'}, gli orari non cambiano.`:'')
+  +(out.size?` Ora ${out.size===1?'un turno è':out.size+' turni sono'} fuori dall’orario di apertura: ${[...out].slice(0,4).join(', ')}${out.size>4?'…':''}.`:'');
+ if(root.GOPVCancella?.undoToast)root.GOPVCancella.undoToast(txt);else root.notify?.(txt);return res;}
+function askRemove(id,pre){const D=st(),a=R.byId(D,id);if(!a||document.getElementById('att-rem'))return;const w=D.week_start,fin=!!root.GOPVCancella?.isFinal?.(D);
+ const occ=w?weekOcc(D).filter(o=>o.id===id):[],days=occ.filter(o=>o.data),dl=iso=>DL[R.dayCode(iso)]+' '+iso.slice(8)+'/'+iso.slice(5,7);
+ const opt=(k,t,d,ok)=>`<label class="c406-o${ok?'':' off'}"><input type="radio" name="attrem" value="${k}" ${ok?'':'disabled'}><span><b>${t}</b><small>${d}</small></span></label>`;
+ const no=fin?'La settimana aperta è già validata o pubblicata.':'Non è in programma questa settimana.';
+ const box=document.createElement('dialog');box.id='att-rem';box.className='gopv82-dialog c406';box.setAttribute('aria-labelledby','att-rem-t');
+ box.innerHTML=`<h2 id="att-rem-t">Elimina «${esc(a.nome)}»</h2><p>Da dove la togli?</p>
+ ${opt('giorno',`Solo un giorno ${days.length&&!fin?`<select data-att-rem-day aria-label="Giorno">${days.map(o=>`<option value="${o.data}" ${o.data===pre?'selected':''}>${esc(dl(o.data))}</option>`).join('')}</select>`:''}`,days.length&&!fin?'Gli altri giorni e le altre settimane non cambiano.':no,days.length>0&&!fin)}
+ ${opt('settimana','Tutta questa settimana','Dalla prossima settimana torna come prima.'+(occ.length&&!fin?'':' '+no),occ.length>0&&!fin)}
+ ${opt('sempre','Per sempre','Sparisce dal catalogo e da tutte le settimane non ancora pubblicate. Quelle validate o pubblicate restano come sono.',true)}
+ <p class="u-note">Viene tolta anche dai turni già scritti; gli orari dei turni non cambiano. Dopo puoi tornare indietro con «Annulla».</p>
+ <div class="gopv82-actions"><button type="button" class="ds-btn sec" data-c="no">Chiudi</button><button type="button" class="ds-btn danger" data-c="si" disabled>Elimina</button></div>`;
+ document.body.append(box);const go=box.querySelector('[data-c="si"]'),sel=box.querySelector('[data-att-rem-day]');
+ box.addEventListener('change',e=>{if(e.target===sel)box.querySelector('input[value="giorno"]').checked=true;go.disabled=!box.querySelector('input:checked');});
+ box.addEventListener('close',()=>box.remove());box.querySelector('[data-c="no"]').onclick=()=>box.close();
+ go.onclick=()=>{const k=box.querySelector('input:checked')?.value,d=sel?.value;if(!k)return;box.close();if(st().week_start!==w)return;doRemove(id,k,k==='giorno'?d:undefined);};
+ box.showModal();}
 function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-sel'){ctx.sel=b.dataset.id;U.rerender();return;}
  if(!a)return;
@@ -225,9 +267,8 @@ function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-rm'){const k=b.dataset.k,n=b.dataset.n;return mutate(()=>{const P=a.persone=a.persone||{};P[k]=(P[k]||[]).filter(x=>x!==n);});}
  if(act==='att-dup')return mutate(D=>{const r=R.duplicate(D,a.id);if(r.ok)ctx.sel=r.id;});
  if(act==='att-state')return mutate(D=>R.setState(D,a.id,b.dataset.s));
- if(act==='att-del'){const n=R.usage(D,a.id);if(n){root.alert?.(`«${a.nome}» è usata in ${n} turni: archiviala invece di eliminarla, così lo storico resta leggibile.`);return;}
-  if(root.confirm&&!root.confirm(`Eliminare «${a.nome}»?`))return;return mutate(D=>{R.remove(D,a.id);ctx.sel='';});}
- if(act==='att-skip')return mutate(D=>R.setException(D,a.id,{data:b.dataset.d,tipo:'annulla'}));
+ if(act==='att-del')return askRemove(a.id);
+ if(act==='att-skip')return doRemove(a.id,'giorno',b.dataset.d);
  if(act==='att-unex')return mutate(D=>R.clearException(D,a.id,b.dataset.d));
  if(act==='att-move'){const nd=root.prompt?.('Nuova data (AAAA-MM-GG):',b.dataset.d);if(!nd||!/^\d{4}-\d\d-\d\d$/.test(nd))return;const t=a.modalita==='fissa'?root.prompt?.('Nuovo orario (es. 10:00-13:00), vuoto = invariato:',''):'';
   const m=String(t||'').match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/);return mutate(D=>R.setException(D,a.id,{data:b.dataset.d,tipo:'sposta',nuova_data:nd,ora_da:m?hm(m[1]):'',ora_a:m?hm(m[2]):''}));}
@@ -243,6 +284,9 @@ function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(
    return mutate(D=>{const r=R.upsert(D,base);if(r.ok)ctx.sel=r.id;});}
   if(t.matches('[data-u-arch]')){ctx.arch=t.checked;U.rerender();return;}
   const a=R.byId(D,ctx.sel);if(!a)return;
+  if(t.matches('[data-att-follow]')){const o=baseOpen(D,a);if(t.checked){const v=R.toRel(a.ora_da,a.ora_a,o)||{ora_da:'A-30',ora_a:'A'};mutate(()=>Object.assign(a,v));}
+   else mutate(()=>{const x=R.resolveT(a.ora_da,o),y=R.resolveT(a.ora_a,o);a.ora_da=R.hh(Math.max(0,x));a.ora_a=R.hh(Math.min(1440,Math.max(y,x+15)));});return;}
+  if(t.dataset.rel){const k=t.dataset.rel,q=x=>box.querySelector(`[data-rel="${k}"][data-part="${x}"]`)?.value,n=Math.max(0,Math.min(600,Math.round(Number(q('n'))||0))),ref=q('ref')||'A-';mutate(()=>{a[k]=n?ref+n:ref[0];});return;}
   if(t.dataset.attAdd!=null){const k=t.dataset.attAdd,n=t.value;t.value='';if(!n)return;mutate(()=>{const P=a.persone=a.persone||{};for(const [r] of ROLES.slice(1))if(r!==k)P[r]=(P[r]||[]).filter(x=>x!==n);
     if(!(P[k]||[]).includes(n))(P[k]=P[k]||[]).push(n);});return;}
   if(t.dataset.attRep!=null){const g=t.value;if(!g)return;const T=D.turni_db||{};const ppl=Object.keys(T).filter(n=>String(T[n]?.gruppo_presidio||'')===g);
@@ -260,7 +304,7 @@ if(typeof document!=='undefined'&&!document.getElementById('att100-css')){const 
 .att-row{display:grid;grid-template-columns:14px 1fr;gap:2px 8px;text-align:left;border:1px solid #d6e2ec;border-radius:8px;background:#fff;padding:7px 9px;cursor:pointer}
 .att-row.on{border-color:var(--ds-acc,#1f5fbf);box-shadow:0 0 0 2px var(--ds-acc-bg,#e8f0fb)}.att-row small{grid-column:2;color:#4a5866}.att-row .dot{width:12px;height:12px;border-radius:50%;margin-top:3px}
 .att-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px;margin-bottom:6px}.att-f{display:flex;flex-direction:column;gap:3px;font-size:var(--ds-fs-sm,13px)}.att-f>span{font-weight:600}.att-f small{color:#4a5866}
-.att-c{display:flex;gap:6px;align-items:center;font-size:13px}.att-days{display:flex;gap:6px;flex-wrap:wrap}.att-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.att-rel{display:flex;gap:5px;align-items:center;font-weight:400}.att-rel input{width:64px}.att-follow small{display:block;color:#4a5866}.att-c{display:flex;gap:6px;align-items:center;font-size:13px}.att-days{display:flex;gap:6px;flex-wrap:wrap}.att-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .att-det{min-width:0}.att-card{min-width:0;overflow-x:auto}.att-card h3{margin:14px 0 6px;font-size:var(--ds-fs,14px);padding-top:10px;border-top:1px solid var(--ds-line,#e3e8ef)}.att-card h3:first-of-type{border-top:0;padding-top:0}.att-head-sel select{font-weight:600}.att-people select{min-width:140px}.att-bal td.n{text-align:right}.att-bal tr.tot td{font-weight:700;border-top:1px solid #c9d6e2}
 .att-segs{display:inline-flex;border:1px solid #c9d6e2;border-radius:8px;overflow:hidden;margin:2px 0 6px}.att-seg{border:0;border-right:1px solid #c9d6e2;background:#fff;padding:6px 12px;font:600 13px var(--ds-font,inherit);cursor:pointer;color:#1f2b36}.att-seg:last-child{border-right:0}.att-seg.on{background:var(--ds-acc,#1f5fbf);color:#fff}
 .att-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px}.att-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 9px;border-radius:12px;background:#eef3f9;border:1px solid #d6e2ec;font-size:13px}.att-chip button{border:0;background:transparent;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:#4a5866}.att-chip.todo{background:#fff4e0;border-color:#f0c36d;padding-right:9px}
@@ -283,7 +327,7 @@ U.screen({id:'att100',title:'Catalogo attività',panels:['att100'],render,bind,a
  sig:(D,c)=>JSON.stringify([c.sel,c.arch,D.week_start,D.attivita_v100,Object.keys(D.turni_db||{}),D.gruppi_presidio?.map(g=>g.nome),D.scheduler_cfg?.chiuso_gg,
   Object.values(D.entries||{}).map(L=>(L||[]).map(r=>[r?.dipendente,r?.attivita,r?.causale]))])});
 // Revisione schede 19/12: il bilancio delle ore è nella pagina «Lavori della settimana» (settimana101.js); apri un'attività dal programma della settimana.
-root.GOPV100Att={balanceHtml};
+root.GOPV100Att={balanceHtml,askRemove,doRemove};
 root.gopvOpenAttivita=function(id){const s=U.screens?.find(x=>x.id==='att100');if(s&&id)U.ctxFor(s).sel=id;return root.gopvShowAttivita();};
 root.gopvShowAttivita=function(){let p=document.getElementById('p-att100');const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-att100';p.className='panel';(host||document.body).append(p);}

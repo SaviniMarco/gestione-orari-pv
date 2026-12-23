@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## 99.0.0 (23/12/2026) — Correzioni dopo il primo calcolo vero (PR #26; motore v99.0, NB-99.0)
+- **Su Colab va caricato il notebook NB-99.0.** Il motore è cambiato.
+- Attività: l'orario può seguire l'apertura («30 minuti prima dell'apertura»). Se un giorno il negozio apre alle 10, l'attività si sposta da sola. Vale anche nell'Excel unico (D-411).
+- Attività: «Elimina…» chiede da dove: solo un giorno, tutta la settimana o per sempre. La toglie anche dai turni già scritti e si torna indietro con «Annulla». Le settimane validate o pubblicate non cambiano (D-412).
+- Pre-apertura e post-chiusura: sotto la tabella si vedono le date delle prossime 8 settimane con orario diverso e gli orari già spostati (D-411).
+- Prima del calcolo: segnalate le attività che nessun turno può contenere perché staccate dall'apertura, e i turni fissati fuori dall'orario del giorno, con «Sposta a…» (D-413).
+- Importazione: se il risultato copre meno dell'orario già in griglia, il programma lo dice prima di applicarlo (D-414).
+- Riepilogo di Colab: i minimi di reparto spenti non sono più elencati come scoperti; la percentuale dice su quali reparti è calcolata (D-415).
+- Esito di Colab: con chiavi scoperte o regole non rispettate non scrive più «tutti i vincoli rispettati» e l'orario non risulta approvabile. Gli scostamenti nei turni fissati a mano sono dichiarati a parte (D-416).
+- Turni spezzati: contano anche quelli con pausa tra 1 e 2 ore, prima ignorati, e hanno un passaggio proprio del calcolo che non tocca copertura minima né ore. Un passaggio che finisce il tempo non lascia più peggiorare quello già ottenuto (D-417).
+
 ## 98.9.0 (23/12/2026) — Nessuna regola fissa, spezzati in quattro domande, «Cancella orario» (PR #26; motore v98.9, NB-98.9)
 - **Su Colab va caricato il notebook NB-98.9.** Il programma riconosce un notebook non aggiornato.
 - Regole: riposo tra due turni (11 h), ore di fila senza pausa (6 h), domeniche di riposo nel mese (2) e ore da cui si può spezzare (6 h) si cambiano in valore e livello, come le altre. Se si scende sotto la legge di oggi il programma chiede conferma e poi applica la scelta. Restano fissi ferie, malattia, permessi, formazione e turni bloccati. Chi aggiorna riparte dai valori di prima (D-408).

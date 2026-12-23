@@ -148,6 +148,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ...YR().tables({},y).Istruzioni.slice(3).map(r=>['Anno · '+r[0]]),
  ['PER UN’AI CHE COMPILA IL FILE: non rinominare fogli né intestazioni, non aggiungere colonne, non cambiare «Codice», «Anno» e le date del foglio Giorni. Lascia vuote le celle che non conosci: il programma conserva i dati esistenti. Matricole come testo (es. 00123). Non inventare persone: usa le matricole del foglio Dipendenti.'],
  ['Attività: una riga per attività operativa (scarico, inventario, riunioni…). Codice vuoto = nuova attività (il codice lo assegna il programma). Modalità e Ricorrenza dall’elenco; Giorni come LUN,MER; Date GG/MM/AAAA separate da virgola; ore in ore decimali (1,5 = 1 h 30). Per toglierla: Stato = Archiviata (lo storico resta).'],
+ ['Attività: «Dalle» e «Alle» sono orari (07:00) oppure legati al negozio, come nel foglio Attività fasce: A-30 = 30 minuti prima dell’apertura, C = alla chiusura; così si spostano da sole nei giorni con orario diverso.'],
  ['Attività fasce: solo per le attività con modalità «Matrice». Una riga per fascia (Giorno, Dalle, Alle; per «persone per fascia» anche minime/desiderate/massime). Orari HH:MM oppure relativi all’orario del negozio: A-60 = 60 minuti prima dell’apertura, A = apertura, C+30 = 30 minuti dopo la chiusura. Per un giorno presente nel file le sue righe sostituiscono le fasce del programma; «-» in Dalle svuota il giorno; i giorni non presenti restano com’erano.'],
  ['Attività persone: una riga per persona e attività. Ruolo: Obbligatoria, Preferenziale, Abilitata, Esclusa («-» toglie il ruolo). Le persone non elencate mantengono il ruolo che hanno. Per un’attività nuova scrivi il suo nome nella colonna Attività e lascia vuoto il codice.'],
  ['NON SONO NEL FILE (si fanno nelle schermate): eccezioni delle singole settimane delle attività (annulla/sposta),  turni della settimana in griglia, causali di assenza e codici Zucchetti delle causali, scelte manuali delle singole fasce Money Time, richieste e approvazioni, storico e archivio delle settimane.']];}
@@ -383,8 +384,8 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
    if(!unset(v.Reparto))setF('reparto',del(v.Reparto)?'':clean(v.Reparto).slice(0,60),'reparto');
    if(!unset(v['Modalità'])){const k=X.pick(v['Modalità'],AMOD,'Modalità'),[m,t,per]=k.split(':');setF('modalita',m,'modalità');
     if(m==='matrice'){if(!x.matrice||typeof x.matrice!=='object')x.matrice=R.blankMatrix();setF('matrice.tipo',t,'modalità');if(per)setF('matrice.monte_per',per,'modalità');}}
-   if(!unset(v.Dalle))setF('ora_da',del(v.Dalle)?'':X.time(v.Dalle,'Dalle'),'orario');
-   if(!unset(v.Alle))setF('ora_a',del(v.Alle)?'':X.time(v.Alle,'Alle'),'orario');
+   if(!unset(v.Dalle))setF('ora_da',del(v.Dalle)?'':R.isRel(v.Dalle)?clean(v.Dalle).toUpperCase().replace(/\s+/g,''):X.time(v.Dalle,'Dalle'),'orario');
+   if(!unset(v.Alle))setF('ora_a',del(v.Alle)?'':R.isRel(v.Alle)?clean(v.Alle).toUpperCase().replace(/\s+/g,''):X.time(v.Alle,'Alle'),'orario');
    if(!unset(v['Durata (h)']))setF('durata_min',del(v['Durata (h)'])?0:hm(v['Durata (h)'],'Durata (h)'),'durata');
    if(!unset(v['Monte ore (h)']))setF(x.modalita==='matrice'?'matrice.monte_min':'monte_min',del(v['Monte ore (h)'])?0:hm(v['Monte ore (h)'],'Monte ore (h)'),'monte ore');
    if(!unset(v.Ricorrenza))setF('ricorrenza.tipo',X.pick(v.Ricorrenza,ARIC,'Ricorrenza'),'ricorrenza');

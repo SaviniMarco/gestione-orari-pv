@@ -94,5 +94,5 @@ async function open(){if(busy||document.getElementById('c406'))return;const D=U.
   try{DAYS.forEach(g=>{root.ensureGroupRows?.(g);root.renderDay?.(g);});}catch(_){}U.rerender();
   undoToast(k==='prima'?'Orario di Colab tolto: la settimana è com’era prima.':k==='turni'?'Turni calcolati cancellati.':'Settimana svuotata.');};
  box.showModal();}
-api.open=open;root.gopvCancellaOrario=open;
+api.open=open;api.undoToast=undoToast;root.gopvCancellaOrario=open;
 })(typeof window!=='undefined'?window:globalThis);

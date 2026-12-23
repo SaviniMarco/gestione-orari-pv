@@ -415,7 +415,7 @@ root.gopv100RestoreAuto=function(scope){const U=root.GOPVUI;const f=D=>{const n=
  if(U)U.commit(f);else{f(st());root.setMod?.();}};
 root.gopv100OpenCurve=function(){root.v68ShowDemand?.('prod');const U=root.GOPVUI;if(U){const c=U.ctxFor({id:'productivity'});c.tab='traffic';c.day='*';U.rerender();}};
 
-const api={RIP,RIP_LABEL,ripGeneral,ripWeek,setRipWeek,ripShares,reweight,activityCut,DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
+const api={RIP,RIP_LABEL,ripGeneral,ripWeek,setRipWeek,ripShares,reweight,activityCut,DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,curvePeople,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
  snapshot,recordGenerated,latestSnapshot,indicators,compare,issues,summaryHtml,colabCard,beforeExport,install,MANUAL_KIND,MT_SOURCES,_reset:()=>{cache={sig:null,val:null};}};
 root.GOPV100Curve=api;
 if(typeof module==='object'&&module.exports)module.exports=api;

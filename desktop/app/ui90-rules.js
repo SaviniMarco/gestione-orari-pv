@@ -115,12 +115,19 @@ function fuoriRule(D){const F=root.GOPVFuori;if(!F)return '';const c=D.scheduler
   const a=tmn(o.a),b=tmn(o.b);return `Dalle ${k==='pre'?hm(Math.max(0,a-v.minuti))+' alle '+o.a:o.b+' alle '+hm(Math.min(1440,b+v.minuti))}: ${esc(F.testo(v))}`;};
  const same=(k,f)=>{const L=openDays.map(g=>F.general(c,g,k)?.[f]||0);return L.length&&L[0]&&L.every(x=>x===L[0])?L[0]:'';};
  const block=k=>{const x=F.chi(c,k),n=F.eligible(D,k,c).length,md=F.modo(c,k),lab=F.LABEL[k],asks=openDays.some(g=>F.general(c,g,k)?.resp),who=F.eligible(D,k,c).filter(p=>figs.includes(p));
+  // D-411: le date con orario diverso dal solito (settimana aperta e otto settimane dopo): la regola si sposta da sola, qui si vede dove
+  const w0=D.week_start,G=root.GOPVCal,sp=[];if(w0&&G?.resolveDay)for(let i=0;i<63;i++){const d=G.add(w0,i),g=DAYS[i%7],b=GOPVOpening.base(D,g);let o=null;try{o=(i<7?GOPVOpening.effective(D,g):dayOpen(D,d));}catch(_){continue;}
+   const v=F.forDate(D,d,c)[k];if(!v)continue;const same=(!o&&!b)||(o&&b&&o.a===b.a&&o.b===b.b);if(v.src!=='D'&&(same||(o&&b&&(k==='pre'?o.a===b.a:o.b===b.b))))continue;
+   const t=!o?'negozio chiuso: nessuno':!F.on(v)?(v.src==='D'?'nessuno (scelto per questa data)':'nessuno'):`${k==='pre'?`apre alle ${o.a}: dalle ${hm(Math.max(0,tmn(o.a)-v.minuti))} alle ${o.a}`:`chiude alle ${o.b}: dalle ${o.b} alle ${hm(Math.min(1440,tmn(o.b)+v.minuti))}`}, ${esc(F.testo(v))}${v.src==='D'?' (scelto per questa data)':''}`;
+   if(!F.on(v)&&v.src!=='D'&&!F.on(F.general(c,g,k)))continue;sp.push(`<li${i<7?' class="now"':''}><b>${DAY_LONG[i%7].toLowerCase()} ${d.slice(8)}/${d.slice(5,7)}</b>${i<7?' <span class="u-chip">settimana aperta</span>':''} ${t}</li>`);}
+  const dates=sp.length?`<div class="u-fo-dates" data-ux411="${k}"><b>Date con orario diverso</b> <small class="u-muted">prossime 8 settimane; la regola si sposta da sola</small><ul>${sp.join('')}</ul><button type="button" class="ds-btn link" ${U.go('gopvShowCalendar')}>Cambia una data nel Calendario annuale →</button></div>`:`<p class="u-note" data-ux411="${k}">Se una data ha un orario diverso (Calendario annuale), la regola si sposta da sola${k==='pre'?': apertura alle 10 invece che alle 9 = tutto un’ora dopo':''}. Nelle prossime 8 settimane nessuna.</p>`;
   return `<section class="u-fo-card" data-ux405="${k}" data-draft="fuori-${k}"><h4>${lab} <small class="u-muted">${k==='pre'?'prima dell’apertura al pubblico':'dopo la chiusura al pubblico'}</small></h4>
   <div class="u-fo-all"><b>Tutti i giorni aperti</b>${FOF.map(([f,l],i)=>`<label><input type="text" inputmode="numeric" data-foall="${k}|${f}" value="${esc(same(k,f))}" placeholder="—" aria-label="${lab}, tutti i giorni: ${l}"> ${i===0?(k==='pre'?'minuti prima':'minuti dopo'):i===2?'di cui responsabili':i===3?'di cui con le chiavi':l}</label>`).join('')}
    <button type="button" class="ds-btn sec" data-u="foall" data-k="${k}">Applica a tutti i giorni</button>${openDays.some(g=>F.general(c,g,k))?`<button type="button" class="ds-btn link" data-u="foclear" data-k="${k}">Togli tutto</button>`:''}</div>
-  <table class="u-tab u-fo"><thead><tr><th>Giorno</th><th>${k==='pre'?'Minuti prima':'Minuti dopo'}</th><th>Persone</th><th>di cui responsabili</th><th>di cui con le chiavi</th><th>Cosa succede</th></tr></thead><tbody>
+  <table class="u-tab u-fo"><thead><tr><th>Giorno</th><th>${k==='pre'?'Minuti prima':'Minuti dopo'}</th><th>Persone</th><th>di cui responsabili</th><th>di cui con le chiavi</th><th>Cosa succede di solito</th></tr></thead><tbody>
   ${DAYS.map((g,i)=>`<tr data-key="${'fo|'+k+'|'+g}"><td>${DAY_LONG[i]}</td>${c.chiuso_gg?.[g]?'<td></td><td></td><td></td><td></td>':FOF.map(([f,l])=>`<td>${cell(k,g,f,l)}</td>`).join('')}<td>${phrase(k,g)}</td></tr>`).join('')}</tbody></table>
   <div class="u-err" data-err="fuori-${k}" role="status"></div>
+  ${dates}
   ${asks?(who.length?`<p class="u-note">Figure di responsabilità tra queste persone: <b>${esc(who.join(', '))}</b>.</p>`:`<p class="u-note"><span class="u-chip warn">Nessuna figura di responsabilità</span> Compila «Figura di responsabilità» nella scheda di chi lo è: <button type="button" class="ds-btn link" ${U.go('v68ShowPeople',['db'])}>Dipendenti →</button></p>`):''}
   <div class="u-fo-opt"><label>Se non si riesce <select data-fomodo="${k}" aria-label="${lab}: obbligatoria o preferibile"><option value="hard" ${md==='hard'?'selected':''}>Obbligatoria: la settimana non si valida</option><option value="soft" ${md==='soft'?'selected':''}>Preferibile: solo un avviso</option></select></label>
   <label>A chi si applica <select data-fochi="${k}" aria-label="${lab}: a chi si applica">${[['tutti','Tutti'],['reparti','Solo alcuni reparti'],['persone','Solo alcune persone']].map(([v,l])=>`<option value="${v}" ${x.modo===v?'selected':''}>${l}</option>`).join('')}</select> <span class="u-muted">${n} ${n===1?'persona':'persone'}</span></label></div>
@@ -129,6 +136,9 @@ function fuoriRule(D){const F=root.GOPVFuori;if(!F)return '';const c=D.scheduler
  return `<h3 style="margin:16px 0 4px">Pre-apertura e post-chiusura</h3>
  <p class="u-note">Persone presenti a negozio chiuso anche senza un’attività. Colab allunga i turni di chi è indicato; quelle ore sono lavorate ma non contano nel presidio né nella produttività. Chi ha un turno fisso o bloccato resta com’è. Una data diversa dal solito si imposta nel Calendario annuale, cliccando sul giorno.</p>
  ${block('pre')}${block('post')}`;}
+/** Orario di una data qualsiasi: eventi del libro annuale e calendario (stessa risoluzione della settimana aperta). */
+function dayOpen(D,d){const G=root.GOPVCal,A=root.GOPV86,y=+d.slice(0,4),e=D.produttivita?.annual86?.years?.[y]?.events?.[d];
+ if(e?.type==='Chiusura')return null;if(e?.from&&e?.to)return {a:e.from,b:e.to};const v=G.resolveDay(D,d).orari.v;return v.chiuso?null:{a:v.a,b:v.b};}
 function closureRule(D){const v=String(D.scheduler_cfg?.chiusura_policy||'riposo_flag_scala_ore');
  return `<div class="u-form" data-ux385="regola-chiusure" style="margin-top:10px"><label class="u-field"><span>Giorni chiusi: come contano le ore dei dipendenti</span>
   <select data-sel="scheduler_cfg.chiusura_policy">${CLOSE_OPTS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(l)}</option>`).join('')}</select>
@@ -398,5 +408,5 @@ root.gopvOpenRules=function(topic){if(topic==='reparti'){root.gopvShowReparti?.(
 // D-393: i reparti hanno una pagina propria (menu Persone): ui393-reparti.js ridefinisce gopvOpenReparto.
 root.GOPVRulesUI={onChange:(e,box)=>onChange(e,box),action:(a,b,ev)=>action(a,b,ev),mode:(D,path,label)=>mode(D,path,label),V};
 U.screen({id:'rules',title:'Regole e presidi',panels:['rules'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.scheduler_cfg,D.gruppi_presidio,D.week_start,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.causali,D.causali_week,Object.values(D.turni_db||{}).map(p=>[p.gruppo_presidio,p.reparti_abilitati]),c.topic,c.grpMore,c.r95sel,c.r95tab,c.r95day,c.r95pop])});
+ sig:(D,c)=>JSON.stringify([D.calendario_v330,D.produttivita?.annual86?.years,D.scheduler_cfg,D.gruppi_presidio,D.week_start,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.causali,D.causali_week,Object.values(D.turni_db||{}).map(p=>[p.gruppo_presidio,p.reparti_abilitati]),c.topic,c.grpMore,c.r95sel,c.r95tab,c.r95day,c.r95pop])});
 })(typeof window!=='undefined'?window:globalThis);

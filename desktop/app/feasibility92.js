@@ -210,6 +210,35 @@ function actModel(M,payload,groups,opt={}){
  const grpsOf=e=>groups.filter(g=>M.canCover(e,g)).concat(actG.filter(g=>actOk(e,g)));
  const actNeed=(d,sl)=>{const o={};for(const a of ACT)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+x===sl&&+mn>0)o[up(a.gruppo)]=Math.max(o[up(a.gruppo)]||0,+mn);return o;};
  return {ACT,actG,actBy,curveX,allG,actOk,grpsOf,actNeed};}
+/** D-413: durata minima di un pezzo di turno (come il motore: sotto le 3 h, o la regola scelta, un tratto isolato non esiste).
+ *  0 = la regola non è obbligatoria, nessuna deduzione certa. */
+function minPiece(M,payload){if(M.mode('min_parte_spezzato')!=='hard')return 0;const l=M.lim||{},c=payload.config||{};
+ const v='min_parte_spezzato_h' in l?Math.round(num(l.min_parte_spezzato_h)*60):c.min_parte_spezzato_min!=null?int(c.min_parte_spezzato_min):'min_ore_turno' in l?Math.round(num(l.min_ore_turno)*60):int(c.min_turno_min,180);
+ return M.mode('parti_turno_con_pausa',null,'soft')==='hard'?v:Math.min(v,120);}// turno con pausa breve: parti di almeno 2 h
+/** D-413 (primo calcolo vero 23/12): attività fuori orario che non si può attaccare a nessun turno. Fuori dall'apertura si lavora solo
+ *  in un'attività o in una pre-apertura/post-chiusura: se tra la fascia e l'apertura c'è un vuoto, resta un pezzo di turno isolato,
+ *  più corto del minimo. Per ogni fascia servono almeno «min» persone abilitate che possano farla. */
+function detachedActivities(M,payload,ACT){const mp=minPiece(M,payload),gran=M.gran,out=[];if(!mp)return out;const FO=payload.fuori_orario_v392||{};
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;const cache={};
+  const slotsOf=n=>{if(cache[n])return cache[n];const S=new Set();for(let t=op[0];t<op[1];t+=gran)S.add(t);
+   for(const a of payload.attivita_v100||[]){if(!(a?.abilitati||[]).includes(n))continue;for(const [g,x,,mx] of a.slot_min||[])if(g===d&&(mx==null||+mx>0))S.add(+x);for(const t of a.totali||[])for(const [g,x] of t.slots||[])if(g===d)S.add(+x);}
+   for(const w of FO[d]||[])if((w.ammessi||[]).includes(n))for(const x of w.slots||[])S.add(+x);return cache[n]=S;};
+  for(const a of ACT){const rows=(a.slot_min||[]).filter(([g,x,mn])=>g===d&&+mn>0&&(+x<op[0]||+x>=op[1])).map(([,x,mn])=>({x:+x,mn:+mn})).sort((p,q)=>p.x-q.x);if(!rows.length)continue;
+   const elig=(a.abilitati||[]).filter(n=>{const e=M.emps.find(z=>z.nome===n);return e&&!M.fixed[n]?.[d]&&!M.absence(e,d,null);});
+   const bad=rows.filter(({x,mn})=>{if(elig.length<mn)return false;// già persone insufficienti: altra causa
+     return elig.filter(n=>{const S=slotsOf(n);let i=x,j=x+gran;while(S.has(i-gran))i-=gran;while(S.has(j))j+=gran;return j-i>=mp;}).length<mn;});
+   for(let i=0;i<bad.length;){let j=i;while(j+1<bad.length&&bad[j+1].x===bad[j].x+gran)j++;out.push({a,d,da:bad[i].x,al:bad[j].x+gran,min:Math.max(...bad.slice(i,j+1).map(z=>z.mn)),op,mp});i=j+1;}}}
+ return out;}
+/** D-413: turni già fissati (fissi della scheda o bloccati) che escono dall'orario del negozio di quel giorno senza un'attività o una
+ *  pre-apertura che lo giustifichi. Colab li lascia così e il controllo finale li segna come errore. Proposta: stesso turno
+ *  spostato dentro l'apertura (mai applicata da sola). [{persona,giorno,turno,op:[a,b],delta,proposta}] */
+function outsideShifts(payload){const M=model(payload),out=[];const acts=new Map((payload.attivita_v100||[]).map(a=>[String(a?.id),a]));
+ for(const e of M.emps)for(const d of DAYS){const row=M.fixed[e.nome]?.[d],op=M.open[d];if(!row||!op)continue;const sg=segments(row);if(!sg.length)continue;
+  const A=(row.attivita||[]).map(x=>[tm(x.da),tm(x.a)]).filter(([a,b])=>a!=null&&b>a),W=((payload.fuori_orario_v392||{})[d]||[]).filter(w=>(w.ammessi||[]).includes(e.nome)).map(w=>[tm(w.da),tm(w.a)]);
+  let bad=false;for(const [a,b] of sg)for(let t=a;t<b&&!bad;t+=5)if((t<op[0]||t>=op[1])&&!A.concat(W).some(([x,y])=>x<=t&&t<y))bad=true;if(!bad)continue;
+  const a0=sg[0][0],b1=sg[sg.length-1][1],delta=b1-a0>op[1]-op[0]?null:a0<op[0]?op[0]-a0:b1>op[1]?op[1]-b1:null;const f=L=>L.map(([a,b])=>hm(a)+'–'+hm(b)).join(' / ');
+  out.push({persona:e.nome,giorno:d,turno:f(sg),op,delta,proposta:delta?f(sg.map(([a,b])=>[a+delta,b+delta])):null});}
+ return out;}
 function analyze(payload,opt={}){
  const M=model(payload),probs=[],gran=M.gran;
  if(opt.manuali!==false)for(const c of manualConflicts(payload).filter(c=>!c.avviso))probs.push({tipo:'Turno inserito a mano non conforme',dove:`${c.persona} · ${c.giorno} ${c.fascia}`,
@@ -226,6 +255,11 @@ function analyze(payload,opt={}){
  // nel presidio vendita valgono anche nel minimo del negozio (come i reparti «curva»).
  const {ACT,actG,actBy,curveX,allG,actOk,grpsOf,actNeed}=actModel(M,payload,groups,opt);
  const actLab=g=>'attività «'+(actBy[g]?.nome||g)+'»';
+ if(opt.strutturali!==false)for(const x of detachedActivities(M,payload,ACT)){const pre=x.da<x.op[0],vuoto=pre?x.al<x.op[0]:x.da>x.op[1];
+  add(`Attività «${x.a.nome}» impossibile`,`${x.d} ${hm(x.da)}-${hm(x.al)} · attività «${x.a.nome}»`,
+   (vuoto?`${x.d} il negozio ${pre?`apre alle ${hm(x.op[0])} e l’attività finisce alle ${hm(x.al)}`:`chiude alle ${hm(x.op[1])} e l’attività inizia alle ${hm(x.da)}`}: in mezzo non può esserci nessuno, `:'')+`e un pezzo di turno deve durare almeno ${h1(x.mp/60)} h. Nessun turno può contenerla`,
+   `Catalogo attività -> ${x.a.nome} -> «Segue l’orario del negozio», così si sposta da sola; oppure «Elimina» solo per questo giorno`,
+   {giorno:x.d,dal:hm(x.da),al:hm(x.al),reparto:'',attivita:x.a.id,staccata:true});}
  // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
  // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
  const on=m=>opt.obiettivi?m!=='off':m==='hard';
@@ -524,7 +558,7 @@ function unmodelledActivities(payload){const M=model(payload),out=[];
     disponibili_min:Math.min(...L.map(x=>x.ok)),scoperta_alle:worst.ok<worst.mn?hm(worst.sl):null});}}
  return out;}
 function analyzeLevels(payload){
- const gen=analyze(generalPayload(payload),{manuali:false}),wk=analyze(payload);
+ const gen=analyze(generalPayload(payload),{manuali:false,strutturali:false}),wk=analyze(payload);
  const key=p=>p.tipo+'|'+p.dove;const seen=new Set(gen.problemi.map(key));
  gen.problemi.forEach(p=>{p.livello='generale';p.perche='anche con tutte le persone presenti: '+p.perche;});
  const extra=wk.problemi.filter(p=>!seen.has(key(p)));extra.forEach(p=>{p.livello='settimana';});
@@ -537,10 +571,11 @@ function analyzeLevels(payload){
  const manuali=wk.problemi.filter(p=>p.manuale);
  const avvisi_manuali=manualConflicts(payload).filter(c=>c.avviso);
  let non_modellate=[];try{non_modellate=unmodelledActivities(payload);}catch(_){}
- return{avvisi_manuali,non_modellate,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
+ let turni_fuori=[];try{turni_fuori=outsideShifts(payload);}catch(_){}
+ return{avvisi_manuali,non_modellate,turni_fuori,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={unmodelledActivities,forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={outsideShifts,detachedActivities,unmodelledActivities,forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);

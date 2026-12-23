@@ -49,8 +49,10 @@ def _apply_solver_strategy_params(solver, cfg):
 # Livello 3 «qualita'»: equita' rotazioni, continuita' reparti, spezzati, stabilita', modelli A/B/C, riposi consecutivi.
 # Ogni livello e' ottimizzato tenendo fermo il risultato dei livelli precedenti, ripartendo dalla soluzione trovata.
 # Con solver_strategy.obiettivo = 'pesato' si torna alla somma pesata unica delle versioni precedenti.
-_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10, 6: 0.25}
-_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita', 6: 'da_evitare'}
+_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10, 6: 0.25, 7: 0.20}
+_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita', 6: 'da_evitare', 7: 'spezzati'}
+# Livello 7 «spezzati» (D-417, tra equita' e qualita'): giornate spezzate, prima un termine tra tanti dell'ultimo livello che
+# restava senza tempo (primo calcolo vero 23/12: circa meta' evitabili). Copertura ed equita' gia' raggiunte non cambiano.
 # v96 (D-143): livello «equita'» tra fabbisogno e qualita'. Con il fabbisogno gia' fissato decide CHI lavora sabato,
 # domenica, mattina, pomeriggio, spezzato a parita' di copertura: prima questi termini erano pochi punti in un obiettivo
 # da decine di migliaia e il solver li trascurava.
@@ -394,7 +396,59 @@ def _v93_solve_first(model, cfg, planned_s, max_s):
     return solver, st, first
 
 
-def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
+def _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati, minimi=None):
+    """D-417: riduce le giornate spezzate a parita' di tutto il resto. Invece di riaprire l'intera settimana, a ogni giro
+    rimette in gioco solo due giorni (o un gruppo di persone) e tiene fermi gli altri turni: con molte persone e' molto
+    piu' rapido. I vincoli e i risultati dei livelli precedenti sono nel modello, quindi non possono peggiorare."""
+    t0 = time.monotonic()
+    vals = list(best_solver.ResponseProto().solution)
+    tutte = sorted({i for vic in vicinati.values() for i in vic})
+    giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
+    nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
+    giri = [set(vicinati[a]) | set(vicinati[b]) for i, a in enumerate(giorni) for b in giorni[i + 1:]]
+    passo = max(4, len(nomi) // 5)
+    giri += [set().union(*(vicinati[k] for k in (nomi + nomi)[i:i + passo])) for i in range(0, len(nomi), max(1, passo // 2))]
+    if not giri:
+        giri = [set(tutte)]
+    best, valore, fermi, n = best_solver, int(round(best_solver.Value(expr))), 0, 0
+    while valore < 0 and fermi < len(giri) and not _V96.stop_requested:
+        resto = slice_s - (time.monotonic() - t0)
+        if resto < 1.0:
+            break
+        liberi = giri[n % len(giri)]
+        n += 1
+        prova = model.Clone()
+        pv = prova.Proto().variables
+        for i in tutte:
+            if i not in liberi:
+                pv[i].domain.clear()
+                pv[i].domain.extend([vals[i], vals[i]])
+        # Le ore della settimana di ogni persona e il presidio minimo gia' raggiunto in ogni fascia restano quelli che sono.
+        for k in nomi:
+            if any(i in liberi for i in vicinati[k]):
+                prova.Add(sum(prova.GetBoolVarFromProtoIndex(i) for i in vicinati[k]) == sum(vals[i] for i in vicinati[k]))
+        for var, minimo in minimi or ():
+            prova.Add(var >= min(int(minimo), int(best.Value(var))))
+        prova.ClearHints()
+        prova.Proto().solution_hint.vars.extend(range(len(vals)))
+        prova.Proto().solution_hint.values.extend(vals)
+        prova.Maximize(expr)
+        solver = _v91_new_solver(cfg, max(1.0, min(resto, max(25.0, slice_s / 8.0))))
+        # Quasi tutto e' fermo: la semplificazione completa del modello costerebbe piu' della ricerca.
+        solver.parameters.max_presolve_iterations = 1
+        solver.parameters.cp_model_probing_level = 0
+        solver.parameters.symmetry_level = 0
+        st = solver.StatusName(_V96.solve(solver, prova))
+        nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
+        if nuovo > valore:
+            best, valore, fermi = solver, nuovo, 0
+            vals = list(solver.ResponseProto().solution)
+        else:
+            fermi += 1
+    return best, n, round(time.monotonic() - t0, 2)
+
+
+def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=None, minimi=None):
     """Risolve i livelli in ordine. Restituisce (solver con la soluzione migliore, stato, rapporto)."""
     strategy = (cfg or {}).get('solver_strategy') or {}
     mode = str(strategy.get('obiettivo') or (cfg or {}).get('obiettivo_v91') or 'gerarchico').strip().lower()
@@ -433,6 +487,20 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
         if best_solver is None and first_cap_s:
             slice_s = min(max(slice_s, remaining * 0.8), float(first_cap_s))  # prima soluzione: piu' tempo, ma lascia la riserva
         expr = sum(terms)
+        if k == 7 and best_solver is not None:
+            iniziale = int(round(best_solver.Value(expr)))
+            try:
+                best_solver, giri, secondi = _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati or {}, minimi)
+            except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
+                giri, secondi = 0, 0.0
+                report['spezzati_errore'] = repr(exc)[:200]
+            value = int(round(best_solver.Value(expr)))
+            all_optimal = all_optimal and value == 0
+            report['livelli'].append({'livello': _V91_TIER_NAMES[k], 'stato': 'OPTIMAL' if value == 0 else 'FEASIBLE', 'tempo_s': secondi,
+                                      'valore': value, 'limite': 0.0, 'iniziale': iniziale, 'giri': giri})
+            model.Add(expr >= value)
+            _v91_set_hint_from(model, best_solver)
+            continue
         model.Maximize(expr)
         first = None
         if best_solver is None:
@@ -479,6 +547,11 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None):
             if best_solver is None:
                 report['tempo_s'] = round(time.monotonic() - started, 2)
                 return solver, st, report
+            # D-417: il livello non ha migliorato in tempo, ma quello che l'orario ha gia' ottenuto resta un minimo per i
+            # livelli successivi. Prima non veniva fissato e la «qualita'» poteva togliere copertura senza dirlo.
+            value = int(round(best_solver.Value(expr)))
+            row.update(valore=value, mantenuto=True)
+            model.Add(expr >= value - int(math.floor(abs(value) * tolerance.get(k, 0.0))))
             continue
         report['livelli'].append(row)
     report['tempo_s'] = round(time.monotonic() - started, 2)
@@ -2457,6 +2530,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     overtime_vars = {}
     split_count_terms = defaultdict(list)
     split_day_by_emp_day = {}
+    split_v417 = {}  # (persona, giorno) -> (spezzato vero 0/1, due parti 0/1) dei turni flessibili
     split_cap_terms_v409 = defaultdict(list)  # D-409: il massimo a settimana conta tutti gli spezzati (pausa oltre la pausa breve)
     tipo_days_v397 = defaultdict(list)  # D-397: (nome, id tipologia) -> giorni in cui il suo spezzato e' di quella tipologia
     fixed_week_template = {}
@@ -2816,7 +2890,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 for eidx, en in enumerate(ends):
                     for sidx in range(eidx + 1, len(starts)):
                         gap_min = slots[sidx] - (slots[eidx] + gran)
-                        if gap_min >= split_count_min or (gap_min > pausa_breve_v97 and _v397_mode(e, cfg, 'max_spezzati_sett', max_spezzati_mode_v63) != 'off'):
+                        if gap_min >= split_count_min or gap_min > pausa_breve_v97:
                             sp = model.NewBoolVar(f'splitcnt_{name}_{d}_{eidx}_{sidx}')
                             model.Add(sp <= en)
                             model.Add(sp <= starts[sidx])
@@ -2831,6 +2905,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 split_day_by_emp_day[(name, d)] = split_day
                 # al massimo due parti al giorno: una sola coppia uscita/rientro, quindi la somma vale 0 o 1
                 split_cap_terms_v409[name].append(split_day + sum(brevi_v409))
+                split_v417[(name, d)] = (split_day + sum(brevi_v409), is_split_day)
 
     # Riposo minimo tra turni: HARD blocca, SOFT penalizza, OFF disattiva.
     for e in active:
@@ -4020,6 +4095,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     # spezzato solo nei giorni con reale differenza tra fascia alta e bassa.
     # v91 (gerarchico): la copertura dei picchi e' gia' fissata al livello 2, quindi un premio allo spezzato
     # aggiungerebbe solo spezzati che non coprono nulla in piu'. Ogni giornata spezzata ha invece un piccolo costo.
+    obj_sp417 = []  # D-417: livello proprio per le giornate spezzate
     if v91_hier:
         # v97 (P2-5, D-344): prima 2, meno di una persona in piu' nel reparto (40): il motore preferiva lo spezzato lungo
         # pur di usare meno persone. Ora uno spezzato lungo costa piu' di una persona in piu': si usa solo se serve.
@@ -4031,12 +4107,17 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             for _g, _rows in (data.get(_src) or {}).items():
                 for _r in _rows or []:
                     _sg = _diag_segments_from_row(_r)
-                    if len(_sg) > 1 and max(_sg[i + 1][0] - _sg[i][1] for i in range(len(_sg) - 1)) >= split_count_min:
+                    if len(_sg) > 1 and max(_sg[i + 1][0] - _sg[i][1] for i in range(len(_sg) - 1)) > pausa_breve_v97:
                         _pref_split.add((_r.get('nome'), str(_g).upper()))
         if split_cost:
             for (_n, _d), split_var in split_day_by_emp_day.items():
                 if split_var is not None and (_n, _d) not in _pref_split:
                     obj_t3.append(-split_cost * split_var)
+            # D-417: conta ogni spezzato vero (pausa oltre la pausa breve), non solo quelli con pausa da 2 ore in su: quelli
+            # tra 1 e 2 ore non costavano niente e il motore ne metteva senza bisogno. Il turno con pausa breve pesa un quarto.
+            for (_n, _d), (_vero, _due) in split_v417.items():
+                if (_n, _d) not in _pref_split:
+                    obj_sp417.append(-(3 * _vero + _due))
     for d in ([] if v91_hier else DAYS):
         active_curve = [float(curve[d][sl]) for sl in sorted(day_slots.get(d, set()))]
         peak_spread = max(0, int(round(max(active_curve) - min(active_curve)))) if active_curve else 0
@@ -4240,10 +4321,16 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         _V96.set_context(solution_label, cover, hard_min, curve, v91_money_time, slots, day_slots, gran, _time_limit_s)
     except Exception:
         pass  # il monitoraggio non deve mai impedire il calcolo
+    _vic417 = defaultdict(list)
+    for (_n, _d, _sl), _v in x.items():
+        if hasattr(_v, 'Index') and not _v91_is_const_zero(model, _v):
+            _vic417[('g', _d)].append(_v.Index())
+            _vic417[('p', _n)].append(_v.Index())
     solver, status_name, lex_report = _v91_lex_solve(
-        model, ([(1, obj_t1), (6, obj_ev408), (5, obj_t5), (2, obj_t2), (4, obj_eq), (3, obj_t3)] if _stab_prima else
-                [(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
-        first_cap_s=cfg.get('_v91_first_tier_cap_s'))
+        model, ([(1, obj_t1), (6, obj_ev408), (5, obj_t5), (2, obj_t2), (4, obj_eq), (7, obj_sp417), (3, obj_t3)] if _stab_prima else
+                [(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (7, obj_sp417), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
+        first_cap_s=cfg.get('_v91_first_tier_cap_s'), vicinati=_vic417,
+        minimi=[(cover[(d, sl)], hard_min[d][sl]) for d in DAYS for sl in sorted(day_slots.get(d, set())) if hard_min[d][sl] > 0])
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
     lex_report['punto_di_partenza_slot'] = _hinted
@@ -7808,7 +7895,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.9'  # v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.0'  # v99.0: D-415 (reparti), D-416 (esito), D-417 (spezzati). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -7985,6 +8072,37 @@ def _v98_attivita_mancanti(data, out):
     return res
 
 
+_V416_VIOLAZIONI = {
+    'TURNO_SU_GIORNO_CHIUSO': 'turno in un giorno chiuso', 'FUORI_ORARIO_APERTURA': "turno fuori dall'orario del negozio",
+    'OFF_FISSO_LAVORATO': 'turno nel giorno libero fisso', 'GIORNO_INDISPONIBILE_LAVORATO': "turno in un giorno di assenza",
+    'WEEKEND_NON_DISPONIBILE_LAVORATO': 'turno nel weekend non disponibile', 'MAX_ORE_GIORNO_SUPERATO': 'troppe ore nel giorno',
+    'SEGMENTO_CONTINUO_OLTRE_6H': 'troppe ore di fila', 'PAUSA_MANCANTE_OLTRE_6H': 'pausa mancante',
+    'TURNO_SOTTO_MINIMO': 'turno troppo corto', 'SEGMENTO_SPEZZATO_SOTTO_MINIMO': 'una parte del turno troppo corta',
+    'PAUSA_INSUFFICIENTE': 'pausa troppo corta', 'PAUSA_SPEZZATO_OLTRE_MASSIMO': 'pausa troppo lunga',
+    'RIPOSO_11H_VIOLATO': 'riposo tra due turni troppo corto',
+}
+
+
+def _v416_controllo_finale(data, out):
+    """D-416: chiavi scoperte e regole non rispettate nell'orario prodotto. Ogni voce dice se il turno e' stato fissato a
+    mano: quello e' una scelta del direttore, si dichiara ma non rende parziale il calcolo."""
+    manc = out.get('mancanze') or {}
+    fissati = {(r.get('nome'), g) for g, rs in ((data or {}).get('turni_manual_locked') or {}).items() for r in rs or [] if r.get('nome')}
+    fissi = {e.get('nome') for e in (data or {}).get('dipendenti') or [] if e.get('fisso')}
+    res = []
+    for k in ((manc.get('chiavi') or {}).get('dettaglio') or []):
+        res.append({'tipo': k.get('tipo'), 'giorno': k.get('giorno'), 'a_mano': False,
+                    'testo': f"chiavi {'apertura' if k.get('tipo') == 'CHIAVI_APERTURA' else 'chiusura'} mancanti {k.get('giorno')} alle {k.get('ora')}"})
+    for v in ((manc.get('violazioni_sicurezza_legali') or {}).get('dettaglio') or []):
+        if not isinstance(v, dict):
+            continue
+        g = v.get('giorno') or v.get('a_giorno')
+        res.append({'tipo': v.get('tipo'), 'giorno': g, 'dipendente': v.get('dipendente'),
+                    'a_mano': (v.get('dipendente'), g) in fissati or v.get('dipendente') in fissi,
+                    'testo': f"{v.get('dipendente')} {g}: {_V416_VIOLAZIONI.get(v.get('tipo'), v.get('tipo'))}" + (f" ({v['segmento']})" if v.get('segmento') else '')})
+    return res
+
+
 def _v93_esito(data, out, is_a):
     diag = out.setdefault('diagnostics', {})
     status = out.get('solver_status')
@@ -8047,8 +8165,23 @@ def _v93_esito(data, out, is_a):
         det = '; '.join(f"{z['nome']} {z['giorno']} {z['fascia']} (mancano {z['mancano']} {('persona' if z['mancano'] == 1 else 'persone') if z['tipo'] == 'persone' else 'ore'})".replace('  ', ' ')
                         for z in att_hard[:5]) + (f' e altre {len(att_hard) - 5}' if len(att_hard) > 5 else '')
         msg = msg + ' Attività obbligatorie scoperte: ' + det + '. Controllare persone abilitate e disponibili, o spostare/annullare l\'attività.'
+    # D-416 (secondo calcolo vero 23/12): «tutti i vincoli rispettati» era scritto anche con chiavi scoperte e turni fuori orario.
+    finale = _v416_controllo_finale(data, out) if code in ('COMPLETO', 'PARZIALE') else []
+    gravi = [z for z in finale if not z['a_mano']]
+    a_mano = [z for z in finale if z['a_mano']]
+    elenco = lambda L: '; '.join(z['testo'] for z in L[:5]) + (f' e altri {len(L) - 5}' if len(L) > 5 else '')
+    if gravi and code == 'COMPLETO':
+        code = 'PARZIALE'
+        msg = 'Orario calcolato ma non a posto: ci sono problemi da correggere prima di validare.'
+    if gravi:
+        msg += ' Da correggere: ' + elenco(gravi) + '.'
+    if a_mano:
+        if code == 'COMPLETO':
+            msg = 'Orario completo.'
+        msg += ' Nei turni fissati da te: ' + elenco(a_mano) + '.'
     importabile = code in ('COMPLETO', 'PARZIALE')
     esito = {
+        'problemi': finale,
         'attivita_mancanti': att_manc,
         'approvabile': code == 'COMPLETO',
         'codice': code,
@@ -8227,6 +8360,17 @@ def _v97_hm(v, default=None):
         return default
 
 
+def _v415_nota_reparti(data, out):
+    """D-415: dice su quali reparti e' calcolata la percentuale. Con i minimi di reparto spenti restava solo la cassa e
+    «100%» sembrava riferito a tutti."""
+    summ = ((out.get('diagnostics') or {}).get('post_solve_groups') or {}).get('summary_by_group') or {}
+    si = [g for g, x in summ.items() if int(x.get('slot_controllati', 0) or 0) > 0]
+    no = [g for g, x in summ.items() if not int(x.get('slot_controllati', 0) or 0)]
+    if not si:
+        return 'Nessun reparto con minimi da controllare (non è 100%).'
+    return ('Calcolato solo su: ' + ', '.join(si) + '. Senza minimo da controllare: ' + ', '.join(no) + '.') if no else ''
+
+
 def _v97_indicatori(data, out):
     ind = dict(out.get('indicatori_v100') or {})
     if ind.get('errore'):
@@ -8326,7 +8470,7 @@ def _v97_indicatori(data, out):
         ('presidio', 'Presidio minimo coperto (fasce)', ind.get('pct_min_reale'), ''),
         ('commerciale', 'Obiettivo commerciale coperto', ind.get('pct_curva'), '' if ind.get('obiettivo_commerciale_significativo') else 'Non misurabile: l’obiettivo coincide con il minimo.'),
         ('money_time', 'Money Time coperto', ind.get('pct_mt'), ''),
-        ('reparti', 'Minimi di reparto coperti', ind.get('pct_reparti'), '' if ind.get('pct_reparti') is not None else 'Nessun reparto con minimi da controllare (non è 100%).'),
+        ('reparti', 'Minimi di reparto coperti', ind.get('pct_reparti'), _v415_nota_reparti(data, out)),
         ('ore', 'Ore di contratto esatte (persone)', ind.get('pct_ore_esatte'), ''),
         ('equita_settimana', 'Equità della settimana tra confrontabili', ind.get('pct_equita_settimana'), ((f"scarto massimo {worst}" + (': ' + ', '.join(sorted({x['tipo'] for x in det})) + ' oltre 1 tra persone confrontabili' if det else '')) if pairs else 'Nessun gruppo di persone confrontabili.')),
         ('equita_anno', 'Equità annuale entro tolleranza', ind.get('pct_equita_anno'), '' if tot else 'Storico insufficiente per il confronto annuale.'),

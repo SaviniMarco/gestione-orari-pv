@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-23 · **Versione in sviluppo:** 98.9.0 (`desktop/app/version.js`, motore v98.9, notebook NB-98.9) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-23 · **Versione in sviluppo:** 99.0.0 (`desktop/app/version.js`, motore v99.0, notebook NB-99.0) · **Linea attiva:** `desktop/`
 
 ## Revisione UX/UI — consegna A+B (15/12/2026, PR #26, in revisione)
 Anomalie 3.1–3.4 e UX-A corrette con test (falliscono su 265d933), 3.5 riverificata; menu per aree, 4 fasi, stati senza

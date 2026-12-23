@@ -38,6 +38,14 @@ function blankMatrix(){return {tipo:'fabbisogno',monte_min:0,monte_per:'settiman
 /** Orario assoluto o relativo → minuti, con op={a,b} apertura/chiusura del giorno (null = chiuso: valgono solo gli assoluti). */
 function resolveT(t,op){const s=String(t??'').trim().toUpperCase().replace(/\s+/g,'');const m=s.match(/^([AC])([+-]\d{1,3})?$/);
   if(m){if(!op)return -1;const base=m[1]==='A'?op.a:op.b;return base+(m[2]?Number(m[2]):0);}return pt(s);}
+/** Orario su cui controllare un orario relativo: il primo giorno aperto noto, altrimenti 9–20. */
+function typicalOpen(open){if(typeof open==='function')for(const g of DAYS){const o=open(g);if(o)return o;}return {a:540,b:1200};}
+/** D-411: orario legato al negozio in parole: «30 min prima dell'apertura», «all'apertura», «1 h dopo la chiusura». */
+function relText(t){const m=String(t??'').trim().toUpperCase().replace(/\s+/g,'').match(/^([AC])([+-]\d{1,3})?$/);if(!m)return String(t??'');const n=Number(m[2]||0),ap=m[1]==='A';
+  return n?`${fmt(Math.abs(n))} ${n<0?'prima':'dopo'} ${ap?"dell’apertura":'della chiusura'}`:ap?'all’apertura':'alla chiusura';}
+/** D-411: gli stessi orari legati all'apertura o alla chiusura. Un'attività che finisce entro metà giornata segue l'apertura. */
+function toRel(da,a,op){const x=pt(da),y=pt(a);if(x<0||y<=x||!op)return null;const base=x>=op.b||(op.b-x)<(y-op.a)?['C',op.b]:['A',op.a];
+  const w=m=>base[0]+(m===base[1]?'':(m>base[1]?'+':'')+(m-base[1]));return Math.abs(x-base[1])>999||Math.abs(y-base[1])>999?null:{ora_da:w(x),ora_a:w(y)};}
 function isRel(t){return /^\s*[AaCc]\s*([+-]\s*\d{1,3})?\s*$/.test(String(t??''));}
 /** Fasce della matrice in un giorno, risolte in minuti e ordinate: [{a,b,min,des,max}]. */
 function bandsOf(x,g,op){const L=(x.matrice?.giorni||{})[g]||[];return L.map(f=>{const a=resolveT(f.da,op),b=resolveT(f.a,op),mn=Math.max(0,Math.round(num(f.min,0))),de=Math.max(mn,Math.round(num(f.des,mn))),mx=Math.max(de,Math.round(num(f.max,de)));
@@ -75,7 +83,7 @@ function validate(a,open){const e=[];
   if(!MODALITA.includes(a.modalita))e.push('Modalità non valida: '+a.modalita);
   const mn=num(a.persone_min,0),de=num(a.persone_desiderate,mn),mx=num(a.persone_max,de);
   if(mn<0||de<mn||mx<de)e.push('Persone: serve minimo ≤ desiderato ≤ massimo.');
-  if(a.modalita==='fissa'||a.modalita==='fascia'){const x=pt(a.ora_da),y=pt(a.ora_a);if(x<0||y<=x)e.push('Orario non valido ('+(a.ora_da||'—')+'–'+(a.ora_a||'—')+').');
+  if(a.modalita==='fissa'||a.modalita==='fascia'){const rel=isRel(a.ora_da)||isRel(a.ora_a),op=rel?typicalOpen(open):null,x=resolveT(a.ora_da,op),y=resolveT(a.ora_a,op);if(x<0||y<=x||y>1440)e.push('Orario non valido ('+(a.ora_da||'—')+'–'+(a.ora_a||'—')+').');
     if(a.modalita==='fascia'&&!(num(a.durata_min,0)>0&&num(a.durata_min,0)<=y-x))e.push('Durata della fascia flessibile mancante o più lunga della fascia.');}
   if((a.modalita==='monte_giorno'||a.modalita==='monte_settimana')&&!(num(a.monte_min,0)>0))e.push('Monte ore mancante.');
   if(a.modalita==='matrice'){const M=a.matrice||{},G=M.giorni||{};if(!MTIPI.includes(M.tipo))e.push('Tipo di matrice non valido.');
@@ -100,6 +108,26 @@ function setState(D,id,stato){const a=byId(D,id);if(!a||!['attiva','sospesa','ar
 /** Elimina solo se mai usata in un turno (settimana aperta o archivio): altrimenti va archiviata (lo storico resta leggibile). */
 function usage(D,id){let n=0;const scan=E=>{for(const g of DAYS)for(const r of E?.[g]||[])for(const x of r?.attivita||[])if(x?.id===id)n++;};
   scan(D.entries);for(const w of Object.values(D.week_archive||{}))scan(w?.entries);return n;}
+/** D-412 (Marco 23/12: «se voglio eliminare si deve eliminare per quel giorno»): elimina per un giorno, per la settimana aperta
+ *  o per sempre, togliendo l'attività anche dai turni non pubblicati. Gli orari dei turni non cambiano. Le settimane validate o
+ *  pubblicate non si toccano: se vi compare, «sempre» la archivia (sparisce dall'elenco e dai calcoli, lo storico si legge).
+ *  dove = 'giorno' (data) | 'settimana' | 'sempre'. Ritorna {ok, tolta (turni della settimana aperta e delle bozze), archiviata, giorni, turni:[{g,nome}]}. */
+function removeScope(D,id,dove,data){const a=byId(D,id);if(!a)return {ok:false,msg:'Attività non trovata.'};const WD=root.GOPVWeekData||(typeof require==='function'?require('./settimane375.js'):null);
+  const fin=w=>['validata','pubblicata','consuntivata'].includes(String(WD?.statusOf?WD.statusOf(D,w):'bozza'));
+  const strip=(E,days)=>{const L=[];for(const g of days)for(const r of E?.[g]||[]){if(!r?.attivita?.some(x=>x?.id===id))continue;r.attivita=r.attivita.filter(x=>x?.id!==id);if(!r.attivita.length)delete r.attivita;L.push({g,nome:r.dipendente});}return L;};
+  const w=D.week_start,out={ok:true,archiviata:false,turni:[],giorni:[]};
+  if(dove==='sempre'){if(!fin(w))out.turni=strip(D.entries,DAYS);
+    for(const [k,x] of Object.entries(D.week_archive||{}))if(k!==w&&!fin(k))out.turni.push(...strip(x?.entries,DAYS));
+    if(usage(D,id)){a.stato='archiviata';out.archiviata=true;ensure(D).rev++;}else{const S=ensure(D);S.catalogo.splice(S.catalogo.findIndex(x=>x.id===id),1);S.rev++;}
+    return out;}
+  if(!w)return {ok:false,msg:'Nessuna settimana aperta.'};if(fin(w))return {ok:false,msg:'La settimana è già validata o pubblicata: riaprila da Verifica e pubblica prima di eliminare.'};
+  const all=DAYS.map((g,i)=>({g,iso:addDays(w,i)})),pick=dove==='giorno'?all.filter(x=>x.iso===data):all;if(!pick.length)return {ok:false,msg:'Il giorno non è nella settimana aperta.'};
+  if(dove==='giorno'&&defAt(a,w).modalita==='monte_settimana')return {ok:false,msg:'È un monte ore della settimana: si elimina per tutta la settimana o per sempre.'};
+  const has=x=>recurs(defAt(a,x.iso),x.iso)||(a.eccezioni||[]).some(e=>e.tipo==='sposta'&&e.nuova_data===x.iso);
+  for(const x of pick){if(!has(x))continue;// uno spostamento arrivato in questa data si toglie alla fonte
+    for(const e of (a.eccezioni||[]).filter(e=>e.tipo==='sposta'&&e.nuova_data===x.iso))setException(D,id,{data:e.data,tipo:'annulla'});
+    if(recurs(defAt(a,x.iso),x.iso))setException(D,id,{data:x.iso,tipo:'annulla'});out.giorni.push(x.g);}
+  out.turni=strip(D.entries,pick.map(x=>x.g));return out;}
 function remove(D,id){const n=usage(D,id);if(n)return {ok:false,used:n,msg:`Attività usata in ${n} turni: archiviala invece di eliminarla, così lo storico resta leggibile.`};
   const S=ensure(D),i=S.catalogo.findIndex(a=>a.id===id);if(i<0)return {ok:false,msg:'Attività non trovata.'};S.catalogo.splice(i,1);S.rev++;return {ok:true};}
 
@@ -107,7 +135,7 @@ function remove(D,id){const n=usage(D,id);if(n)return {ok:false,used:n,msg:`Atti
 /** Definizione valida in una data: base + versioni della serie con «dal» ≤ data (in ordine). */
 function defAt(a,iso){let x=a;for(const v of (a.versioni||[]).slice().sort((p,q)=>String(p.dal).localeCompare(String(q.dal))))if(v&&v.dal&&v.dal<=iso)x=Object.assign(clone(x),clone(v.campi||{}));return x;}
 /** Modifica della serie da una data in poi: le date prima restano come erano. */
-function changeSeriesFrom(D,id,dal,campi){const a=byId(D,id);if(!a||!dal)return {ok:false};const test=blank(Object.assign(clone(defAt(a,dal)),clone(campi)));const errs=validate(test);if(errs.length)return {ok:false,errors:errs};
+function changeSeriesFrom(D,id,dal,campi){const a=byId(D,id);if(!a||!dal)return {ok:false};const test=blank(Object.assign(clone(defAt(a,dal)),clone(campi)));const errs=validate(test,openFromCfg(D));if(errs.length)return {ok:false,errors:errs};
   a.versioni=(a.versioni||[]).filter(v=>v.dal!==dal);a.versioni.push({dal,campi:clone(campi)});ensure(D).rev++;return {ok:true};}
 function setException(D,id,ex){const a=byId(D,id);if(!a||!ex?.data||!['annulla','sposta','modifica'].includes(ex.tipo))return {ok:false};
   a.eccezioni=(a.eccezioni||[]).filter(e=>e.data!==ex.data);a.eccezioni.push(clone(ex));ensure(D).rev++;return {ok:true};}
@@ -148,7 +176,8 @@ function occurrences(D,week,openDay){const out=[];if(!week)return out;openDay=op
       if(ex&&(ex.ora_da||ex.ora_a))x=Object.assign(clone(x),{ora_da:ex.ora_da||x.ora_da,ora_a:ex.ora_a||x.ora_a});
       const op=openDay(g);if(!op&&!x.giorno_chiuso)return; // giorno chiuso non autorizzato: l'attività non si genera
       if(x.giorni_consentiti?.length&&!x.giorni_consentiti.map(up).includes(g)&&!ex)return;
-      out.push(occ(a.id,x,g,iso,{}));});
+      if((x.modalita==='fissa'||x.modalita==='fascia')&&(isRel(x.ora_da)||isRel(x.ora_a))){const p=resolveT(x.ora_da,op),q=resolveT(x.ora_a,op);if(p<0||q<=p||q>1440)return;}// D-411: relativo e negozio chiuso = niente
+      out.push(occ(a.id,x,g,iso,{},op));});
     if(winX)out.push(occM(a.id,winX,null,null,null,win));}
   return out;}
 /** Occorrenza di una matrice: fasce [{a,b,min,des,max}] del giorno (fabbisogno o finestre al giorno) oppure, con giorno null,
@@ -165,7 +194,7 @@ function occM(id,x,g,iso,fasce,win){const M=x.matrice||{},fab=M.tipo==='fabbisog
 function bandAt(o,sl){return (o.fasce||[]).find(f=>f.a<=sl&&sl<f.b)||null;}
 /** Celle consentite di un'occorrenza «finestre» nel giorno g. */
 function windowsOf(o,g){return o.finestre?(o.finestre[g]||[]):o.giorno===g?(o.fasce||[]):[];}
-function occ(id,x,g,iso,extra){const a=pt(x.ora_da),b=pt(x.ora_a),pm=Math.max(0,Math.round(num(x.persone_min,1)));
+function occ(id,x,g,iso,extra,op0){const a=resolveT(x.ora_da,op0),b=resolveT(x.ora_a,op0),pm=Math.max(0,Math.round(num(x.persone_min,1)));
   let durata=0,op=0;
   if(x.modalita==='fissa'){durata=Math.max(0,b-a);op=durata*pm;}
   else if(x.modalita==='fascia'){durata=Math.round(num(x.durata_min,0));op=durata*pm;}
@@ -425,7 +454,7 @@ function coverageWeek(D,gran){gran=gran||15;if(!hasActivities(D)||!D.week_start)
   if(R.sett){R.sett.pct=R.sett.req?Math.round((R.sett.req-R.sett.miss)*100/R.sett.req):100;R.sett.worst=st(R.sett,R.obbligatoria);}
   R.tot={req,miss,pct:req?Math.round((req-miss)*100/req):null,worst:all.some(c=>c.worst==='bad')?'bad':all.some(c=>c.worst==='pref')?'pref':'ok'};return R;});}
 const api={allEnabled,coverageWeek,resolveT,isRel,bandsOf,bandAt,windowsOf,blankMatrix,MTIPI,absentDay,solverBlock,openFromCfg,operativeMin,sellingIntervals,DAYS,MODALITA,RICORRENZE,ESEMPI,blank,catalog,hasActivities,ensure,byId,newId,validate,upsert,duplicate,setState,usage,remove,
-  defAt,changeSeriesFrom,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
+  defAt,changeSeriesFrom,removeScope,relText,toRel,typicalOpen,setException,clearException,recurs,occurrences,rowActivities,activityAt,slotRole,personDay,balance,audit,
   enabledFor,needsPeople,namedPeople,toComplete,substitutes,outsideCovered,contractActive,weekContractHours,pt,hh,addDays,dayCode,mondayOf};
 root.GOPVRisorse=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
