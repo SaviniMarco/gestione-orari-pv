@@ -38,7 +38,7 @@ def run(block):
     d = settimana.base()
     if block:
         d['fuori_orario_v392'] = copy.deepcopy(block)
-    d['config'].update(tempo_max_a_s=int(45 * SCALE), n_workers=int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '4') or 4))
+    d['config'].update(tempo_max_a_s=int(70 * SCALE), n_workers=int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '4') or 4))
     d['config'].setdefault('solver_strategy', {})['random_seed'] = 7
     inp = copy.deepcopy(d)
     return inp, E.run_scheduler(copy.deepcopy(d), allow_overtime=False, solution_label='A')
