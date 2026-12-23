@@ -74,9 +74,28 @@ function draw0(s,box,ctx){const t0=performance.now();let html;
  try{html=s.render(ctx,state());}catch(e){console.error('UI90 '+s.id,e);html=`<div class="u-page"><div class="u-alert bad"><b>La schermata non può essere mostrata.</b> ${esc(e.message)} <button class="ds-btn sec" data-u="retry">Riprova</button> Se il problema resta, salva un backup e segnala il messaggio.</div></div>`;}
  const next=document.createElement('section');next.className='ui90';next.dataset.screen=s.id;next.innerHTML=html;
  if(box.dataset.screen!==s.id||!box.childElementCount){box.innerHTML=html;box.dataset.screen=s.id;}else morphKids(box,next);
- if(!box.__u90bound){box.__u90bound=true;box.addEventListener('click',e=>onClick(e,box));}
+ if(!box.__u90bound){box.__u90bound=true;box.addEventListener('click',e=>onClick(e,box));
+  for(const t of ['input','change'])box.addEventListener(t,draftKeep,true);}
+ draftApply(box);
  try{s.bind?.(box,ctx);}catch(e){console.error(e);}
  root.__gopv90LastRenderMs=performance.now()-t0;}
+// ---------- Bozze dei campi (D-405, Marco 23/12: «quando compilo si cancella») ----------
+// Dentro un contenitore data-draft="chiave" quello che si scrive resta anche se la pagina si ridisegna (salvataggio di un altro
+// campo, aggiornamento, cambio giorno e ritorno), finché non viene applicato: draftDone(chiave) dopo il salvataggio.
+const drafts=new Map();
+const draftId=el=>el.tagName+'|'+(el.type==='radio'?el.value+'|':'')+Object.entries(el.dataset).map(([k,v])=>k+'='+v).sort().join('|');
+const draftVal=el=>el.type==='checkbox'||el.type==='radio'?el.checked:el.value;
+function draftBox(el){const c=el?.closest?.('[data-draft]');return c&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&el.type!=='file'&&Object.keys(el.dataset).length?c:null;}
+function draftKeep(e){const el=e.target,c=draftBox(el);if(!c)return;const k=c.dataset.draft;if(!drafts.has(k))drafts.set(k,new Map());drafts.get(k).set(draftId(el),draftVal(el));if(c.dataset.dirty!=='1')c.dataset.dirty='1';}
+function draftApply(box){if(!drafts.size)return;for(const c of box.querySelectorAll('[data-draft]')){const m=drafts.get(c.dataset.draft);if(!m?.size)continue;let n=0;
+  for(const el of c.querySelectorAll('input,textarea,select')){const id=draftId(el);if(!m.has(id)||el.disabled||draftBox(el)!==c)continue;const v=m.get(id);
+   if(el===document.activeElement){n++;continue;}
+   if(draftVal(el)===v){m.delete(id);continue;}// uguale al dato salvato: niente da ricordare
+   n++;if(el.type==='checkbox'||el.type==='radio')el.checked=v;else el.value=v;}
+  if(n)c.dataset.dirty='1';}}
+/** Valore salvato: la bozza del campo (o di tutto il contenitore) non serve più. */
+function draftDone(x){if(typeof x==='string'){drafts.delete(x);return;}const c=draftBox(x);if(!c)return;const m=drafts.get(c.dataset.draft);m?.delete(draftId(x));if(m&&!m.size)drafts.delete(c.dataset.draft);}
+const draftHas=k=>!!drafts.get(k)?.size;
 const baseSig=D=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D._dipOrdine,D.produttivita,D.scheduler_cfg,D.ferie_annuali,D.richieste_ferie,D.gruppi_presidio,D.nome_pv,D.codice_negozio,D.nome_manager,D.ore_full_time,D.colab_v66,D.last_solver_import_v70,D.straordinari_v375,D.hard_validation_v70]);
 /** Ridisegna la schermata attiva solo se i dati sono cambiati (chiamato dalla shell dopo ogni modifica e ogni 1,5 s). */
 function refresh(){mount(false);}
@@ -131,7 +150,7 @@ function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
 // UX-01: lo stato della settimana si mostra sempre con la fase A–G (come in alto e in Home), non con «bozza».
 function phasePill(D){const W=root.GOPVWeeks;try{if(W&&D?.week_start){const c=W.lightPhase(D,D.week_start);return W.pillHtml(c);}}catch(_){}return pill(status(D));}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,parse,state,screen,screens,mount,refresh,rerender,morph,commit,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,sgn,num,parse,state,screen,screens,mount,refresh,rerender,morph,commit,draftDone,draftHas,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

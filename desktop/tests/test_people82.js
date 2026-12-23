@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-const {inspect,stage}=require('../app/people82');
+const {inspect,stage,headers}=require('../app/people82');
+const at=h=>headers.peopleOrder.indexOf(h);// posizione della colonna: il file si legge per intestazione, non per numero
 const state={week_start:'2026-11-23',week_status_by_week:{'2026-11-23':'pubblicata'},
   gruppi_presidio:[{nome:'VENDITA',righe:1},{nome:'CASSA',righe:1}],
   turni_db:{'Verdi Anna':{matricola:'00007',employee_id:'emp-old',cognome:'Verdi',nome_dip:'Anna',fte:40,fless:true,gruppo_presidio:'VENDITA',chiavi_chiusura:true,turni:{B:{MAR:{e1:'10:00',u1:'15:00'}}}}},
@@ -36,15 +37,15 @@ for(const [rows,shifts,error] of [
 console.log('PASS Excel: nuovo, aggiornamento per matricola, zeri iniziali, orari A/B/C, errori bloccanti, ferie e orari esistenti conservati');
 
 const modern={row:2,values:['00123','Rossi','Anna',30,'CASSA','Fisso','','','','5','2']};
-modern.values[20]='Sì'; // MAR
-modern.values[23]='Sì'; // VEN
+modern.values[at('Riposo MAR')]='Sì';
+modern.values[at('Riposo VEN')]='Sì';
 const abc=['A','B','C'].flatMap(letter=>['LUN','MER','GIO','SAB','DOM'].map(day=>({row:2,values:['00123',letter,day,'09:00','15:00']})));
 let preview=inspect(state,{people:[modern],shifts:abc});
 assert.deepEqual(preview.errors,[]);
 let imported=stage(state,preview);
 assert.deepEqual(imported.turni_db['Rossi Anna'].off_days_fissi,['MAR','VEN']);
 assert.equal(imported.turni_db['Rossi Anna'].turni.C.DOM.u1,'15:00');
-let patch={row:3,values:['00123']};patch.values[20]='No';
+let patch={row:3,values:['00123']};patch.values[at('Riposo MAR')]='No';
 preview=inspect(imported,{people:[patch],shifts:[]});
 assert.deepEqual(preview.errors,[]);
 imported=stage(imported,preview);

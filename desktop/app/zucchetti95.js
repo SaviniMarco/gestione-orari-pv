@@ -16,7 +16,7 @@ const FIXED={
  zucchetti_matricola:['Matricola del dipendente','Zucchetti riconosce la persona solo dalla matricola: una riga senza matricola verrebbe scartata o attribuita alla persona sbagliata. Se manca, l’esportazione si blocca e indica chi correggere in Persone.'],
  zucchetti_causale:['Codice delle causali','Senza codice Zucchetti non sa quale assenza registrare (ferie, permesso, malattia) e la giornata risulterebbe scoperta. Il codice si imposta in «Codici causali e profilo Zucchetti».'],
  zucchetti_orari:['Orari validi','Fasce incomplete, sovrapposte o con l’uscita prima dell’entrata vengono rifiutate dall’importazione o generano ore sbagliate in busta paga.'],
- indisponibilita:['Indisponibilità','Una persona indicata come non disponibile non può ricevere turni in quella giornata o fascia.'],
+ indisponibilita:['Indisponibilità tassative','Una persona indicata come non disponibile non può ricevere turni in quella giornata o fascia. Se per una persona è solo una preferenza, scegli «Da evitare se possibile» nella sua scheda (Disponibilità) o in Ferie e assenze.'],
  ferie_malattia_permessi:['Ferie, malattia e permessi','Un’assenza approvata non può essere coperta con un turno: la persona non è in negozio.'],
  formazione_fuori_pv:['Formazione fuori negozio','Le ore di formazione contano nel contratto ma la persona non è in negozio, quindi non copre il presidio.']};
 const ZUC_KEYS=['zucchetti_matricola','zucchetti_causale','zucchetti_orari'];

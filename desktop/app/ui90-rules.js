@@ -20,19 +20,21 @@ const n=v=>v==null||v===''?'—':String(v).replace('.',',');
 const RULES={
  durata:[
   [V+'ore_contrattuali','Ore di contratto','Il totale settimanale coincide con le ore dovute (contratto meno assenze).',[],()=>'ore di contratto'],
-  [V+'min_ore_turno','Durata minima del turno','Evita turni troppo corti.',[[L+'min_ore_turno','minimo',1,8,.5,'h']],D=>`turno ≥ ${n(get(D,L+'min_ore_turno'))} h`],
-  [V+'max_ore_giorno','Massimo ore al giorno','Impedisce turni più lunghi del limite.',[[L+'max_ore_giorno','massimo',4,10,.5,'h']],D=>`≤ ${n(get(D,L+'max_ore_giorno'))} h al giorno`]],
+  [V+'min_ore_turno','Durata minima del turno','Evita turni troppo corti.',[[L+'min_ore_turno','minimo',1,12,.5,'h']],D=>`turno ≥ ${n(get(D,L+'min_ore_turno'))} h`],
+  [V+'max_ore_giorno','Massimo ore al giorno','Impedisce turni più lunghi del limite.',[[L+'max_ore_giorno','massimo',4,13,.5,'h']],D=>`≤ ${n(get(D,L+'max_ore_giorno'))} h al giorno`],
+  [V+'max_ore_continue','Ore di fila senza pausa','Oltre queste ore il turno deve avere una pausa.',[[L+'max_ore_continue_h','massimo',2,12,.5,'h']],D=>`pausa dopo ${n(get(D,L+'max_ore_continue_h'))} h di fila`]],
  riposi:[
-  [V+'riposo_11h','Riposo di 11 ore tra due turni','Tra l’uscita di un giorno e l’entrata del successivo.',[],()=>'11 h tra due turni'],
+  [V+'riposo_11h','Riposo tra due turni','Tra l’uscita di un giorno e l’entrata del successivo.',[[L+'riposo_tra_turni_h','almeno',0,24,.5,'h']],D=>`${n(get(D,L+'riposo_tra_turni_h'))} h tra due turni`],
+  [V+'domeniche_riposo','Domeniche di riposo nel mese','Chi le ha già avute tutte, la domenica dopo lavora. Ferie e giorno libero fisso non contano.',[[L+'domeniche_riposo_mese','massimo',0,5,1,'']],D=>`≤ ${n(get(D,L+'domeniche_riposo_mese'))} domeniche libere al mese`],
   [V+'riposi_minimi','Riposi settimanali minimi','Giorni liberi garantiti.',[[L+'min_riposi_ft','tempo pieno',0,4,1,'gg'],[L+'min_riposi_pt','part time',0,5,1,'gg']],D=>`${n(get(D,L+'min_riposi_ft'))} riposi (part time ${n(get(D,L+'min_riposi_pt'))})`],
   [V+'riposi_consecutivi','Riposi consecutivi','Affianca i giorni di riposo quando possibile.',[],()=>'riposi affiancati'],
   [V+'max_giorni_consecutivi','Massimo giorni lavorati di fila','Evita sequenze troppo lunghe.',[[L+'max_giorni_consecutivi','massimo',2,7,1,'gg']],D=>`≤ ${n(get(D,L+'max_giorni_consecutivi'))} giorni di fila`]],
  spezzati:[
-  [V+'max_spezzati_sett','Spezzati per settimana','Massimo per persona.',[[L+'max_spezzati_sett','massimo',0,7,1,'']],D=>`≤ ${n(get(D,L+'max_spezzati_sett'))} a settimana`],
-  [V+'no_spezzato_sotto_6h','Niente spezzato sotto le 6 ore','Un turno breve resta continuo.',[],()=>'mai sotto 6 h'],
-  [V+'min_parte_spezzato','Durata minima di ogni parte','Ore minime prima e dopo la pausa.',[[L+'min_parte_spezzato_h','minimo',1,5,.5,'h']],D=>`parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h`],
-  [V+'parti_turno_con_pausa','Turno con pausa breve (non è uno spezzato)','Con una pausa fino al limite indicato il turno non è uno spezzato: la regola «niente spezzato sotto le 6 ore» non vale e la durata minima di ciascuna parte è preferibile. Scegli «Obbligatoria» per renderla vincolante.',[[L+'pausa_breve_max_min','pausa fino a',15,120,15,'min']],D=>`pausa ≤ ${n(get(D,L+'pausa_breve_max_min'))} min: parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h preferibili`],
-  [V+'max_pausa_spezzato','Pausa tra le due parti','Intervallo ammesso.',[[L+'min_pausa_spezzato_h','da',0,4,.25,'h'],[L+'max_pausa_spezzato_h','a',.5,6,.25,'h']],D=>`pausa ${n(get(D,L+'min_pausa_spezzato_h'))}–${n(get(D,L+'max_pausa_spezzato_h'))} h`],
+  [V+'max_spezzati_sett','Quanti spezzati a settimana può fare una persona?','Conta ogni spezzato, lungo o corto.',[[L+'max_spezzati_sett','massimo',0,7,1,'']],D=>`≤ ${n(get(D,L+'max_spezzati_sett'))} a settimana`],
+  [V+'no_spezzato_sotto_6h','Da quante ore si può spezzare un turno?','Un turno più corto resta tutto di fila.',[[L+'spezzato_min_ore_giorno','solo oltre',2,10,.5,'h']],D=>`solo turni oltre ${n(get(D,L+'spezzato_min_ore_giorno'))} h`],
+  [V+'min_parte_spezzato','Quanto deve durare ogni parte?','Prima e dopo la pausa.',[[L+'min_parte_spezzato_h','almeno',.5,6,.5,'h']],D=>`parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h`],
+  [V+'parti_turno_con_pausa','Turno con pausa breve (non è uno spezzato)','Con una pausa fino al limite indicato il turno non è uno spezzato: la durata da cui si può spezzare non vale e la durata minima di ciascuna parte è preferibile. Scegli «Obbligatoria» per renderla vincolante.',[[L+'pausa_breve_max_min','pausa fino a',15,180,15,'min']],D=>`pausa ≤ ${n(get(D,L+'pausa_breve_max_min'))} min: parti ≥ ${n(get(D,L+'min_parte_spezzato_h'))} h preferibili`],
+  [V+'max_pausa_spezzato','Quanto può durare la pausa in mezzo?','Dall’uscita della prima parte al rientro.',[[L+'min_pausa_spezzato_h','da',0,6,.25,'h'],[L+'max_pausa_spezzato_h','a',.5,12,.25,'h']],D=>`pausa ${n(get(D,L+'min_pausa_spezzato_h'))}–${n(get(D,L+'max_pausa_spezzato_h'))} h`],
   // v97 (P1-2, D-325): massimo per persona a settimana di ogni tipologia (0 = nessun limite); la scheda persona può fissare un valore proprio.
   [V+'tipologie_settimana','Massimo per tipologia di turno','Per persona, nella settimana. 0 = nessun limite. Nella scheda della persona puoi fissare un valore diverso. Mattina = turno che non va oltre metà giornata + 1 h; pomeriggio = che non inizia prima di metà giornata − 1 h. «Obbligatoria» può rendere impossibile coprire aperture o chiusure.',
    [[L+'max_chiusure_sett','chiusure',0,7,1,''],[L+'max_aperture_sett','aperture',0,7,1,''],[L+'max_mattine_sett','mattine',0,7,1,''],[L+'max_pomeriggi_sett','pomeriggi',0,7,1,'']],
@@ -44,7 +46,7 @@ const RULES={
   [V+'chiavi_chiusura','Chiavi in chiusura','Persone con le chiavi a fine giornata.',[[L+'chiusura_min_chiavi','almeno',0,5,1,'pers.']],D=>`${n(get(D,L+'chiusura_min_chiavi'))} in chiusura`]],
  assenze:[
   [V+'ferie_malattia_permessi','Ferie, malattia e permessi','Le assenze approvate bloccano la persona.',[],()=>'assenze approvate'],
-  [V+'indisponibilita','Indisponibilità','Giornate o fasce indicate come non disponibili.',[],()=>'indisponibilità'],
+  [V+'indisponibilita','Indisponibilità tassative','Giornate o fasce indicate come non disponibili.',[],()=>'indisponibilità tassative'],
   [V+'formazione_fuori_pv','Formazione fuori negozio','Conta le ore ma non il presidio.',[],()=>'formazione'],
   [V+'turni_manual_locked','Turni bloccati','I turni con lucchetto non cambiano.',[],()=>'turni bloccati'],
   [V+'turni_manual_preferred','Turni preferiti','Colab prova a conservarli.',[],()=>'turni preferiti']],
@@ -63,6 +65,8 @@ const Z=()=>root.GOPV95Zuc;
 const fixed=p=>!!Z()?.isFixed(p);
 
 function ensure(){try{root._v61EnsureRules?.();}catch(_){}}
+/** D-408: conferma prima di allentare una regola di legge o di contratto; poi vale la scelta. */
+function okLegge(path,val){const m=root.GOPVLimiti?.loosens(path,get(U.state(),path),val);return !m||!root.confirm||root.confirm(m+'\n\nVuoi applicare la modifica?');}
 function setPath(path,val){ensure();U.commit(D=>{let o=D;const ps=path.split('.');for(let i=0;i<ps.length-1;i++)o=o[ps[i]]||(o[ps[i]]={});o[ps.at(-1)]=val;
  if(path==='scheduler_cfg.presidio_min_default'||path===L+'presidio_min_default'){D.scheduler_cfg.presidio_min_default=val;const l=D.scheduler_cfg.rules_v61?.limiti;if(l)l.presidio_min_default=val;}});ensure();}
 function mode(D,path,label){const v=get(D,path)||'soft';return `<div class="u-mode" role="group" aria-label="${esc(label||'Modalità')}">${MODES.map(([k,l])=>`<button type="button" class="${v===k?'on '+k:''}" aria-pressed="${v===k}" data-u="mode" data-k="${esc(path+'|'+k)}">${l}</button>`).join('')}</div>`;}
@@ -87,7 +91,7 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
   ['moneytime','Money Time',root.GOPV100UI?root.GOPV100UI.mtSummary(D):'automatico'],
   ['durata','Durata dei turni',ruleSummary(D,RULES.durata)],
   ['riposi','Riposi',ruleSummary(D,RULES.riposi)],
-  ['spezzati','Turni spezzati',ruleSummary(D,RULES.spezzati)],
+  ['spezzati','Turni spezzati',(()=>{const L=T7()?.tipi(D);if(!L)return ruleSummary(D,RULES.spezzati);const no=[V+'no_spezzato_sotto_6h',V+'min_parte_spezzato',V+'max_pausa_spezzato'];return `<b>${L.length} ${L.length===1?'tipo':'tipi'} di spezzato</b><br>`+ruleSummary(D,RULES.spezzati.filter(r=>!no.includes(r[0])));})()],
   ['cassa','Cassa e chiavi',ruleSummary(D,RULES.cassa)],
   ['assenze','Assenze e turni fissati',ruleSummary(D,RULES.assenze)],
   ['equita','Equità e stabilità',ruleSummary(D,RULES.equita)],
@@ -100,22 +104,31 @@ function topics(D){const c=D.scheduler_cfg||{},gs=D.gruppi_presidio||[],ex=excep
 // sempre: scheduler_cfg.chiusura_policy, letto da controllo finale, Prepara e motore. Le festività chiuse senza scelta
 // scalano le ore a tutti (decisione Marco 19/12); la singola data si cambia nel Calendario annuale.
 const CLOSE_OPTS=[['riposo_flag_scala_ore','Riposo solo per chi ha il flag, agli altri si scalano le ore'],['scala_tutti','Scala le ore a tutti'],['riposo_tutti','Riposo per tutti']];
-/** D-392: pre-apertura e post-chiusura senza attività (minuti e persone per giorno; a chi si applica). */
+/** D-392/D-405: pre-apertura e post-chiusura senza attività. Una scheda per tipo: obbligatoria o preferibile, a chi si applica,
+ *  un valore unico per tutti i giorni aperti e una riga per giorno con la frase che dice cosa succederà. */
+const FOF=[['minuti','minuti'],['min','persone'],['resp','responsabili'],['chiavi','con le chiavi']];
 function fuoriRule(D){const F=root.GOPVFuori;if(!F)return '';const c=D.scheduler_cfg||{},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),tmn=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+m;};
- const reps=(D.gruppi_presidio||[]).map(g=>g?.nome).filter(Boolean),ppl=Object.keys(D.turni_db||{});
- const cell=(k,g,f)=>{const v=F.general(c,g,k);return `<input type="text" inputmode="numeric" data-fo="${k}|${g}|${f}" value="${v&&v[f]?esc(v[f]):''}" placeholder="—" style="width:52px" aria-label="${F.LABEL[k]} ${g} ${f==='minuti'?'minuti':'persone'}">`;};
- const win=(k,g)=>{const v=F.general(c,g,k),o=GOPVOpening.base(D,g);if(!F.on(v)||!o)return '';const a=tmn(o.a),b=tmn(o.b);return `<small class="u-muted">${k==='pre'?hm(Math.max(0,a-v.minuti))+'–'+o.a:o.b+'–'+hm(Math.min(1440,b+v.minuti))}</small>`;};
- const chi=k=>{const x=F.chi(c,k),n=F.eligible(D,k,c).length;
-  return `<div class="u-fo-chi"><b>${F.LABEL[k]}: a chi si applica</b> <select data-fochi="${k}" aria-label="${F.LABEL[k]}: a chi si applica">${[['tutti','Tutti'],['reparti','Solo alcuni reparti'],['persone','Solo alcune persone']].map(([v,l])=>`<option value="${v}" ${x.modo===v?'selected':''}>${l}</option>`).join('')}</select> <span class="u-muted">${n} ${n===1?'persona':'persone'}</span>
+ const reps=(D.gruppi_presidio||[]).map(g=>g?.nome).filter(Boolean),ppl=Object.keys(D.turni_db||{}),figs=ppl.filter(n=>F.FIG(D.turni_db[n]));
+ const openDays=DAYS.filter(g=>!c.chiuso_gg?.[g]);
+ const cell=(k,g,f,l)=>{const v=F.general(c,g,k);return `<input type="text" inputmode="numeric" data-fo="${k}|${g}|${f}" value="${v&&v[f]?esc(v[f]):''}" placeholder="—" aria-label="${F.LABEL[k]} ${g} ${l}">`;};
+ const phrase=(k,g)=>{const v=F.general(c,g,k),o=GOPVOpening.base(D,g);if(!o)return '<span class="u-muted">chiuso</span>';const m=F.incompleta(v);if(m)return `<span class="u-chip warn">${m}: così non vale</span>`;if(!F.on(v))return '<span class="u-muted">nessuno</span>';
+  const a=tmn(o.a),b=tmn(o.b);return `Dalle ${k==='pre'?hm(Math.max(0,a-v.minuti))+' alle '+o.a:o.b+' alle '+hm(Math.min(1440,b+v.minuti))}: ${esc(F.testo(v))}`;};
+ const same=(k,f)=>{const L=openDays.map(g=>F.general(c,g,k)?.[f]||0);return L.length&&L[0]&&L.every(x=>x===L[0])?L[0]:'';};
+ const block=k=>{const x=F.chi(c,k),n=F.eligible(D,k,c).length,md=F.modo(c,k),lab=F.LABEL[k],asks=openDays.some(g=>F.general(c,g,k)?.resp),who=F.eligible(D,k,c).filter(p=>figs.includes(p));
+  return `<section class="u-fo-card" data-ux405="${k}" data-draft="fuori-${k}"><h4>${lab} <small class="u-muted">${k==='pre'?'prima dell’apertura al pubblico':'dopo la chiusura al pubblico'}</small></h4>
+  <div class="u-fo-all"><b>Tutti i giorni aperti</b>${FOF.map(([f,l],i)=>`<label><input type="text" inputmode="numeric" data-foall="${k}|${f}" value="${esc(same(k,f))}" placeholder="—" aria-label="${lab}, tutti i giorni: ${l}"> ${i===0?(k==='pre'?'minuti prima':'minuti dopo'):i===2?'di cui responsabili':i===3?'di cui con le chiavi':l}</label>`).join('')}
+   <button type="button" class="ds-btn sec" data-u="foall" data-k="${k}">Applica a tutti i giorni</button>${openDays.some(g=>F.general(c,g,k))?`<button type="button" class="ds-btn link" data-u="foclear" data-k="${k}">Togli tutto</button>`:''}</div>
+  <table class="u-tab u-fo"><thead><tr><th>Giorno</th><th>${k==='pre'?'Minuti prima':'Minuti dopo'}</th><th>Persone</th><th>di cui responsabili</th><th>di cui con le chiavi</th><th>Cosa succede</th></tr></thead><tbody>
+  ${DAYS.map((g,i)=>`<tr data-key="${'fo|'+k+'|'+g}"><td>${DAY_LONG[i]}</td>${c.chiuso_gg?.[g]?'<td></td><td></td><td></td><td></td>':FOF.map(([f,l])=>`<td>${cell(k,g,f,l)}</td>`).join('')}<td>${phrase(k,g)}</td></tr>`).join('')}</tbody></table>
+  <div class="u-err" data-err="fuori-${k}" role="status"></div>
+  ${asks?(who.length?`<p class="u-note">Figure di responsabilità tra queste persone: <b>${esc(who.join(', '))}</b>.</p>`:`<p class="u-note"><span class="u-chip warn">Nessuna figura di responsabilità</span> Compila «Figura di responsabilità» nella scheda di chi lo è: <button type="button" class="ds-btn link" ${U.go('v68ShowPeople',['db'])}>Dipendenti →</button></p>`):''}
+  <div class="u-fo-opt"><label>Se non si riesce <select data-fomodo="${k}" aria-label="${lab}: obbligatoria o preferibile"><option value="hard" ${md==='hard'?'selected':''}>Obbligatoria: la settimana non si valida</option><option value="soft" ${md==='soft'?'selected':''}>Preferibile: solo un avviso</option></select></label>
+  <label>A chi si applica <select data-fochi="${k}" aria-label="${lab}: a chi si applica">${[['tutti','Tutti'],['reparti','Solo alcuni reparti'],['persone','Solo alcune persone']].map(([v,l])=>`<option value="${v}" ${x.modo===v?'selected':''}>${l}</option>`).join('')}</select> <span class="u-muted">${n} ${n===1?'persona':'persone'}</span></label></div>
   ${x.modo==='reparti'?`<div class="u-chips">${reps.map(r=>`<label class="u-switch"><input type="checkbox" data-forep="${k}|${esc(r)}" ${x.reparti.includes(r)?'checked':''}> ${esc(r)}</label>`).join('')}</div>`:''}
-  ${x.modo==='persone'?`<div class="u-chips u-fo-ppl">${ppl.map(p=>`<label class="u-switch"><input type="checkbox" data-foper="${k}|${esc(p)}" ${x.persone.includes(p)?'checked':''}> ${esc(p)}</label>`).join('')}</div>`:''}</div>`;};
+  ${x.modo==='persone'?`<div class="u-chips u-fo-ppl">${ppl.map(p=>`<label class="u-switch"><input type="checkbox" data-foper="${k}|${esc(p)}" ${x.persone.includes(p)?'checked':''}> ${esc(p)}</label>`).join('')}</div>`:''}</section>`;};
  return `<h3 style="margin:16px 0 4px">Pre-apertura e post-chiusura</h3>
- <p class="u-note">Persone che devono esserci prima dell’apertura o dopo la chiusura anche senza un’attività (es. 60 minuti prima, almeno 2 persone). Colab allunga i turni di chi è indicato sotto; quelle ore contano come lavorate ma non nel presidio né nella produttività. Vuoto = nessuno. Per una data diversa: Calendario annuale › il giorno.</p>
- <table class="u-tab u-fo"><thead><tr><th>Giorno</th><th>Pre-apertura: minuti</th><th>persone</th><th></th><th>Post-chiusura: minuti</th><th>persone</th><th></th></tr></thead><tbody>
- ${DAYS.map((g,i)=>`<tr data-key="${'fo|'+g}"><td>${DAY_LONG[i]}</td><td>${cell('pre',g,'minuti')}</td><td>${cell('pre',g,'min')}</td><td>${win('pre',g)}</td><td>${cell('post',g,'minuti')}</td><td>${cell('post',g,'min')}</td><td>${win('post',g)}</td></tr>`).join('')}</tbody></table>
- <div class="u-err" data-err="fuori" role="status"></div>
- ${chi('pre')}${chi('post')}
- <p class="u-note">Chi ha turni fissi o bloccati resta com’è: conta solo se il suo turno copre già quella fascia.</p>`;}
+ <p class="u-note">Persone presenti a negozio chiuso anche senza un’attività. Colab allunga i turni di chi è indicato; quelle ore sono lavorate ma non contano nel presidio né nella produttività. Chi ha un turno fisso o bloccato resta com’è. Una data diversa dal solito si imposta nel Calendario annuale, cliccando sul giorno.</p>
+ ${block('pre')}${block('post')}`;}
 function closureRule(D){const v=String(D.scheduler_cfg?.chiusura_policy||'riposo_flag_scala_ore');
  return `<div class="u-form" data-ux385="regola-chiusure" style="margin-top:10px"><label class="u-field"><span>Giorni chiusi: come contano le ore dei dipendenti</span>
   <select data-sel="scheduler_cfg.chiusura_policy">${CLOSE_OPTS.map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${esc(l)}</option>`).join('')}</select>
@@ -180,13 +193,11 @@ function edRepartiStorico(D,c){const gs=D.gruppi_presidio||[],people=Object.valu
  <div class="u-err" data-err="grp" role="status"></div>
  <div class="u-chips" style="margin-top:8px"><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button><button class="ds-btn link" data-u="grpmore">${c.grpMore?'Meno colonne':'Altre impostazioni (target, cassa, esclusione, righe)'}</button></div>
  <p class="u-note">Rinominare un reparto aggiorna anche le persone e i turni che lo usano. Vuoto in «Dalle/Alle» = tutto l’orario di apertura.</p>`;}
-// v97 (P1-2, D-326): norme di legge e dati certi: sempre obbligatorie, non si possono rendere preferibili o disattivare.
-const LEGGE=new Set([V+'riposo_11h']);// ferie, indisponibilità e formazione: già fisse (zucchetti95 FIXED)
-function legalRow(l,h){return `<div class="u-rule" data-legge="1"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl" style="grid-column:1/-1"><span class="u-chip bad" title="Norma di legge o dato certo">Sempre obbligatoria</span> <small class="u-muted">Norma di legge o dato certo: non si può rendere preferibile né disattivare.</small></div></div>`;}
+// D-408: nessuna regola è fissa. Dove oggi c'è un riferimento di legge o di contratto si dice qual è, il valore resta di Marco.
+const RIF={[V+'riposo_11h']:'Oggi per legge: 11 ore (D.Lgs. 66/2003, art. 7).',[V+'max_ore_continue']:'Oggi per legge: pausa oltre le 6 ore (D.Lgs. 66/2003, art. 8).',[V+'riposi_minimi']:'Oggi per legge: almeno un giorno ogni sette (D.Lgs. 66/2003, art. 9).'};
 // D-397 (Marco 21/12): regole del turno separate per tempo pieno e part time, tipologie di spezzato, regole di pausa.
 const T7=()=>root.GOPVTurni397;
 const PTK=()=>new Map((T7()?.PT_RULES||[]).map(r=>[r[0],r]));
-const REPLACED=new Set([V+'no_spezzato_sotto_6h',V+'min_parte_spezzato',V+'max_pausa_spezzato']);
 /** Riga «Part time»: come il tempo pieno oppure valori e modalità propri. */
 function ptBlock(D,p,lim){const k=p.split('.').pop(),r=PTK().get(k);if(!r)return '';const P=T7().pt(D);
  const own=r[2].some(([lk])=>Object.prototype.hasOwnProperty.call(P.limiti,lk))||(r[1]&&['hard','soft','off'].includes(P.vincoli[r[1]]));
@@ -195,36 +206,53 @@ function ptBlock(D,p,lim){const k=p.split('.').pop(),r=PTK().get(k);if(!r)return
   <label class="u-switch"><input type="checkbox" data-pt397="${esc(k)}" ${own?'':'checked'}> <b>Part time</b>: come il tempo pieno</label>
   ${own?`<div class="ctl" style="margin-top:4px">${inputs}</div>${r[1]?`<div class="ctl" style="margin-top:4px">${mode(D,R+'pt_v397.vincoli.'+r[1],r[3]+' part time')}</div>`:''}`:''}</div>`;}
 const L0=L;
-function edRules(D,rows){const tipiOn=!!T7()?.tipi(D);
- return rows.filter(([p])=>!(tipiOn&&REPLACED.has(p))).map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):LEGGE.has(p)?legalRow(l,h):`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div>${lim.length?`<div class="ctl">${PTK().has(p.split('.').pop())||PTK().has((lim[0]||[''])[0].split('.').pop())?'<span class="u-muted" style="margin-right:6px">Tempo pieno</span>':''}${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div>${T7()?ptBlock(D,p,lim):''}</div>`).join('');}
+function edRules(D,rows,ex){return rows.map(([p,l,h,lim])=>fixed(p)?Z().fixedRow(p.split('.').pop()):`<div class="u-rule" data-rule="${esc(p.split('.').pop())}"><div><b>${esc(l)}</b><small>${esc(h)}${RIF[p]?' '+esc(RIF[p]):''}</small>${ex?.[p]?`<small class="u-es">${esc(ex[p])}</small>`:''}</div>${lim.length?`<div class="ctl">${PTK().has(p.split('.').pop())||PTK().has((lim[0]||[''])[0].split('.').pop())?'<span class="u-muted" style="margin-right:6px">Tempo pieno</span>':''}${lim.map(x=>numIn(D,x)).join('')}</div>`:''}<div class="ctl" style="grid-column:1/-1">${mode(D,p,l)}</div>${T7()?ptBlock(D,p,lim):''}</div>`).join('');}
 const fmtN=v=>v==null||v===''?'':String(v).replace('.',',');
-/** Tipologie di spezzato: elenco modificabile (o il pulsante per crearle dalle regole di oggi). */
+/** D-409 (Marco 23/12: «io in queste regole non ci capisco niente»). Quattro domande con un esempio calcolato sui valori scritti;
+ *  tutto il resto in «Casi particolari», chiuso se non è in uso. Stessi campi di prima, nessuna regola doppia: con le
+ *  tipologie attive le prime tre risposte sono nelle schede delle tipologie e le tre domande non compaiono. */
+const SP=k=>RULES.spezzati.find(r=>r[0]===V+k);
+const oh=h=>{const m=Math.round(h*60);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');},ore=v=>n(v)+(Number(v)===1?' ora':' ore');
+function esempi(D){const g=k=>Number(get(D,L+k)),da=g('spezzato_min_ore_giorno'),p=g('min_parte_spezzato_h'),a=Math.max(g('min_pausa_spezzato_h'),g('pausa_ccnl_min')/60||0),b=g('max_pausa_spezzato_h'),mx=g('max_spezzati_sett'),br=get(D,V+'parti_turno_con_pausa')==='off'?0:g('pausa_breve_max_min');
+ return {[V+'no_spezzato_sotto_6h']:`Esempio: un turno di ${ore(da+1)} si può dividere in due parti, uno di ${ore(da)} no.`,
+  [V+'min_parte_spezzato']:`Esempio: una parte 9:00–${oh(9+p)} va bene, 9:00–${oh(8.5+p)} è troppo corta.`,
+  [V+'max_pausa_spezzato']:`Esempio: chi esce alle 13:00 rientra tra le ${oh(13+a)} e le ${oh(13+b)}.`+(br?` Fino a ${br} minuti di pausa non è uno spezzato, ma un turno con pausa.`:''),
+  [V+'max_spezzati_sett']:mx>0?`Esempio: chi ne ha già ${mx} in settimana non ne riceve ${mx===1?'un altro':'altri'}.`:'Con 0 nessuno fa spezzati.'};}
+function edSpezzati(D,c){const T=T7(),tipi=T?.tipi(D),pz=T?.pause(D),ex=esempi(D),open=c.spMore??!!pz;
+ const q=tipi?['max_spezzati_sett']:['no_spezzato_sotto_6h','min_parte_spezzato','max_pausa_spezzato','max_spezzati_sett'];
+ return `<p class="u-note" style="margin-top:0">Spezzato = turno in due parti con una pausa in mezzo. ${tipi?'Stai usando più tipi di spezzato: durata, parti e pausa sono scritte qui sotto, per ogni tipo.':'Rispondi a quattro domande: valgono per il calcolo Colab e per la Verifica.'}</p>
+ ${tipi?tipiHtml(D):''}<div data-ux409="domande">${edRules(D,q.map(SP),ex)}</div>
+ <details class="u-adv" data-ux409="casi" ${open?'open':''} style="margin-top:14px"><summary><b>Casi particolari</b> <span class="u-muted">· turno con pausa breve, più tipi di spezzato, pause per durata, massimo aperture e chiusure</span></summary>
+ ${edRules(D,[SP('parti_turno_con_pausa')])}${altriSpezzati(D)}${tipi?'':tipiHtml(D)}${pauseHtml(D)}<h3 style="margin:16px 0 4px">Aperture, chiusure, mattine e pomeriggi</h3>${edRules(D,[SP('tipologie_settimana')])}</details>`;}
+/** Più tipi di spezzato: una scheda per tipo, che va a capo e non esce mai dalla pagina. */
 function tipiHtml(D){const T=T7();if(!T)return '';const L=T.tipi(D);
- const intro=`<h3 style="margin:16px 0 4px">Tipologie di spezzato</h3><p class="u-note" data-t397-help>Ogni tipologia dice com’è fatto uno spezzato ammesso: durata del turno, durata di ogni parte, pausa tra le parti (da–a) e ampiezza massima, cioè dalla prima entrata all’ultima uscita. Si attiva per il tempo pieno, per il part time o per entrambi, con un massimo a settimana (0 = nessun limite). Colab propone solo spezzati che rientrano in una tipologia attiva per quella persona; Verifica segnala quelli fuori, anche scritti a mano. Valori in ore (6,5 = 6 ore e mezza).</p>`;
- if(!L)return intro+`<p>Oggi vale un solo spezzato, con le regole qui sopra. <button type="button" class="ds-btn sec" data-u="t397on">Crea le tipologie</button> <small class="u-muted">parte da una tipologia uguale alle regole di oggi: finché non la cambi, gli orari restano quelli di adesso.</small></p>`;
- const cell=(i,f,v,w=52)=>`<input type="text" inputmode="decimal" data-t397="${i}|${f}" value="${esc(fmtN(v))}" style="width:${w}px" aria-label="${esc(f)}">`;
- const rows=L.map((t,i)=>{const e=T.validateTipo(t);return `<tr data-key="t397|${i}"><td><input type="text" data-t397="${i}|nome" value="${esc(t.nome||'')}" style="width:130px" aria-label="Nome"></td>
-  <td>${cell(i,'dur_min',t.dur_min)}–${cell(i,'dur_max',t.dur_max)}</td><td>${cell(i,'parte_min',t.parte_min)}–${cell(i,'parte_max',t.parte_max)}</td><td>${cell(i,'pausa_min',t.pausa_min)}–${cell(i,'pausa_max',t.pausa_max)}</td><td>${cell(i,'ampiezza_max',t.ampiezza_max)}</td>
-  <td><label class="u-switch"><input type="checkbox" data-t397="${i}|ft" ${t.ft?'checked':''}> sì</label> ${cell(i,'max_ft',t.max_ft,40)}</td><td><label class="u-switch"><input type="checkbox" data-t397="${i}|pt" ${t.pt?'checked':''}> sì</label> ${cell(i,'max_pt',t.max_pt,40)}</td>
-  <td><button type="button" class="ds-btn link" data-u="t397rm" data-k="${i}" aria-label="Elimina ${esc(t.nome||'tipologia')}">Elimina</button></td></tr>${e.length?`<tr><td colspan="8" class="u-err">${esc(t.nome||'Tipologia')}: ${esc(e[0])} Finché non è corretta Colab non la usa.</td></tr>`:''}`;}).join('');
- return intro+`<div class="u-scroll" style="max-height:none"><table class="u-tab u-t397"><thead><tr><th>Nome</th><th>Durata (h)</th><th>Ogni parte (h)</th><th>Pausa (h)</th><th title="Dalla prima entrata all’ultima uscita; vuoto = nessun limite">Ampiezza max (h)</th><th>Tempo pieno · max/sett.</th><th>Part time · max/sett.</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="u-empty">Nessuna tipologia: nessuno spezzato ammesso.</td></tr>'}</tbody></table></div>
+ if(!L)return `<h3 style="margin:16px 0 4px">Più tipi di spezzato</h3><p class="u-note">Serve solo se vuoi ammettere spezzati diversi, per esempio uno corto per il part time e uno lungo per il tempo pieno. <button type="button" class="ds-btn sec" data-u="t397on">Usa più tipi di spezzato</button> <small class="u-muted">parte da un tipo uguale alle risposte qui sopra: finché non lo cambi, nulla cambia.</small></p>`;
+ const cell=(i,f,v,l)=>`<input type="text" inputmode="decimal" data-t397="${i}|${f}" value="${esc(fmtN(v))}" aria-label="${esc(l)}">`;
+ const pair=(i,t,l,a,b,u)=>`<div class="u-t409-f"><span>${l}</span><span>da ${cell(i,a,t[a],l+' da')} a ${cell(i,b,t[b],l+' a')} ${u}</span></div>`;
+ const who=(i,t,k,l)=>`<div class="u-t409-f"><label class="u-switch"><input type="checkbox" data-t397="${i}|${k}" ${t[k]?'checked':''}> ${l}</label><span>massimo ${cell(i,'max_'+k,t['max_'+k],l+', massimo a settimana')} a settimana <small class="u-muted">(0 = conta solo il massimo generale)</small></span></div>`;
+ return `<h3 style="margin:6px 0 4px">Tipi di spezzato ammessi</h3><p class="u-note" data-t397-help>Uno spezzato è ammesso se rientra in almeno un tipo attivo per quella persona. Valori in ore (6,5 = 6 ore e mezza).</p>
+ <div class="u-t409">${L.map((t,i)=>{const e=T.validateTipo(t);return `<section class="u-t409-c" data-key="t397|${i}"><div class="u-t409-h"><input type="text" data-t397="${i}|nome" value="${esc(t.nome||'')}" aria-label="Nome del tipo"><button type="button" class="ds-btn link" data-u="t397rm" data-k="${i}" aria-label="Elimina ${esc(t.nome||'tipo')}">Elimina</button></div>
+  ${pair(i,t,'Durata del turno','dur_min','dur_max','ore')}${pair(i,t,'Ogni parte','parte_min','parte_max','ore')}${pair(i,t,'Pausa in mezzo','pausa_min','pausa_max','ore')}
+  <div class="u-t409-f"><span>Dalla prima entrata all’ultima uscita</span><span>massimo ${cell(i,'ampiezza_max',t.ampiezza_max,'Dalla prima entrata all’ultima uscita, massimo')} ore <small class="u-muted">(vuoto o 0 = nessun limite)</small></span></div>
+  ${who(i,t,'ft','Tempo pieno')}${who(i,t,'pt','Part time')}
+  ${e.length?`<p class="u-err">${esc(e[0])} Finché non è corretto Colab non lo usa.</p>`:''}</section>`;}).join('')||'<p class="u-empty">Nessun tipo: nessuno spezzato ammesso.</p>'}</div>
  <div class="u-err" data-err="t397" role="status"></div>
- <p class="u-chips"><button type="button" class="ds-btn sec" data-u="t397add">+ Aggiungi tipologia</button><button type="button" class="ds-btn link" data-u="t397off">Torna a un solo spezzato (regole qui sopra)</button></p>`;}
+ <p class="u-chips"><button type="button" class="ds-btn sec" data-u="t397add">+ Aggiungi un tipo</button><button type="button" class="ds-btn link" data-u="t397off">Torna a un solo spezzato con le quattro domande</button></p>`;}
 // Revisione 22/12 (scelta di Marco): impostazioni prima modificabili solo nella vecchia pagina Scheduler, uscita dal menu.
 // Stessi campi: rules_v61.limiti.pausa_ccnl_min (motore e controllo: la pausa tra le parti non scende mai sotto) e
 // scheduler_cfg.soglia_conteggio_spezzato_h (da quale pausa uno spezzato è «lungo»: conteggi, equità, motore).
 function altriSpezzati(D){const c=D.scheduler_cfg||{};
- return `<div class="u-rule" data-r2212="pausa-ccnl"><div><b>Pausa minima da contratto</b><small>La pausa tra le due parti di uno spezzato non scende mai sotto questo valore, anche se «Pausa tra le due parti» indica meno.</small></div><div class="ctl">${numIn(D,[L+'pausa_ccnl_min','minuti',0,60,5,'min'])}</div></div>
- <div class="u-rule" data-r2212="soglia-spezzato"><div><b>Spezzato «lungo» da</b><small>Pausa da cui uno spezzato si conta come lungo nei conteggi, nell’equità e nel calcolo Colab.</small></div><div class="ctl">${numIn(D,['scheduler_cfg.soglia_conteggio_spezzato_h','pausa di',.25,5,.25,'h'])}</div></div>`;}
+ return `<div class="u-rule" data-r2212="pausa-ccnl"><div><b>Pausa minima da contratto</b><small>La pausa tra le due parti di uno spezzato non scende mai sotto questo valore, anche se sopra indichi meno.</small></div><div class="ctl">${numIn(D,[L+'pausa_ccnl_min','minuti',0,120,5,'min'])}</div></div>
+ <div class="u-rule" data-r2212="soglia-spezzato"><div><b>Spezzato «lungo» da</b><small>Serve solo a distribuire in modo equo gli spezzati più scomodi. Il massimo a settimana conta tutti gli spezzati.</small></div><div class="ctl">${numIn(D,['scheduler_cfg.soglia_conteggio_spezzato_h','pausa di',.25,5,.25,'h'])}</div></div>`;}
 // scheduler_cfg.fixed_template_rotation (predefinito sì): il motore ruota i turni standard A/B/C in base allo storico.
 function rotazioneRow(D){const on=D.scheduler_cfg?.fixed_template_rotation!==false;
  return `<div class="u-rule" data-r2212="rotazione"><div><b>Ruotare i turni standard A/B/C</b><small>Per chi ha turni standard nella scheda: Colab alterna A, B e C in base alle settimane già salvate.</small></div><div class="ctl"><label class="u-switch"><input type="checkbox" data-bool="scheduler_cfg.fixed_template_rotation" ${on?'checked':''}> ${on?'sì':'no'}</label></div></div>`;}
 /** Regole di pausa del turno con pausa breve, per durata del turno. */
 function pauseHtml(D){const T=T7();if(!T)return '';const L=T.pause(D);
- const intro=`<h3 style="margin:16px 0 4px">Regole di pausa (turno con pausa breve)</h3><p class="u-note" data-p397-help>Per il turno continuo interrotto da una pausa breve (non uno spezzato): per i turni oltre una certa durata la pausa deve stare tra un minimo e un massimo, in minuti. Esempio: oltre 6 ore pausa da 15 a 30 minuti, oltre 8 ore da 30 a 60. Vale la regola con la durata più alta superata.</p>`;
+ const intro=`<h3 style="margin:16px 0 4px">Pausa breve in base alla durata del turno</h3><p class="u-note" data-p397-help>Per il turno di fila con una pausa breve (non uno spezzato). Esempio: oltre 6 ore pausa da 15 a 30 minuti, oltre 8 ore da 30 a 60. Vale la riga con la durata più alta superata.</p>`;
  if(!L)return intro+`<p><button type="button" class="ds-btn sec" data-u="p397on">Aggiungi regole di pausa</button> <small class="u-muted">oggi vale solo «Turno con pausa breve» qui sopra.</small></p>`;
  const c=(i,f,v)=>`<input type="text" inputmode="decimal" data-p397="${i}|${f}" value="${esc(fmtN(v))}" style="width:52px" aria-label="${esc(f)}">`;
- return intro+`<table class="u-tab u-p397"><thead><tr><th>Turni oltre (h)</th><th>Pausa da (min)</th><th>a (min)</th><th>Tempo pieno</th><th>Part time</th><th></th></tr></thead><tbody>${L.map((r,i)=>`<tr data-key="p397|${i}"><td>${c(i,'oltre',r.oltre)}</td><td>${c(i,'pausa_min',r.pausa_min)}</td><td>${c(i,'pausa_max',r.pausa_max)}</td>
+ return intro+`<div class="ctl" data-rule="regole_pausa" style="margin:0 0 6px">${mode(D,V+'regole_pausa','Pausa breve in base alla durata')} <small class="u-muted">${get(D,V+'regole_pausa')==='hard'?'blocca la validazione':get(D,V+'regole_pausa')==='off'?'non viene controllata':'solo un avviso, non blocca'}</small></div><table class="u-tab u-p397"><thead><tr><th>Turni oltre (h)</th><th>Pausa da (min)</th><th>a (min)</th><th>Tempo pieno</th><th>Part time</th><th></th></tr></thead><tbody>${L.map((r,i)=>`<tr data-key="p397|${i}"><td>${c(i,'oltre',r.oltre)}</td><td>${c(i,'pausa_min',r.pausa_min)}</td><td>${c(i,'pausa_max',r.pausa_max)}</td>
   <td><label class="u-switch"><input type="checkbox" data-p397="${i}|ft" ${r.ft?'checked':''}> sì</label></td><td><label class="u-switch"><input type="checkbox" data-p397="${i}|pt" ${r.pt?'checked':''}> sì</label></td><td><button type="button" class="ds-btn link" data-u="p397rm" data-k="${i}">Elimina</button></td></tr>`).join('')}</tbody></table>
  <div class="u-err" data-err="p397" role="status"></div><p class="u-chips"><button type="button" class="ds-btn sec" data-u="p397add">+ Aggiungi regola</button><button type="button" class="ds-btn link" data-u="p397off">Togli le regole di pausa</button></p>`;}
 function edCalcolo(D){ensure();return `${CALC.map(([p,l,h,opts])=>`<div class="u-rule"><div><b>${esc(l)}</b><small>${esc(h)}</small></div><div class="ctl">${sel(D,[p,l,opts])}</div></div>`).join('')}
@@ -272,7 +300,7 @@ function edCausali(D){const B=typeof CAUSALE_BEHAVIOR!=='undefined'?CAUSALE_BEHA
  <p><button class="ds-btn sec" ${U.go('openCausaleWeekModal',[null])}>Nuova causale settimanale</button></p>
  <p class="u-note">Le causali si scrivono nella griglia dei turni (es. <kbd>ferie</kbd>, <kbd>mal</kbd>). I codici Zucchetti delle causali giornaliere sono nel profilo Zucchetti.</p>`;}
 const EDIT={negozio:edNegozio,causali:edCausali,moneytime:D=>root.GOPV100UI?root.GOPV100UI.mtEditor(D):'<p class="u-empty">Non disponibile.</p>',orari:edOrari,presidio:edPresidio,reparti:edReparti,zucchetti:edZucchetti};
-const HINT={moneytime:'Fasce di maggiore affluenza: Colab dà più peso alla loro copertura. Stessa regola in grafici, file per Colab e motore.',negozio:'Dati del punto vendita usati in report, PDF, backup ed export, e il riferimento delle ore di un tempo pieno.',causali:'Assenze e causali che si possono scrivere nella griglia: se le ore sono pagate e se la persona conta nel presidio.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando e come spezzare un turno.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
+const HINT={moneytime:'Fasce di maggiore affluenza: Colab dà più peso alla loro copertura. Stessa regola in grafici, file per Colab e motore.',negozio:'Dati del punto vendita usati in report, PDF, backup ed export, e il riferimento delle ore di un tempo pieno.',causali:'Assenze e causali che si possono scrivere nella griglia: se le ore sono pagate e se la persona conta nel presidio.',orari:'Orario standard del negozio per giorno della settimana.',presidio:'Quante persone devono essere sempre in negozio.',reparti:'Per ogni reparto: persone, fasce orarie con minimo e desiderato, giorni feriali, sabato, domenica e festivi.',durata:'Ore di contratto e lunghezza dei turni.',riposi:'Riposi tra turni e nella settimana.',spezzati:'Quando un turno si può dividere in due parti.',cassa:'Copertura della cassa e chiavi di apertura e chiusura.',assenze:'Assenze, indisponibilità e turni fissati a mano.',equita:'Distribuzione equa di chiusure, weekend e spezzati.',calcolo:'Impostazioni del calcolo su Google Colab.',zucchetti:'Controlli prima dell’esportazione per Zucchetti.'};
 
 function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=all.find(x=>x[0]===t)||all[0];
  const rules=Object.values(RULES).flat(),hard=rules.filter(r=>get(D,r[0])==='hard').length;
@@ -281,10 +309,17 @@ function render(c,D){ctx=c;ensure();const t=c.topic||'orari',all=topics(D),cur=a
  <div class="u-rules">
   <nav class="u-topics" aria-label="Argomenti">${all.map(([k,l,s])=>`<button type="button" class="u-topic ${k===cur[0]?'on':''}" aria-current="${k===cur[0]?'true':'false'}" data-u="topic" data-k="${k}"><b>${esc(l)}</b><span>${s}</span></button>`).join('')}</nav>
   <section class="u-card u-topic-ed" aria-label="${esc(cur[1])}"><h2>${esc(cur[1])}</h2><p class="u-muted" style="margin:-4px 0 10px">${esc(HINT[cur[0]])}</p>
-   ${RULES[cur[0]]?edRules(D,RULES[cur[0]])+(cur[0]==='spezzati'?altriSpezzati(D)+tipiHtml(D)+pauseHtml(D):'')+(cur[0]==='equita'?rotazioneRow(D):''):EDIT[cur[0]](D,c)}
+   ${cur[0]==='spezzati'?edSpezzati(D,c):RULES[cur[0]]?edRules(D,RULES[cur[0]])+(cur[0]==='equita'?rotazioneRow(D):''):EDIT[cur[0]](D,c)}
    ${RULES[cur[0]]||['presidio','reparti'].includes(cur[0])?'<p class="u-note"><b class="bad">Obbligatoria</b>: blocca la validazione e Colab non la viola · <b class="warn">Preferibile</b>: Colab prova a rispettarla, il controllo segnala un avviso · <b>Disattivata</b>: ignorata.</p>':''}
   </section></div></div>`;}
 
+/** «Applica a tutti i giorni»: stessi valori in tutti i giorni aperti; «Togli tutto» svuota la settimana (annullabile). */
+function foAll(b,clear){const F=root.GOPVFuori,k=b.dataset.k,card=b.closest('[data-ux405]'),box=b.closest('.ui90'),D=U.state(),v={};
+ if(!clear){for(const [f] of FOF)v[f]=card.querySelector(`[data-foall="${k}|${f}"]`)?.value.trim()??'';
+  if(!FOF.some(([f])=>v[f])){err(box,'fuori-'+k,'Scrivi prima i valori da ripetere in tutti i giorni.');return;}
+  try{F.norm(v,F.LABEL[k]+', tutti i giorni');}catch(x){err(box,'fuori-'+k,x.message);return;}}
+ err(box,'fuori-'+k,'');U.draftDone('fuori-'+k);
+ U.commit(D=>{for(const g of DAYS)if(clear||!D.scheduler_cfg?.chiuso_gg?.[g])F.setGeneral(D,k,g,clear?null:v);});}
 const time=v=>root.GOPVWeek?.clock(v);
 function err(box,k,m){const e=box.querySelector(`[data-err="${k}"]`);if(e)e.textContent=m||'';}
 function renameGroup(D,from,to){const up=s=>String(s||'').trim().toUpperCase();for(const p of Object.values(D.turni_db||{}))if(up(p.gruppo_presidio)===up(from))p.gruppo_presidio=to;
@@ -299,7 +334,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
  if(t.dataset.p397){const [i,f]=t.dataset.p397.split('|'),bool=f==='ft'||f==='pt';let v=bool?t.checked:U.parse(t.value);
   if(!bool&&(!Number.isFinite(v)||v<0||v>(f==='oltre'?12:480))){t.setAttribute('aria-invalid','true');err(box,'p397',f==='oltre'?'Durata del turno in ore, da 0 a 12.':'Pausa in minuti, da 0 a 480.');return;}
   t.removeAttribute('aria-invalid');err(box,'p397','');U.commit(D=>{const x=D.scheduler_cfg.regole_pausa_v397?.[+i];if(x)x[f]=v;});return;}
- if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');setPath(t.dataset.num,v);return;}
+ if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');if(!okLegge(t.dataset.num,v)){const old=get(D,t.dataset.num);t.value=old==null?'':String(old).replace('.',',');return;}setPath(t.dataset.num,v);return;}
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');err(box,'store','Patrono: scrivi mese e giorno, ad esempio 06-24.');return;}
   if(STORE.find(x=>x[0]===k)?.[2]&&!v){t.setAttribute('aria-invalid','true');err(box,'store','Campo obbligatorio: serve per report, PDF e backup.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D[k]=v;});return;}
@@ -308,11 +343,13 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D.wfm_v69=D.wfm_v69||{schema:'v69_wfm_daily',config:{},daily:{},calibration:{}};D.wfm_v69.config=D.wfm_v69.config||{};D.wfm_v69.config.target_productivity=v;});return;}
  if(t.dataset.zfmt){U.commit(D=>Z().setDateFormat(D,t.value));return;}
  if(t.dataset.sel){const raw=t.value;setPath(t.dataset.sel,/^\d+$/.test(raw)?Number(raw):raw);return;}
- if(t.dataset.fo){const F=root.GOPVFuori,[k,g]=t.dataset.fo.split('|'),q=f=>box.querySelector(`[data-fo="${k}|${g}|${f}"]`)?.value.trim()??'';const v={minuti:q('minuti'),min:q('min')};
-  try{F.norm(v,`${F.LABEL[k]} ${g}`);}catch(x){t.setAttribute('aria-invalid','true');err(box,'fuori',x.message);return;}
-  t.removeAttribute('aria-invalid');err(box,'fuori','');if(v.minuti===''||v.min===''){if(!(v.minuti===''&&v.min===''))return;}U.commit(D=>F.setGeneral(D,k,g,v.minuti===''?null:v));return;}
- if(t.dataset.fochi){const F=root.GOPVFuori,k=t.dataset.fochi;U.commit(D=>{const x=F.chi(D.scheduler_cfg,k);F.setChi(D,k,{...x,modo:t.value});});return;}
- if(t.dataset.forep||t.dataset.foper){const F=root.GOPVFuori,rep=!!t.dataset.forep,[k,v]=(t.dataset.forep||t.dataset.foper).split('|');
+ if(t.dataset.foall)return;// valore unico: vale con «Applica a tutti i giorni»
+ if(t.dataset.fo){const F=root.GOPVFuori,[k,g]=t.dataset.fo.split('|'),L=FOF.map(([q])=>box.querySelector(`[data-fo="${k}|${g}|${q}"]`)).filter(Boolean),v=Object.fromEntries(L.map(i=>[i.dataset.fo.split('|')[2],i.value.trim()]));
+  try{F.norm(v,`${F.LABEL[k]}, ${DAY_LONG[DAYS.indexOf(g)].toLowerCase()}`);}catch(x){t.setAttribute('aria-invalid','true');err(box,'fuori-'+k,x.message);return;}
+  L.forEach(i=>{i.removeAttribute('aria-invalid');U.draftDone(i);});err(box,'fuori-'+k,'');U.commit(D=>F.setGeneral(D,k,g,v));return;}
+ if(t.dataset.fomodo){const k=t.dataset.fomodo,v=t.value;U.draftDone(t);U.commit(D=>root.GOPVFuori.setModo(D,k,v));return;}
+ if(t.dataset.fochi){const F=root.GOPVFuori,k=t.dataset.fochi;U.draftDone(t);U.commit(D=>{const x=F.chi(D.scheduler_cfg,k);F.setChi(D,k,{...x,modo:t.value});});return;}
+ if(t.dataset.forep||t.dataset.foper){const F=root.GOPVFuori,rep=!!t.dataset.forep,[k,v]=(t.dataset.forep||t.dataset.foper).split('|');U.draftDone(t);
   U.commit(D=>{const x=F.chi(D.scheduler_cfg,k),L=new Set(rep?x.reparti:x.persone);if(t.checked)L.add(v);else L.delete(v);F.setChi(D,k,{...x,[rep?'reparti':'persone']:[...L]});});return;}
  if(t.dataset.open){const g=t.dataset.open,on=t.checked;U.commit(D=>GOPVOpening.set(D,g,{closed:!on}));return;}
  if(t.dataset.oa||t.dataset.ob){const g=t.dataset.oa||t.dataset.ob,isA=!!t.dataset.oa,v=isA?time(t.value):root.GOPVWeek.clock(t.value,true);
@@ -334,11 +371,11 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   else if(type==='time'){if(raw===''){v='';}else{v=time(raw)||root.GOPVWeek.clock(raw,true);if(!v){t.setAttribute('aria-invalid','true');err(box,'grp','Orario non valido (es. 09:00).');return;}}}
   t.removeAttribute('aria-invalid');err(box,'grp','');
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
-function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
+function action(a,b,ev){const D=U.state();if(a==='foall'||a==='foclear'){foAll(b,a==='foclear');return;}if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
- if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p)||LEGGE.has(p))return;setPath(p,v);return;}
+ if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p)||!okLegge(p,v))return;setPath(p,v);return;}
  if(a==='t397on'){U.commit(D=>{D.scheduler_cfg.tipi_turno_v397=[T7().fromCurrent(D)];});return;}
- if(a==='t397off'){if(!root.confirm||root.confirm('Togliere le tipologie di spezzato? Torna a valere un solo spezzato con le regole della pagina.'))U.commit(D=>{delete D.scheduler_cfg.tipi_turno_v397;});return;}
+ if(a==='t397off'){if(!root.confirm||root.confirm('Togliere i tipi di spezzato? Torna a valere un solo spezzato, con le quattro domande della pagina.'))U.commit(D=>{delete D.scheduler_cfg.tipi_turno_v397;});return;}
  if(a==='t397add'){U.commit(D=>{const L=D.scheduler_cfg.tipi_turno_v397=D.scheduler_cfg.tipi_turno_v397||[];const base=L.at(-1)||T7().fromCurrent(D);let k=L.length+1;while(L.some(t=>t.id==='t'+k))k++;
   L.push({...base,id:'t'+k,nome:'Nuova tipologia '+k});});return;}
  if(a==='t397rm'){const i=+b.dataset.k;U.commit(D=>{D.scheduler_cfg.tipi_turno_v397?.splice(i,1);});return;}
@@ -354,7 +391,7 @@ function action(a,b,ev){const D=U.state();if(root.GOPV100UI?.mtAction(a,b,ev))re
  if(a==='addgrp'){U.commit(D=>{let k=1;while((D.gruppi_presidio||[]).some(g=>g.nome==='REPARTO '+k))k++;const g={nome:'REPARTO '+k,righe:2,min_persone:1,vincolo_min_attivo:true};if(root.GOPV95Presidi)g.presidio_v95=root.GOPV95Presidi.blank();(D.gruppi_presidio=D.gruppi_presidio||[]).push(g);if(ctx)ctx.r95sel=D.gruppi_presidio.length-1;});return;}
  if(a==='delgrp'){const i=+b.dataset.k,g=D.gruppi_presidio[i];if(!root.confirm||root.confirm(`Eliminare il reparto ${g.nome}? Le righe vuote dei turni di questo reparto verranno rimosse.`))U.commit(D=>{D.gruppi_presidio.splice(i,1);DAYS.forEach(d=>{D.entries[d]=(D.entries[d]||[]).filter(r=>r._grp!==g.nome||r.dipendente||GOPVHours.rowMinutes(r)||r.causale);});});}}
 function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventListener('change',e=>onChange(e,box));
- box.addEventListener('toggle',e=>{if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;if(e.target.dataset?.uDet==='mx')ctx.mxOpen=e.target.open;if(e.target.dataset?.uDet==='cw')ctx.cwOpen=e.target.open;},true);}
+ box.addEventListener('toggle',e=>{if(e.target.dataset?.ux409==='casi')ctx.spMore=e.target.open;if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;if(e.target.dataset?.uDet==='mx')ctx.mxOpen=e.target.open;if(e.target.dataset?.uDet==='cw')ctx.cwOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').
 root.gopvOpenRules=function(topic){if(topic==='reparti'){root.gopvShowReparti?.();return;}if(topic==='calcolo'){root.v68ShowFinal?.('colab');requestAnimationFrame(()=>{const d=document.querySelector('[data-ux03="calcolo"]');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});return;}const c=U.ctxFor({id:'rules'});if(topic)c.topic=topic;root.v68ShowDemand?.('rules');U.rerender();};
 // D-180: apre un reparto preciso (da «Prepara la settimana» e dalle criticità di copertura).

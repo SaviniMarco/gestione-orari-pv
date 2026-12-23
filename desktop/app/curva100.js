@@ -91,6 +91,16 @@ function roundByDay(items){const out={},byDay={};
    if(Math.abs(e+s*x.duration)>=Math.abs(e)-1e-9)continue;const d=Math.abs(day[x.day]+s*x.duration);if(d>1+1e-9)continue;
    const c=Math.abs(n-v)-Math.abs(out[x.key]-v)+d*0.01;if(!best||c<best.c-1e-12)best={x,c};}
   if(!best)break;out[best.x.key]+=s;e+=s*best.x.duration;day[best.x.day]+=s*best.x.duration;}
+ // D-404 (verifica 23/12): con fasce di durata diversa (apertura 9:15, chiusura 20:30) una fascia sola non basta a chiudere
+ // lo scarto (es. 60' in più e 45' in meno = +15'): si spostano due fasce insieme, con gli stessi limiti di sopra.
+ if(Math.abs(e)>1e-6&&new Set(items.map(x=>x.duration)).size>1){
+  const moves=()=>{const L=[];for(const x of items)for(const s of [1,-1]){const v=Math.max(0,x.value),n=out[x.key]+s;if(n<x.lo||n>x.hiE||Math.abs(n-v)>=1-1e-9)continue;
+   L.push({x,s,dt:s*x.duration,c:Math.abs(n-v)-Math.abs(out[x.key]-v)});}return L;};
+  for(let pass=0;pass<4&&Math.abs(e)>1e-6;pass++){const L=moves();let best=null;
+   for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.x===b.x)continue;const r=Math.abs(e+a.dt+b.dt);if(r>=Math.abs(e)-1e-9||best&&r>best.r+1e-9)continue;
+    const same=a.x.day===b.x.day,da=Math.abs(day[a.x.day]+a.dt+(same?b.dt:0)),db=same?da:Math.abs(day[b.x.day]+b.dt);if(da>1+1e-9||db>1+1e-9)continue;
+    const c=a.c+b.c+(da+db)*0.01;if(!best||r<best.r-1e-9||c<best.c-1e-12)best={a,b,r,c};}
+   if(!best)break;for(const m of [best.a,best.b]){out[m.x.key]+=m.s;e+=m.dt;day[m.x.day]+=m.dt;}}}
  return out;}
 
 // ───────────────────────── Obiettivi impostati a mano ─────────────────────────

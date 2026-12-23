@@ -12,7 +12,9 @@ let n=0;const ok=m=>{n++;console.log('PASS',m);};
  a.equal(X.ruleMode(c({ore_contrattuali:'soft'},{ore_contrattuali:'hard'}),'ore_contrattuali'),'soft','rules_v61 prima del vecchio config.vincoli');
  a.equal(X.ruleMode(c({},{presidio_min_gen:'off'}),'presidio_min_generale'),'off','nome del motore');
  for(const [v,m] of [['obbligatoria','hard'],['preferenziale','soft'],['disattivata','off'],['OFF','off'],[' soft ','soft'],['boh','hard']])a.equal(X.ruleMode(c({chiavi_apertura:v},{}),'chiavi_apertura'),m,v);
- for(const k of ['indisponibilita','ferie_malattia_permessi','formazione_fuori_pv','riposo_11h'])a.equal(X.ruleMode(c({[k]:'off'},{}),k),'hard',k+': sempre obbligatoria come nel motore');
+ for(const k of ['indisponibilita','ferie_malattia_permessi','formazione_fuori_pv'])a.equal(X.ruleMode(c({[k]:'off'},{}),k),'hard',k+': sempre obbligatoria come nel motore');
+ // D-408 (Marco 23/12): il riposo tra due turni è una regola modificabile come le altre
+ a.equal(X.ruleMode(c({},{}),'riposo_11h'),'hard');a.equal(X.ruleMode(c({riposo_11h:'soft'},{}),'riposo_11h'),'soft');a.equal(X.ruleMode(c({riposo_11h:'off'},{}),'riposo_11h'),'off');
  a.deepEqual(X.ruleNeed(c({},{}),'chiavi_apertura'),{mode:'hard',min:2,severity:'errore'});a.deepEqual(X.ruleNeed(c({chiavi_apertura:'off'},{}),'chiavi_apertura'),{mode:'off',min:0,severity:null});
  a.equal(X.ruleNeed(c({chiavi_apertura:'soft'},{}),'chiavi_apertura').severity,'avviso');
  ok('stato regole: rules_v61 autorevole, nomi del motore, sinonimi, regole di sicurezza sempre obbligatorie, minimo 0 se disattivata');}

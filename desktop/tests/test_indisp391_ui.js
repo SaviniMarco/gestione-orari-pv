@@ -26,7 +26,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await add('MAR','14:00','','');a.match(await p.locator(P+' [data-err="if"]').innerText(),/sia «dalle» sia «alle»/);
  a.equal(await p.evaluate(()=>(D.turni_db['ROSSI ANNA'].indisp_fisse||[]).length),0,'regola errata non salvata');
  await add('MAR','14:00','20:00','università');await add('GIO','','','visita','2026-12-01','2027-01-31');
- const rows=await p.locator(P+' table.u-indf tr').allInnerTexts();a.equal(rows.length,3);a.match(rows[1],/Mar\s+14:00–20:00\s+università\s+sempre/);a.match(rows[2],/Gio\s+tutto il giorno\s+visita\s+dal 01\/12\/2026 al 31\/01\/2027/);
+ const rows=(await p.locator(P+' table.u-indf tr').allInnerTexts()).map(t=>t.replace(/Tassativa\s+Da evitare se possibile/,''));a.equal(rows.length,3);a.match(rows[1],/Mar\s+14:00–20:00\s+università\s+sempre/);a.match(rows[2],/Gio\s+tutto il giorno\s+visita\s+dal 01\/12\/2026 al 31\/01\/2027/);
  console.log('PASS scheda: aggiunta con controllo, tabella leggibile');
  // 2) calendario e pacchetto per Colab della settimana 07/12
  a.deepEqual(await EV('ROSSI ANNA','2026-12-08'),{tipo:'indisp_oraria',fs:[{dal:'14:00',al:'20:00'}],src:'fissa390',note:'università',sotto:undefined});

@@ -27,7 +27,7 @@ const MODEL='GOPV98-MASTER-1';
 const S={negozio:'Negozio',orari:'Orari negozio',regole:'Regole',fasce:'Presidio per fascia',altro:'Dipendenti altro',assenze:'Ferie e assenze',att:'Attività',attp:'Attività persone',attf:'Attività fasce',indf:'Indisponibilità fisse',tipi:'Tipologie di turno'};
 const HEAD={
  negozio:['Campo','Valore','Note'],
- orari:['Giorno','Aperto','Apertura','Chiusura','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone'],
+ orari:['Giorno','Aperto','Apertura','Chiusura','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone','Pre-apertura responsabili','Pre-apertura con le chiavi','Post-chiusura responsabili','Post-chiusura con le chiavi'],
  regole:['Argomento','Impostazione','Valore','Valori ammessi','Codice'],
  fasce:['Ora',...DAYS],
  altro:['Matricola','Persona','Chi pianifica i turni','Contratto solo weekend','Max chiusure a settimana','Max aperture a settimana','Max mattine a settimana','Max pomeriggi a settimana'],
@@ -38,7 +38,7 @@ const HEAD={
  attp:['Codice attività','Attività','Matricola','Persona','Ruolo','Responsabile'],
  attf:['Codice attività','Attività','Giorno','Dalle','Alle','Persone minime','Persone desiderate','Persone massime'],
  // D-391: indisponibilità fisse del dipendente (foglio facoltativo: assente = invariate; presente = elenco completo)
- indf:['Matricola','Persona','Giorno','Dalle','Alle','Motivo','Valida dal','Valida al'],
+ indf:['Matricola','Persona','Giorno','Dalle','Alle','Motivo','Valida dal','Valida al','Quanto conta'],
  // D-397: tipologie di spezzato (foglio facoltativo: assente = invariate; presente = elenco completo; vuoto = un solo spezzato con le regole)
  tipi:['Nome','Durata da (h)','Durata fino a (h)','Parte da (h)','Parte fino a (h)','Pausa da (h)','Pausa fino a (h)','Ampiezza massima (h)','Tempo pieno','Part time','Massimo a settimana tempo pieno','Massimo a settimana part time']};
 const TIPI_F=['dur_min','dur_max','parte_min','parte_max','pausa_min','pausa_max','ampiezza_max'];
@@ -66,18 +66,22 @@ const RULES=[
  ['Money Time','Soglia sabato e domenica (% del picco)','money_time_v100.soglia_weekend','num',30,100],
  ['Money Time','Picco di riferimento','money_time_v100.criterio','sel',[['giorno','Del giorno'],['settimana','Della settimana']]],
  ['Durata dei turni','Ore di contratto',V+'ore_contrattuali','mode'],
- ['Durata dei turni','Durata minima del turno',V+'min_ore_turno','mode'],['Durata dei turni','Durata minima del turno (h)',L+'min_ore_turno','num',1,8],
- ['Durata dei turni','Massimo ore al giorno',V+'max_ore_giorno','mode'],['Durata dei turni','Massimo ore al giorno (h)',L+'max_ore_giorno','num',4,10],
+ ['Durata dei turni','Durata minima del turno',V+'min_ore_turno','mode'],['Durata dei turni','Durata minima del turno (h)',L+'min_ore_turno','num',1,12],
+ ['Durata dei turni','Massimo ore al giorno',V+'max_ore_giorno','mode'],['Durata dei turni','Massimo ore al giorno (h)',L+'max_ore_giorno','num',4,13],
+ ['Durata dei turni','Ore di fila senza pausa',V+'max_ore_continue','mode'],['Durata dei turni','Ore di fila senza pausa (h)',L+'max_ore_continue_h','num',2,12],
+ ['Riposi','Riposo tra due turni',V+'riposo_11h','mode'],['Riposi','Riposo tra due turni (h)',L+'riposo_tra_turni_h','num',0,24],
+ ['Riposi','Domeniche di riposo nel mese',V+'domeniche_riposo','mode'],['Riposi','Massimo domeniche di riposo nel mese',L+'domeniche_riposo_mese','num',0,5,1],
  ['Riposi','Riposi settimanali minimi',V+'riposi_minimi','mode'],['Riposi','Riposi minimi tempo pieno (gg)',L+'min_riposi_ft','num',0,4,1],['Riposi','Riposi minimi part time (gg)',L+'min_riposi_pt','num',0,5,1],
  ['Riposi','Riposi consecutivi',V+'riposi_consecutivi','mode'],
  ['Riposi','Massimo giorni lavorati di fila',V+'max_giorni_consecutivi','mode'],['Riposi','Massimo giorni lavorati di fila (gg)',L+'max_giorni_consecutivi','num',2,7,1],
  ['Turni spezzati','Spezzati per settimana',V+'max_spezzati_sett','mode'],['Turni spezzati','Massimo spezzati per settimana',L+'max_spezzati_sett','num',0,7,1],
- ['Turni spezzati','Niente spezzato sotto le 6 ore',V+'no_spezzato_sotto_6h','mode'],
- ['Turni spezzati','Durata minima di ogni parte',V+'min_parte_spezzato','mode'],['Turni spezzati','Durata minima di ogni parte (h)',L+'min_parte_spezzato_h','num',1,5],
- ['Turni spezzati','Turno con pausa breve (non è uno spezzato)',V+'parti_turno_con_pausa','mode'],['Turni spezzati','Pausa breve fino a (min)',L+'pausa_breve_max_min','num',15,120],
- ['Turni spezzati','Pausa tra le due parti',V+'max_pausa_spezzato','mode'],['Turni spezzati','Pausa minima tra le parti (h)',L+'min_pausa_spezzato_h','num',0,4],['Turni spezzati','Pausa massima tra le parti (h)',L+'max_pausa_spezzato_h','num',.5,6],
+ ['Turni spezzati','Turni corti senza spezzato',V+'no_spezzato_sotto_6h','mode'],['Turni spezzati','Si spezza solo oltre (h)',L+'spezzato_min_ore_giorno','num',2,10],
+ ['Turni spezzati','Regole di pausa per durata del turno',V+'regole_pausa','mode'],
+ ['Turni spezzati','Durata minima di ogni parte',V+'min_parte_spezzato','mode'],['Turni spezzati','Durata minima di ogni parte (h)',L+'min_parte_spezzato_h','num',.5,6],
+ ['Turni spezzati','Turno con pausa breve (non è uno spezzato)',V+'parti_turno_con_pausa','mode'],['Turni spezzati','Pausa breve fino a (min)',L+'pausa_breve_max_min','num',15,180],
+ ['Turni spezzati','Pausa tra le due parti',V+'max_pausa_spezzato','mode'],['Turni spezzati','Pausa minima tra le parti (h)',L+'min_pausa_spezzato_h','num',0,6],['Turni spezzati','Pausa massima tra le parti (h)',L+'max_pausa_spezzato_h','num',.5,12],
  // revisione 22/12: prima solo nella vecchia pagina Scheduler
- ['Turni spezzati','Pausa minima da contratto (min)',L+'pausa_ccnl_min','num',0,60,5],['Turni spezzati','Spezzato lungo: pausa da (h)','soglia_conteggio_spezzato_h','num',.25,5],
+ ['Turni spezzati','Pausa minima da contratto (min)',L+'pausa_ccnl_min','num',0,120,5],['Turni spezzati','Spezzato lungo: pausa da (h)','soglia_conteggio_spezzato_h','num',.25,5],
  ['Turni spezzati','Massimo per tipologia di turno',V+'tipologie_settimana','mode'],
  ['Turni spezzati','Massimo chiusure a settimana (0 = nessun limite)',L+'max_chiusure_sett','num',0,7,1],['Turni spezzati','Massimo aperture a settimana (0 = nessun limite)',L+'max_aperture_sett','num',0,7,1],
  ['Turni spezzati','Massimo mattine a settimana (0 = nessun limite)',L+'max_mattine_sett','num',0,7,1],['Turni spezzati','Massimo pomeriggi a settimana (0 = nessun limite)',L+'max_pomeriggi_sett','num',0,7,1],
@@ -107,6 +111,8 @@ const PIAN=[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['n
 const LIMITS=[['max_chiusure_sett',4],['max_aperture_sett',5],['max_mattine_sett',6],['max_pomeriggi_sett',7]];
 // Stessi tipi di Ferie e assenze (ui90-absences.js) e di v73SaveCalendarEvent.
 const TYPES=[['ferie','Ferie'],['permesso','Permesso (giornata)'],['permesso_ore','Permesso a ore'],['malattia','Malattia'],['formazione','Formazione'],['congedo','Congedo'],['maternita','Maternità'],['assenza','Assenza non retribuita'],['aspettativa','Aspettativa'],['festivita','Festività'],['indisp_giornata','Non disponibile (giornata)'],['indisp_oraria','Non disponibile (fascia oraria)'],['vincolo_pianif','Vincolo di pianificazione']];
+// D-408: indisponibilità tassativa o da evitare (nel foglio Indisponibilità fisse e, per data, in Ferie e assenze)
+const FORZA=[['','Tassativa'],['evitare','Da evitare se possibile']],EV_TYPES=[['evita_giornata','Da evitare se possibile (giornata)'],['evita_oraria','Da evitare se possibile (fascia oraria)']];
 const PARTIAL_PAID=new Set(['permesso_ore']),PARTIAL_BLOCK=new Set(['indisp_oraria','vincolo_pianif']);
 const STATI=[['approvato','Approvata'],['da_approvare','In attesa'],['respinto','Respinta']];
 const ANAG=['Reparti','Fasce reparto','Regole reparto','Dipendenti','Turni ABC'];
@@ -153,6 +159,11 @@ function assenzeRows(D,y){const out=[],fa=D?.ferie_annuali?.[y]||{},db=D?.turni_
    if(run)out.push(run.row(run.al));
    run={sig,al:d,row:al=>[clean(p.matricola),n,TYPES.find(t=>t[0]===String(e.tipo).toLowerCase())[1],it(d),it(al),f.dal||'',f.al||'',PARTIAL_BLOCK.has(e.tipo)||PARTIAL_PAID.has(e.tipo)?'':e.ore??'',(STATI.find(s=>s[0]===(e.stato||'approvato'))||STATI[0])[1],e.note||'','']};}
   if(run)out.push(run.row(run.al));}
+ for(const [n,p] of Object.entries(db)){if(!clean(p?.matricola))continue;let run=null;// D-408: date da evitare
+  for(const d of Object.keys(p.da_evitare||{}).filter(d=>d.startsWith(String(y))).sort()){const e=p.da_evitare[d]||{},f=(e.fasce||[])[0],sig=JSON.stringify([e.fasce||[],e.note||'']);
+   if(run&&run.sig===sig&&G().add(run.al,1)===d){run.al=d;continue;}if(run)out.push(run.row(run.al));
+   run={sig,al:d,row:al=>[clean(p.matricola),n,EV_TYPES[f?1:0][1],it(d),it(al),f?.dal||'',f?.al||'','','',e.note||'','']};}
+  if(run)out.push(run.row(run.al));}
  return out;}
 function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out.Istruzioni=istruzioni(D,y);
@@ -160,7 +171,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
  out.Anno=[...an.Anno.map(r=>r[0]==='Modello'?['Modello',MODEL]:r),['Scaricato il',new Date().toISOString().slice(0,16).replace('T',' ')]];
  out[S.negozio]=[HEAD.negozio,...STORE.map(([k,l,t,a,b])=>{let v=k==='ore_full_time'?(B()?.fullTimeHours?B().fullTimeHours(D):D[k]):D[k];
   if(t==='patrono'&&/^\d{2}-\d{2}$/.test(v||''))v=v.slice(3)+'/'+v.slice(0,2);return [l,v??'',t==='num'?'da '+a+' a '+b:t==='patrono'?'es. 24/06':''];})];
- out[S.orari]=[HEAD.orari,...DAYS.map((g,i)=>{const chiuso=!!c.chiuso_gg?.[g];const FO=root.GOPVFuori||req('./fuori392.js'),fv=k=>{const x=FO?.general(c,g,k);return FO?.on(x)?[x.minuti,x.min]:['',''];};return [DAY_LONG[i],chiuso?'No':'Sì',chiuso?'':c.apertura_gg?.[g]||c.apertura||'',chiuso?'':c.chiusura_gg?.[g]||c.chiusura||'',...fv('pre'),...fv('post')];})];
+ out[S.orari]=[HEAD.orari,...DAYS.map((g,i)=>{const chiuso=!!c.chiuso_gg?.[g];const FO=root.GOPVFuori||req('./fuori392.js'),fv=k=>{const x=FO?.general(c,g,k);return x?[x.minuti,x.min]:['',''];},fx=k=>{const x=FO?.general(c,g,k);return x?[x.resp||'',x.chiavi||'']:['',''];};return [DAY_LONG[i],chiuso?'No':'Sì',chiuso?'':c.apertura_gg?.[g]||c.apertura||'',chiuso?'':c.chiusura_gg?.[g]||c.chiusura||'',...fv('pre'),...fv('post'),...fx('pre'),...fx('post')];})];
  out[S.regole]=[HEAD.regole,...RULES.map(([a,l,p,t,x,mx])=>{const v=get(c,p);
   const shown=t==='mode'?(MODES.find(m=>m[0]===v)||[null,''])[1]:t==='sel'?(x.find(o=>String(o[0])===String(v))||[null,''])[1]:show(v);
   return [a,l,shown,t==='mode'?MODES.map(m=>m[1]).join(' / ')+(isPT(p)?' / - (come il tempo pieno)':''):isPT(p)?'da '+x+' a '+mx+' / - (come il tempo pieno)':t==='sel'?x.map(o=>o[1]).join(' / '):'da '+x+' a '+mx,p];})];
@@ -184,7 +195,7 @@ function tables(D,y){y=Number(y);D=D||{};const c=D.scheduler_cfg||{},out={};
   for(const g of DAYS)for(const f of (a.matrice?.giorni||{})[g]||[])fr.push([a.id,a.nome,g,f.da,f.a,fab?f.min??'':'',fab?f.des??'':'',fab?f.max??'':'']);}
  out[S.attf]=[HEAD.attf,...fr];
  {const T7=root.GOPVTurni397||req('./turni397.js'),L7=T7?.tipi(D)||[];out[S.tipi]=[HEAD.tipi,...L7.map(t=>[t.nome||'',...TIPI_F.map(k=>t[k]??''),t.ft?'Sì':'No',t.pt?'Sì':'No',t.max_ft||0,t.max_pt||0])];}
- out[S.indf]=[HEAD.indf,...ppl.flatMap(([n,p])=>(Array.isArray(p.indisp_fisse)?p.indisp_fisse:[]).map(r=>[clean(p.matricola),n,r.giorno,r.da||'',r.a||'',r.motivo||'',it(r.valida_dal),it(r.valida_al)]))];
+ out[S.indf]=[HEAD.indf,...ppl.flatMap(([n,p])=>(Array.isArray(p.indisp_fisse)?p.indisp_fisse:[]).map(r=>[clean(p.matricola),n,r.giorno,r.da||'',r.a||'',r.motivo||'',it(r.valida_dal),it(r.valida_al),FORZA.find(x=>x[0]===(r.forza||''))[1]]))];
  for(const n of ANNUAL)out[n]=an[n];
  return out;}
 const yn='"Sì,No"',q=a=>'"'+a.map(x=>String(x).replace(/"/g,'')).join(',')+'"';
@@ -192,15 +203,15 @@ function lists(n){const a=YR().lists(n);if(Object.keys(a).length)return a;const 
  if(n===S.att)return {4:q(AMOD.map(x=>x[1])),9:q(ARIC.map(x=>x[1])),20:yn,21:yn,22:yn,23:yn,25:q(ASTATI.map(x=>x[1])),27:q(ACONT.map(x=>x[1]))};
  if(n===S.attp)return {5:q(AROLE.map(x=>x[1])),6:yn};
  if(n===S.attf)return {3:q(DAYS)};
- if(n===S.indf)return {3:q(DAYS)};
+ if(n===S.indf)return {3:q(DAYS),9:q(FORZA.map(x=>x[1]))};
  if(n===S.tipi)return {9:yn,10:yn};
- if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q(TYPES.map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
+ if(n===S.orari)return {2:yn};if(n===S.altro)return {3:q(PIAN.map(x=>x[1])),4:yn};if(n===S.assenze)return {3:q([...TYPES,...EV_TYPES].map(x=>x[1])),9:q(STATI.map(x=>x[1])),11:yn};return {};}
 const TEXT={...AN().TEXT_COLS,...YR().TEXT,[S.orari]:[3,4],[S.altro]:[1],[S.assenze]:[1,4,5,6,7],[S.regole]:[3],[S.att]:[1,5,6,10,13,14,15],[S.attp]:[1,3],[S.attf]:[1,4,5],[S.indf]:[1,4,5,7,8],[S.tipi]:[1]};
 function write(tbl,Zip,type){return AN().write(tbl,Zip||root.JSZip,type||'blob',{lists,text:TEXT});}
 
 // ---------- lettura dei singoli fogli ----------
 // D-389: colonne aggiunte dopo (file scaricati prima restano importabili: colonna assente = valore invariato)
-const OPT_COLS=['Tutti abilitati','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone'];// D-392: pre/post
+const OPT_COLS=['Tutti abilitati','Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone','Pre-apertura responsabili','Pre-apertura con le chiavi','Post-chiusura responsabili','Post-chiusura con le chiavi','Quanto conta'];// D-392: pre/post
 function rowsOf(tables,name,head,errors){const t=tab(tables,name),h=t?(t[0]||[]).map(key):[];
  return YR().rowsOf(tables,name,head.filter(x=>!OPT_COLS.includes(x)||h.includes(key(x))),errors);}
 /** Fogli anagrafica → {reparti,fasce,regole,people,shifts} come readWorkbook (people82.js). */
@@ -209,9 +220,9 @@ function anagData(tables,errors){const X=PX(),A=AN(),out={};
   const miss=required.filter(x=>!h.includes(key(x)));if(miss.length){errors.push({tab:name,row:1,message:'Intestazioni mancanti: '+miss.join(', ')+'. Usa il modello scaricato dal programma.'});return [];}
   return t.slice(1).map((r,i)=>({row:i+2,values:heads.map(x=>{const j=h.indexOf(key(x));return j<0?'':r?.[j]??'';})})).filter(x=>x.values.some(v=>!unset(v)));};
  out.reparti=conv('Reparti',A.HEAD.reparti,A.HEAD.reparti);out.fasce=conv('Fasce reparto',A.HEAD.fasce,A.HEAD.fasce);out.regole=conv('Regole reparto',A.HEAD.regole,A.HEAD.regole);
- out.people=conv('Dipendenti',X.headers.peopleOrder,X.headers.people);out.shifts=conv('Turni ABC',X.headers.shifts,X.headers.shifts);
+ out.people=conv('Dipendenti',X.headers.peopleOrder,X.headers.people.filter(h=>!X.headers.optional.includes(h)));out.shifts=conv('Turni ABC',X.headers.shifts,X.headers.shifts);
  return out;}
-const PDEF={chiavi_apertura:false,chiavi_chiusura:false,riposi_consecutivi:true,indennita_cassa:false,escluso_presidio:false,chiusura_come_riposo:false,off_days_fissi:[],reparti_abilitati:[],ore_cassa_max_sett:0,wk_disponibile:true,fless:true};
+const PDEF={chiavi_apertura:false,chiavi_chiusura:false,riposi_consecutivi:true,indennita_cassa:false,escluso_presidio:false,chiusura_come_riposo:false,off_days_fissi:[],reparti_abilitati:[],ore_cassa_max_sett:0,wk_disponibile:true,fless:true,responsabilita:''};
 function sameperson(a,b){for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k]===undefined&&k in PDEF?PDEF[k]:a[k],y=b[k]===undefined&&k in PDEF?PDEF[k]:b[k];if(!same(x,y))return false;}return true;}
 function personBy(state,mat){const k=key(mat);const hit=Object.entries(state.turni_db||{}).filter(([,p])=>key(p?.matricola)===k);return hit.length===1?hit[0]:null;}
 function giorniLav(p){if(Number(p?.giorni_lav_contratto)>0)return Number(p.giorni_lav_contratto);return Math.max(1,7-(p?.riposi_min??2));}
@@ -253,9 +264,9 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   const i=DAY_LONG.findIndex(d=>key(d)===key(v.Giorno)||key(d).slice(0,3)===key(v.Giorno));if(i<0)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto.');
   const g=DAYS[i],c=next.scheduler_cfg;
   // D-392: pre-apertura / post-chiusura (colonne facoltative: assenti = invariato; vuote = nessuna)
-  {const FO=root.GOPVFuori||req('./fuori392.js');if(FO)for(const [k,L] of [['pre','Pre-apertura'],['post','Post-chiusura']]){const m=v[L+' minuti'],p=v[L+' persone'];if(m===undefined&&p===undefined)continue;
-   const n=FO.norm(unset(m)&&unset(p)?null:{minuti:unset(m)?0:clean(m),min:unset(p)?0:clean(p)},L),old=FO.general(c,g,k),sig=x=>FO.on(x)?x.minuti+'|'+x.min:'';
-   if(sig(n)!==sig(old)){FO.setGeneral(next,k,g,n);ch('Orari negozio',DAY_LONG[i]+': '+L.toLowerCase()+' '+(FO.on(n)?n.minuti+' min, '+n.min+' persone':'nessuna'));}}}
+  {const FO=root.GOPVFuori||req('./fuori392.js');if(FO)for(const [k,L] of [['pre','Pre-apertura'],['post','Post-chiusura']]){const m=v[L+' minuti'],p=v[L+' persone'],r=v[L+' responsabili'],h=v[L+' con le chiavi'];if([m,p,r,h].every(x=>x===undefined))continue;
+   const old=FO.general(c,g,k),val=(x,f)=>x===undefined?old?.[f]??0:unset(x)?0:clean(x),n=FO.norm([m,p,r,h].every(unset)?null:{minuti:val(m,'minuti'),min:val(p,'min'),resp:val(r,'resp'),chiavi:val(h,'chiavi')},L),sig=x=>FO.on(x)||FO.incompleta(x)?FO.FIELDS.map(f=>x[f]||0).join('|'):'';
+   if(sig(n)!==sig(old)){FO.setGeneral(next,k,g,n);ch('Orari negozio',DAY_LONG[i]+': '+L.toLowerCase()+' '+(FO.on(n)?n.minuti+' min, '+FO.testo(n):'nessuna'));}}}
   if(unset(v.Aperto)&&unset(v.Apertura)&&unset(v.Chiusura))continue;
   const open=unset(v.Aperto)?!c.chiuso_gg?.[g]:X.yesNo(v.Aperto,'Aperto');
   if(!open){if(!c.chiuso_gg?.[g]){(c.chiuso_gg??={})[g]=true;ch('Orari negozio',DAY_LONG[i]+': chiuso');}continue;}
@@ -324,14 +335,17 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   if(did.length)ch('Dipendenti altro',n+': '+did.join(', '));
  }catch(e){err(S.altro,row,e);}
  // 7) Ferie e assenze
- let na=0,nd=0;
+ let na=0,nd=0;const IFE=root.GOPVIndispFisse||req('./indisp390.js');
  for(const {row,v} of rowsOf(tables,S.assenze,HEAD.assenze,errors)||[])try{
   const hit=personBy(next,v.Matricola);if(!hit)throw Error('Matricola «'+clean(v.Matricola)+'» non presente nel foglio Dipendenti né nel programma.');
   const [n,p]=hit,dal=X.date(v.Dal,'Dal'),al=unset(v.Al)?dal:X.date(v.Al,'Al');if(al<dal)throw Error('«Al» deve essere dopo «Dal».');
   if(G().iso&&(new Date(al)-new Date(dal))/864e5>366)throw Error('Periodo più lungo di un anno: dividilo in più righe.');
   const fa=next.ferie_annuali??={};
-  if(!unset(v.Elimina)&&X.yesNo(v.Elimina,'Elimina')){for(let d=dal;d<=al;d=G().add(d,1)){const m=fa[d.slice(0,4)]?.[n];if(m?.[d]){delete m[d];nd++;}}continue;}
-  const tipo0=X.pick(v.Tipo,TYPES,'Tipo'),mat=tipo0==='maternita',tipo=mat?'congedo':tipo0,part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
+  if(!unset(v.Elimina)&&X.yesNo(v.Elimina,'Elimina')){for(let d=dal;d<=al;d=G().add(d,1)){const m=fa[d.slice(0,4)]?.[n];if(m?.[d]){delete m[d];nd++;}else if(IFE?.rmEvita(next,n,d))nd++;}continue;}
+  const tipo0=X.pick(v.Tipo,[...TYPES,...EV_TYPES],'Tipo');
+  if(EV_TYPES.some(x=>x[0]===tipo0)){let fs=[];if(tipo0==='evita_oraria'){const a=X.time(v.Dalle,'Dalle'),b=X.time(v.Alle,'Alle');if(b<=a)throw Error('«Alle» deve essere dopo «Dalle».');fs=[{dal:a,al:b}];}
+   const note=clean(v.Nota).slice(0,250);for(let d=dal;d<=al;d=G().add(d,1)){const old=p.da_evitare?.[d];if(old&&same(old.fasce||[],fs)&&(old.note||'')===note)continue;IFE.setEvita(next,n,d,d,fs,note);na++;}continue;}
+  const mat=tipo0==='maternita',tipo=mat?'congedo':tipo0,part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
   if(part){const a=X.time(v.Dalle,'Dalle'),b=X.time(v.Alle,'Alle');if(b<=a)throw Error('«Alle» deve essere dopo «Dalle».');fs=[{dal:a,al:b}];}
   else if(!unset(v.Dalle)||!unset(v.Alle))throw Error('Dalle/Alle solo per Permesso a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione.');
   const pure=PARTIAL_BLOCK.has(tipo)||tipo==='indisp_giornata';
@@ -439,10 +453,10 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   for(const {row,v} of rowsOf(tables,S.indf,HEAD.indf,errors)||[])try{
    const hit=personBy(next,v.Matricola);if(!hit)throw Error('Matricola «'+clean(v.Matricola)+'» non presente nel foglio Dipendenti né nel programma.');
    const g=DAYS.find(d=>d===key(v.Giorno).slice(0,3));if(!g)throw Error('Giorno «'+clean(v.Giorno)+'» non riconosciuto (LUN … DOM).');
-   const r=IF.make({giorno:g,da:unset(v.Dalle)?'':X.time(v.Dalle,'Dalle'),a:unset(v.Alle)?'':X.time(v.Alle,'Alle'),motivo:clean(v.Motivo),valida_dal:unset(v['Valida dal'])?'':X.date(v['Valida dal'],'Valida dal'),valida_al:unset(v['Valida al'])?'':X.date(v['Valida al'],'Valida al')});
+   const r=IF.make({giorno:g,da:unset(v.Dalle)?'':X.time(v.Dalle,'Dalle'),a:unset(v.Alle)?'':X.time(v.Alle,'Alle'),motivo:clean(v.Motivo),valida_dal:unset(v['Valida dal'])?'':X.date(v['Valida dal'],'Valida dal'),valida_al:unset(v['Valida al'])?'':X.date(v['Valida al'],'Valida al'),forza:unset(v['Quanto conta'])?'':X.pick(v['Quanto conta'],FORZA,'Quanto conta')});
    if(r.errors)throw Error(r.errors.join(' '));const n=hit[0];if(!by.has(n))by.set(n,[]);by.get(n).push(r.rule);
   }catch(e){okRows=false;err(S.indf,row,e);}
-  if(okRows){let tot=0;const sig=r=>[r.giorno,r.da,r.a,r.motivo,r.valida_dal,r.valida_al].join('|');
+  if(okRows){let tot=0;const sig=r=>[r.giorno,r.da,r.a,r.motivo,r.valida_dal,r.valida_al,r.forza||''].join('|');
    for(const [n,p] of Object.entries(next.turni_db||{})){if(!clean(p?.matricola))continue;const old=Array.isArray(p.indisp_fisse)?p.indisp_fisse:[],nu=by.get(n)||[];
     if(same(old.map(sig),nu.map(sig)))continue;nu.forEach((r,i)=>{const o=old.find(x=>sig(x)===sig(r));if(o)nu[i]=o;});
     if(nu.length)p.indisp_fisse=nu;else delete p.indisp_fisse;tot++;ch(S.indf,n+': '+(nu.length?nu.map(r=>IF.label(r)).join(', '):'nessuna'));}

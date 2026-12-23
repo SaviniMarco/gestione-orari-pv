@@ -114,7 +114,7 @@ console.log('PASS due file caricati insieme: dal secondo entrano solo le sue mod
 const bad=(mut,re)=>{const t=M.tables(st,2026);mut(t);const x=M.inspect(st,t);a.ok(x.errors.some(e=>re.test(e.message)),re+' → '+JSON.stringify(x.errors));a.equal(x.next,null);};
 bad(t=>t.Regole.push(['Riposi','Inventata',5,'','rules_v61.limiti.inventata']),/sconosciuta/);
 bad(t=>rule(t,'rules_v61.vincoli.riposi_consecutivi','Forse'),/scegli tra/);
-bad(t=>rule(t,'rules_v61.limiti.min_ore_turno',20),/da 1 a 8/);
+bad(t=>rule(t,'rules_v61.limiti.min_ore_turno',20),/da 1 a 12/);
 bad(t=>t['Ferie e assenze'].push(['999','','Ferie','01/02/2026','','','','','','','']),/Matricola «999» non presente/);
 bad(t=>t['Ferie e assenze'].push(['001','','Vacanza','01/02/2026','','','','','','','']),/Tipo: scegli tra/);
 bad(t=>t['Ferie e assenze'].push(['001','','Permesso a ore','01/02/2026','','','','','','','']),/Dalle/);

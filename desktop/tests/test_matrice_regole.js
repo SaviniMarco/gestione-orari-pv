@@ -11,7 +11,7 @@ const engine=fs.readFileSync(path.join(__dirname,'..','solver','presidio_schedul
 const audit=app('week-audit83.js'),zuc=app('zucchetti95.js');
 const has=(s,k)=>new RegExp('\\b'+k+'\\b').test(s);
 // regole di sicurezza: nel controllo finale hanno un codice proprio, sempre bloccante
-const SAFETY={riposo_11h:'RIPOSO_11H',indisponibilita:'INDISPONIBILITA_ORA',ferie_malattia_permessi:'ABS',formazione_fuori_pv:'FORMAZIONE',zucchetti_matricola:'MATRICOLA_MANCANTE'};
+const SAFETY={riposo_11h:'RIPOSO_11H',max_ore_continue:'SEGMENTO_OLTRE_6H',domeniche_riposo:'DOMENICHE_RIPOSO_MESE',indisponibilita:'INDISPONIBILITA_ORA',ferie_malattia_permessi:'ABS',formazione_fuori_pv:'FORMAZIONE',zucchetti_matricola:'MATRICOLA_MANCANTE'};
 const ENGINE_ONLY=new Set(['turni_manual_locked']),EXPORT_ONLY=new Set(['zucchetti_matricola','zucchetti_causale','zucchetti_orari']);
 const miss=[];
 for(const [k,v] of Object.entries(V)){if(v!=='hard')continue;

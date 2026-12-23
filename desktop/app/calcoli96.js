@@ -162,6 +162,7 @@ function register(D,payload,map,path,text){
  const reg=registry(D),v=versions();
  const run={id,week,created_at:new Date().toISOString(),input_path:path||'',input_hash:inputHash(payload),file_hash:text?hash(text):'',
   versions:{desktop:v.desktop,protocollo:payload.solver_engine_expected||v.protocollo,motore:v.motore,notebook:v.notebook,dati:v.dati},
+  regole_v410:root.GOPVRegoleCalcolo?.take(D),// D-410: regole usate dal calcolo
   fp:fingerprint(D,week),identity_map:clone(map)||{names:{},ids:{}},
   config:{tempo_max_a_s:payload.config?.tempo_max_a_s??null,arresto:clone(payload.config?.arresto_v96)||null,genera_b:payload.config?.straordinario_b_attivo??null,
    persone:(payload.dipendenti||[]).length},status:'creato'};
@@ -307,6 +308,7 @@ function markImported(sol,D=cur(),choice){
 function statusOf(run,D=cur(),now){
  if(run.legacy)return {key:'storico',label:run.legacy_status?'Versione precedente · '+run.legacy_status:'Versione precedente',tone:''};
  if(run.status==='sostituito')return {key:'sostituito',label:'Sostituito da un calcolo successivo',tone:''};
+ if(run.status==='tolto')return {key:'tolto',label:'Tolto dalla griglia · si può importare di nuovo',tone:''};// D-406
  if(run.status==='importato')return {key:'importato',label:'Importato'+(run.choice?' (soluzione '+run.choice+')':''),tone:'ok'};
  now=now||fingerprint(D,run.week);const cmp=compare(run.fp,now);
  if(cmp&&cmp.changed.length)return {key:'non_compatibile',label:cmp.blocking.length?'Non più compatibile':'Dati cambiati dopo il calcolo',tone:cmp.blocking.length?'bad':'warn',changed:cmp.labels};

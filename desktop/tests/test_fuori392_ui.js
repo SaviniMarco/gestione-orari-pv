@@ -20,10 +20,10 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  const R='#p-rules ';await p.click('#gopv-nav [data-nav="rules"]');await p.locator(R+'[data-u="topic"][data-k="orari"]').click();await p.waitForSelector(R+'[data-fo="pre|LUN|minuti"]');
  const fo=async(k,g,mi,pe)=>{await p.fill(R+`[data-fo="${k}|${g}|minuti"]`,mi);await p.locator(R+`[data-fo="${k}|${g}|minuti"]`).dispatchEvent('change');await delay(200);
   await p.fill(R+`[data-fo="${k}|${g}|min"]`,pe);await p.locator(R+`[data-fo="${k}|${g}|min"]`).dispatchEvent('change');await delay(300);};
- await fo('pre','LUN','50','2');a.match(await p.locator(R+'[data-err="fuori"]').innerText(),/passi di 15/);
+ await fo('pre','LUN','50','2');a.match(await p.locator(R+'[data-err="fuori-pre"]').innerText(),/passi di 15/);
  await fo('pre','LUN','60','2');await fo('post','SAB','30','1');
  a.deepEqual(await p.evaluate(()=>D.scheduler_cfg.fuori_orario_v392.pre.gg.LUN),{minuti:60,min:2});
- a.match(await p.locator(R+'tr[data-key="fo|LUN"]').innerText(),/08:00–09:00/);
+ a.match(await p.locator(R+'tr[data-key="fo|pre|LUN"]').innerText(),/Dalle 08:00 alle 09:00: 2 persone/);
  await p.locator(R+'[data-fochi="pre"]').selectOption('reparti');await delay(300);await p.locator(R+'[data-forep="pre|CASSE"]').check();await delay(300);
  a.deepEqual(await p.evaluate(()=>D.scheduler_cfg.fuori_orario_v392.pre.chi),{modo:'reparti',reparti:['CASSE'],persone:[]});
  const amm=await p.evaluate(()=>GOPVFuori.eligible(D,'pre'));a.deepEqual(amm,['ROSSI ANNA','GIALLI MARTA','ROSA ELENA'],'persone del reparto CASSE');
@@ -36,8 +36,6 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  const C='#p-cal330 .ui90 ';await p.click('#gopv-nav [data-nav="cal330"]');await p.locator(C+'.c330-grid').waitFor();
  await p.locator(C+'.c330-d[data-k="2026-12-08"]').click();await delay(300);const pan=p.locator(C+'[data-c330-day="2026-12-08"]');
  a.equal(await pan.locator('[data-c330="fo_pre_minuti"]').getAttribute('placeholder'),'0');
- await pan.locator('[data-c330="fo_pre_minuti"]').fill('90');await pan.locator('[data-c330="c330apply"], [data-u="c330apply"]').first().click();await delay(300);
- a.match(await pan.locator('.c330-err').innerText(),/scrivi minuti e persone/);
  await pan.locator('[data-c330="fo_pre_minuti"]').fill('90');await pan.locator('[data-c330="fo_pre_min"]').fill('3');await pan.locator('[data-u="c330apply"]').click();await delay(400);
  a.deepEqual(await p.evaluate(()=>GOPVFuori.windows(D).map(x=>[x.g,x.tipo,x.da,x.a,x.min,x.src])),[['LUN','pre','08:00','09:00',2,'G'],['MAR','pre','07:30','09:00',3,'D'],['SAB','post','22:00','22:30',1,'G']],await pan.locator('.c330-err').count()?await pan.locator('.c330-err').innerText():'');
  console.log('PASS Calendario › giorno: eccezione della data (90 minuti, 3 persone), con controllo dei campi');

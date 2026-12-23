@@ -62,7 +62,17 @@ function ensure(g){if(!g||typeof g!=='object')return null;const p=g.presidio_v95
  if(!p||typeof p!=='object'||(p.legacy_sig!=null&&p.legacy_sig!==legacySig(g)))g.presidio_v95=fromLegacy(g);
  else if(p.legacy_sig==null)p.legacy_sig=legacySig(g);
  return g.presidio_v95;}
-function ensureAll(D){for(const g of D?.gruppi_presidio||[]){ensure(g);migrate395(g,D);}return D;}
+function ensureAll(D){for(const g of D?.gruppi_presidio||[]){ensure(g);migrate395(g,D);}migraCassa(D);return D;}
+/** Reparti cassa: «CASSA» oppure un reparto con «Reparto cassa» acceso, qualunque nome abbia. */
+const eCassa=g=>!!g&&(!!g.solo_cassa||String(g.nome||'').trim().toUpperCase()==='CASSA');
+const repartiCassa=D=>(D?.gruppi_presidio||[]).filter(eCassa).map(g=>g.nome);
+/** D-407 (Marco 23/12): l'indennità di cassa non esiste più, conta l'abilitazione al reparto cassa. Chi aveva solo l'indennità viene
+ *  abilitato ai reparti cassa e il vecchio campo sparisce; senza un reparto cassa il campo resta (nessun dato perso) finché non c'è. */
+function migraCassa(D){const C=repartiCassa(D);if(!C.length)return 0;let n=0;const up=x=>String(x||'').trim().toUpperCase();
+ for(const p of Object.values(D.turni_db||{})){if(!p||p.indennita_cassa===undefined)continue;if(p.indennita_cassa){const has=new Set([p.gruppo_presidio,...(p.reparti_abilitati||[])].map(up)),add=C.filter(g=>!has.has(up(g)));
+   if(add.length){p.reparti_abilitati=[...(p.reparti_abilitati||[]),...add];n++;}}delete p.indennita_cassa;}return n;}
+/** La persona può stare in un reparto cassa? (lista, stampe, resoconti) */
+const inCassa=(D,p)=>{const s=new Set([p?.gruppo_presidio,...(p?.reparti_abilitati||[])].map(x=>String(x||'').trim().toUpperCase()));return !!p?.indennita_cassa||repartiCassa(D).some(g=>s.has(String(g).trim().toUpperCase()));};
 const isV2=gd=>!!(gd&&(gd.v395===true||(gd.presidio_v95&&gd.presidio_v95.versione>=2)));
 function lists(p){const out=[p.fasce.FERIALI,p.fasce.SAB,p.fasce.DOM];if(Array.isArray(p.fasce.FESTIVI))out.push(p.fasce.FESTIVI);for(const k of Object.keys(p.giorni||{}))out.push(p.giorni[k]);return out.filter(Array.isArray);}
 /** D-395: converte il reparto in obbligatorio/preferibile per fascia senza cambiare cosa chiede oggi a Colab. */
@@ -164,7 +174,7 @@ function validate(list){const errs=[];const L=list||[];
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);

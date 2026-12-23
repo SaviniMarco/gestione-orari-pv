@@ -45,6 +45,10 @@ function stats(history,people,weekStart,day='DOM'){
 }
 
 const audit=root.GOPVWeekAudit||(typeof require==='function'?require('./week-audit83.js'):null);
+const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
+// D-408: domeniche di riposo ammesse nel mese (Regole › Riposi). Infinito = regola disattivata.
+const domMax=()=>{const L=LIM()?.of(S()||{});return !L?2:L.domenicheModo==='off'?Infinity:L.domeniche;};
+const domTxt=c=>{const m=domMax();return c+(Number.isFinite(m)?'/'+m:'')+' domeniche di riposo nel mese. ';};
 function month(n,w=week()){return audit.sundayLedger(S()||{},n,w);}
 function canOffer(payload,names){
  if(!payload)return false;
@@ -91,12 +95,12 @@ function proposals(payload,opt={}){
   const avail=people.filter(p=>!M.absence(p.e,day,null)&&!lockedRow(p.nome,day)&&!M.fixed[p.nome]?.[day]);
   const need=needed(payload,M,day)??0;
   let n=Math.max(0,avail.length-need);
-  const ranked=avail.filter(p=>day!=='DOM'||month(p.nome).dates.length<2).map(p=>({...p,s:g.per[p.nome]})).sort((a,b)=>(b.s.debito-a.s.debito)||(b.s.consecutive-a.s.consecutive)||a.nome.localeCompare(b.nome));
+  const ranked=avail.filter(p=>day!=='DOM'||month(p.nome).dates.length<domMax()).map(p=>({...p,s:g.per[p.nome]})).sort((a,b)=>(b.s.debito-a.s.debito)||(b.s.consecutive-a.s.consecutive)||a.nome.localeCompare(b.nome));
   const chosen=[];
   for(const c of ranked){if(chosen.length>=n)break;if(!reason(c.s))continue;// collaudo 95: solo chi ha un motivo di equità (prima: tutti i nuovi nello storico)
    if(day==='DOM'&&!canOffer(payload,[...chosen,c.nome]))continue;
    const st=state.find(x=>x.nome===c.nome&&x.giorno===day);
-   out.push({nome:c.nome,giorno:day,motivo:(day==='DOM'?month(c.nome).dates.length+'/2 domeniche di riposo nel mese. ':'')+motive(day,c.s,g),stato:st?.stato||'proposta',misure:c.s});chosen.push(c.nome);}
+   out.push({nome:c.nome,giorno:day,motivo:(day==='DOM'?domTxt(month(c.nome).dates.length):'')+motive(day,c.s,g),stato:st?.stato||'proposta',misure:c.s});chosen.push(c.nome);}
   for(const nm of already)out.push({nome:nm,giorno:day,motivo:`riposo già deciso («R»)`,stato:'confermato',misure:g.per[nm]});
   out.meta=out.meta||{};out.meta[day]={necessarie:need,disponibili:avail.length,quota_gruppo:g.quota_gruppo,settimane_storico:g.settimane};
  }
@@ -110,17 +114,18 @@ function checkBlock(nome,giorno){
  return p.consequences(before,after.payload);
 }
 function prefer(nome,giorno,motivo){if(P()?.locked())return false;const L=list();const i=L.findIndex(x=>x.nome===nome&&x.giorno===giorno);const it={nome,giorno,stato:'preferenza',motivo,creata:new Date().toISOString()};if(i>=0)L[i]=it;else L.push(it);saved();return true;}
-function confirm(nome,giorno,motivo){if(P()?.locked()||(giorno==='DOM'&&(month(nome).dates.length>=2||!canOffer(P().compute().payload,[nome]))))return false;W().writeCell(S(),nome,giorno,W().parse('R'));const L=list();const i=L.findIndex(x=>x.nome===nome&&x.giorno===giorno);const it={nome,giorno,stato:'confermato',motivo,creata:new Date().toISOString()};if(i>=0)L[i]=it;else L.push(it);saved();return true;}
+function confirm(nome,giorno,motivo){if(P()?.locked()||(giorno==='DOM'&&(month(nome).dates.length>=domMax()||!canOffer(P().compute().payload,[nome]))))return false;W().writeCell(S(),nome,giorno,W().parse('R'));const L=list();const i=L.findIndex(x=>x.nome===nome&&x.giorno===giorno);const it={nome,giorno,stato:'confermato',motivo,creata:new Date().toISOString()};if(i>=0)L[i]=it;else L.push(it);saved();return true;}
 function cancel(nome,giorno){if(P()?.locked())return false;const L=list(),i=L.findIndex(x=>x.nome===nome&&x.giorno===giorno);if(i<0)return false;const it=L[i];L.splice(i,1);
  if(it.stato==='confermato'){const row=W().rowFor(S(),giorno,nome);if(row&&row.riposo_esplicito)W().writeCell(S(),nome,giorno,W().parse(''));}saved();return true;}
 /** Esportazione: solo le preferenze (non vincolanti). I riposi confermati sono già «R» nella griglia (righe bloccate). */
 function applyToPayload(payload){if(!payload)return payload;const w=payload.week_start||week();
  for(const emp of payload.dipendenti||[]){
   const m=month(emp.nome,w),lock=(payload.turni_manual_locked?.DOM||[]).find(r=>r.nome===emp.nome&&r.riposo_esplicito);
-  emp.domenica_lavoro_per_limite=!!(m.date&&m.dates.length>=2&&m.current!=='other'&&!(payload.config?.chiuso_gg?.DOM));
-  if(emp.domenica_lavoro_per_limite&&(m.current==='rest'||lock))throw Error(emp.nome+': terza domenica di riposo ('+[...m.dates,m.date].sort().join(', ')+'). Verifica il riposo confermato.');
+  emp.domenica_lavoro_per_limite=!!(m.date&&m.dates.length>=domMax()&&m.current!=='other'&&!(payload.config?.chiuso_gg?.DOM));
+  const soft=LIM()?.of(S()||{}).domenicheModo==='soft';if(emp.domenica_lavoro_per_limite&&soft)emp.domenica_limite_modo='soft';
+  if(emp.domenica_lavoro_per_limite&&!soft&&(m.current==='rest'||lock))throw Error(emp.nome+': domeniche di riposo oltre il massimo di '+domMax()+' nel mese ('+[...m.dates,m.date].sort().join(', ')+'). Verifica il riposo confermato.');
  }
- payload.riposi_preferiti_v94=(((S()?.riposi_v94)||{})[w]||[]).filter(x=>x.stato==='preferenza'&&(x.giorno!=='DOM'||month(x.nome,w).dates.length<2)).map(x=>({nome:x.nome,giorno:x.giorno}));return payload;}
+ payload.riposi_preferiti_v94=(((S()?.riposi_v94)||{})[w]||[]).filter(x=>x.stato==='preferenza'&&(x.giorno!=='DOM'||month(x.nome,w).dates.length<domMax())).map(x=>({nome:x.nome,giorno:x.giorno}));return payload;}
 
 // ---------- interfaccia (sezione della schermata «Prepara la settimana») ----------
 let cache={sig:'',items:null};
@@ -146,10 +151,10 @@ function priority(payload,day='DOM'){
  const lockedRow=n=>((payload.turni_manual_locked||{})[day]||[]).find(r=>r.nome===n);
  const people=M.emps.filter(e=>!M.excluded(e)).map(e=>({nome:e.nome,assunzione:(d?.turni_db?.[e.nome]||{}).data_inizio_contratto??(d?.turni_db?.[e.nome]||{}).data_assunzione,e}));
  const g=stats(d?.rotazioni_history||{},people,week(),day);
- return people.filter(p=>!M.absence(p.e,day,null)&&!lockedRow(p.nome)&&!M.fixed[p.nome]?.[day]&&(day!=='DOM'||month(p.nome).dates.length<2))
+ return people.filter(p=>!M.absence(p.e,day,null)&&!lockedRow(p.nome)&&!M.fixed[p.nome]?.[day]&&(day!=='DOM'||month(p.nome).dates.length<domMax()))
   .map(p=>({nome:p.nome,s:g.per[p.nome],mese:day==='DOM'?month(p.nome).dates.length:null}))
   .sort((a,b)=>(b.s.debito-a.s.debito)||(b.s.consecutive-a.s.consecutive)||((b.s.dall_ultima_libera??99)-(a.s.dall_ultima_libera??99))||a.nome.localeCompare(b.nome))
-  .map((x,i)=>({pos:i+1,nome:x.nome,motivo:reason(x.s),debito:Math.round(x.s.debito*10)/10,consecutive:x.s.consecutive,mese:x.mese,spiegazione:(x.mese!=null?x.mese+'/2 domeniche di riposo nel mese. ':'')+(x.s.nuovo?`nuovo nello storico di quest'anno: nessun debito di ${LABP[day]}`:motive(day,x.s,g))}));
+  .map((x,i)=>({pos:i+1,nome:x.nome,motivo:reason(x.s),debito:Math.round(x.s.debito*10)/10,consecutive:x.s.consecutive,mese:x.mese,spiegazione:(x.mese!=null?domTxt(x.mese):'')+(x.s.nuovo?`nuovo nello storico di quest'anno: nessun debito di ${LABP[day]}`:motive(day,x.s,g))}));
 }
 function priorityHtml(payload,e){
  let L=[];try{L=priority(payload,'DOM');}catch(_){return'';}
@@ -167,7 +172,7 @@ function render(host,payload){
  host.innerHTML=`<details class="p94-eq" ${old.length?"open":""}><summary class="p94-h">Domeniche libere: le decide Colab</summary>
   <p class="p94-note" data-eq-stima>${esc(msg)}</p>
   ${priorityHtml(payload,e)}
-  <p class="p94-note">Regole sempre applicate: al massimo 2 domeniche di riposo nel mese (le ferie non contano), giorno libero fisso rispettato, nessun riposo a chi serve per le chiavi.${e&&e.obbligati?` ${e.obbligati} persona/e hanno già 2 domeniche di riposo nel mese: questa domenica lavorano.`:''} Se vuoi decidere tu un riposo, scrivi «R» nella griglia${e&&e.decisi.length?` (già decisi: ${esc(e.decisi.join(', '))})`:''}.</p>
+  <p class="p94-note">${Number.isFinite(domMax())?`Regole applicate: al massimo ${domMax()} domeniche di riposo nel mese (le ferie non contano),`:'Regole applicate:'} giorno libero fisso rispettato, nessun riposo a chi serve per le chiavi.${e&&e.obbligati?` ${e.obbligati} persona/e hanno già ${domMax()} domeniche di riposo nel mese: questa domenica lavorano.`:''} Se vuoi decidere tu un riposo, scrivi «R» nella griglia${e&&e.decisi.length?` (già decisi: ${esc(e.decisi.join(', '))})`:''}.</p>
   ${old.map(x=>`<div class="p94-row obiettivo" data-eq="${esc(x.nome)}|${x.giorno}"><div class="t"><div class="tag">Preferenza salvata in precedenza</div><div class="txt">${esc(x.nome)} · ${esc(LAB[x.giorno]||x.giorno)} libera (Colab può cambiarla)</div></div>${ro?'':`<button class="ds-btn sec" data-cancel-pref="${esc(x.nome)}|${x.giorno}">Togli</button>`}</div>`).join('')}</details>`;
  host.querySelectorAll('[data-cancel-pref]').forEach(b=>b.onclick=()=>{const [n,g]=b.dataset.cancelPref.split('|');cancel(n,g);cache.sig='';P()?.render(true);});
 }

@@ -118,7 +118,18 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     min_part = int(round(float(lim.get('min_parte_spezzato_h', 3)) * 60))
     min_pause = max(int(lim.get('pausa_ccnl_min', 30)), int(round(float(lim.get('min_pausa_spezzato_h', .5)) * 60)))
     max_pause = int(round(float(lim.get('max_pausa_spezzato_h', 3)) * 60))
-    rest_min = 660
+    # D-408: riposo tra turni, ore di fila e ore minime per spezzare sono valori di Regole (predefiniti 11 h, 6 h, 6 h);
+    # con regola preferibile o spenta non sono violazioni.
+    def _ore(k, d):
+        try:
+            x = float(lim.get(k, d))
+        except (TypeError, ValueError):
+            x = d
+        return int(round((x if x > 0 else d) * 60))
+    rest_min = _ore('riposo_tra_turni_h', 11) if (str(modes.get('riposo_11h', 'hard')).lower() == 'hard' or not (rules.get('meta') or {}).get('v408')) else 0
+    max_cont = _ore('max_ore_continue_h', 6) if str(modes.get('max_ore_continue', 'hard')).lower() == 'hard' else 1440
+    split_from = _ore('spezzato_min_ore_giorno', 6)
+    no6_hard = str(modes.get('no_spezzato_sotto_6h', 'hard')).lower() == 'hard'
     # v97 (P1-2): «turno con pausa» (pausa fino a pausa_breve_max_min, 60' predefiniti) non e' uno spezzato.
     pausa_breve = 0 if str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'off' else int(lim.get('pausa_breve_max_min', cfg.get('pausa_breve_max_min', 60)) or 0)
     parti_pausa_hard = str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'hard'
@@ -135,7 +146,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 return str(a.get('id'))
         return None
 
-    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
+    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'splits_tutti': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
     for d in DAYS:
         op = opening(inp, d)
         for n, r in rows[d].items():
@@ -186,9 +197,9 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 v('TURNO_TROPPO_CORTO', f'{d} {n} {tot}m')
             if tot > max_shift:
                 v('TURNO_TROPPO_LUNGO', f'{d} {n} {tot}m')
-            if any(b - a > 360 for a, b in segs):
+            if any(b - a > max_cont for a, b in segs):
                 v('SEGMENTO_OLTRE_6H', f'{d} {n}')
-            if tot > 360 and len(segs) < 2:
+            if tot > max_cont and len(segs) < 2:
                 v('PAUSA_MANCANTE', f'{d} {n}')
             if len(segs) > 2:
                 v('PIU_DI_DUE_PARTI', f'{d} {n}')
@@ -198,7 +209,8 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 if max(gaps) >= split_thr:
                     p['splits'] += 1
                 con_pausa = max(gaps) <= pausa_breve
-                if tot <= 360 and not con_pausa:
+                p['splits_tutti'] += int(not con_pausa)  # D-409: il massimo a settimana li conta tutti
+                if no6_hard and tot <= split_from and not con_pausa:
                     v('SPEZZATO_SOTTO_6H', f'{d} {n}')
                 if any(b - a < (min_part if (parti_pausa_hard or not con_pausa) else min(min_part, 120)) for a, b in segs):
                     v('PARTE_SPEZZATO_CORTA', f'{d} {n}')
@@ -239,8 +251,8 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         # dal programma e dal motore ma non dal verificatore.
         if str(modes.get('max_spezzati_sett', 'soft')).lower() == 'hard':
             _ms = int(lim.get('max_spezzati_sett', cfg.get('max_spezzati_lunghi_sett', 3)) or 0)
-            if p['splits'] > _ms:
-                v('TROPPI_SPEZZATI', f'{n} {p["splits"]} spezzati, massimo {_ms}')
+            if p['splits_tutti'] > _ms:
+                v('TROPPI_SPEZZATI', f'{n} {p["splits_tutti"]} spezzati, massimo {_ms}')
 
     # coperture
     cov_min_tot = cov_min_gap = 0

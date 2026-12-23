@@ -154,7 +154,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 @media (max-width:1279px){.u-day{grid-template-columns:1fr}}
 .u-gantt{padding:10px 0}
 .u-gh{display:flex;align-items:baseline;gap:10px;padding:0 14px 6px;flex-wrap:wrap}.u-gh h2{margin:0}
-.u-tl{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:center;min-height:30px;border-bottom:1px solid #eef1f5}
+.u-tl{display:grid;grid-template-columns:var(--nm-w,210px) minmax(0,1fr);align-items:center;min-height:30px;border-bottom:1px solid #eef1f5}
 .u-tl .nm{padding:2px 12px;min-width:0;display:flex;align-items:baseline;gap:6px}.u-tl .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;flex:0 1 auto;min-width:min(9em,60%)}.u-tl .nm small{color:var(--ds-muted);font-size:var(--ds-fs-xs);white-space:nowrap;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .u-tl.cov .nm{flex-direction:column;align-items:flex-start;gap:2px}
 .u-tl .tr{position:relative;height:28px;margin-right:14px;cursor:text}
@@ -197,6 +197,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-cal td.d{cursor:pointer}.u-cal td.d:hover{outline:2px solid var(--ds-acc);outline-offset:-2px}
 .u-cal td.sel{background:var(--ds-acc-bg)!important;outline:2px solid var(--ds-acc);outline-offset:-2px}
 .u-cal td .ev{display:block;margin:3px 1px;border-radius:3px;font:700 var(--ds-fs-xs)/20px var(--ds-font)}
+.ev.evita{background:#fff;color:#5b6470;box-shadow:inset 0 0 0 1.5px #aab2bd}
 .ev.maternita{background:#f6e3f3;color:#7a1f6d}.ev.ferie{background:#d8ecff;color:#0b4a8b}.ev.malattia{background:#fde0dc;color:#9b1c13}.ev.permesso,.ev.permesso_ore,.ev.perm{background:#fff0cc;color:#7a4b00}.ev.formazione{background:#e5e0fb;color:#4b3a99}.ev.assenza,.ev.congedo{background:#e8ebef;color:#46525f}.ev.indisp_giornata,.ev.indisp{background:#f1e6d8;color:#6b4c1e}.ev.festivita{background:#dff3e8;color:#1b6b43}.ev.attesa{outline:2px dashed #c27c0e;outline-offset:-2px}
 .u-legend{display:flex;gap:10px;flex-wrap:wrap;font-size:var(--ds-fs-sm);color:var(--ds-muted);margin:6px 0}
 .u-legend .ev{display:inline-block;padding:0 6px;border-radius:3px;font-weight:700}
@@ -208,6 +209,11 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-rule b{font-weight:600}.u-rule small{display:block;color:var(--ds-muted);font-size:var(--ds-fs-sm)}
 .u-rule .ctl{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
 .u-rule .ctl input{width:84px}
+.u-rule small.u-es{color:var(--ds-ink,#1d2733);margin-top:2px}
+.u-t409{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin:8px 0}
+.u-t409-c{border:1px solid var(--ds-line);border-radius:8px;padding:10px 12px;min-width:0}
+.u-t409-h{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}.u-t409-h input{flex:1;min-width:0;font-weight:600}
+.u-t409-f{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px solid var(--ds-line)}.u-t409-f input[type=text]{width:56px}
 .u-mode{display:inline-flex;border:1px solid var(--ds-line);border-radius:var(--ds-radius);overflow:hidden}
 .u-mode button{border:0;border-right:1px solid var(--ds-line);background:#fff;padding:4px 10px;font:600 var(--ds-fs-sm) var(--ds-font);color:var(--ds-muted);cursor:pointer}
 .u-mode button:last-child{border-right:0}
@@ -379,3 +385,15 @@ input.t95-fix,textarea.t95-fix,.u-turni [aria-invalid]{outline:3px solid #c62828
 .u-cmp{position:sticky;bottom:0;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px 12px;background:var(--ds-surface);border:1px solid var(--ds-line);border-left:4px solid var(--ds-acc);border-radius:var(--ds-radius);font-size:var(--ds-fs-sm);color:var(--ds-ink)}
 .u-cmp .ok{color:var(--ds-ok)}.u-cmp .bad{color:var(--ds-bad)}.u-cmp .warn{color:var(--ds-warn)}.u-cmp .btns{margin-left:auto;display:flex;gap:6px}
 .u-cmp span[title]{max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* D-405: pre-apertura e post-chiusura; bozze dei campi non ancora applicate */
+.u-fo-card{border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:10px 12px;margin:10px 0;background:var(--ds-surface)}.u-fo-card h4{margin:0 0 8px;font-size:15px}
+.u-fo-all{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;margin-bottom:8px;border-radius:var(--ds-radius);background:var(--ds-acc-bg)}.u-fo-all input{width:52px;margin-right:4px}.u-fo-all label{white-space:nowrap}
+.u-fo td input{width:56px}.u-fo th{white-space:normal}.u-fo td:last-child{white-space:normal}.u-fo-opt{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:10px}
+.c330-fo>span:last-child{display:flex;gap:6px}.c330-fo label{display:flex;flex-direction:column;align-items:center}.c330-fo .c330-x,.c330-row.c330-fo input[type=text]{width:48px}.c330-fo label small{font-size:10px;color:var(--ds-muted,#607d8b);line-height:1.1;text-align:center}
+.u-card[data-dirty="1"]>h2:first-child::after{content:"valori non ancora applicati";margin-left:8px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;text-transform:none;background:var(--ds-warn-bg);color:var(--ds-warn)}
+
+/* D-406: Cancella orario */
+.c406-o{display:flex;gap:10px;padding:10px 12px;margin:8px 0;border:1px solid var(--ds-line);border-radius:var(--ds-radius);cursor:pointer}.c406-o:has(input:checked){border-color:var(--ds-acc);background:var(--ds-acc-bg)}.c406-o.off{opacity:.55;cursor:default}
+.c406-o small{display:block;margin-top:2px;color:var(--ds-muted)}.c406-o .c406-r{color:var(--ds-ink);font-weight:600}.c406 .gopv82-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.c406-undo{text-decoration:underline;font-weight:700}

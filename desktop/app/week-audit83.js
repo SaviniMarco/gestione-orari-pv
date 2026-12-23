@@ -188,6 +188,8 @@ function rules(){return cfg().rules_v61||{};}
 // Audit coerenza 14/12 (CR-04): stato delle regole interpretato in un solo punto (disponibilita100.js GOPVDisp.ruleMode):
 // sinonimi (obbligatoria/preferenziale/disattivata) riconosciuti; prima un valore diverso da 'hard' era «non obbligatoria».
 const T397=()=>root.GOPVTurni397||(typeof require==='function'?(()=>{try{return require('./turni397.js');}catch(_){return null;}})():null);// D-397
+const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
+const IFX=()=>root.GOPVIndispFisse||(typeof require==='function'?(()=>{try{return require('./indisp390.js');}catch(_){return null;}})():null);// D-408: da evitare
 const FO=()=>root.GOPVFuori||(typeof require==='function'?(()=>{try{return require('./fuori392.js');}catch(_){return null;}})():null);// D-392
 const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
 function mode(name,fallback='hard'){const X=DSP();if(X)return X.ruleMode({rules_v61:rules()},name,fallback);return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
@@ -333,7 +335,7 @@ function auditSchedule(){
   const minPart=Math.round(num(lim.min_parte_spezzato_h,c.min_parte_spezzato_h??3)*60);
   const minPause=Math.max(Math.round(num(lim.pausa_ccnl_min,c.pausa_ccnl_min??30)),Math.round(num(lim.min_pausa_spezzato_h,c.min_pausa_spezzato_h??.5)*60));
   const maxPause=Math.round(num(lim.max_pausa_spezzato_h,c.max_pausa_spezzato_h??3)*60);
-  const restMin=Math.round(num(lim.riposo_tra_turni_h,11)*60);
+  const L8=LIM().of(c),restMin=L8.riposo,contMax=L8.continue_,splitFrom=L8.spezzatoDa;// D-408: valori e livello di Regole
   const maxSplits=Math.max(0,Math.round(num(lim.max_spezzati_sett,c.max_spezzati_lunghi_sett??3)));
   const splitThreshold=Math.round(num(c.soglia_conteggio_spezzato_h,2)*60);
   // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = turno con pausa (non spezzato); turno inserito a mano = decisione
@@ -348,7 +350,7 @@ function auditSchedule(){
   if(pendingSwap.length)pushUnique(errors,makeIssue('CAMBI_TURNO_IN_ATTESA','swap',`${pendingSwap.length} cambi turno ancora in attesa.`,pendingSwap.length));
 
   for(const name of people){const m=sundayLedger(D,name);if(m.incerto)pushUnique(warnings,makeIssue('STORICO_DOMENICHE_INCERTO',name,`${name}: domeniche del mese nelle settimane ${m.senza_fotografia.join(', ')} lette con il contratto attuale (riposo fisso/weekend): quelle settimane sono state confermate prima che il programma salvasse le condizioni dell'epoca.`));}
-  for(const name of people){const m=sundayLedger(D,name);if(m.dates.length>=2&&m.atApproval==='rest')pushUnique(errors,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo 2 domeniche di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
+  for(const name of people){const m=sundayLedger(D,name);if(L8.domenicheModo!=='off'&&m.dates.length>=L8.domeniche&&m.atApproval==='rest')pushUnique(L8.domenicheModo==='hard'?errors:warnings,makeIssue('DOMENICHE_RIPOSO_MESE',name+'|'+m.date,name+': massimo '+L8.domeniche+(L8.domeniche===1?' domenica':' domeniche')+' di riposo nel mese. Date: '+[...m.dates,m.date].sort().join(', ')));}
   // RC-09: righe del preventivo pubblicato (resoconto settimane, D.versioni_settimana_v271) della settimana aperta.
   const pubEntries=D.versioni_settimana_v271?.[D.week_start]?.preventivo?.entries||null;
   // CR-14 (audit 14/12): D-314 vale per i permessi registrati DOPO la prima pubblicazione. Un permesso già registrato quando
@@ -379,7 +381,7 @@ function auditSchedule(){
       if(!op&&!(row.attivita?.length&&segs.every(s=>RS()?.outsideCovered(D,row,s,null))))pushUnique(errors,makeIssue('TURNO_GIORNO_CHIUSO',`${name}|${g}`,`${g} ${name}: turno inserito in un giorno chiuso.`));
       else if(op)segs.forEach((s,si)=>{
         if((s.a<op.a||s.b>op.b)&&!(row.attivita?.length&&RS()?.outsideCovered(D,row,s,op))&&!FO()?.allowed(D,c,g,name,s.a,s.b,op))pushUnique(errors,makeIssue('FUORI_APERTURA',`${name}|${g}|${si}`,`${g} ${name}: turno fuori dall’orario di apertura.`));
-        if(s.b-s.a>360)pushUnique(errors,makeIssue('SEGMENTO_OLTRE_6H',`${name}|${g}|${si}`,`${g} ${name}: segmento continuo oltre 6 ore.`,s.b-s.a-360));
+        if(L8.continueModo!=='off'&&s.b-s.a>contMax)pushUnique(L8.continueModo==='hard'?errors:warnings,makeIssue('SEGMENTO_OLTRE_6H',`${name}|${g}|${si}`,`${g} ${name}: più di ${LIM().h(contMax)} di fila senza pausa.`,s.b-s.a-contMax));
       });
       for(let i=1;i<segs.length;i++)if(segs[i].a<segs[i-1].b)pushUnique(errors,makeIssue('FASCE_SOVRAPPOSTE',`${name}|${g}|${i}`,`${g} ${name}: fasce sovrapposte.`));
       // Turno scritto a mano (non generato da Colab): le regole organizzative sono avvisi con la spiegazione.
@@ -394,12 +396,13 @@ function auditSchedule(){
       if(segs.length>1){
         const gaps=[];for(let i=1;i<segs.length;i++)gaps.push(segs[i].a-segs[i-1].b);
         if(gaps.some(x=>x>=splitThreshold)){perPerson[name].splits++;}
+        if(!isPause)perPerson[name].splitsAll=(perPerson[name].splitsAll||0)+1;// D-409: il massimo a settimana li conta tutti
         // D-397: con le tipologie di spezzato lo spezzato vero deve rientrarne in una; il turno con pausa breve segue le regole di pausa
         const tipiOn=!!T7?.tipi(D),fix=!!db.fisso;
         if(tipiOn&&!isPause){const why=T7.tipoProblem(D,name,segs);if(why)pushUnique(fix?warnings:org,makeIssue('SPEZZATO_FUORI_TIPOLOGIA',`${name}|${g}`,`${g} ${name}: spezzato fuori dalle tipologie (${why}).${fix?' (turno fisso A/B/C: avviso)':tagM}`));
          else{const t=T7.tipoOf(D,name,segs);if(t)((perPerson[name].tipi||={})[t.id]=(perPerson[name].tipi[t.id]||0)+1);}}
-        if(isPause&&T7?.pause(D)){const why=T7.pausaProblem(D,name,segs);if(why)pushUnique(fix?warnings:org,makeIssue('PAUSA_FUORI_REGOLA',`${name}|${g}`,`${g} ${name}: ${why}.${tagM}`));}
-        if(!tipiOn&&on('no_spezzato_sotto_6h')&&total<=360&&!isPause)pushUnique(sev('no_spezzato_sotto_6h',org),makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: spezzato vietato su turno fino a 6 ore.${tagM}`));
+        if(isPause&&T7?.pause(D)&&on('regole_pausa','soft')){const why=T7.pausaProblem(D,name,segs);if(why)pushUnique(fix?warnings:sev('regole_pausa',org,'soft'),makeIssue('PAUSA_FUORI_REGOLA',`${name}|${g}`,`${g} ${name}: ${why}.${tagM}`));}
+        if(!tipiOn&&on('no_spezzato_sotto_6h')&&total<=splitFrom&&!isPause)pushUnique(sev('no_spezzato_sotto_6h',org),makeIssue('SPEZZATO_SOTTO_6H',`${name}|${g}`,`${g} ${name}: turno di ${LIM().h(total)} spezzato, si spezza solo oltre ${LIM().h(splitFrom)}.${tagM}`));
         if(!(tipiOn&&!isPause)&&on('min_parte_spezzato')&&segs.some(s=>s.b-s.a<minPart))pushUnique(isPause&&!partsHard&&!segs.some(s=>s.b-s.a<Math.min(minPart,120))?warnings:sev('min_parte_spezzato',org),makeIssue('PARTE_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: una parte ${isPause?'del turno con pausa':'dello spezzato'} è sotto ${minPart/60}h${isPause&&!partsHard?' (preferibile con pausa breve)':''}.${tagM}`));
         if(gaps.some(x=>x<minPause))pushUnique(org,makeIssue('PAUSA_SPEZZATO_CORTA',`${name}|${g}`,`${g} ${name}: pausa sotto ${minPause} minuti.${tagM}`,minPause-Math.min(...gaps)));
         if(!(tipiOn&&!isPause)&&on('max_pausa_spezzato')&&gaps.some(x=>x>maxPause))pushUnique(sev('max_pausa_spezzato',org),makeIssue('PAUSA_SPEZZATO_LUNGA',`${name}|${g}`,`${g} ${name}: pausa oltre ${maxPause} minuti.${tagM}`,Math.max(...gaps)-maxPause));
@@ -413,6 +416,9 @@ function auditSchedule(){
       if(eventPending(ev))pushUnique(errors,makeIssue('CALENDARIO_IN_ATTESA',`${name}|${g}`,`${g} ${name}: evento calendario ancora in attesa.`));
       if(fullUnavailable(ev))pushUnique(errors,makeIssue('ASSENZA_VIOLATA',`${name}|${g}`,`${g} ${name}: turno sovrapposto a ${eventType(ev)}.`));
       eventRanges(ev).forEach((r,ri)=>segs.forEach(s=>{const ov=Math.min(s.b,r.b)-Math.max(s.a,r.a);if(ov>0)pushUnique(errors,makeIssue('INDISPONIBILITA_ORARIA',`${name}|${g}|${ri}`,`${g} ${name}: turno sovrapposto a indisponibilità oraria.`,ov));}));
+      // D-408: momento «da evitare se possibile» = avviso, non blocca
+      if(!fullUnavailable(ev)){const E=IFX()?.evitaOn(D,name,ymd(dayDate(di)));if(E){const R=E.giornata?[{a:0,b:1440}]:E.fasce.map(f=>({a:pt(f.dal),b:f.al==='24:00'?1440:pt(f.al)}));
+       const hit=R.filter(r=>segs.some(s=>Math.min(s.b,r.b)>Math.max(s.a,r.a)));if(hit.length)pushUnique(warnings,makeIssue('DA_EVITARE',`${name}|${g}`,`${g} ${name}: lavora ${E.giornata?'in un giorno':'in ore'} da evitare se possibile${E.giornata?'':' ('+hit.map(r=>hh(r.a)+'–'+hh(r.b)).join(', ')+')'}${E.note?': '+E.note:''}.`,0));}}
       assignedRanges(row,name).forEach((a,ai)=>{
         // v94: copertura decisa dal direttore per questa fascia (direttore, vice, collega escluso o reparto secondario):
         // la competenza e il ripiego non si contestano se la decisione è registrata per la settimana. Il segmento deve
@@ -494,14 +500,16 @@ function auditSchedule(){
 
   // D-392: pre-apertura / post-chiusura senza attività: almeno N persone in ogni quarto d'ora (come un presidio)
   try{for(const x of FO()?.check(D,c)||[]){const L=x.tipo==='pre'?'pre-apertura':'post-chiusura';
-    pushUnique(errors,makeIssue('FUORI_ORARIO_MINIMO',`${x.g}|${x.tipo}`,`${x.g} ${x.da}–${x.a}: ${L} ${x.peggio}/${x.min} persone (${x.fasce.length===x.minuti/15?'tutta la fascia':'dalle '+x.fasce[0].t}).`,x.min-x.peggio,{day:x.g,time:x.fasce[0].t,until:x.a,have:x.peggio,required:x.min}));}}catch(e){if(typeof console!=='undefined')console.warn('pre-apertura/post-chiusura',e);}
+    // D-405: «di cui» responsabili / con le chiavi; regola «preferibile» = avviso, non blocca
+    const cosa=x.cosa||'persone',val=x.peggio+'/'+x.min+' '+cosa;
+    pushUnique(x.modo==='soft'?warnings:errors,makeIssue('FUORI_ORARIO_MINIMO',`${x.g}|${x.tipo}${cosa==='persone'?'':'|'+cosa}`,`${x.g} ${x.da}–${x.a}: ${L} ${val} (${x.fasce.length===x.minuti/15?'tutta la fascia':'dalle '+x.fasce[0].t}).`,x.min-x.peggio,{day:x.g,time:x.fasce[0].t,until:x.a,have:x.peggio,required:x.min,cosa}));}}catch(e){if(typeof console!=='undefined')console.warn('pre-apertura/post-chiusura',e);}
   for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/0.6)/100;
     if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
     else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}
   people.forEach(name=>{
     if(isExcluded(name))return;
     const p=perPerson[name]||{hours:0,days:0,splits:0,day:{}},db=dbFor(name),baseDays=contractDays(name);
-    for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(rest<restMin)pushUnique(errors,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
+    for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(L8.riposoModo!=='off'&&rest<restMin)pushUnique(L8.riposoModo==='hard'?errors:warnings,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
     // v91 (T-50): oltre ai giorni del contratto vale il minimo riposi della pagina Regole (full time / part time).
     const ftH=num(D.ore_full_time,40)>=10?num(D.ore_full_time,40):40,ruleKey=num(db.fte,0)>=ftH-1e-6?'min_riposi_ft':'min_riposi_pt';
     const ruleRest=lim[ruleKey]==null?0:clamp(Math.round(num(lim[ruleKey],0)),0,6),maxDays=Math.min(baseDays,7-ruleRest);
@@ -509,7 +517,7 @@ function auditSchedule(){
     // D-397: valori e modalità propri del part time; massimo a settimana per tipologia di spezzato
     const T7=T397(),mP=(k,f)=>T7?T7.mode(D,name,k,mode(k,f)):mode(k,f),sevW=(k,f)=>mP(k,f)==='hard'?errors:warnings;
     const maxSplitsP=T7?Math.max(0,Math.round(num(T7.val(D,name,'max_spezzati_sett',maxSplits),maxSplits))):maxSplits;
-    if(mP('max_spezzati_sett','soft')!=='off'&&p.splits>maxSplitsP)pushUnique(sevW('max_spezzati_sett','soft'),makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splits} spezzati, massimo ${maxSplitsP}.`,p.splits-maxSplitsP));
+    if(mP('max_spezzati_sett','soft')!=='off'&&(p.splitsAll||0)>maxSplitsP)pushUnique(sevW('max_spezzati_sett','soft'),makeIssue('TROPPI_SPEZZATI',name,`${name}: ${p.splitsAll} spezzati, massimo ${maxSplitsP}.`,p.splitsAll-maxSplitsP));
     if(T7?.tipi(D)&&p.tipi&&mP('max_spezzati_sett','soft')!=='off'){const k=T7.cat(D,name);for(const t of T7.tipi(D)){const lim=Math.round(num(t?.['max_'+k],0));const n=p.tipi[t?.id]||0;
      if(lim>0&&n>lim)pushUnique(sevW('max_spezzati_sett','soft'),makeIssue('TROPPI_SPEZZATI_TIPOLOGIA',name+'|'+t.id,`${name}: ${n} spezzati «${t.nome}», massimo ${lim} a settimana.`,n-lim));}}
     if(mP('max_giorni_consecutivi','soft')!=='off'){

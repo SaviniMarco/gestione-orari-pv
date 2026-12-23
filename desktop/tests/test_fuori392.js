@@ -53,8 +53,8 @@ a.deepEqual(F.feasibility(D).map(x=>x.g),['LUN'],'6: martedì BIANCHI c’è');
 console.log('PASS 6 Prepara: segnala se tra le persone indicate non ce ne sono abbastanza');
 // 7. Excel unico: colonne nel foglio Orari negozio, andata e ritorno, modifica, file vecchio
 D=make();Object.entries(D.turni_db).forEach(([n,p])=>{const [c,nm]=n.split(' ');p.nome=n;p.cognome=c;p.nome_dip=nm;});F.setGeneral(D,'pre','LUN',{minuti:60,min:2});
-let T=M.tables(D,2027);const O=T['Orari negozio'];a.deepEqual(O[0].slice(4),['Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone']);
-a.deepEqual(O[1].slice(4),[60,2,'',''],'7: lunedì esportato');
+let T=M.tables(D,2027);const O=T['Orari negozio'];a.deepEqual(O[0].slice(4),['Pre-apertura minuti','Pre-apertura persone','Post-chiusura minuti','Post-chiusura persone','Pre-apertura responsabili','Pre-apertura con le chiavi','Post-chiusura responsabili','Post-chiusura con le chiavi']);
+a.deepEqual(O[1].slice(4),[60,2,'','','','','',''],'7: lunedì esportato');
 let r=M.inspect(D,T);a.deepEqual(r.errors,[],JSON.stringify(r.errors));a.deepEqual(r.changes,[],JSON.stringify(r.changes));
 T=M.tables(D,2027);T['Orari negozio'][1][4]='';T['Orari negozio'][1][5]='';T['Orari negozio'][6][6]=30;T['Orari negozio'][6][7]=2;
 r=M.inspect(D,T);a.deepEqual(r.errors,[]);a.equal(F.general(r.next.scheduler_cfg,'LUN','pre'),null);a.deepEqual(F.general(r.next.scheduler_cfg,'SAB','post'),{minuti:30,min:2});

@@ -187,7 +187,7 @@ function personRow(p,n){const H=PX().headers.people,sp=clean(n).split(' ');
   'Chiavi apertura':yn(!!p.chiavi_apertura),'Chiavi chiusura':yn(!!p.chiavi_chiusura),'Disponibile weekend':yn(p.wk_disponibile!==false),
   'Giorni di lavoro':Number(p.giorni_lav_contratto)?Number(p.giorni_lav_contratto):'Auto','Riposi minimi':Number(p.giorni_lav_contratto)?'':p.riposi_min??'',
   'Riposi consecutivi':yn(p.riposi_consecutivi!==false),'Reparti abilitati':(p.reparti_abilitati||[]).join(';')||'Nessuno',
-  'Indennità cassa':yn(!!p.indennita_cassa),'Ore massime cassa':p.ore_cassa_max_sett||0,'Escluso dal presidio':yn(!!p.escluso_presidio),
+  'Figura di responsabilità':clean(p.responsabilita)||'No','Ore massime cassa':p.ore_cassa_max_sett||0,'Escluso dal presidio':yn(!!p.escluso_presidio),
   'Chiusura come riposo':yn(!!p.chiusura_come_riposo),Note:p.note_scheduler||''};
  DAYS.forEach(d=>v['Riposo '+d]=yn((p.off_days_fissi||[]).includes(d)));
  return H.map(h=>v[h]??'');}
@@ -231,7 +231,7 @@ function lists(name){const R='Reparti!$A$2:$A$500',q=a=>'"'+a.join(',')+'"';
  if(name===SHEETS.fasce){L[1]=R;L[2]=q(GIORNI);L[7]=SI_NO;}
  if(name===SHEETS.regole){L[1]=R;L[2]=SI_NO;L[3]=q(MODE.map(x=>x[1]));L[4]=q(PCTS.map(x=>x+'%'));[5,6,7,8].forEach(i=>L[i]=SI_NO);}
  if(name==='Dipendenti'){const H=PX().headers.people;H.forEach((h,i)=>{if(h==='Reparto')L[i+1]=R;else if(h==='Tipo orario')L[i+1]='"Fisso,Flessibile"';
-  else if(/^(Chiavi|Disponibile|Riposi consecutivi|Riposo |Indennità|Escluso|Chiusura come)/.test(h))L[i+1]=SI_NO;});}
+  else if(/^(Chiavi|Disponibile|Riposi consecutivi|Riposo |Escluso|Chiusura come)/.test(h))L[i+1]=SI_NO;});}
  if(name==='Turni ABC'){L[2]='"A,B,C"';L[3]=q(DAYS);}
  return L;}
 const TEXT_COLS={[SHEETS.fasce]:[3,4],'Turni ABC':[1,4,5,6,7],Dipendenti:[1]};

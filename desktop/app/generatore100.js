@@ -18,8 +18,8 @@ const ABS=/FERIE|MALATTIA|PERMESSO|CONGEDO|ASPETTATIVA|ASSENZA|FESTIVITA/i;
 const pad=n=>String(n).padStart(2,'0'),hh=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const up=s=>String(s||'').trim().toUpperCase();
 
-function templates(a,b,L,gran){const out=[];if(L<=0)return out;
- if(L<=360){for(let s=a;s+L<=b;s+=gran)out.push([[s,s+L]]);}
+function templates(a,b,L,gran,cont=360){const out=[];if(L<=0)return out;
+ if(L<=cont){for(let s=a;s+L<=b;s+=gran)out.push([[s,s+L]]);}
  else{const p1=Math.ceil(L/2/gran)*gran,p2=L-p1;for(let s=a;s+p1+60+p2<=b;s+=gran)for(const pause of [60,120])if(s+p1+pause+p2<=b)out.push([[s,s+p1],[s+p1+pause,s+p1+pause+p2]]);}
  return out;}
 
@@ -46,7 +46,7 @@ function generate(D,opt={}){const t0=Date.now();const S={...D,entries:JSON.parse
  let steps=0;
  for(;;){if(opt.deadline&&Date.now()>opt.deadline)break;let best=null;
   for(const n of people){const x=st[n];if(x.left<=0||x.rest<=0)continue;const L=Math.round(x.rest/x.left/gran)*gran;
-   for(const g of x.free){const c=cov[g];if(!c)continue;for(const segs of templates(c.open,c.close,Math.min(L,x.rest),gran)){const v=gain(g,n,segs);
+   for(const g of x.free){const c=cov[g];if(!c)continue;for(const segs of templates(c.open,c.close,Math.min(L,x.rest),gran,root.GOPVLimiti?.of(S).continue_)){const v=gain(g,n,segs);
      if(!best||v>best.v)best={v,g,n,segs};}}}
   if(!best)break;put(best.g,best.n,best.segs);steps++;opt.progress?.(steps);}
  const rows={};for(const g of DAYS)for(const r of S.entries[g]||[])if(r.generated_by_local_v100)(rows[g]=rows[g]||[]).push({dipendente:r.dipendente,e1:r.e1,u1:r.u1,e2:r.e2,u2:r.u2});

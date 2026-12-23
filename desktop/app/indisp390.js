@@ -6,6 +6,9 @@
  * Eventi generati: source = 'fissa390', dalla settimana di oggi a fine anno successivo, mai nelle settimane validate o
  * pubblicate, mai sopra un evento inserito a mano nella stessa data (quello vince). sync() è idempotente: se nulla cambia
  * non tocca i dati.
+ * D-408 (Marco 23/12): ogni indisponibilità è «tassativa» (come sopra) oppure «da evitare se possibile» (forza:'evitare').
+ * Quella da evitare NON diventa un'assenza: resta fuori dal calendario, Colab cerca di rispettarla e Verifica dà un avviso.
+ * Date singole da evitare: turni_db[nome].da_evitare = {'AAAA-MM-GG':{fasce:[{dal,al}],note}} (fasce vuote = tutto il giorno).
  */
 (function(root,factory){const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;root.GOPVIndispFisse=api;})(typeof window!=='undefined'?window:globalThis,function(root){
 'use strict';
@@ -32,8 +35,21 @@ function make(f,id){const da=clock(f?.da),a=clock(f?.a);if(da===null||a===null)r
  if(!!da!==!!a)return {errors:['Scrivi sia «dalle» sia «alle», oppure lasciali vuoti per tutto il giorno.']};
  const r={id:id||'if-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),giorno:String(f?.giorno||'').toUpperCase(),da:da||'',a:a||'',
   motivo:String(f?.motivo||'').trim().slice(0,120),valida_dal:String(f?.valida_dal||'').trim(),valida_al:String(f?.valida_al||'').trim()};
+ if(f?.forza==='evitare')r.forza='evitare';
  const errors=validate(r);return errors.length?{errors}:{rule:r};}
-function label(r){const t=r.da?`${r.da}–${r.a}`:'tutto il giorno';const p=r.valida_dal||r.valida_al?` (${r.valida_dal?'dal '+r.valida_dal.split('-').reverse().join('/'):''}${r.valida_dal&&r.valida_al?' ':''}${r.valida_al?'al '+r.valida_al.split('-').reverse().join('/'):''})`:'';return `${r.giorno} ${t}${p}`;}
+function label(r){const t=r.da?`${r.da}–${r.a}`:'tutto il giorno';const p=r.valida_dal||r.valida_al?` (${r.valida_dal?'dal '+r.valida_dal.split('-').reverse().join('/'):''}${r.valida_dal&&r.valida_al?' ':''}${r.valida_al?'al '+r.valida_al.split('-').reverse().join('/'):''})`:'';return `${r.giorno} ${t}${p}${soft(r)?' (da evitare se possibile)':''}`;}
+function soft(r){return r?.forza==='evitare';}
+const active=(r,d)=>r.giorno===dayOf(d)&&(!r.valida_dal||d>=r.valida_dal)&&(!r.valida_al||d<=r.valida_al);
+/** Momenti «da evitare se possibile» della persona nella data: null oppure {giornata, fasce:[{dal,al}], note, data:true se è una data singola}. */
+function evitaOn(D,n,d){const p=D?.turni_db?.[n];if(!p||!isDate(d))return null;const one=p.da_evitare?.[d],R=rules(p).filter(r=>soft(r)&&!validate(r).length&&active(r,d));
+ if(!one&&!R.length)return null;const fs=[...(one?one.fasce||[]:[]),...R.filter(r=>r.da).map(r=>({dal:r.da,al:r.a}))],whole=(one&&!(one.fasce||[]).length)||R.some(r=>!r.da);
+ return {giornata:!!whole,fasce:whole?[]:merge(fs),note:[one?.note,...R.map(r=>r.motivo)].map(x=>String(x||'').trim()).filter(Boolean).join('; '),data:!!one};}
+/** Date singole da evitare: scrive (fasce vuote = tutto il giorno) o toglie. Ritorna i giorni toccati. */
+function setEvita(D,n,dal,al,fasce,note){const p=D?.turni_db?.[n];if(!p)throw new Error('Persona non trovata.');if(!isDate(dal)||!isDate(al||dal)||(al||dal)<dal)throw new Error('Intervallo date non valido.');
+ p.da_evitare=p.da_evitare||{};let k=0;for(let d=dal;d<=(al||dal);d=add(d,1)){p.da_evitare[d]={fasce:(fasce||[]).map(f=>({dal:f.dal,al:f.al})),note:String(note||'').trim().slice(0,250)};if(++k>366)break;}return k;}
+function rmEvita(D,n,d){const p=D?.turni_db?.[n];if(!p?.da_evitare?.[d])return false;delete p.da_evitare[d];if(!Object.keys(p.da_evitare).length)delete p.da_evitare;return true;}
+/** Per il file Colab: {LUN:[{dal,al}]} della settimana; giornata intera = 00:00–24:00. */
+function evitaWeek(D,n,w){const out={};DAYS.forEach((g,i)=>{const e=evitaOn(D,n,add(w,i));if(e)out[g]=e.giornata?[{dal:'00:00',al:'24:00'}]:e.fasce;});return out;}
 function merge(list){const s=list.map(f=>({dal:f.dal,al:f.al})).sort((x,y)=>mins(x.dal)-mins(y.dal)),out=[];
  for(const f of s){const l=out[out.length-1];const end=v=>v==='24:00'?1440:mins(v);if(l&&mins(f.dal)<=end(l.al)){if(end(f.al)>end(l.al))l.al=f.al;}else out.push({...f});}return out;}
 function frozenWeek(D,mon){const C=root.GOPVCal;if(C?.frozen)return !!C.frozen(D,mon);
@@ -46,7 +62,7 @@ function sync(D,opt={}){if(!D||typeof D!=='object')return {added:0,removed:0,cha
  const fz=new Map(),isFrozen=d=>{const m=monday(d);if(!fz.has(m))fz.set(m,frozenWeek(D,m));return fz.get(m);};
  // 1) eventi voluti dalle regole valide (una data inserita a mano vince sempre)
  const want=new Map();
- for(const [n,p] of Object.entries(D.turni_db||{})){const R=rules(p).filter(r=>!validate(r).length);if(!R.length)continue;
+ for(const [n,p] of Object.entries(D.turni_db||{})){const R=rules(p).filter(r=>!soft(r)&&!validate(r).length);if(!R.length)continue;
   const skip=new Set(Array.isArray(p.indisp_fisse_salta)?p.indisp_fisse_salta:[]);// date tolte a mano in Ferie e assenze
   for(let d=from;d<=until;d=add(d,1)){if(skip.has(d))continue;const g=dayOf(d),hit=R.filter(r=>r.giorno===g&&(!r.valida_dal||d>=r.valida_dal)&&(!r.valida_al||d<=r.valida_al));
    if(!hit.length||isFrozen(d))continue;const cur=fa[d.slice(0,4)]?.[n]?.[d];if(cur&&cur.source!==SRC)continue;
@@ -72,4 +88,4 @@ function skipDate(D,n,d){const p=D?.turni_db?.[n];if(!p||!isDate(d))return;const
 // All'avvio (e dopo ogni caricamento del database): eventi allineati alle regole, il periodo avanza da solo.
 if(typeof window!=='undefined')window.addEventListener('gopv-ready',()=>{try{if(!window.__GOPV_READY__||typeof D==='undefined')return;const r=sync(D);
  if(r.changed){try{window.v63NormalizeCalendar?.(true);}catch(_){}try{window.setMod?.();}catch(_){}}}catch(e){console.error('indisponibilità fisse',e);}});
-return {DAYS,SRC,clock,validate,make,label,merge,sync,generated,rules,skipDate};});
+return {DAYS,SRC,clock,validate,make,label,merge,sync,generated,rules,skipDate,soft,evitaOn,setEvita,rmEvita,evitaWeek};});

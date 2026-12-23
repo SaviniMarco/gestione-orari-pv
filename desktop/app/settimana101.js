@@ -65,7 +65,7 @@ function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWe
   const n=new Set(occ.map(o=>o.id)).size,m=occ.reduce((t,o)=>t+(o.ore_persona_min||0),0);
   lav=`<p>${n} ${n===1?'attività':'attività'} · ${hp(m)} di lavoro${todo.length?` · <span class="u-chip bad">da completare: ${esc(todo.map(x=>x.nome).join(', '))}</span>`:''}</p>`;}else lav='<p class="u-note">Nessuna attività operativa.</p>';}catch(_){}
  // D-392: pre-apertura / post-chiusura della settimana
- let fo='';try{const W=root.GOPVFuori?.windows(D)||[];if(W.length)fo=`<p>${W.map(x=>`${esc(x.g)} ${esc(x.tipo==='pre'?'pre-apertura':'post-chiusura')} ${esc(x.da)}–${esc(x.a)}: ${x.min} ${x.min===1?'persona':'persone'}${x.src==='D'?' (data)':''}`).join(' · ')}</p>`;}catch(_){}
+ let fo='';try{const W=root.GOPVFuori?.windows(D)||[];if(W.length)fo=`<p>${W.map(x=>`${esc(x.g)} ${esc(x.tipo==='pre'?'pre-apertura':'post-chiusura')} ${esc(x.da)}–${esc(x.a)}: ${esc(root.GOPVFuori.testo(x))}${x.src==='D'?' (data)':''}`).join(' · ')}</p>`;}catch(_){}
  const link=(fn,args,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,args||[]]))}">${t}</button>`;
  return `<section class="s101-prep" data-s101="prep" aria-label="Riepilogo della settimana">
   ${ripHtml(D,dis)}
@@ -113,11 +113,14 @@ function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m
   ${open.map(g=>`<tr><td>${DL[g]}</td><td>${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td>${crit(g)}</td>`:''}<td><b>${fmt(pg[g].obiettivo||0,0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td>${fmt(pg[g].minimo||0,0)} h</td></tr>`).join('')}
   </tbody></table>${obTot>0?`<p class="u-note" data-s101-obtot>Totale ore obiettivo ${fmt(obTot,0)} h: sono le ore di vendita da distribuire: solo chi conta in sala, al netto delle attività. Le ore di chi non conta in sala (es. magazzino) non sono in questa tabella.</p>`:''}${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
 function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class="u-note">Senza budget ricavi non si può controllare la produttività.</p>';
- const f1=v=>fmt(v,v%1?1:0),pl=!!o.pianificata&&x.planned>0,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
+ const f1=v=>fmt(v,v%1?1:0),
+  // D-404: con l'orario incompleto ricavi ÷ ore già scritte dà un numero senza senso (57.664 €/h con 4 ore): come Home e
+  // Pianificazione, finché mancano ore si mostra la produttività a orario completo.
+  inc=!!o.pianificata&&x.planned>0&&!!root.GOPVUI?.provisional?.(x.planned,x.due,x.sales)?.incomplete,pl=!!o.pianificata&&x.planned>0&&!inc,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
  let s=`<p data-s101-prod>${pl?'Produttività dell’orario pianificato':'Produttività attesa a orario completo'}: <b>${fmt(P,1)} €/h</b> (${fmt(x.sales)} € ÷ ${f1(Math.round(H*10)/10)} h ${pl?'pianificate':'da pianificare'})`;
  if(x.target){const d=Math.round((H-x.oreBudget)*10)/10;s+=` · ${esc(x.targetSrc)} ${fmt(x.target,1)} €/h: il budget permette ${f1(Math.round(x.oreBudget*10)/10)} h${Math.abs(d)>=0.5?`, <span class="u-chip ${d>0?'warn':'ok'}">${d>0?f1(d)+' h in più':f1(-d)+' h in meno'}</span>`:' <span class="u-chip ok">in linea</span>'}`;}
  else s+=` · <span class="u-muted">imposta l’obiettivo di produttività in Regole e presidi › Negozio</span>`;
- return s+'.</p>';}
+ return s+'.</p>'+(inc?`<p class="u-note" data-r2312="prod-incompleto">Orario incompleto: ${f1(Math.round(x.planned*10)/10)} h scritte su ${f1(Math.round(x.due*10)/10)}. La produttività dell’orario si vede quando le ore ci sono tutte.</p>`:'');}
 
 // ───────────────────────── Lavori della settimana ─────────────────────────
 function weekDays(D){return DAYS.map((g,i)=>({g,date:add(D.week_start,i)}));}
@@ -141,7 +144,7 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
    <button type="button" class="ds-btn link" data-u="lav-open" data-id="${esc(a.id)}">${todo?'Scegli chi lo fa →':'Dettagli →'}</button></th>${cells}</tr>`;}).join('');
  const tpl=R().ESEMPI||[];
  const form=lock?'':`<details class="s101-card s101-new" ${ctx.newOpen?'open':''}><summary data-u="lav-newtoggle">+ Lavoro solo per questa settimana</summary>
-  <div class="u-form s101-form"><label class="u-field"><span>Che cosa</span><input type="text" data-lav="nome" list="s101-tpl" value="${esc(ctx.nf?.nome||'')}" placeholder="es. Inventario calzature"><datalist id="s101-tpl">${tpl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
+  <div class="u-form s101-form" data-draft="lav-nuovo"><label class="u-field"><span>Che cosa</span><input type="text" data-lav="nome" list="s101-tpl" value="${esc(ctx.nf?.nome||'')}" placeholder="es. Inventario calzature"><datalist id="s101-tpl">${tpl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
    <label class="u-field"><span>Giorno</span><select data-lav="data">${wd.map(({g,date})=>`<option value="${date}" ${(ctx.nf?.data||D.week_start)===date?'selected':''}>${DL[g]} ${esc(dm(date))}</option>`).join('')}</select></label>
    <label class="u-field"><span>Dalle</span><input type="text" data-lav="da" value="${esc(ctx.nf?.da||'09:00')}" style="width:72px"></label>
    <label class="u-field"><span>Alle</span><input type="text" data-lav="a" value="${esc(ctx.nf?.a||'11:00')}" style="width:72px"></label>
@@ -174,7 +177,7 @@ function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
   let res=null;U.commit(D=>{const x=Rs.blank({nome:f.nome,modalita:'fissa',ora_da:hh(a),ora_a:hh(z),persone_min:n,persone_desiderate:n,persone_max:n,ricorrenza:{tipo:'una_tantum',date:[f.data],giorni:[]}});if(f.chi!=='dopo')x.persone=Object.assign({},x.persone,{tutti:true});
    if(/riassort/i.test(f.nome))x.presidio_vendita=true;res=Rs.upsert(D,x);Rs.ensure?.(D);});
   if(!res?.ok){ctx.err=(res?.errors||['Lavoro non salvato.']).join(' ');U.rerender();return;}
-  ctx.nf=null;ctx.newOpen=false;U.rerender();return;}}
+  ctx.nf=null;ctx.newOpen=false;U.draftDone('lav-nuovo');U.rerender();return;}}
 U.screen({id:'lav101',title:'Lavori della settimana',panels:['lav101'],render:renderLav,action:actionLav,
  sig:(D,c)=>JSON.stringify([D.week_start,D.week_status_by_week?.[D.week_start],D.attivita_v100,Object.keys(D.turni_db||{}),D.scheduler_cfg?.chiuso_gg,c.err,c.newOpen,
   Object.values(D.entries||{}).map(L=>(L||[]).map(r=>[r?.dipendente,r?.attivita,r?.causale,r?.e1,r?.u1]))])});

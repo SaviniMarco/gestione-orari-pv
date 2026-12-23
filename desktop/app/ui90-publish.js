@@ -25,6 +25,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  return `<div class="u-page">${(root.GOPVFlusso?root.GOPVFlusso.bar(D,'verifica'):'')+U.head({title:'Verifica e pubblica',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · ${U.phasePill(D)}`})}
  ${ph?W.bannerHtml(ph)+W.stepsHtml(ph.code):''}<div class="u-steps" style="${ph?'display:none;':''}grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px">${steps.map(([k,l,d],i)=>`<section class="u-step ${i<cur||(i===cur&&i===2)?'done':i===cur?'cur':''}"><h2>${l}</h2><p>${d}</p></section>`).join('')}</div>
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
+ ${root.GOPVRegoleCalcolo?.html(D)||''}
  ${root.GOPVSettimana101&&m.rows?`<div class="u-card" data-s101="prod-verifica"><h2>Produttività della settimana</h2>${root.GOPVSettimana101.prodHtml(D,null,{pianificata:true})}<p class="u-note">Indicatore: non blocca la validazione e non cambia i turni.</p></div>`:''}
  <div class="u-cols">${ph?phaseCard(ph,c):`<div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} ${block.length===1?'bloccante':'bloccanti'}</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>
   ${!m.rows?`<p class="u-empty">Nessun turno pianificato. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera orario →</button> oppure <button class="ds-btn link" ${U.go('gopvShowWeek')}>inserisci i turni →</button></p>`:''}
@@ -58,5 +59,5 @@ function action(a,b){
   Promise.resolve(root.v63SetWeekStatus?.(k)).catch(()=>{}).finally(()=>{U.rerender();root.GOPVShell?.badges?.();});return;}
  if(a==='backup'){if(root.v64Backup)root.v64Backup(true);else root.salvaMaster?.();}}
 U.screen({id:'publish',title:'Verifica e pubblica',panels:['controls'],render,action,
- sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,D.last_solver_import_v70,D.straordinari_v375,D.coperture_forzate_v92,D.minimi_fascia_v92,D.prese_atto_v94,D.riposi_v94,c.all])});
+ sig:(D,c)=>JSON.stringify([D.week_start,D.week_status,D.week_status_by_week?.[D.week_start],D.entries,D.turni_db,D.scheduler_cfg,D.gruppi_presidio,D.ferie_annuali,D.richieste_ferie,D.ore_full_time,D.last_solver_import_v70,D.straordinari_v375,D.coperture_forzate_v92,D.minimi_fascia_v92,D.prese_atto_v94,D.riposi_v94,D.ui_v66?.solver_runs96&&Object.values(D.ui_v66.solver_runs96).map(r=>[r.id,r.status]),c.all])});
 })(typeof window!=='undefined'?window:globalThis);

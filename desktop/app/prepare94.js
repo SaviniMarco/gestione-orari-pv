@@ -179,9 +179,12 @@ function analyze(payload,dry,opt={}){
  try{for(const x of root.GOPVTurni397?.checks?.(S())||[])rows.push({categoria:'dati',tipo:'Dati da completare',gruppo:'turni397',...x});}catch(_){}
  // D-392: pre-apertura / post-chiusura con meno persone possibili del minimo
  try{const F=root.GOPVFuori,d=S();for(const x of F?.feasibility?.(d)||[]){const L=x.tipo==='pre'?'Pre-apertura':'Post-chiusura';
-  rows.push({categoria:'mancanza',tipo:L+': persone insufficienti',giorno:x.g,fascia:`${x.da}–${x.a}`,testo:`${L} ${x.g} ${x.da}–${x.a}: servono ${x.min} persone, ne possono esserci ${x.disponibili}`,
-   perche:'La regola chiede un minimo di persone prima dell’apertura o dopo la chiusura, ma tra le persone a cui si applica non ce ne sono abbastanza libere quel giorno.',
-   dove_correggere:'Regole e presidi › Orari › Pre-apertura e post-chiusura (persone o «a chi si applica»), oppure Calendario annuale › il giorno'});}}catch(_){}
+  const cosa=x.cosa||'persone';
+  rows.push({categoria:x.modo==='soft'?'avviso':'mancanza',tipo:L+': '+(cosa==='persone'?'persone insufficienti':cosa==='responsabili'?'responsabili insufficienti':'persone con le chiavi insufficienti'),giorno:x.g,fascia:`${x.da}–${x.a}`,testo:`${L} ${x.g} ${x.da}–${x.a}: servono ${x.min} ${cosa==='con le chiavi'?'persone con le chiavi':cosa}, ne possono esserci ${x.disponibili}`,
+   perche:cosa==='responsabili'?'È una «Figura di responsabilità» chi ha quel campo compilato nella scheda dipendente: controlla che sia indicato e che la persona sia libera e tra quelle a cui la regola si applica.':'La regola chiede un minimo di persone prima dell’apertura o dopo la chiusura, ma tra le persone a cui si applica non ce ne sono abbastanza libere quel giorno.',
+   dove_correggere:'Regole e presidi › Orari › Pre-apertura e post-chiusura (persone o «a chi si applica»), oppure Calendario annuale › il giorno'});}
+  for(const x of F?.incomplete?.(d)||[]){const L=x.tipo==='pre'?'Pre-apertura':'Post-chiusura';rows.push({categoria:'avviso',tipo:'Regola incompleta',giorno:x.g,testo:`${L} ${x.g}: ${x.manca}. Così com’è non vale`,
+   perche:'Hai iniziato a scrivere la regola ma manca un valore: Colab non la usa finché non è completa.',dove_correggere:'Regole e presidi › Orari › Pre-apertura e post-chiusura, oppure Calendario annuale › il giorno'});}}catch(_){}
  // CR-03 (audit 14/12): attività obbligatorie che Colab non pianifica (negozio chiuso o fuori orario non ammesso)
  for(const u of lev.non_modellate||[])rows.push({categoria:u.scoperta_alle?'mancanza':'avviso',tipo:u.scoperta_alle?'Attività a negozio chiuso: persone abilitate insufficienti':'Attività da inserire a mano',
   giorno:u.giorno,fascia:`${u.dal}–${u.al}`,testo:`${u.attivita} · ${u.giorno} ${u.dal}–${u.al}${u.chiuso?' (negozio chiuso al pubblico)':' (fuori orario)'}`,
@@ -361,7 +364,7 @@ function checkHtml(r,i){
 function rowHtml(r,i){
  if(r.gruppo)return checkHtml(r,i);
  const cls=r.categoria==='mancanza'?(r.presa_in_carico?'preso':''):r.categoria;
- const tag=r.categoria==='mancanza'?(r.presa_in_carico?'Mancanza certa · presa in carico':'Mancanza certa'):r.categoria==='obiettivo'?'Obiettivo a rischio':r.categoria==='avviso'?'Avviso · turno a mano':'Dati da completare';
+ const tag=r.categoria==='mancanza'?(r.presa_in_carico?'Mancanza certa · presa in carico':'Mancanza certa'):r.categoria==='obiettivo'?'Obiettivo a rischio':r.categoria==='avviso'?r.regola_tipo||r.persona?'Avviso · turno a mano':'Avviso':'Dati da completare';
  const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Reparti e regole di reparto › «Se le ore non bastano».</p>`,r.disponibilita&&`<p class="p94-disp"><b>Alle ${esc(r.disponibilita.fascia)}:</b> ${r.disponibilita.teorica} persone in organico, ${r.disponibilita.effettiva} disponibili, ${r.disponibilita.fissate} già fissate, ${r.disponibilita.attivita_fuori_presidio} in attività fuori dal presidio, richieste ${r.disponibilita.richiesta} → <b>margine ${r.disponibilita.residua}</b>${r.disponibilita.assenti.length?' · assenti: '+esc(r.disponibilita.assenti.slice(0,6).map(x=>x.nome+' ('+x.motivo+')').join(', ')):''}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
   r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
  const rep=r.reparto&&r.settimana?`<button class="ds-btn sec" data-reparto="${esc(r.reparto)}" title="Fasce di presidio del reparto o copertura ridotta accettata (es. 80%)">Apri il reparto</button>`:'';// D-180
@@ -370,7 +373,7 @@ function rowHtml(r,i){
 }
 /** Chiave di raggruppamento: stessa causa = un solo blocco (es. 26 turni a mano senza pausa). */
 function groupOf(r){
- if(r.manuale){const lab={BLOCCO_OLTRE_6H:'più di 6 h di fila senza pausa',PAUSA_MANCANTE:'pausa mancante',PAUSA_CORTA:'pausa troppo corta',PAUSA_LUNGA:'pausa troppo lunga',PARTE_CORTA:'parte di spezzato troppo corta',SPEZZATO_SOTTO_6H:'spezzato con totale fino a 6 h',TURNO_SOPRA_MASSIMO:'oltre le ore massime al giorno',TURNO_SOTTO_MINIMO:'sotto le ore minime del turno',RIPOSO_TRA_TURNI:'riposo insufficiente tra due turni'}[r.regola_tipo]||r.regola;
+ if(r.manuale){const lab={BLOCCO_OLTRE_6H:'troppe ore di fila senza pausa',PAUSA_MANCANTE:'pausa mancante',PAUSA_CORTA:'pausa troppo corta',PAUSA_LUNGA:'pausa troppo lunga',PARTE_CORTA:'parte di spezzato troppo corta',SPEZZATO_SOTTO_6H:'spezzato su un turno troppo corto',TURNO_SOPRA_MASSIMO:'oltre le ore massime al giorno',TURNO_SOTTO_MINIMO:'sotto le ore minime del turno',RIPOSO_TRA_TURNI:'riposo insufficiente tra due turni'}[r.regola_tipo]||r.regola;
   return{k:'man|'+(r.regola_tipo||r.regola),t:`Turni inseriti a mano da correggere · ${lab}`};}
  if(r.tipo_base==='Ore di contratto non pianificabili')return{k:'ore_contratto',t:'Ore di contratto non pianificabili con i turni e le assenze inseriti'};
  if(/^Giorni di lavoro insufficienti/.test(r.tipo_base||r.tipo||''))return{k:'giorni_settimana',t:'Turni dei reparti non coperti: le persone abilitate non hanno abbastanza giorni di lavoro'};// RS-17
@@ -412,7 +415,7 @@ function render(force){
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}
  ${repH}
  <h2 class="p94-h">Decisioni necessarie</h2>${groupedHtml(rows.filter(({x})=>x.categoria!=='obiettivo'&&x.categoria!=='avviso'))||'<p class="p94-note">Nessuna.</p>'}
- ${a.avvisi?`<details class="p94-obj" data-avvisi-manuali><summary class="p94-h">Turni inseriti a mano fuori dalle regole (${a.avvisi}) — tua decisione, non bloccano</summary>${rows.filter(({x})=>x.categoria==='avviso').map(({x,i})=>rowHtml(x,i)).join('')}</details>`:''}
+ ${a.avvisi?`<details class="p94-obj" data-avvisi-manuali><summary class="p94-h">Avvisi: turni a mano fuori regola e altre segnalazioni (${a.avvisi}) — non bloccano</summary>${rows.filter(({x})=>x.categoria==='avviso').map(({x,i})=>rowHtml(x,i)).join('')}</details>`:''}
  ${a.obiettivi?`<details class="p94-obj"><summary class="p94-h">Obiettivi a rischio (${a.obiettivi}) — non bloccano</summary>${rows.filter(({x})=>x.categoria==='obiettivo').map(({x,i})=>rowHtml(x,i)).join('')}</details>`:''}
  <div id="p96-pianificazione"></div>
  <div id="p94-equity"></div>

@@ -18,6 +18,7 @@ const PAID=new Set(['FERIE','MALATTIA','PERMESSO','CONGEDO','ASPETTATIVA','ASSEN
 const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e assenze',P_GRIGLIA='Pianificazione turni';
 const up=v=>String(v??'').trim().toUpperCase();
 // v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
+const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
 const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
 const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
@@ -167,7 +168,8 @@ function manualConflicts(payload){
  const pausaMin=Math.max(ccnl,'min_pausa_spezzato_h' in lim?Math.round(num(lim.min_pausa_spezzato_h)*60):int(cfg.min_pausa_spezzato_min,ccnl));
  let minPart=lm('min_parte_spezzato_h','min_parte_spezzato_min',minTurno);if(!('min_parte_spezzato_h' in lim)&&cfg.min_parte_spezzato_min==null)minPart=minTurno;if(off('min_parte_spezzato'))minPart=Math.max(15,int(cfg.gran_slot,15));
  let maxPausa=lm('max_pausa_spezzato_h','max_pausa_spezzato_min',180);if(off('max_pausa_spezzato'))maxPausa=1440;
- let rest=lm('riposo_tra_turni_h','riposo_tra_turni_min',660);// v97 (D-326): riposo di 11 h sempre obbligatorio (norma di legge)
+ // D-408: riposo, ore di fila e «si spezza oltre» come in Regole. Solo se obbligatori: altrimenti Colab può calcolare comunque.
+ const L8=LIM().of(cfg),rest=L8.riposoModo==='hard'?('riposo_tra_turni_h' in lim?L8.riposo:int(cfg.riposo_tra_turni_min,660)):0,cont=L8.continueModo==='hard'?L8.continue_:1440,contH=LIM().h(L8.continue_),spDa=L8.spezzatoDa;
  const no6=String(vin.no_spezzato_sotto_6h??modes.no_spezzato_sotto_6h??'hard').toLowerCase()==='hard';
  // v97 (D-310/D-311): pausa fino a pausa_breve_max_min = «turno con pausa», non spezzato; turno a mano = decisione del direttore.
  const shortMax=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='off'?0:'pausa_breve_max_min' in lim?int(lim.pausa_breve_max_min,60):int(cfg.pausa_breve_max_min,60),partsHard=String(vin.parti_turno_con_pausa??modes.parti_turno_con_pausa??'soft').toLowerCase()==='hard';
@@ -176,7 +178,7 @@ function manualConflicts(payload){
  for(const d of DAYS)for(const r of ((payload.turni_manual_locked||{})[d]||[]))if(r?.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0){((rows[r.nome]=rows[r.nome]||{})[d]=r);manual[r.nome+'|'+d]=true;}
  if(cfg.fissi_rigidi!==false)for(const d of DAYS)for(const r of ((payload.turni_esistenti||{})[d]||[]))if(r?.nome&&emap[r.nome]?.fisso&&!String(r.causale||'').trim()&&rowMinutes(r)>0&&!rows[r.nome]?.[d])((rows[r.nome]=rows[r.nome]||{})[d]=r);
  const out=[],h=m=>h1(m/60)+' h',fascia=r=>segments(r).map(([a,b])=>hm(a)+'-'+hm(b)).join(' / ');
- // legge=true: limite di legge (blocco oltre 6 h senza pausa, 11 h di riposo): blocca sempre. Le altre regole su un turno
+ // legge=true: ore di fila e riposo tra turni (se obbligatori in Regole): bloccano anche sui turni a mano. Le altre regole su un turno
  // inserito a mano sono solo avvisi (avviso=true): il motore lo accetta e distribuisce le ore restanti.
  const LEGGE=new Set(['BLOCCO_OLTRE_6H','PAUSA_MANCANTE','RIPOSO_TRA_TURNI']);
  const add=(n,d,r,regola,tipo)=>out.push({persona:n,giorno:d,fascia:r?fascia(r):'',regola,tipo,legge:LEGGE.has(tipo),avviso:!LEGGE.has(tipo)&&!!manual[n+'|'+d]});
@@ -184,11 +186,11 @@ function manualConflicts(payload){
   for(const [d,r] of Object.entries(per)){const s=segments(r),tot=rowMinutes(r);
    if(tot<minTurno)add(n,d,r,`turno di ${h(tot)}: più corto della durata minima (${h(minTurno)})`,'TURNO_SOTTO_MINIMO');
    if(tot>maxTurno)add(n,d,r,`turno di ${h(tot)}: più lungo del massimo al giorno (${h(maxTurno)})`,'TURNO_SOPRA_MASSIMO');
-   const long=s.find(([a,b])=>b-a>360);
-   if(long)add(n,d,r,`fascia continua ${hm(long[0])}-${hm(long[1])} oltre 6 h: serve una pausa`,'BLOCCO_OLTRE_6H');
-   else if(s.length<2&&tot>360)add(n,d,r,'oltre 6 h senza pausa','PAUSA_MANCANTE');
+   const long=s.find(([a,b])=>b-a>cont);
+   if(long)add(n,d,r,`fascia continua ${hm(long[0])}-${hm(long[1])} oltre ${contH}: serve una pausa`,'BLOCCO_OLTRE_6H');
+   else if(s.length<2&&tot>cont)add(n,d,r,`oltre ${contH} senza pausa`,'PAUSA_MANCANTE');
    if(s.length>=2){const gap=s[1][0]-s[0][1],shortPause=gap<=shortMax;
-    if(no6&&tot<=360&&!shortPause)add(n,d,r,`spezzato con totale ${h(tot)}: la regola «nessuno spezzato fino a 6 h» lo vieta (turno continuo, oppure totale oltre 6 h)`,'SPEZZATO_SOTTO_6H');
+    if(no6&&tot<=spDa&&!shortPause)add(n,d,r,`spezzato con totale ${h(tot)}: un turno si può spezzare solo oltre ${LIM().h(spDa)} (turno continuo, oppure totale più lungo)`,'SPEZZATO_SOTTO_6H');
     if(gap<pausaMin)add(n,d,r,`pausa di ${gap} minuti: minimo ${pausaMin}`,'PAUSA_CORTA');
     if(maxPausa>0&&gap>maxPausa)add(n,d,r,`pausa di ${h(gap)}: massimo ${h(maxPausa)}`,'PAUSA_LUNGA');
     if(minPart&&(partsHard||!shortPause))for(const [a,b] of s.slice(0,2))if(b-a<minPart)add(n,d,r,`parte ${hm(a)}-${hm(b)} di ${h(b-a)}: ogni parte dello spezzato deve durare almeno ${h(minPart)}`,'PARTE_CORTA');}}
@@ -391,14 +393,15 @@ function analyze(payload,opt={}){
  // D-64/D-65: chi ha già 2 domeniche di riposo nel mese deve lavorare la domenica (vincolo del motore). Se non può,
  // il motore non trova nessun orario: lo si dice qui, con persona e causa.
  const lim=M.lim||{},minTurno='min_ore_turno' in lim?Math.round(num(lim.min_ore_turno)*60):int(M.cfg.min_turno_min,180);
- for(const e of M.emps){if(!e.domenica_lavoro_per_limite||!M.open.DOM||M.fixed[e.nome]?.DOM||forcedNames('DOM').has(e.nome))continue;
+ const domMax=LIM().of(M.cfg).domeniche;
+ for(const e of M.emps){if(!e.domenica_lavoro_per_limite||e.domenica_limite_modo==='soft'||!M.open.DOM||M.fixed[e.nome]?.DOM||forcedNames('DOM').has(e.nome))continue;
   const rm=up(((e.dettaglio_indisponibilita||[]).find(x=>up(x.giorno)==='DOM')||{}).motivo||'');
   if(rm||(e.indisponibile_settimana||[]).includes('DOM')||(e.off_days_fissi||[]).includes('DOM')||e.wk_disponibile===false)continue;// il motore non la impone
   let why=M.absence(e,'DOM',null);
   if(!why){let m=0;for(let sl=M.open.DOM[0];sl<M.open.DOM[1];sl+=gran)if(!M.absence(e,'DOM',sl))m+=gran;if(m<Math.min(minTurno,M.open.DOM[1]-M.open.DOM[0]))why=`disponibile solo ${h1(m/60)} h la domenica, turno minimo ${h1(minTurno/60)} h`;}
   if(!why&&M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forcedNames(d).has(e.nome)).giorni<1)why='nessun giorno lavorabile rimasto dopo riposi e turni già fissati';
   if(!why&&on(M.mode('ore_contrattuali'))&&Math.round(M.netHours(e)*60)<minTurno)why=`restano ${h1(M.netHours(e))} h di contratto, meno del turno minimo di ${h1(minTurno/60)} h`;
-  if(why)add('Domenica obbligatoria non pianificabile',`${e.nome} · DOM`,`ha già 2 domeniche di riposo nel mese, quindi questa domenica deve lavorare; ma ${why}`,
+  if(why)add('Domenica obbligatoria non pianificabile',`${e.nome} · DOM`,`ha già ${domMax} ${domMax===1?'domenica':'domeniche'} di riposo nel mese, quindi questa domenica deve lavorare; ma ${why}`,
    `${P_GRIGLIA}: turni fissati di ${e.nome}; ${P_PERSONE} -> disponibilità e turni fissi; ${P_FERIE}: se è un'assenza, registrala come tale`,{giorno:'DOM',persona:e.nome});}
  return{ok:probs.length===0,problemi:probs,sintesi:{fasce_controllate:Object.values(M.open).filter(Boolean).reduce((t,[a,b])=>t+(b-a)/gran,0),persone:M.emps.length,reparti:groups.length}};
 }

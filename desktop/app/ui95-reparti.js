@@ -214,7 +214,7 @@ function peopleHtml(D,i,g,nat,oth){const up=s=>String(s||'').trim().toUpperCase(
  return `<div class="r393-ppl"><div><b>Assegnate</b> <span class="u-muted">(reparto principale: si cambia nella scheda della persona)</span><div class="r95-chips">${nat.map(n=>`<span class="r95-chip nat">${esc(n)}</span>`).join('')||'<span class="u-muted">nessuna</span>'}</div></div>
   <div><b>Possono coprirlo</b> <span class="u-muted">(prestiti da altri reparti)</span><div class="r95-chips">${on.map(([n])=>`<span class="r95-chip ab">${esc(n)} <button type="button" class="r393-x" data-u="r95ab" data-k="${esc(i+'|'+n)}" aria-label="Togli ${esc(n)}" title="Togli">×</button></span>`).join('')||'<span class="u-muted">nessuna</span>'}
    ${off.length?`<select data-r393add="${i}" aria-label="Aggiungi chi può coprirlo"><option value="">+ Aggiungi una persona…</option>${off.map(([n,x])=>`<option value="${esc(n)}">${esc(n)}${x.gruppo_presidio?' · '+esc(x.gruppo_presidio):''}</option>`).join('')}</select>`:''}</div></div>
-  <label class="u-switch"><input type="checkbox" data-r95cassa="${i}" ${g.solo_cassa?'checked':''}> Reparto cassa: lo coprono anche le persone con indennità cassa</label></div>`;}
+  <label class="u-switch"><input type="checkbox" data-r95cassa="${i}" ${g.solo_cassa?'checked':''}> Reparto cassa: lo copre solo chi ha questo reparto o è abilitato a coprirlo</label></div>`;}
 function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[];
  if(c.r95sel==null||c.r95sel>=gs.length)c.r95sel=0;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
  if(!gs.length)return`<p class="u-empty">Nessun reparto.</p><button class="ds-btn sec" data-u="addgrp">Aggiungi reparto</button>${archived(D,c)}`;

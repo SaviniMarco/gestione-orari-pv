@@ -14,7 +14,7 @@ a.equal(get().atApproval,'rest');
 const payload=()=>({week_start:W,config:{},dipendenti:[{nome:n}]});
 a.equal(eq.applyToPayload(payload()).dipendenti[0].domenica_lavoro_per_limite,true);
 a.ok(audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));
-D.entries.DOM=[rest];a.throws(()=>eq.applyToPayload(payload()),/terza domenica/);
+D.entries.DOM=[rest];a.throws(()=>eq.applyToPayload(payload()),/oltre il massimo di 2 nel mese/);
 D.entries.DOM=[{dipendente:n,causale:'FERIE'}];a.equal(eq.applyToPayload(payload()).dipendenti[0].domenica_lavoro_per_limite,false);
 a.ok(!audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));
 D.entries.DOM=[work];a.ok(!audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));

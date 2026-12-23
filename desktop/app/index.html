@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <link rel="icon" href="../icon.ico">
 <script src="version.js"></script><script src="it-inputs.js"></script><script src="inputs-fluidi.js"></script><script src="hours.js"></script><script src="dock.js"></script><script src="migration015.js"></script><link rel="stylesheet" href="dock.css">
-<script src="festivi95.js"></script><script src="calendario330.js"></script><script src="disponibilita100.js"></script><script src="risorse100.js"></script><script src="week-audit83.js"></script><script src="opening90.js"></script>
+<script src="festivi95.js"></script><script src="calendario330.js"></script><script src="limiti408.js"></script><script src="disponibilita100.js"></script><script src="risorse100.js"></script><script src="week-audit83.js"></script><script src="opening90.js"></script>
 <script src="realtime85.js"></script><script src="productivity86.js"></script><link rel="stylesheet" href="productivity86.css">
 <style>#prod85-content input[aria-invalid=true]{outline:2px solid #c62828!important;background:#ffebee!important} #prod85-feedback{font-size:12px;padding:7px;color:#8d4700;white-space:normal}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -3795,7 +3795,7 @@ function renderDB(){
     const gruppoBadge=t.gruppo_presidio
       ?`<span class="tag" style="font-size:9px;background:#E8EAF6;color:#3949AB">${t.gruppo_presidio}</span>`
       :`<span class="tag" style="font-size:9px;background:#FFEBEE;color:#C62828" title="Assegna un gruppo presidio!">⚠️ NO GRP</span>`;
-    const cassaBadge=t.indennita_cassa?`<span class="tag" style="font-size:9px;background:#FFF3E0;color:#E65100">💰CASSA</span>`:'';
+    const cassaBadge=window.GOPV95Presidi?.inCassa(D,t)?`<span class="tag" style="font-size:9px;background:#FFF3E0;color:#E65100">💰CASSA</span>`:'';
     // Coerenza giorni_lav_contratto vs riposi_min
     const ggLavEff=t.giorni_lav_contratto>0?t.giorni_lav_contratto:7-(t.riposi_min??2);
     const maxRip=7-ggLavEff;
@@ -7155,21 +7155,23 @@ function checkConflitti(nomeFilter){
           pausaMin += fasce[i+1].e - fasce[i].u;
         }
 
+        // D-408: ore di fila e massimo al giorno come in Regole
+        const L8=window.GOPVLimiti.of(D),contH=L8.continueModo==='off'?24:L8.continue_/60,maxG=Number(D.scheduler_cfg?.rules_v61?.limiti?.max_ore_giorno)||8;
         // ── REGOLA 1: Pausa obbligatoria ──────────────────────────
         // Fonte: D.Lgs 66/2003 art.8 (min 10min se turno >6h)
         // Fonte: CCNL Commercio Terziario (min 15min se turno >6h)
-        if(hgg > 6 && pausaMin < 10){
+        if(hgg > contH && pausaMin < 10){
           alerti.push({
             tipo:'pausa',
             msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h lavorate, pausa solo '+pausaMin+'min'
-              +' (D.Lgs 66/2003: min 10min obbligatori per turni >6h)',
+              +' (minimo 10 minuti per i turni oltre '+GOPVHours.fmt(contH)+'h)',
             colore:'#C62828'
           });
-        } else if(hgg > 6 && pausaMin < 15){
+        } else if(hgg > contH && pausaMin < 15){
           alerti.push({
             tipo:'pausa',
             msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h lavorate, pausa '+pausaMin+'min'
-              +' (CCNL Commercio: min 15min consigliati per turni >6h)',
+              +' (consigliati almeno 15 minuti per i turni oltre '+GOPVHours.fmt(contH)+'h)',
             colore:'#F57C00'
           });
         }
@@ -7178,11 +7180,11 @@ function checkConflitti(nomeFilter){
         // Fonte: D.Lgs 66/2003 art.8 — nessuna fascia >6h continui senza pausa
         fasce.forEach(f=>{
           const dur = (f.u - f.e) / 60;
-          if(dur > 6){
+          if(dur > contH){
             alerti.push({
               tipo:'pausa',
               msg: nome+' — '+g+': fascia '+f.lbl+' = '+GOPVHours.fmt(dur)+'h consecutive senza pausa'
-                +' (D.Lgs 66/2003: vietato superare 6h continue senza interruzione)',
+                +' (massimo '+GOPVHours.fmt(contH)+'h di fila, da Regole)',
               colore:'#E65100'
             });
           }
@@ -7192,11 +7194,11 @@ function checkConflitti(nomeFilter){
         // Fonte: CCNL Commercio — straordinario = ore oltre orario normale SETTIMANALE (40h)
         // A livello giornaliero: info utile ma non è tecnicamente "straordinario"
         // Alert informativo se >8h in un giorno (pratica comune di soglia)
-        if(hgg > 8){
+        if(hgg > maxG){
           alerti.push({
             tipo:'strao',
             msg: nome+' — '+g+': '+GOPVHours.fmt(hgg)+'h nel giorno'
-              +' (oltre 8h: verificare autorizzazione straordinario)',
+              +' (oltre '+GOPVHours.fmt(maxG)+'h: verificare autorizzazione straordinario)',
             colore:'#E65100'
           });
         }
@@ -12233,17 +12235,20 @@ function _curvaKeydown(e, input){
 function _curvaPaste(e,gStart,oraStart){
  e.preventDefault();if(window.GOPVDesktop&&!window.__GOPV_READY__){alert('Attendi il caricamento del database prima di incollare gli ingressi.');return;}const text=e.clipboardData?.getData('text/plain');if(text==null)return;
  const ORE=_prod85Hours(),rows=text.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
- const changes=[];for(let ri=0;ri<rows.length;ri++){
+ const changes=[],chiuse=[];for(let ri=0;ri<rows.length;ri++){
  const cols=rows[ri].split('\t');for(let ci=0;ci<cols.length;ci++){
  const g=GG[GG.indexOf(gStart)+ci],h=ORE[ORE.indexOf(oraStart)+ri],v=GOPV86.numeric(cols[ci],'traffic');
  if(!g||!h){alert('Incollaggio annullato: blocco fuori griglia (riga '+(ri+1)+', colonna '+(ci+1)+'). Nessuna cella modificata.');return;}
  if(v!==null&&(!Number.isFinite(v)||v<0)){alert('Incollaggio annullato: valore non valido (riga '+(ri+1)+', colonna '+(ci+1)+'). Nessuna cella modificata.');return;}
+ // D-404: nelle fasce a negozio chiuso non si salva niente (prima il valore restava nascosto nei dati) e lo si dice.
+ if(!(_prod85Duration(GG.indexOf(g),+h.slice(0,2))>0)){if(v)chiuse.push(g+' '+h);continue;}
  changes.push({g,h,v});
  }}
+ if(!changes.length){alert('Niente da incollare: in quelle fasce il negozio è chiuso.');return;}
  D.produttivita.curva_ingressi??={};for(const {g,h,v} of changes){(D.produttivita.curva_ingressi[g]??={})[h]=v;}
  window.GOPV86UI?.saveTraffic(changes);
- if(e.target instanceof HTMLInputElement)e.target.value=GOPV85.format(changes[0]?.v,0);
- setMod();_prod85RefreshNow();notify('✓ Ingressi acquisiti: '+changes.length+' celle');
+ if(e.target instanceof HTMLInputElement&&changes[0]?.g===gStart&&changes[0]?.h===oraStart)e.target.value=GOPV85.format(changes[0]?.v,0);
+ setMod();_prod85RefreshNow();notify('✓ Ingressi acquisiti: '+changes.length+' celle'+(chiuse.length?'. '+(chiuse.length===1?'1 valore ignorato':chiuse.length+' valori ignorati')+' perché il negozio è chiuso in quella fascia: '+chiuse.slice(0,4).join(', ')+(chiuse.length>4?'…':''):''));
 }
 function _azzeraCurva(){
   if(window.GOPV86UI&&D.week_start)return GOPV86UI.restoreProfile();
@@ -12475,7 +12480,7 @@ function apriImpostazioniAvanzate(){
         'Il reparto dovrebbe avere idealmente il numero target. Meno critico del minimo — è l\'obiettivo da raggiungere, non il limite.') +
       vincolo('cassa', v.cassa||'hard',
         '💰 Cassieri in cassa',
-        'Nelle fasce orarie impostate ci deve essere almeno il numero richiesto di dipendenti con indennità cassa. Rispetta il presidio cassa configurato per il negozio.') +
+        'Nelle fasce orarie impostate ci deve essere almeno il numero richiesto di dipendenti abilitati al reparto cassa. Rispetta il presidio cassa configurato per il negozio.') +
       vincolo('chiavi', v.chiavi||'hard',
         '🔑 Chiavi apertura/chiusura',
         'Chi apre o chiude il negozio deve avere le chiavi. Se nessuno con chiavi è disponibile il solver segnala il problema.') +
@@ -13524,6 +13529,8 @@ function _schExportJSON(){
     dip.dettaglio_indisponibilita=(motivoIndisp[dip.nome]
       ? Object.entries(motivoIndisp[dip.nome]).map(([g,m])=>({giorno:g,motivo:m}))
       : []);
+    // D-408: momenti «da evitare se possibile»: preferenza, non assenza
+    delete dip.evita_v408;if(D.week_start&&window.GOPVIndispFisse){const ev8=GOPVIndispFisse.evitaWeek(D,dip.nome,D.week_start);if(Object.keys(ev8).length)dip.evita_v408=ev8;}
     // off_days_fissi rimane separato — solo giorni strutturalmente non lavorativi
     // (non ferie — viene usato per calcolare n_lav nel solver)
   });
@@ -13838,6 +13845,7 @@ function _schApplyTurni(data,mode='replace'){
 
   if(window.GOPV84Privacy) data=window.GOPV84Privacy.restore(data,(window.GOPV96Runs?window.GOPV96Runs.identityMap(data):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}));
   if(Object.values(data.turni).some(rows=>Array.isArray(rows)&&rows.some(r=>r.nome&&!Object.hasOwn(D.turni_db,r.nome)))){alert('Il risultato contiene un dipendente sconosciuto. Riesporta l’anagrafica.');return false;}
+  try{window.GOPVCancella?.remember(D);}catch(e){console.error('copia prima di Colab',e);}// D-406: «Cancella orario › torna a com'era prima»
   const kept=window.GOPV82.prepareImport(D,mode,_clearSolverRepartoFields);
 
   let assegnati=0, saltati=0, riposi=0;
@@ -14336,7 +14344,7 @@ function _schRenderGruppiCfg(){
             <div class="sch-g-small">Esempio generico: 09:00-21:00 = 1 persona.</div>
           </td>
           <td style="padding:8px 8px;vertical-align:top">
-            <label class="sch-rule-box" title="Filtra sulle persone con indennità/abilitazione cassa.">
+            <label class="sch-rule-box" title="Filtra sulle persone con abilitate al reparto cassa.">
               <input type="checkbox" ${g.solo_cassa || isCassa?'checked':''} ${isCassa?'disabled':''}
                 onchange="D.gruppi_presidio[${i}].solo_cassa=this.checked;setMod()">
               <div><b>Richiede abilitazione cassa</b><span>${isCassa?'Sempre attivo per il reparto cassa.':'Accendilo solo se quel presidio deve usare persone abilitate cassa.'}</span></div>
@@ -14462,10 +14470,9 @@ function _menuSvuotaGiorno(){
   document.body.appendChild(overlay);
 }
 
-function _svuotaGiornoAzione(g, modalita){
-  _pushHistory();
+function _svuotaGiornoAzione(g, modalita, inSettimana){// D-406: un solo passo di Annulla (setMod registra già lo stato di prima)
   const entries=D.entries[g]||[];
-  const CAUSALI_FERIE=['MALATTIA','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FERIE','PERMESSO','FESTIVITA'];
+  const CAUSALI_FERIE=['MALATTIA','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FERIE','PERMESSO','FESTIVITA','FORMAZIONE'];
   entries.forEach(e=>{
     if(modalita==='tutto'){
       // Azzera tutto incluso il nome
@@ -14497,6 +14504,7 @@ function _svuotaGiornoAzione(g, modalita){
       }
     }
   });
+  if(inSettimana)return;
   setMod();renderDay(g);
   const labels={orari:'orari',causali:'causali e note',orari_causali:'orari e causali',scheduler:'turni (assenze mantenute)'};
   notify(`🧹 ${g}: ${labels[modalita]} azzerati — ↩ per annullare`);
@@ -14551,9 +14559,8 @@ function _menuSvuotaSettimana(){
 }
 
 function _svuotaSettimanaAzione(modalita){
-  _pushHistory();
   const CAUSALI_PROT=['MALATTIA','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FERIE','PERMESSO','FESTIVITA'];
-  GG.forEach(g=>_svuotaGiornoAzione(g, modalita));
+  GG.forEach(g=>_svuotaGiornoAzione(g, modalita, true));
   setMod();
   GG.forEach(g=>renderDay(g));
   const labels={orari:'orari',causali:'causali e note',orari_causali:'orari e causali',
@@ -14954,14 +14961,14 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
 
   window._v61DefaultRules=function(){return {
     meta:{version:'v61',nome:'Regole configurabili PV',last_update:''},
-    vincoli:{ore_contrattuali:'hard',max_ore_giorno:'hard',min_ore_turno:'hard',riposo_11h:'hard',riposi_minimi:'hard',riposi_consecutivi:'soft',max_giorni_consecutivi:'soft',no_spezzato_sotto_6h:'hard',max_spezzati_sett:'soft',max_pausa_spezzato:'hard',min_parte_spezzato:'hard',parti_turno_con_pausa:'soft',presidio_min_generale:'hard',presidio_max_generale:'soft',presidio_target_curva:'soft',presidio_min_reparto:'hard',presidio_target_reparto:'soft',fallback_reparto:'soft',cassa_min:'hard',cassa_max_ore_persona:'soft',chiavi_apertura:'hard',chiavi_chiusura:'hard',indisponibilita:'hard',ferie_malattia_permessi:'hard',formazione_fuori_pv:'hard',turni_manual_locked:'hard',turni_manual_preferred:'soft',equita_chiusure:'soft',equita_weekend:'soft',equita_spezzati:'soft',stabilita_post_pubblicazione:'soft',zucchetti_matricola:'hard',zucchetti_causale:'hard',zucchetti_orari:'hard'},
-    limiti:{max_ore_giorno:8,min_ore_turno:3,min_parte_spezzato_h:3,pausa_breve_max_min:60,pausa_ccnl_min:30,min_pausa_spezzato_h:0.5,max_pausa_spezzato_h:3,max_spezzati_sett:3,min_riposi_ft:2,min_riposi_pt:1,max_giorni_consecutivi:5,riposi_consecutivi_preferiti:true,presidio_min_default:3,presidio_target_default:4,apertura_min_chiavi:1,chiusura_min_chiavi:1,max_ore_cassa_sett_default:0,straordinario_b_max_h:2,straordinario_b_step_h:0.5},
+    vincoli:{ore_contrattuali:'hard',max_ore_giorno:'hard',min_ore_turno:'hard',riposo_11h:'hard',riposi_minimi:'hard',riposi_consecutivi:'soft',max_giorni_consecutivi:'soft',no_spezzato_sotto_6h:'hard',max_ore_continue:'hard',domeniche_riposo:'hard',regole_pausa:'soft',max_spezzati_sett:'soft',max_pausa_spezzato:'hard',min_parte_spezzato:'hard',parti_turno_con_pausa:'soft',presidio_min_generale:'hard',presidio_max_generale:'soft',presidio_target_curva:'soft',presidio_min_reparto:'hard',presidio_target_reparto:'soft',fallback_reparto:'soft',cassa_min:'hard',cassa_max_ore_persona:'soft',chiavi_apertura:'hard',chiavi_chiusura:'hard',indisponibilita:'hard',ferie_malattia_permessi:'hard',formazione_fuori_pv:'hard',turni_manual_locked:'hard',turni_manual_preferred:'soft',equita_chiusure:'soft',equita_weekend:'soft',equita_spezzati:'soft',stabilita_post_pubblicazione:'soft',zucchetti_matricola:'hard',zucchetti_causale:'hard',zucchetti_orari:'hard'},
+    limiti:{max_ore_giorno:8,min_ore_turno:3,riposo_tra_turni_h:11,max_ore_continue_h:6,domeniche_riposo_mese:2,spezzato_min_ore_giorno:6,min_parte_spezzato_h:3,pausa_breve_max_min:60,pausa_ccnl_min:30,min_pausa_spezzato_h:0.5,max_pausa_spezzato_h:3,max_spezzati_sett:3,min_riposi_ft:2,min_riposi_pt:1,max_giorni_consecutivi:5,riposi_consecutivi_preferiti:true,presidio_min_default:3,presidio_target_default:4,apertura_min_chiavi:1,chiusura_min_chiavi:1,max_ore_cassa_sett_default:0,straordinario_b_max_h:2,straordinario_b_step_h:0.5},
     pesi:{copertura_picchi:5,presidio_min:10,presidio_reparto:8,reparto_nativo:4,cassa:9,chiavi:9,equita_chiusure:3,equita_weekend:3,equita_spezzati:2,stabilita_turni:4,straordinari:6,microturni:5,fallback_reparto:5},
     zucchetti:{matricola_obbligatoria:true,causale_obbligatoria_per_assenze:true,blocca_export_con_errori:true,separatore:';',intestazione:true,data_format:'DD/MM/YYYY'},
     stati:{usa_stato_settimana:true,default_stato:'bozza',blocca_pubblicati:true,riparazione_minima:true}
   };};
   window._v61DefaultSolverStrategy=function(){return {mode:'heavy_colab',run_external:true,prefer_colab:true,local_solver_enabled:false,gran_slot_final:15,gran_slot_diagnostico:30,tempo_max_a_min:25,tempo_max_b_min:12,n_workers:2,stop_after_first_feasible:false,use_two_pass:true,pass1_feasible_timeout_min:12,pass2_quality_timeout_min:35,enable_presolve:true,random_seed:7,relative_gap_limit:0.03,export_light_payload:false,freeze_locked_and_published:true,prefer_repair_mode:true,note:'Casi pesanti: prima FEASIBLE, poi rifinitura qualità. Colab resta modalità consigliata.'};};
-  window._v61EnsureRules=function(){if(typeof D==='undefined')return null;if(!D.scheduler_cfg)D.scheduler_cfg={};D.scheduler_cfg.rules_v61=deepMerge(D.scheduler_cfg.rules_v61||{},window._v61DefaultRules());D.scheduler_cfg.solver_strategy=deepMerge(D.scheduler_cfg.solver_strategy||{},window._v61DefaultSolverStrategy());D.scheduler_cfg.max_turno_h=Number(D.scheduler_cfg.rules_v61.limiti.max_ore_giorno||8);D.scheduler_cfg.min_turno_h=Number(D.scheduler_cfg.rules_v61.limiti.min_ore_turno||3);D.scheduler_cfg.min_parte_spezzato_h=Number(D.scheduler_cfg.rules_v61.limiti.min_parte_spezzato_h||3);D.scheduler_cfg.max_pausa_spezzato_h=Number(D.scheduler_cfg.rules_v61.limiti.max_pausa_spezzato_h||3);D.scheduler_cfg.pausa_ccnl_min=Number(D.scheduler_cfg.rules_v61.limiti.pausa_ccnl_min||30);D.scheduler_cfg.max_spezzati_lunghi_sett=Number(D.scheduler_cfg.rules_v61.limiti.max_spezzati_sett||3);D.scheduler_cfg.presidio_min_default=Number(D.scheduler_cfg.rules_v61.limiti.presidio_min_default||3);D.scheduler_cfg.presidio_target_default=Number(D.scheduler_cfg.rules_v61.limiti.presidio_target_default||4);D.scheduler_cfg.apertura_min_chiavi=Number(D.scheduler_cfg.rules_v61.limiti.apertura_min_chiavi||1);D.scheduler_cfg.chiusura_min_chiavi=Number(D.scheduler_cfg.rules_v61.limiti.chiusura_min_chiavi||1);D.scheduler_cfg.straordinario_b_max_h=Number(D.scheduler_cfg.rules_v61.limiti.straordinario_b_max_h||2);D.scheduler_cfg.straordinario_b_step_h=Number(D.scheduler_cfg.rules_v61.limiti.straordinario_b_step_h||0.5);D.scheduler_cfg.tempo_max_a_min=Number(D.scheduler_cfg.solver_strategy.tempo_max_a_min||25);D.scheduler_cfg.tempo_max_b_min=Number(D.scheduler_cfg.solver_strategy.tempo_max_b_min||12);D.scheduler_cfg.n_workers=Number(D.scheduler_cfg.solver_strategy.n_workers||2);D.scheduler_cfg.gran_slot=Number(D.scheduler_cfg.solver_strategy.gran_slot_final||15);D.scheduler_cfg.vincoli=Object.assign({},D.scheduler_cfg.vincoli||{},{ore_contrattuali:D.scheduler_cfg.rules_v61.vincoli.ore_contrattuali,riposo_11h:D.scheduler_cfg.rules_v61.vincoli.riposo_11h,no_spezzato_sotto_6h:D.scheduler_cfg.rules_v61.vincoli.no_spezzato_sotto_6h,presidio_min_gen:D.scheduler_cfg.rules_v61.vincoli.presidio_min_generale,presidio_min_rep:D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto,target_rep:D.scheduler_cfg.rules_v61.vincoli.presidio_target_reparto,cassa:D.scheduler_cfg.rules_v61.vincoli.cassa_min,chiavi:(D.scheduler_cfg.rules_v61.vincoli.chiavi_apertura==='hard'||D.scheduler_cfg.rules_v61.vincoli.chiavi_chiusura==='hard')?'hard':'soft',riposi_consecutivi:D.scheduler_cfg.rules_v61.vincoli.riposi_consecutivi});D.scheduler_cfg.priorita=Object.assign({},D.scheduler_cfg.priorita||{},{copertura_picchi:Number(D.scheduler_cfg.rules_v61.pesi.copertura_picchi||5),reparto_nativo:Number(D.scheduler_cfg.rules_v61.pesi.reparto_nativo||4),straordinari_equi:Number(D.scheduler_cfg.rules_v61.pesi.straordinari||6),rotazione_weekend:Number(D.scheduler_cfg.rules_v61.pesi.equita_weekend||3),spezzati_picchi:Number(D.scheduler_cfg.rules_v61.pesi.equita_spezzati||2),giorni_critici:Number(D.scheduler_cfg.rules_v61.pesi.copertura_picchi||5)});return D.scheduler_cfg.rules_v61;};
+  window._v61EnsureRules=function(){if(typeof D==='undefined')return null;if(!D.scheduler_cfg)D.scheduler_cfg={};D.scheduler_cfg.rules_v61=deepMerge(D.scheduler_cfg.rules_v61||{},window._v61DefaultRules());window.GOPVLimiti?.migrate(D);D.scheduler_cfg.solver_strategy=deepMerge(D.scheduler_cfg.solver_strategy||{},window._v61DefaultSolverStrategy());D.scheduler_cfg.max_turno_h=Number(D.scheduler_cfg.rules_v61.limiti.max_ore_giorno||8);D.scheduler_cfg.min_turno_h=Number(D.scheduler_cfg.rules_v61.limiti.min_ore_turno||3);D.scheduler_cfg.min_parte_spezzato_h=Number(D.scheduler_cfg.rules_v61.limiti.min_parte_spezzato_h||3);D.scheduler_cfg.max_pausa_spezzato_h=Number(D.scheduler_cfg.rules_v61.limiti.max_pausa_spezzato_h||3);D.scheduler_cfg.pausa_ccnl_min=Number(D.scheduler_cfg.rules_v61.limiti.pausa_ccnl_min||30);D.scheduler_cfg.max_spezzati_lunghi_sett=Number(D.scheduler_cfg.rules_v61.limiti.max_spezzati_sett||3);D.scheduler_cfg.presidio_min_default=Number(D.scheduler_cfg.rules_v61.limiti.presidio_min_default||3);D.scheduler_cfg.presidio_target_default=Number(D.scheduler_cfg.rules_v61.limiti.presidio_target_default||4);D.scheduler_cfg.apertura_min_chiavi=Number(D.scheduler_cfg.rules_v61.limiti.apertura_min_chiavi||1);D.scheduler_cfg.chiusura_min_chiavi=Number(D.scheduler_cfg.rules_v61.limiti.chiusura_min_chiavi||1);D.scheduler_cfg.straordinario_b_max_h=Number(D.scheduler_cfg.rules_v61.limiti.straordinario_b_max_h||2);D.scheduler_cfg.straordinario_b_step_h=Number(D.scheduler_cfg.rules_v61.limiti.straordinario_b_step_h||0.5);D.scheduler_cfg.tempo_max_a_min=Number(D.scheduler_cfg.solver_strategy.tempo_max_a_min||25);D.scheduler_cfg.tempo_max_b_min=Number(D.scheduler_cfg.solver_strategy.tempo_max_b_min||12);D.scheduler_cfg.n_workers=Number(D.scheduler_cfg.solver_strategy.n_workers||2);D.scheduler_cfg.gran_slot=Number(D.scheduler_cfg.solver_strategy.gran_slot_final||15);D.scheduler_cfg.vincoli=Object.assign({},D.scheduler_cfg.vincoli||{},{ore_contrattuali:D.scheduler_cfg.rules_v61.vincoli.ore_contrattuali,riposo_11h:D.scheduler_cfg.rules_v61.vincoli.riposo_11h,no_spezzato_sotto_6h:D.scheduler_cfg.rules_v61.vincoli.no_spezzato_sotto_6h,presidio_min_gen:D.scheduler_cfg.rules_v61.vincoli.presidio_min_generale,presidio_min_rep:D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto,target_rep:D.scheduler_cfg.rules_v61.vincoli.presidio_target_reparto,cassa:D.scheduler_cfg.rules_v61.vincoli.cassa_min,chiavi:(D.scheduler_cfg.rules_v61.vincoli.chiavi_apertura==='hard'||D.scheduler_cfg.rules_v61.vincoli.chiavi_chiusura==='hard')?'hard':'soft',riposi_consecutivi:D.scheduler_cfg.rules_v61.vincoli.riposi_consecutivi});D.scheduler_cfg.priorita=Object.assign({},D.scheduler_cfg.priorita||{},{copertura_picchi:Number(D.scheduler_cfg.rules_v61.pesi.copertura_picchi||5),reparto_nativo:Number(D.scheduler_cfg.rules_v61.pesi.reparto_nativo||4),straordinari_equi:Number(D.scheduler_cfg.rules_v61.pesi.straordinari||6),rotazione_weekend:Number(D.scheduler_cfg.rules_v61.pesi.equita_weekend||3),spezzati_picchi:Number(D.scheduler_cfg.rules_v61.pesi.equita_spezzati||2),giorni_critici:Number(D.scheduler_cfg.rules_v61.pesi.copertura_picchi||5)});return D.scheduler_cfg.rules_v61;};
   window._v61RulesForExport=function(){window._v61EnsureRules();const r=clone(D.scheduler_cfg.rules_v61);r.meta.last_update=new Date().toISOString();return r;};
   window._v61SolverStrategyForExport=function(){window._v61EnsureRules();const st=clone(D.scheduler_cfg.solver_strategy);st.exported_at=new Date().toISOString();return st;};
   window._v61SolverComplexity=function(){try{window._v61EnsureRules();const cfg=D.scheduler_cfg||{};const gran=Number(cfg.solver_strategy?.gran_slot_final||cfg.gran_slot||15);const dips=Object.keys(D.turni_db||{});const active=dips.filter(n=>!D.turni_db[n]?.escluso_presidio);const groups=(D.gruppi_presidio||[]).filter(g=>!g.escludi);let slots=0,openDays=0;DAYS.forEach(g=>{if(cfg.chiuso_gg?.[g])return;const ap=(cfg.apertura_gg?.[g]||cfg.apertura||'09:00');const cl=(cfg.chiusura_gg?.[g]||cfg.chiusura||'21:00');const pt=t=>{const a=String(t||'').split(':').map(Number);return(a[0]||0)*60+(a[1]||0);};const m=Math.max(0,pt(cl)-pt(ap));if(m>0){openDays++;slots+=Math.ceil(m/gran);}});let locked=0,filled=0,abs=0;DAYS.forEach(g=>(D.entries?.[g]||[]).forEach(e=>{if(e?.dipendente&&(e.e1||e.causale||e.turno)){filled++;if((e.solver_mode||'auto')==='locked'||e.causale)locked++;if(e.causale)abs++;}}));const decision=active.length*slots;const groupLoad=groups.length*slots;let score=0;score+=decision/45;score+=groupLoad/20;score+=filled*1.5;score+=locked*2;score+=abs*1.5;if(gran===15)score*=1.35;const level=score>220?'ALTISSIMA':score>130?'ALTA':score>70?'MEDIA':'BASSA';return{dipendenti:active.length,gruppi:groups.length,giorni_aperti:openDays,slot_totali:slots,gran_slot_min:gran,turni_compilati:filled,turni_bloccati_o_causali:locked,assenze:abs,decision_hint:Math.round(decision),score:Math.round(score),livello:level};}catch(e){return{errore:e.message};}};
@@ -15082,7 +15089,7 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
         if(cl>=0 && last>=cl-15) r.chiusure++;
         if(g==='SAB') r.sabati++; if(g==='DOM') r.domeniche++; if(g==='SAB'||g==='DOM') r.weekend++;
         if(ss.length>1){let maxPause=0; for(let i=0;i<ss.length-1;i++)maxPause=Math.max(maxPause,ss[i+1].a-ss[i].b); if(maxPause>=120)r.spezzati++;}
-        const db=D.turni_db?.[nome]||{}; if(db.indennita_cassa || String(e.dept||e._grp||'').toLowerCase().includes('cassa')) r.cassa++;
+        const db=D.turni_db?.[nome]||{}; if(window.GOPV95Presidi?.eCassa({...(D.gruppi_presidio||[]).find(x=>x.nome===(e.dept||e._grp)),nome:e.dept||e._grp}) || String(e.dept||e._grp||'').toLowerCase().includes('cassa')) r.cassa++;
         const T=['A','B','C'].includes(e.turno)?e.turno:'altro'; r.turni[T]=(r.turni[T]||0)+1;
       });
     });
@@ -15234,6 +15241,7 @@ function min63(t){t=normTime63(t);if(!validTime63(t)||!t)return null;const [h,m]
 function dateFmt63(d,fmt){const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yy=d.getFullYear();return fmt==='YYYY-MM-DD'?`${yy}-${mm}-${dd}`:`${dd}/${mm}/${yy}`;}
 function ensure63(){
   D._app_version=V63;D._schema_version=SCHEMA;D._v63=D._v63||{};D._v63.updated_at??=iso63();
+  try{window.GOPV95Presidi?.migraCassa(D);}catch(e){console.error('cassa',e);}// D-407: indennità di cassa → abilitazione al reparto
   D.week_archive=D.week_archive||{};D.week_status_by_week=D.week_status_by_week||{};D.week_status=D.week_status||D.week_status_by_week[D.week_start]||'bozza';
   D.status_history=D.status_history||[];D.storico_turni_draft=D.storico_turni_draft||{};D.rotazioni_history=D.rotazioni_history||{};D.rotazioni_draft=D.rotazioni_draft||{};D.calendar_audit=D.calendar_audit||[];
   D.produttivita=D.produttivita||{};D.produttivita.weekly_history=D.produttivita.weekly_history||{};D.produttivita.draft_history=D.produttivita.draft_history||{};
@@ -16368,7 +16376,7 @@ function auditMessage(a,title='Controllo hard'){
   const rows=window.v78SummarizeIssues?window.v78SummarizeIssues(a.errors):a.errors;return `⛔ ${title}: ${rows.length} problemi raggruppati.\n\n`+rows.slice(0,35).map(x=>'• '+x.message).join('\n')+(rows.length>35?`\n... altri ${rows.length-35}`:'');
 }
 function scheduleFingerprint(){
-  const payload={week:D.week_start,entries:D.entries,cfg:{min:cfg().presidio_min_fasce,max:cfg().presidio_max_fasce,rules:rules()},db:Object.fromEntries(Object.entries(D.turni_db||{}).map(([n,x])=>[n,{fte:x.fte,giorni:x.giorni_lav_contratto,riposi:x.riposi_min,group:x.gruppo_presidio,extra:x.reparti_abilitati,keys:[x.chiavi_apertura,x.chiavi_chiusura],cash:x.indennita_cassa}]))};
+  const payload={week:D.week_start,entries:D.entries,cfg:{min:cfg().presidio_min_fasce,max:cfg().presidio_max_fasce,rules:rules()},db:Object.fromEntries(Object.entries(D.turni_db||{}).map(([n,x])=>[n,{fte:x.fte,giorni:x.giorni_lav_contratto,riposi:x.riposi_min,group:x.gruppo_presidio,extra:x.reparti_abilitati,keys:[x.chiavi_apertura,x.chiavi_chiusura]}]))};
   let h=2166136261;for(const ch of JSON.stringify(payload)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);
 }
 window.v70AuditScheduleHard=function(show=true){
@@ -17585,6 +17593,6 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 <link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="indicatori340.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
 <link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="reparti280.js"></script><script src="ui90-planning.js"></script><script src="ui280-copertura.js"></script><link rel="stylesheet" href="ui280.css"><script src="indisp390.js"></script>
-<script src="fuori392.js"></script><script src="turni397.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="ui330-calendario.js"></script><script src="ui393-reparti.js"></script><script src="settimane375.js"></script><script src="salvataggi97.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="anagrafica98.js"></script><script src="annuale98.js"></script><script src="master98.js"></script><script src="matrice100.js"></script><script src="ferie100.js"></script>
+<script src="fuori392.js"></script><script src="turni397.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="ui330-calendario.js"></script><script src="ui393-reparti.js"></script><script src="settimane375.js"></script><script src="cancella406.js"></script><script src="regole410.js"></script><script src="salvataggi97.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="anagrafica98.js"></script><script src="annuale98.js"></script><script src="master98.js"></script><script src="matrice100.js"></script><script src="ferie100.js"></script>
 <script src="guida101.js"></script><script src="sostituzioni100.js"></script><script src="confronto402.js"></script><script src="storico100.js"></script><script src="copia100.js"></script><script src="gerarchia100.js"></script><script src="generatore100.js"></script><script src="flusso100.js"></script><script src="ui100-attivita.js"></script><script src="settimana101.js"></script><script src="stampe98.js"></script><script src="resoconto99.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script><script src="colab200.js"></script><link rel="stylesheet" href="colab200.css"></body>
 </html>

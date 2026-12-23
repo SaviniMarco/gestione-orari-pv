@@ -32,10 +32,11 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  console.log('PASS Durata dei turni: part time con massimo 5 ore obbligatorio, tempo pieno invariato');
  // 2) Tipologie di spezzato: create dalle regole di oggi, modificate, aggiunte
  await topic('spezzati');const ed=p.locator(R+'.u-topic-ed');
- a.match(await ed.innerText(),/Niente spezzato sotto le 6 ore/,'prima delle tipologie le regole di oggi restano visibili');
- await p.locator(R+'[data-u="t397on"]').click();await p.locator(R+'table.u-t397').waitFor();
+ const domande=()=>p.locator(R+'[data-ux409="domande"] .u-rule').count();a.equal(await domande(),4,'prima delle tipologie: quattro domande (D-409)');
+ await p.locator(R+'[data-ux409="casi"] > summary').click();await delay(200);
+ await p.locator(R+'[data-u="t397on"]').click();await p.locator(R+'.u-t409').waitFor();
  c=await cfg();a.equal(c.tipi_turno_v397.length,1);a.equal(c.tipi_turno_v397[0].dur_min,6.25,'parte dalle regole di oggi (spezzato oltre 6 ore)');
- a.doesNotMatch(await ed.innerText(),/Niente spezzato sotto le 6 ore/,'con le tipologie le tre righe sostituite non si vedono');
+ a.equal(await domande(),1,'con le tipologie le tre righe sostituite non si vedono');
  await fill('[data-t397="0|nome"]','Spezzato corto');await fill('[data-t397="0|dur_min"]','6');await fill('[data-t397="0|dur_max"]','7');
  await fill('[data-t397="0|pausa_max"]','1,5');await fill('[data-t397="0|ampiezza_max"]','8');
  await p.locator(R+'[data-u="t397add"]').click();await p.locator(R+'[data-t397="1|nome"]').waitFor();
@@ -72,7 +73,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  // 6) Salvataggio e ritorno a un solo spezzato
  await until(()=>{const s=stored().scheduler_cfg;return s.tipi_turno_v397?.length===2&&s.regole_pausa_v397?.length===2&&s.rules_v61.pt_v397.limiti.max_ore_giorno===5;},'salvataggio SQLite');
  await p.locator(R+'[data-u="t397off"]').click();await delay(300);a.equal((await cfg()).tipi_turno_v397,undefined);
- a.match(await ed.innerText(),/Niente spezzato sotto le 6 ore/);
+ a.equal(await domande(),4);
  console.log('PASS salvate in SQLite; «Torna a un solo spezzato» ripristina le regole di oggi');
  a.deepEqual(errors,[],'nessun errore JS');console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();process.exit(0);

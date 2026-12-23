@@ -21,6 +21,7 @@ const STORES=[
  ['week_archive','piano','turni archiviati'],
  ['week_status_by_week','piano','stato della settimana'],
  ['straordinari_v375','calcolo','straordinari autorizzati dal calcolo'],
+ ['prima_colab_v406','calcolo','copia della settimana prima dell’import da Colab'],
  ['coperture_forzate_v92','decisioni','coperture forzate'],
  ['minimi_fascia_v92','decisioni','minimi di fascia'],
  ['prese_atto_v94','decisioni','prese d’atto'],

@@ -3,7 +3,7 @@
 // pesi impostati, file per Colab, Excel unico andata e ritorno, reparti messi «obbligatorio» a mano restano rigidi (D-395).
 const a=require('node:assert/strict'),P=require('../app/presidi95.js'),A=require('../app/anagrafica98.js'),X=require('../app/people82.js');
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-const RAW=[...X.headers.people.slice(0,12),'Riposi fissi',...X.headers.people.slice(19),...DAYS.map(d=>'Riposo '+d)];
+const RAW=X.headers.peopleOrder;
 function toData(t){const conv=(rows,heads)=>{if(!rows)return[];const h=rows[0];return rows.slice(1).map((r,i)=>({row:i+2,values:heads.map(x=>{const j=h.indexOf(x);return j<0?'':r[j]??'';})})).filter(x=>x.values.some(v=>String(v).trim()!==''));};
  return {reparti:conv(t.Reparti,A.HEAD.reparti),fasce:conv(t['Fasce reparto'],A.HEAD.fasce),regole:conv(t['Regole reparto'],A.HEAD.regole),
   people:conv(t.Dipendenti,RAW),shifts:conv(t['Turni ABC'],X.headers.shifts)};}

@@ -21,7 +21,7 @@ const RULES={
  chiavi_apertura:{def:'hard',min:'apertura_min_chiavi',minDef:1},chiavi_chiusura:{def:'hard',min:'chiusura_min_chiavi',minDef:1},
  presidio_min_generale:{def:'hard'},presidio_min_reparto:{def:'hard'},cassa_min:{def:'hard'},ore_contrattuali:{def:'hard'},
  riposi_minimi:{def:'hard'},riposo_11h:{def:'hard'},riposi_consecutivi:{def:'soft'},max_ore_giorno:{def:'hard'},min_ore_turno:{def:'hard'},
- min_parte_spezzato:{def:'hard'},max_pausa_spezzato:{def:'hard'},no_spezzato_sotto_6h:{def:'hard'},max_spezzati_sett:{def:'soft'},
+ min_parte_spezzato:{def:'hard'},max_pausa_spezzato:{def:'hard'},no_spezzato_sotto_6h:{def:'hard'},max_ore_continue:{def:'hard'},domeniche_riposo:{def:'hard'},regole_pausa:{def:'soft'},max_spezzati_sett:{def:'soft'},
  parti_turno_con_pausa:{def:'soft'},max_giorni_consecutivi:{def:'soft'},presidio_target_curva:{def:'soft'},presidio_target_reparto:{def:'soft'},
  presidio_max_generale:{def:'soft'},cassa_max_ore_persona:{def:'soft'},fallback_reparto:{def:'soft'},equita_weekend:{def:'soft'},
  equita_spezzati:{def:'soft'},equita_chiusure:{def:'soft'},tipologie_settimana:{def:'soft'},ferie_malattia_permessi:{def:'hard'},
@@ -33,8 +33,8 @@ const ALIAS={hard:'hard',obbligatoria:'hard',obbligatorio:'hard',obbligo:'hard',
 /** Nome della stessa regola nel vecchio config.vincoli (motore _v63_prepare_data, mapping). */
 const ENGINE_NAME={presidio_min_generale:'presidio_min_gen',presidio_max_generale:'presidio_max_gen',presidio_min_reparto:'presidio_min_rep',
  presidio_target_reparto:'target_rep',cassa_min:'cassa'};
-/** Norme di legge e dati certi: sempre obbligatorie, come nel motore (v97, D-326). */
-const SAFETY=new Set(['indisponibilita','ferie_malattia_permessi','formazione_fuori_pv','riposo_11h']);
+/** Dati certi: sempre obbligatori, come nel motore. D-408: il riposo tra due turni segue la pagina Regole (limiti408.js). */
+const SAFETY=new Set(['indisponibilita','ferie_malattia_permessi','formazione_fuori_pv']);
 /** x = stato (D), scheduler_cfg o config dell'export. Fonte autorevole = rules_v61.vincoli (pagina Regole; il motore la
  *  ricopia sopra config.vincoli in _v63_prepare_data); poi config.vincoli (vecchio nome del motore); poi il predefinito. */
 function cfgOf(x){return x&&x.scheduler_cfg?x.scheduler_cfg:(x||{});}

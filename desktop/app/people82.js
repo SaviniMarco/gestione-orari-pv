@@ -1,10 +1,12 @@
 (function(root){
 'use strict';
-const people=['Matricola','Cognome','Nome','Ore settimanali','Reparto','Tipo orario','Chiavi apertura','Chiavi chiusura','Disponibile weekend','Giorni di lavoro','Riposi minimi','Riposi consecutivi','Riposi fissi','Reparti abilitati','Indennità cassa','Ore massime cassa','Escluso dal presidio','Chiusura come riposo','Note'];
+const people=['Matricola','Cognome','Nome','Ore settimanali','Reparto','Tipo orario','Chiavi apertura','Chiavi chiusura','Disponibile weekend','Giorni di lavoro','Riposi minimi','Riposi consecutivi','Riposi fissi','Reparti abilitati','Indennità cassa','Ore massime cassa','Escluso dal presidio','Chiusura come riposo','Note','Figura di responsabilità'];
+// Colonne che un file può non avere: «Indennità cassa» non esiste più (D-407: basta l'abilitazione al reparto cassa, i file vecchi restano validi), «Figura di responsabilità» è nuova (D-405).
+const optional=['Indennità cassa','Figura di responsabilità'];
 const shifts=['Matricola','Schema','Giorno','Entrata 1','Uscita 1','Entrata 2','Uscita 2'];
 const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const restHeaders=days.map(d=>'Riposo '+d);
-const peopleTemplate=[...people.slice(0,12),...restHeaders,...people.slice(13)];
+const peopleTemplate=[...people.slice(0,12),...restHeaders,...people.slice(13)].filter(h=>h!=='Indennità cassa');
 const clean=v=>String(v??'').trim();
 const key=v=>clean(v).normalize('NFC').replace(/\s+/g,' ').toLocaleUpperCase('it-IT');
 const text=(v,field,max=100)=>{const s=clean(v);if(s.length>max||/[<>\u0000-\u001f]/.test(s))throw Error(field+': caratteri non ammessi o testo troppo lungo.');return s;};
@@ -61,7 +63,7 @@ function inspect(state,data){
     if(!old&&byName.has(key(name)))throw Error('Nominativo già presente con una matricola diversa o mancante. Controlla la scheda in Persone.');
     const p=old?structuredClone(old):{nome:name,cognome:surname,nome_dip:given,matricola:id,
       fless:true,chiavi_apertura:false,chiavi_chiusura:false,wk_disponibile:true,giorni_lav_contratto:0,
-      riposi_consecutivi:true,off_days_fissi:[],reparti_abilitati:[],indennita_cassa:false,ore_cassa_max_sett:0,
+      riposi_consecutivi:true,off_days_fissi:[],reparti_abilitati:[],ore_cassa_max_sett:0,
       escluso_presidio:false,chiusura_come_riposo:false,note_scheduler:'',turni:{A:{},B:{},C:{}}};
     if(!unset(v[3]))p.fte=numeric(v[3],'Ore settimanali',0.01,168);
     if(!old&&p.fte===undefined)throw Error('Ore settimanali obbligatorie per un nuovo dipendente.');
@@ -71,7 +73,7 @@ function inspect(state,data){
       const t=key(v[5]);if(!['FISSO','FLESSIBILE'].includes(t))throw Error('Tipo orario: scrivi Fisso o Flessibile.');
       p.fless=t==='FLESSIBILE';
     }
-    for(const [i,prop] of [[6,'chiavi_apertura'],[7,'chiavi_chiusura'],[8,'wk_disponibile'],[11,'riposi_consecutivi'],[14,'indennita_cassa'],[16,'escluso_presidio'],[17,'chiusura_come_riposo']])
+    for(const [i,prop] of [[6,'chiavi_apertura'],[7,'chiavi_chiusura'],[8,'wk_disponibile'],[11,'riposi_consecutivi'],[16,'escluso_presidio'],[17,'chiusura_come_riposo']])
       if(!unset(v[i]))p[prop]=yesNo(v[i],people[i]);
     if(!unset(v[9]))p.giorni_lav_contratto=key(v[9])==='AUTO'?0:numeric(v[9],people[9],0,7,true);
     const declared=Number(p.giorni_lav_contratto)||0;
@@ -93,8 +95,12 @@ function inspect(state,data){
       p.off_days_fissi=days.filter(d=>rest.has(d));
     }
     if(!unset(v[13]))p.reparti_abilitati=key(v[13])==='NESSUNO'?[]:[...new Set(list(v[13]).map(group))].filter(g=>g!==p.gruppo_presidio);
+    // D-407: file vecchi con «Indennità cassa» = Sì → abilitazione ai reparti cassa del negozio
+    if(!unset(v[14])&&yesNo(v[14],people[14])){const C=(state.gruppi_presidio||[]).filter(g=>g.solo_cassa||key(g.nome)==='CASSA').map(g=>g.nome).filter(g=>g!==p.gruppo_presidio&&!(p.reparti_abilitati||[]).includes(g));
+      if(C.length)p.reparti_abilitati=[...(p.reparti_abilitati||[]),...C];}
     if(!unset(v[15]))p.ore_cassa_max_sett=numeric(v[15],people[15],0,168);
     if(!unset(v[18]))p.note_scheduler=clean(v[18])==='-'?'':text(v[18],people[18],1000);
+    if(!unset(v[19])){if(!/^(no|nessuna|nessuno|-)$/i.test(clean(v[19])))p.responsabilita=text(v[19],people[19],60);else if(p.responsabilita)p.responsabilita='';}
     if(!old)byName.set(key(name),name);
     changes.set(k,{name,old,person:p,row});
   }catch(e){issue('Dipendenti',row,e);}
@@ -208,7 +214,7 @@ async function readWorkbook(bytes,Zip=root.JSZip,Parser=root.DOMParser){
         const names=cells.map(c=>key(c?.value)), isPeople=name==='Dipendenti';
         const legacy=isPeople&&names.includes(key(people[12]));
         const expected=isPeople&&!legacy?peopleTemplate:headers;
-        if(expected.some(h=>!names.includes(key(h))||names.indexOf(key(h))!==names.lastIndexOf(key(h))))throw Error('Intestazioni mancanti o duplicate nel foglio «'+name+'». Usa il modello fornito.');
+        if(expected.some(h=>(!names.includes(key(h))&&!(isPeople&&optional.includes(h)))||names.indexOf(key(h))!==names.lastIndexOf(key(h))))throw Error('Intestazioni mancanti o duplicate nel foglio «'+name+'». Usa il modello fornito.');
         header=true;positions=(isPeople?[...people,...restHeaders]:headers).map(h=>names.indexOf(key(h)));
       }else if(header){
         if(positions.some(i=>cells[i]?.invalid))throw Error(name+', riga '+row+': incolla valori, senza formule o errori Excel.');
@@ -227,7 +233,7 @@ async function readWorkbook(bytes,Zip=root.JSZip,Parser=root.DOMParser){
   return {...out,people:await read('Dipendenti',people,hasRep),shifts:await read('Turni ABC',shifts,true)};
 }
 function join(chunks,n){const total=new Uint8Array(n);let offset=0;for(const c of chunks){total.set(c,offset);offset+=c.length;}return total;}
-const api={headers:{people:peopleTemplate,shifts,peopleOrder:[...people,...restHeaders]},inspect,stage,readWorkbook};
+const api={headers:{people:peopleTemplate,shifts,peopleOrder:[...people,...restHeaders],optional},inspect,stage,readWorkbook};
 if(typeof module==='object'&&module.exports){module.exports=api;return;}
 root.GOPVPeopleExcel=api;
 

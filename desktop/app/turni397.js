@@ -38,9 +38,9 @@ const T_FIELDS=[['dur_min','Durata da',0,12],['dur_max','Durata fino a',0,12],['
  ['pausa_min','Pausa da',0,6],['pausa_max','Pausa fino a',0,8],['ampiezza_max','Ampiezza massima',0,16]];
 /** Tipologia che riproduce le regole di oggi (punto di partenza quando si apre l'elenco). */
 function fromCurrent(D){const L=rules(D).limiti||{},V=rules(D).vincoli||{},c=cfgOf(D);
- const no6=(V.no_spezzato_sotto_6h||'hard')!=='off';
- return{id:'spezzato',nome:'Spezzato',dur_min:no6?6.25:0,dur_max:num(L.max_ore_giorno)??num(c.max_turno_h)??8,
-  parte_min:num(L.min_parte_spezzato_h)??num(c.min_parte_spezzato_h)??3,parte_max:6,pausa_min:num(L.min_pausa_spezzato_h)??num(c.min_pausa_spezzato_h)??0.5,
+ const no6=(V.no_spezzato_sotto_6h||'hard')!=='off',da=num(L.spezzato_min_ore_giorno)||6;
+ return{id:'spezzato',nome:'Spezzato',dur_min:no6?da+0.25:0,dur_max:num(L.max_ore_giorno)??num(c.max_turno_h)??8,
+  parte_min:num(L.min_parte_spezzato_h)??num(c.min_parte_spezzato_h)??3,parte_max:num(L.max_ore_continue_h)||6,pausa_min:num(L.min_pausa_spezzato_h)??num(c.min_pausa_spezzato_h)??0.5,
   pausa_max:num(L.max_pausa_spezzato_h)??num(c.max_pausa_spezzato_h)??3,ampiezza_max:0,ft:true,pt:true,max_ft:0,max_pt:0};}
 function tipi(D){const t=cfgOf(D).tipi_turno_v397;return Array.isArray(t)?t:null;}
 function pause(D){const t=cfgOf(D).regole_pausa_v397;return Array.isArray(t)?t:null;}
@@ -50,7 +50,7 @@ function validateTipo(t){const e=[];const g=k=>num(t?.[k]);
  for(const [k,l,lo,hi] of T_FIELDS){const v=g(k);if(v!=null&&(v<lo||v>hi))e.push(`${l}: valore tra ${lo} e ${hi} ore.`);}
  const pairs=[['dur_min','dur_max','Durata'],['parte_min','parte_max','Durata di ogni parte'],['pausa_min','pausa_max','Pausa']];
  for(const [a,b,l] of pairs)if(g(a)!=null&&g(b)!=null&&g(b)>0&&g(a)>g(b))e.push(`${l}: il minimo supera il massimo.`);
- if(g('pausa_min')!=null&&g('pausa_min')<0.5)e.push('Pausa: almeno 30 minuti tra le due parti.');
+ if(g('pausa_min')!=null&&g('pausa_min')<0.25)e.push('Pausa: almeno 15 minuti tra le due parti.');
  if(g('ampiezza_max')>0&&g('dur_min')!=null&&g('ampiezza_max')<g('dur_min'))e.push('Ampiezza massima: non può essere minore della durata minima.');
  if(!t?.ft&&!t?.pt)e.push('Attiva la tipologia per il tempo pieno, il part time o entrambi.');
  return e;}
@@ -77,7 +77,7 @@ function compileInto(D,payload){if(!payload?.config)return payload;const c=paylo
    r.limiti.min_parte_spezzato_h=Math.max(15,pmin)/60;r.limiti.max_pausa_spezzato_h=gmax/60;
    if(r.vincoli.min_parte_spezzato==='off')r.vincoli.min_parte_spezzato='hard';
    if(r.vincoli.max_pausa_spezzato==='off')r.vincoli.max_pausa_spezzato='hard';
-   if(ts.some(t=>(t.dur_min||0)<=360))r.vincoli.no_spezzato_sotto_6h='off';}}
+   if(ts.some(t=>(t.dur_min||0)<=(num(r.limiti.spezzato_min_ore_giorno)||6)*60))r.vincoli.no_spezzato_sotto_6h='off';}}
  else delete c.tipi_turno_v397;
  const R=pause(D);
  if(R&&R.length)c.regole_pausa_v397=R.filter(r=>!validatePausa(r).length).map(r=>({oltre:m(r.oltre),pausa_min:Math.round(num(r.pausa_min)),pausa_max:Math.round(num(r.pausa_max)),ft:!!r.ft,pt:!!r.pt}));

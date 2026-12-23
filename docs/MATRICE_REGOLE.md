@@ -12,7 +12,10 @@ Prepara = `feasibility92.js` + `prepare94.js`. Ferie = simulazione ferie (`ferie
 | `ore_contrattuali` | hard | X | X | X | X |  |
 | `max_ore_giorno` | hard | X | X | X | X |  |
 | `min_ore_turno` | hard | X | X | X | X |  |
-| `riposo_11h` | hard | X | — | — | X | Controllo finale: RIPOSO_11H sempre bloccante (regola di sicurezza, `limiti.riposo_tra_turni_h`). |
+| `riposo_11h` | hard | X | X | X | X | D-408: valore (`limiti.riposo_tra_turni_h`, 11) e livello modificabili, con conferma se si allenta. Controllo RIPOSO_11H. |
+| `max_ore_continue` | hard | X | X | X | X | D-408: ore di fila senza pausa (`limiti.max_ore_continue_h`, 6), modificabile con conferma. Controllo SEGMENTO_OLTRE_6H. |
+| `domeniche_riposo` | hard | X | X | X | — | D-408: domeniche di riposo nel mese (`limiti.domeniche_riposo_mese`, 2). Controllo DOMENICHE_RIPOSO_MESE. |
+| `regole_pausa` | soft | X | X | — | — | D-409: regole di pausa per durata (`regole_pausa_v397`); nascono preferibili, non bloccanti. Controllo PAUSA_FUORI_REGOLA. |
 | `riposi_minimi` | hard | X | X | X | X |  |
 | `riposi_consecutivi` | soft | X | X | — | X |  |
 | `max_giorni_consecutivi` | soft | X | X | — | X |  |
@@ -56,6 +59,10 @@ Prepara = `feasibility92.js` + `prepare94.js`. Ferie = simulazione ferie (`ferie
 | `min_pausa_spezzato_h` | 0.5 | X | X | X | — |  |
 | `max_pausa_spezzato_h` | 3 | X | X | X | — |  |
 | `max_spezzati_sett` | 3 | X | X | — | X |  |
+| `riposo_tra_turni_h` | 11 | X | X | X | X | D-408 |
+| `max_ore_continue_h` | 6 | X | X | X | X | D-408 |
+| `domeniche_riposo_mese` | 2 | X | X | X | — | D-408 |
+| `spezzato_min_ore_giorno` | 6 | X | X | X | X | D-409: sotto queste ore niente spezzato (con `no_spezzato_sotto_6h`). |
 | `min_riposi_ft` | 2 | X | X | X | — |  |
 | `min_riposi_pt` | 1 | X | X | X | — |  |
 | `max_giorni_consecutivi` | 5 | X | X | — | X |  |
