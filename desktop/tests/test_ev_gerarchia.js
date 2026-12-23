@@ -10,8 +10,10 @@ const src=fs.readFileSync(path.join(__dirname,'..','solver','presidio_scheduler_
 const m=src.match(/_v91_lex_solve\(\s*model,\s*(?:\(\[[^\]]+\]\s*if\s+_stab_prima\s+else\s*)?\[([^\]]+)\]/);a.ok(m,'chiamata _v91_lex_solve trovata');
 a.ok(/tiers = \[\(k, terms\) for k, terms in tiers if terms\]/.test(src),'livelli vuoti scartati');
 a.ok(/obj_t5 = \[\]\n\s+_stab_prima = bool\(cfg\.get\('sperimentale_stabilita_prima_del_fabbisogno', False\)\)\n\s+if \(bool\(cfg\.get\('sperimentale_stabilita_livello', False\)\) or _stab_prima\)/.test(src),'livello 5 vuoto con le opzioni sperimentali spente');
-const order=[...m[1].matchAll(/\(\s*\d+\s*,\s*(obj_\w+)\s*\)/g)].map(x=>x[1]).filter(x=>x!=='obj_t5');a.deepEqual(order,G.ENGINE_ORDER);
-const nb=fs.readFileSync(path.join(__dirname,'..','solver','1_APRI_QUESTO_SU_COLAB.ipynb'),'utf8');a.ok(nb.includes('(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3)'),'notebook con lo stesso ordine');
+const order=[...m[1].matchAll(/\(\s*\d+\s*,\s*(obj_\w+)\s*\)/g)].map(x=>x[1]).filter(x=>x!=='obj_t5'&&x!=='obj_ev408');a.deepEqual(order,G.ENGINE_ORDER);
+// D-408: «da evitare se possibile» sta tra obblighi e fabbisogno e c'è solo se qualcuno ha momenti da evitare
+a.match(m[1],/\(1, obj_t1\), \(6, obj_ev408\), \(2, obj_t2\)/);a.equal((src.match(/obj_ev408\.append/g)||[]).length,2);
+const nb=fs.readFileSync(path.join(__dirname,'..','solver','1_APRI_QUESTO_SU_COLAB.ipynb'),'utf8');a.ok(nb.includes('(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (3, obj_t3)'),'notebook con lo stesso ordine');
 console.log('PASS EV-21 motore e notebook: livelli risolti in ordine',order.join(' → '),'= obbligatorie → fabbisogno → equità → qualità');
 // 2. esito COMPLETO solo senza mancanze obbligatorie (motore)
 a.ok(/'approvabile': code == 'COMPLETO'/.test(src));a.ok(/if att_hard and code == 'COMPLETO':\s*\n\s*code = 'PARZIALE'/.test(src));

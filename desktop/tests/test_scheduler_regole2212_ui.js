@@ -17,7 +17,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
  a.equal(await p.evaluate(()=>typeof window.renderScheduler),'undefined');
  console.log('PASS vecchia pagina Scheduler e tre finestre vecchie non esistono più');
  const C=()=>p.evaluate(()=>{const c=D.scheduler_cfg;return {ccnl:c.rules_v61.limiti.pausa_ccnl_min,soglia:c.soglia_conteggio_spezzato_h,rot:c.fixed_template_rotation,max:c.presidio_max_fasce?.LUN?.['10:00'],dg:c.chiusura_policy_gg?.DOM,dp:c.chiusura_dip_policy_gg?.DOM};});
- await p.click('#gopv-nav [data-nav="rules"]');const P='#p-rules';await p.locator(P+' .u-topic[data-k="spezzati"]').click();
+ await p.click('#gopv-nav [data-nav="rules"]');const P='#p-rules';await p.locator(P+' .u-topic[data-k="spezzati"]').click();await p.locator(P+' [data-ux409="casi"] > summary').click();// D-409: le regole che si usano di rado stanno in «Casi particolari»
  const ccnl=p.locator(P+' [data-r2212="pausa-ccnl"] input'),soglia=p.locator(P+' [data-r2212="soglia-spezzato"] input');await ccnl.waitFor();
  await ccnl.fill('45');await ccnl.press('Tab');await soglia.fill('2,5');await soglia.press('Tab');await delay(300);
  let c=await C();a.equal(c.ccnl,45);a.equal(c.soglia,2.5);
