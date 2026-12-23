@@ -42,6 +42,10 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
     if(!m.primOk)fail.push(`${tag}: azione principale non visibile nella prima schermata`);
     if(m.minFont<11)fail.push(`${tag}: testo a ${m.minFont}px (${m.small})`);
     if(view==='planning'&&m.sticky===false)fail.push(`${tag}: intestazione o nomi non fissi`);
+    // Caratteri un po' più larghi di quelli di questa macchina (altro PC, altro sistema): la testata resta su una riga e la griglia piena
+    if(view==='planning'&&z===1&&w===1366&&h===768){const wide=await p.evaluate(async()=>{const st=document.createElement('style');st.textContent='#panels *{letter-spacing:.3px!important}';document.head.append(st);window.dispatchEvent(new Event('resize'));await new Promise(r=>setTimeout(r,200));
+      const q=document.querySelector('#panels>.panel.on'),out={head:q.querySelector('.u-head').offsetHeight,over:document.documentElement.scrollWidth-document.documentElement.clientWidth};st.remove();window.dispatchEvent(new Event('resize'));return out;});
+     if(wide.head>45||wide.over>1)fail.push(`${tag}: con caratteri più larghi la testata va a capo (${wide.head}px) o esce dalla pagina (${wide.over}px)`);}
     if(view==='planning'&&z===1&&w===1366&&h===768&&m.rows<12)fail.push(`${tag}: ${m.rows} persone visibili (minimo 12)`);
     if(view==='planning'&&z===1&&w===1920&&h===1080&&m.rows<20)fail.push(`${tag}: ${m.rows} persone visibili (minimo 20)`);
     if(fail.length>n0&&process.env.UX_SHOTS)await p.screenshot({path:path.join(process.env.UX_SHOTS,tag.replace(/[^\w]+/g,'_')+'.png')});}}

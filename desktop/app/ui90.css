@@ -51,6 +51,8 @@
 .u-plan-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.u-plan-bar .r280-filt select{max-width:170px}.u-plan-bar .r280-filt .u-muted:empty{display:none}
 .u-plan-bar .u-bl{font-size:12px;color:var(--ds-muted,#5b6472);margin-left:4px}.u-plan-bar .u-bar-sp{flex:1 1 0}.u-plan-bar .ds-btn.sm{padding:4px 10px}
 .u-plan .u-head{margin-bottom:6px;align-items:center}.u-plan .u-head h1{font-size:var(--ds-fs-xl);margin:0}.u-plan .u-head .u-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.u-plan .u-head .u-title p{margin:0}
+/* 23/12: titolo, stato e tre pulsanti sempre su una riga (con caratteri più larghi andavano a capo e toglievano una persona dalla griglia) */
+@media(min-width:1100px){.u-plan .u-head{flex-wrap:nowrap}.u-plan .u-head .u-title{flex:1 1 0;min-width:0;flex-wrap:nowrap}.u-plan .u-head h1{flex:none;white-space:nowrap}.u-plan .u-head .u-title p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.u-plan .u-head .u-actions{flex:none;flex-wrap:nowrap}}
 .u-plan .u-cp-row{margin:0 0 6px}
 body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!important}body.u-full .u-plan .f100,body.u-full .u-plan .u-kpis.t,body.u-full .u-plan .u-head .u-title p{display:none}
 .u-kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:7px 11px;min-width:0}
