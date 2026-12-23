@@ -52,7 +52,7 @@ ok = gen.build(10)
 out = e.run_scheduler(short(ok, 40), allow_overtime=False, solution_label='A')
 assert out['solver_status'] in ('OPTIMAL', 'FEASIBLE'), out['solver_status']
 report = out['ottimizzazione_v91']
-assert report['modalita'] == 'gerarchico' and len(report['livelli']) == 3, report
+assert report['modalita'] == 'gerarchico' and [z['livello'] for z in report['livelli']] == ['obblighi', 'fabbisogno', 'spezzati', 'qualita'], report  # D-417: spezzati
 m = bench.evaluate(ok, out)
 assert m['violazioni'] == 0 and m['copertura_minima_pct'] == 100.0, m
 tmp = pathlib.Path(ROOT / 'tests' / 'results' / 'motore91_tmp'); tmp.mkdir(parents=True, exist_ok=True)
