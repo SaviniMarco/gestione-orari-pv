@@ -30,7 +30,7 @@ a.ok(r.proposte.every((p,i,L)=>i===0||L[i-1].recuperati>=p.recuperati),'ordinate
 const fr=r.proposte.find(p=>p.nome==='Franco');a.ok(fr,'Franco libero (cella vuota) viene chiamato');a.equal(fr.tipo,'chiama');a.equal(fr.ore_aggiuntive,6);
 const an=r.proposte.find(p=>p.nome==='Anna');a.ok(an,'Anna 11-15 può allungare');a.equal(an.tipo,'estendi');a.equal(an.parziale,true,'oltre 6 h continue non si può: estensione parziale');
 a.deepEqual(an.segs,[{a:660,b:1020}],'11-17');a.ok(an.conseguenze.some(c=>/allunga il turno di 2 h.*parziale/.test(c)),an.conseguenze.join('|'));
-a.ok(r.scartate.some(x=>x.nome==='Bruno'&&/oltre 6 ore/.test(x.motivo)),'Bruno 9-15: già 6 h continue, nessuna estensione');
+a.ok(r.scartate.some(x=>x.nome==='Bruno'&&/più di 6 h di fila/.test(x.motivo)),'Bruno 9-15: già 6 h continue, nessuna estensione');
 console.log('PASS EV-23 proposte: «R» e assenti esclusi, simulazione senza scritture, ordine per copertura, chiamata e estensione con ore aggiuntive');
 // regole del controllo finale: oltre le ore massime (turno a mano) = avviso mostrato come conseguenza; oltre 6 h continue = scartata
 const D2=state();D2.scheduler_cfg.rules_v61.limiti.max_ore_giorno=5;Object.assign(D2.entries.LUN.find(r=>r.dipendente==='Carla'),{e1:'',u1:'',causale:'MALATTIA'});

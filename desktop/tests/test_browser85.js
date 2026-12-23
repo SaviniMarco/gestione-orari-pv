@@ -45,7 +45,7 @@ console.log('PASS Excel italiano: 1.420 e 1.518, totale riga 6744 verificato in 
 const matrix=Array.from({length:12},(_,i)=>days.map((g,j)=>String(10+i+j)).join('\t')).join('\r\n');
 await paste(cell('LUN','09:00'),matrix);await page.waitForTimeout(180);
 const lastOpen=await page.evaluate(()=>{const o=GOPV86UI.open('DOM');return o?String(Math.floor((o[1]-1)/60)).padStart(2,'0')+':00':null;});if(lastOpen&&lastOpen<='20:00')assert.equal(await cell('DOM',lastOpen).inputValue(),String(10+(+lastOpen.slice(0,2)-9)+6));const first=await state();close(first.b,343.25);close(first.c,390);close(first.sumB,first.b);close(first.sumC,first.c);
-assert.equal(first.raw.curva_ingressi.DOM['20:00'],27);
+assert.equal(first.raw.curva_ingressi.SAB['20:00'],26);if(lastOpen<'20:00')assert.equal(first.raw.curva_ingressi.DOM['20:00'],undefined,'D-404: a negozio chiuso il valore incollato non si salva di nascosto');
 const graph=()=>page.evaluate(()=>JSON.stringify(GOPV86UI.slotTable('LUN')));const oldGraph=await graph();
 await cell('LUN','09:00').fill('80,5');await page.waitForTimeout(200);
 const next=await state();assert(next.slot>first.slot);assert(next.slotC>first.slotC);assert.equal(next.raw.curva_ingressi.LUN['09:00'],80.5);close(next.sumB,next.b);close(next.sumC,next.c);
@@ -77,6 +77,8 @@ assert.deepEqual(errors,[]);
 console.log('PASS UI/SQLite: cambio settimana, ritorno, arresto e riavvio server, storico differenziato, nessun pageerror');
 await tab(reopened,'week');await reopened.locator('#p-prod .ui90 [data-u="fteauto"]').click();
 assert.equal(await reopened.evaluate(()=>D.produttivita.fte_cons),12);
+// D-407: il massimo di ore in cassa si vede solo per chi è abilitato a un reparto cassa
+await reopened.evaluate(()=>{D.gruppi_presidio=D.gruppi_presidio||[];if(!D.gruppi_presidio.some(g=>g.nome==='CASSA'))D.gruppi_presidio.push({nome:'CASSA',min_persone:0,solo_cassa:true});D.turni_db['TEST 01'].reparti_abilitati=['CASSA'];});
 await reopened.evaluate(()=>v68ShowPeople('db'));
 await reopened.evaluate(()=>openDip('TEST 01'));// D-390: apre la scheda della pagina, non la vecchia finestra
 assert.equal(await reopened.locator('#mbgDip.open').count(),0);

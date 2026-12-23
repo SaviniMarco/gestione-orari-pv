@@ -26,7 +26,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   const v=D.versioni_settimana_v271?.['2026-12-07'],out={hook:v63SetWeekStatus.__r99===true,st:D.week_status_by_week['2026-12-07'],ore:v?.preventivo?.ore,ref:GOPVResoconto.hours(D.entries)};
   D.entries.GIO=D.entries.GIO.filter(r=>r.dipendente!=='ROSSI ANNA');D.entries.GIO.push({dipendente:'ROSSI ANNA',causale:'MALATTIA',_grp:'CASSE'});setMod();
   out.mod=D.week_status_by_week['2026-12-07'];return out;});
-await delay(0); a.equal(pub.st,'pubblicata');a.ok(pub.ore>0);a.equal(pub.ore,pub.ref);a.equal(pub.mod,'modificata');a.ok(fake>=1,'salvataggio della pubblicazione simulato');
+for(let i=0;i<100&&fake<1;i++)await delay(100);a.equal(pub.st,'pubblicata');a.ok(pub.ore>0);a.equal(pub.ore,pub.ref);a.equal(pub.mod,'modificata');a.ok(fake>=1,'salvataggio della pubblicazione simulato');
  console.log(`PASS pubblicazione: preventivo conservato (${pub.ore} ore); modifica successiva → settimana «modificata»`);
  await delay(1500);a.ok(await p.evaluate(()=>!!D.versioni_settimana_v271?.['2026-12-07']?.preventivo),'preventivo ancora presente dopo il salvataggio');
  await p.locator('#gopv-nav [data-nav="report"]').click();await p.locator('#p-report [role="tab"]',{hasText:'Resoconto settimane'}).click();// D-371: scheda di Report e resoconto

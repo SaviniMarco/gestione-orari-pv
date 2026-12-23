@@ -14344,7 +14344,7 @@ function _schRenderGruppiCfg(){
             <div class="sch-g-small">Esempio generico: 09:00-21:00 = 1 persona.</div>
           </td>
           <td style="padding:8px 8px;vertical-align:top">
-            <label class="sch-rule-box" title="Filtra sulle persone con abilitate al reparto cassa.">
+            <label class="sch-rule-box" title="Mostra solo le persone abilitate al reparto cassa.">
               <input type="checkbox" ${g.solo_cassa || isCassa?'checked':''} ${isCassa?'disabled':''}
                 onchange="D.gruppi_presidio[${i}].solo_cassa=this.checked;setMod()">
               <div><b>Richiede abilitazione cassa</b><span>${isCassa?'Sempre attivo per il reparto cassa.':'Accendilo solo se quel presidio deve usare persone abilitate cassa.'}</span></div>
