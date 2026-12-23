@@ -3,12 +3,12 @@
 (function(root){
 'use strict';
 const api=Object.freeze({
- version:'98.8.0',
+ version:'98.9.0',
  product:'Gestione Orari PV',
  runtime:Object.freeze({node:'24.14.0',sha256:'63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088'}),
  // engine = nome storico del protocollo (invariato); dati = protocollo dati numerato (T-263): cresce quando cambia la
  // struttura del file per Colab o del risultato; dati_accettati = risultati che il programma importa.
- solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755',build:'v98.8',notebook:'NB-98.8',dati:3,dati_accettati:Object.freeze([2,3])}),
+ solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755',build:'v98.9',notebook:'NB-98.9',dati:3,dati_accettati:Object.freeze([2,3])}),
  title(){return this.product+' '+this.version;}
 });
 root.GOPVVersion=api;

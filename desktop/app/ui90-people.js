@@ -89,7 +89,7 @@ function indispHtml(D,p){const I=root.GOPVIndispFisse;if(!I)return '';const db=D
   <input type="text" data-if="motivo" placeholder="motivo (facoltativo)" value="${esc(f.motivo||'')}" aria-label="Motivo">
   <label>dal <input type="date" data-if="valida_dal" value="${esc(f.valida_dal||'')}"></label><label>al <input type="date" data-if="valida_al" value="${esc(f.valida_al||'')}"></label>
   <button type="button" class="ds-btn sec" data-u="indf-add">Aggiungi</button></div>
-  <small class="u-muted">Orari vuoti = tutto il giorno. Date vuote = sempre. Se in una data c’è già un’assenza inserita a mano, vale quella.<br><b>Tassativa</b>: la persona non riceve turni, come «Non disponibile» in Ferie e assenze. <b>Da evitare se possibile</b>: Colab la rispetta se la copertura lo permette, altrimenti la mette in turno e Verifica lo segnala come avviso.</small>
+  <small class="u-muted">Orari vuoti = tutto il giorno. Date vuote = sempre. Se in una data c’è già un’assenza inserita a mano, vale quella.<br><b>Tassativa</b>: la persona non riceve turni, come «Non disponibile» in Ferie e assenze. <b>Da evitare se possibile</b>: Colab la mette in turno in quelle ore solo se servono per i minimi, le ore di contratto o le altre regole; Verifica lo segnala come avviso.</small>
   ${ctx.infErr?`<p class="u-err" role="alert" data-err="if">${esc(ctx.infErr)}</p>`:''}`;}
 function newForm(D,c){const gs=(D.gruppi_presidio||[]).map(g=>g.nome),f=c.nf||{};
  const inp=(k,l,extra='')=>`<label class="u-field"><span>${l}</span><input type="text" data-nf="${k}" value="${esc(f[k]??'')}" autocomplete="off" ${extra}></label>`;

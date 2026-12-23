@@ -53,8 +53,8 @@ function html(D,short){let s=null;try{s=status(D);}catch(e){return '';}if(!s)ret
  const eff=s.bloccanti?`Per questo ${s.bloccanti===1?'un controllo che era a posto ora blocca':s.bloccanti+' controlli che erano a posto ora bloccano'} la validazione.`:'Nessun nuovo blocco: l’orario va bene anche con le regole nuove.';
  if(short)return `<div class="u-alert ${s.bloccanti?'warn':''} u-r410" data-ux410="breve">${testa}${eff} <button type="button" class="ds-btn link" ${go('v68ShowFinal',['controls'])}>Vedi cosa è cambiato</button></div>`;
  return `<div class="u-alert ${s.bloccanti?'warn':''}" data-ux410="avviso">${testa}${eff}
-  <ul class="u-list">${s.modifiche.slice(0,8).map(x=>`<li>${esc(x.testo)}</li>`).join('')}${n>8?`<li>e altre ${n-8}</li>`:''}</ul>
-  ${s.esempi.length?`<p class="u-note">Per esempio: ${esc(s.esempi.join(' · '))}</p>`:''}
+  <ul style="margin:6px 0;padding-left:20px">${s.modifiche.slice(0,8).map(x=>`<li>${esc(x.testo)}</li>`).join('')}${n>8?`<li>e altre ${n-8}</li>`:''}</ul>
+  ${s.esempi.length?`<p class="u-note">Per esempio: ${esc(s.esempi.map(x=>x.replace(/\.$/,'')).join(' · '))}</p>`:''}
   <p class="u-note">Calcolo creato il ${esc(when(s.run.created_at))}. I controlli usano sempre le regole di adesso.</p>
   ${fin?'':`<div class="u-chips"><button type="button" class="ds-btn sec" ${go('v68ShowFinal',['colab'])}>Genera di nuovo con le regole nuove</button><button type="button" class="ds-btn sec" ${go('gopvRegoleCalcolo')}>Rimetti le regole del calcolo</button></div>`}</div>`;}
 root.gopvRegoleCalcolo=function(){const U=root.GOPVUI,D=U?.state();if(!D)return;const L=changes(D);if(!L.length)return;

@@ -105,6 +105,7 @@ print(f"PASS regole del part time: part time al massimo {max(float(r['ore']) for
 # 4) regole di pausa del turno con pausa breve: oltre 6 h la pausa va da 30 a 45 minuti
 d4 = base()
 d4['config']['regole_pausa_v397'] = [{'oltre': 360, 'pausa_min': 30, 'pausa_max': 45, 'ft': True, 'pt': True}]
+d4['config']['rules_v61']['vincoli']['regole_pausa'] = 'hard'  # D-409: di partenza e' preferibile
 o4 = E.run_scheduler(d4, allow_overtime=False, solution_label='A')
 assert o4['turni']
 pb = int(E._v97_pausa_breve_max(E._v63_prepare_data(copy.deepcopy(d4))['config']) or 0)

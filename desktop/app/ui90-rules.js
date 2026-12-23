@@ -222,7 +222,7 @@ function edSpezzati(D,c){const T=T7(),tipi=T?.tipi(D),pz=T?.pause(D),ex=esempi(D
  const q=tipi?['max_spezzati_sett']:['no_spezzato_sotto_6h','min_parte_spezzato','max_pausa_spezzato','max_spezzati_sett'];
  return `<p class="u-note" style="margin-top:0">Spezzato = turno in due parti con una pausa in mezzo. ${tipi?'Stai usando più tipi di spezzato: durata, parti e pausa sono scritte qui sotto, per ogni tipo.':'Rispondi a quattro domande: valgono per il calcolo Colab e per la Verifica.'}</p>
  ${tipi?tipiHtml(D):''}<div data-ux409="domande">${edRules(D,q.map(SP),ex)}</div>
- <details class="u-adv" data-ux409="casi" ${open?'open':''} style="margin-top:14px"><summary><b>Casi particolari</b> <span class="u-muted">· turno con pausa breve, più tipi di spezzato, pause per durata, massimo aperture e chiusure</span></summary>
+ <details class="u-adv" data-ux409="casi" ${open?'open':''} style="margin-top:14px"><summary><b>Casi particolari</b> <span class="u-muted">· turno con pausa breve${tipi?'':', più tipi di spezzato'}, pause per durata, massimo aperture e chiusure</span></summary>
  ${edRules(D,[SP('parti_turno_con_pausa')])}${altriSpezzati(D)}${tipi?'':tipiHtml(D)}${pauseHtml(D)}<h3 style="margin:16px 0 4px">Aperture, chiusure, mattine e pomeriggi</h3>${edRules(D,[SP('tipologie_settimana')])}</details>`;}
 /** Più tipi di spezzato: una scheda per tipo, che va a capo e non esce mai dalla pagina. */
 function tipiHtml(D){const T=T7();if(!T)return '';const L=T.tipi(D);

@@ -46,7 +46,8 @@ def run(block):
 
 names = [e['nome'] for e in settimana.base()['dipendenti']]
 AMM = names[:4]
-BLOCK = {'LUN': [{'tipo': 'pre', 'da': '08:00', 'a': '09:00', 'slots': list(range(480, 540, 15)), 'min': 2, 'ammessi': AMM}],
+BLOCK = {'LUN': [{'tipo': 'pre', 'da': '08:00', 'a': '09:00', 'slots': list(range(480, 540, 15)), 'min': 2, 'ammessi': AMM,
+                  'resp': 1, 'responsabili': [AMM[3]], 'chiavi': 1, 'con_chiavi': [AMM[2], AMM[3]]}],
          'SAB': [{'tipo': 'post', 'da': '21:00', 'a': '21:30', 'slots': [1260, 1275], 'min': 2, 'ammessi': names}]}
 inp, out = run(BLOCK)
 es = out.get('esito_v93') or {}
@@ -60,6 +61,7 @@ def present(day, t):
 for t in range(480, 540, 15):
     w = present('LUN', t)
     ok(len(w) >= 2 and all(n in AMM for n in w), f'LUN {t // 60:02d}:{t % 60:02d} pre-apertura: {w}')
+ok(all(AMM[3] in present('LUN', t) for t in range(480, 540, 15)), f'D-405: il responsabile richiesto ({AMM[3]}) presente per tutta la pre-apertura')
 for t in (1260, 1275):
     ok(len(present('SAB', t)) >= 2, f'SAB {t // 60:02d}:{t % 60:02d} post-chiusura: {present("SAB", t)}')
 def outside(o, i):

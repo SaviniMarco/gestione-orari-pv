@@ -44,12 +44,13 @@ def _apply_solver_strategy_params(solver, cfg):
 # ═══════════════════════════════════════════════════════════════════════
 # Livello 1 «obblighi»: mancanze sui minimi resi non obbligatori, ore contrattuali, limiti di legge/contratto
 #                      impostati come preferibili (riposi, ore giorno, spezzati, giorni consecutivi, ore cassa).
+# Livello 6 «da_evitare» (D-408, tra 1 e 2): indisponibilita' «da evitare se possibile», presente solo se ce ne sono.
 # Livello 2 «fabbisogno»: copertura della curva ingressi e del Money Time, obiettivi di reparto, massimi, costo straordinari.
 # Livello 3 «qualita'»: equita' rotazioni, continuita' reparti, spezzati, stabilita', modelli A/B/C, riposi consecutivi.
 # Ogni livello e' ottimizzato tenendo fermo il risultato dei livelli precedenti, ripartendo dalla soluzione trovata.
 # Con solver_strategy.obiettivo = 'pesato' si torna alla somma pesata unica delle versioni precedenti.
-_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10}
-_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita'}
+_V91_TIER_SHARE = {1: 0.35, 2: 0.40, 4: 0.15, 3: 0.25, 5: 0.10, 6: 0.12}
+_V91_TIER_NAMES = {1: 'obblighi', 2: 'fabbisogno', 4: 'equita', 3: 'qualita', 5: 'stabilita', 6: 'da_evitare'}
 # v96 (D-143): livello «equita'» tra fabbisogno e qualita'. Con il fabbisogno gia' fissato decide CHI lavora sabato,
 # domenica, mattina, pomeriggio, spezzato a parita' di copertura: prima questi termini erano pochi punti in un obiettivo
 # da decine di migliaia e il solver li trascurava.
@@ -3667,8 +3668,10 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     # RS-16 (pacchetto 17/12, esperimento A): ogni fonte con la SUA regola. Prima una sola modalita' per tutte le righe:
     # «stabilita' dopo la pubblicazione» obbligatoria rendeva obbligatori anche i turni «preferiti» a mano (e viceversa),
     # e «turni preferiti» spenta non spegneva nulla. Le righe senza fonte (file di versioni precedenti) restano come prima.
-    # D-408: indisponibilita' «da evitare se possibile» (dipendenti[].evita_v408 = {giorno: [{dal, al}]}): costo al livello del
-    # fabbisogno, come le preferenze. Sotto i minimi obbligatori, sopra equita' e qualita'.
+    # D-408: indisponibilita' «da evitare se possibile» (dipendenti[].evita_v408 = {giorno: [{dal, al}]}): livello proprio subito
+    # dopo gli obblighi e prima del fabbisogno: si lavora in quei momenti solo se lo chiedono minimi, ore o regole. Con un
+    # costo dentro il fabbisogno la ricerca, nei tempi brevi, lasciava ore evitabili (prova a 10 persone: 90-630 minuti).
+    obj_ev408 = []
     for e in active:
         for d, fasce in (e.get('evita_v408') or {}).items():
             if d not in DAYS or d in frozen_days:
@@ -3678,10 +3681,18 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 a, b = _parse_time(f.get('dal')), (24 * 60 if str(f.get('al')) == '24:00' else _parse_time(f.get('al')))
                 if a is not None and b is not None and b > a:
                     evita_sl.update(sl for sl in slots if sl < b and sl + gran > a)
-            for sl in evita_sl:
+            ev_usa = None
+            for sl in sorted(evita_sl):
                 xv = x.get((e['nome'], d, sl))
                 if xv is not None and not _v91_is_const_zero(model, xv):
-                    obj_t2.append(-max(1, _to_int(rule_weights_v63.get('da_evitare', 14), 14)) * xv)
+                    if ev_usa is None:
+                        # un solo interruttore per persona e giorno, con punto di partenza «no»: la ricerca prova prima
+                        # l'orario che non tocca quei momenti, invece di toglierli un quarto d'ora alla volta
+                        ev_usa = model.NewBoolVar(f"evita_{_safe_name_key(e['nome'])}_{d}")
+                        model.AddHint(ev_usa, 0)
+                        obj_ev408.append(-100 * ev_usa)
+                    model.Add(xv <= ev_usa)
+                    obj_ev408.append(-100 * xv)
 
     _by_src = _v99_preferred_rows_by_source(data, slots, frozen_days)
     if any(_by_src.get(k) for k in ('pubblicata', 'manuale')):
@@ -4215,8 +4226,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     except Exception:
         pass  # il monitoraggio non deve mai impedire il calcolo
     solver, status_name, lex_report = _v91_lex_solve(
-        model, ([(1, obj_t1), (5, obj_t5), (2, obj_t2), (4, obj_eq), (3, obj_t3)] if _stab_prima else
-                [(1, obj_t1), (2, obj_t2), (4, obj_eq), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
+        model, ([(1, obj_t1), (6, obj_ev408), (5, obj_t5), (2, obj_t2), (4, obj_eq), (3, obj_t3)] if _stab_prima else
+                [(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'))
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
@@ -7782,7 +7793,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v98.8'  # v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v98.9'  # v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
