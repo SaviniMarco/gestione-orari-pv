@@ -122,8 +122,8 @@ def _v91_new_solver(cfg, time_s):
 
 def _v91_set_hint_from(model, solver):
     try:
-        values = list(solver.ResponseProto().solution)
         proto = model.Proto()
+        values = list(solver.ResponseProto().solution)[:len(proto.variables)]  # la ripartenza (D-418) ha variabili in piu' in coda
         if len(values) != len(proto.variables):
             return False
         model.ClearHints()
@@ -396,12 +396,98 @@ def _v93_solve_first(model, cfg, planned_s, max_s):
     return solver, st, first
 
 
+def _v418_giornate(model, data, x, slots):
+    """Giornate dell'orario di partenza (soluzione A per la B, orario con mancanze o turni gia' in griglia):
+    {(nome, giorno): quarti d'ora lavorati}. Per chi ha almeno un turno conta anche il giorno lasciato libero."""
+    rows_by_day = data.get('_v91_warm_start') or {}
+    if not rows_by_day:
+        rows_by_day = defaultdict(list)
+        for key in ('turni_manual_preferred', 'turni_esistenti'):
+            for d, rows in (data.get(key) or {}).items():
+                rows_by_day[str(d).upper()].extend(rows or [])
+    out, assenti = {}, set()
+    for d in DAYS:
+        for row in rows_by_day.get(d) or []:
+            name = row.get('nome')
+            if not name or (name, d) in out:
+                continue
+            if str(row.get('causale') or '').strip():
+                assenti.add((name, d))
+                continue
+            cov = set(_row_slots(row, slots))
+            if cov:
+                out[(name, d)] = cov
+    for name in {n for n, _ in out}:
+        for d in DAYS:
+            if (name, d) not in assenti:
+                out.setdefault((name, d), set())
+    # solo giornate che il motore puo' ancora decidere (non bloccate, non assenze)
+    return {k: v for k, v in out.items()
+            if any(hasattr(x.get((k[0], k[1], sl)), 'Index') and _v418_fissa(model, x[(k[0], k[1], sl)]) is None for sl in slots)}
+
+
+def _v418_fissa(model, var):
+    """Valore gia' deciso (turno bloccato, assenza, negozio chiuso) oppure None se il motore puo' ancora scegliere."""
+    dom = list(model.Proto().variables[var.Index()].domain)
+    return dom[0] if len(dom) == 2 and dom[0] == dom[1] else None
+
+
+def _v418_ripresa(model, obblighi, x, slots, giornate, cfg, max_s):
+    """D-418: riparte davvero dall'orario che c'e' gia'. CP-SAT scarta un punto di partenza che viola anche solo alcune
+    regole e ricomincia da zero (calcolo vero del 24/12: primo orario al 75% con una griglia al 91%). Qui si cerca prima
+    l'orario valido che conserva piu' giornate possibili: ogni giornata si tiene intera o si libera, a parita' di obblighi.
+    Il risultato e' solo il punto di partenza dei livelli: nessun vincolo aggiunto al modello vero.
+    Una sola ricerca guidata dal suggerimento: con 12 giornate non valide su 146 trova l'ottimo in 74 s, mentre le ricerche
+    normali in 90 s non trovavano niente. Restituisce (solver, istante della prima soluzione, rapporto)."""
+    t0 = time.monotonic()
+    prova = model.Clone()
+    prova.ClearHints()
+    tieni, impossibili = {}, []
+    for (name, d), cov in giornate.items():
+        coppie = [(x[(name, d, sl)].Index(), _v418_fissa(model, x[(name, d, sl)]), 1 if sl in cov else 0)
+                  for sl in slots if hasattr(x.get((name, d, sl)), 'Index')]
+        if len(cov) > sum(v for _, _, v in coppie) or any(f is not None and f != v for _, f, v in coppie):
+            impossibili.append((name, d))
+            continue
+        k = prova.NewBoolVar(f'tieni418_{name}_{d}')
+        tieni[(name, d)] = k
+        prova.AddHint(k, 1)
+        for i, fissa, v in coppie:
+            if fissa is None:
+                pv = prova.GetBoolVarFromProtoIndex(i)
+                prova.AddHint(pv, v)
+                prova.AddImplication(k, pv if v else pv.Not())
+    lavorate = [k for k in giornate if giornate[k]]
+    rapporto = {'turni_in_griglia': len(lavorate), 'turni_tenuti': 0, 'riuscita': False}
+    if not tieni:
+        return None, None, rapporto
+    premio = sum((3 if giornate[k] else 1) * v for k, v in tieni.items())
+    prova.Maximize((3 * len(tieni) + 1) * sum(obblighi) + premio if obblighi else premio)
+    solver = _v91_new_solver(cfg, max_s)
+    solver.parameters.max_presolve_iterations = 1
+    solver.parameters.cp_model_probing_level = 0
+    solver.parameters.symmetry_level = 0
+    solver.parameters.relative_gap_limit = 0.0
+    solver.parameters.num_search_workers = 1
+    solver.parameters.search_branching = cp_model.HINT_SEARCH
+    prima = _V91FirstSolution()
+    st = solver.StatusName(_V96.solve(solver, prova, prima))
+    rapporto['stato'] = st
+    rapporto['tempo_s'] = round(time.monotonic() - t0, 2)
+    if st not in ('OPTIMAL', 'FEASIBLE'):
+        return None, None, rapporto
+    tenuti = {k for k, v in tieni.items() if solver.Value(v)}
+    rapporto.update(riuscita=True, turni_tenuti=sum(1 for k in lavorate if k in tenuti),
+                    cambiati=[{'nome': n, 'giorno': d} for n, d in lavorate if (n, d) not in tenuti])
+    return solver, prima.t, rapporto
+
+
 def _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati, minimi=None):
     """D-417: riduce le giornate spezzate a parita' di tutto il resto. Invece di riaprire l'intera settimana, a ogni giro
     rimette in gioco solo due giorni (o un gruppo di persone) e tiene fermi gli altri turni: con molte persone e' molto
     piu' rapido. I vincoli e i risultati dei livelli precedenti sono nel modello, quindi non possono peggiorare."""
     t0 = time.monotonic()
-    vals = list(best_solver.ResponseProto().solution)
+    vals = list(best_solver.ResponseProto().solution)[:len(model.Proto().variables)]
     tutte = sorted({i for vic in vicinati.values() for i in vic})
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
@@ -442,13 +528,13 @@ def _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati, mini
         nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
         if nuovo > valore:
             best, valore, fermi = solver, nuovo, 0
-            vals = list(solver.ResponseProto().solution)
+            vals = list(solver.ResponseProto().solution)[:len(vals)]
         else:
             fermi += 1
     return best, n, round(time.monotonic() - t0, 2)
 
 
-def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=None, minimi=None):
+def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=None, minimi=None, conserva=None, ripresa=None):
     """Risolve i livelli in ordine. Restituisce (solver con la soluzione migliore, stato, rapporto)."""
     strategy = (cfg or {}).get('solver_strategy') or {}
     mode = str(strategy.get('obiettivo') or (cfg or {}).get('obiettivo_v91') or 'gerarchico').strip().lower()
@@ -468,6 +554,16 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         return solver, st, report
     total_share = sum(_V91_TIER_SHARE.get(k, 0.3) for k, _ in tiers)
     best_solver, best_status, all_optimal = None, 'UNKNOWN', True
+    if ripresa is not None:
+        _V96.set_tier('ripartenza')
+        try:
+            partenza, istante, report['ripartenza_v418'] = ripresa(time_limit_s)
+            if partenza is not None:
+                best_solver, best_status = partenza, 'FEASIBLE'
+                report['prima_soluzione_t'] = istante
+                _v91_set_hint_from(model, partenza)
+        except Exception as exc:  # la ripartenza e' un aiuto: non deve mai impedire il calcolo
+            report['ripartenza_v418'] = {'riuscita': False, 'errore': repr(exc)[:200]}
     tolerance = {1: 0.0, 2: max(0.0, min(0.05, float(strategy.get('tolleranza_fabbisogno', 0.0) or 0.0))), 3: 0.0}
     for idx, (k, terms) in enumerate(tiers):
         elapsed = time.monotonic() - started
@@ -487,6 +583,19 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         if best_solver is None and first_cap_s:
             slice_s = min(max(slice_s, remaining * 0.8), float(first_cap_s))  # prima soluzione: piu' tempo, ma lascia la riserva
         expr = sum(terms)
+        if k == 1 and best_solver is not None and report['ripartenza_v418'].get('stato') == 'OPTIMAL':
+            # la ripartenza ha gia' dimostrato il massimo degli obblighi (vengono prima dei turni da conservare)
+            value = int(round(best_solver.Value(expr)))
+            report['livelli'].append({'livello': _V91_TIER_NAMES[k], 'stato': 'OPTIMAL', 'tempo_s': report['ripartenza_v418']['tempo_s'],
+                                      'valore': value, 'limite': float(value)})
+            model.Add(expr >= value)
+            continue
+        if best_solver is not None and conserva and k in (7, 3, 5):
+            # D-419: il livello «fabbisogno» e' una somma e la somma non puo' scendere, ma le sue voci si': ridurre gli
+            # spezzati costava Money Time (24/12: 92,1% -> 87,7%). Copertura e Money Time raggiunti restano un minimo.
+            for voce in conserva:
+                model.Add(voce >= int(round(best_solver.Value(voce))))
+            conserva = None
         if k == 7 and best_solver is not None:
             iniziale = int(round(best_solver.Value(expr)))
             try:
@@ -4030,6 +4139,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
 
     v91_hier = _v91_hierarchical(cfg)
     v91_money_time = _v91_money_time(data, curve, hard_min, day_slots)
+    v419_curva, v419_money = [], []  # D-419: persone utili all'obiettivo, in totale e nel Money Time
     # day-by-day fit. Le stelle "copertura picchi" e "giorni critici"
     # moltiplicano davvero il valore del target soft, senza toccare i minimi hard.
     day_target_totals = {
@@ -4053,6 +4163,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             if extra_target > 0:
                 match = model.NewIntVar(0, extra_target, f'match_{d}_{sl}')
                 model.AddMinEquality(match, [extra_cov, extra_target])
+                v419_curva.append(match)
+                if (d, sl) in v91_money_time:
+                    v419_money.append(match)
 
                 over_max = max(0, max_extra - extra_target)
                 if over_max > 0:
@@ -4326,10 +4439,16 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         if hasattr(_v, 'Index') and not _v91_is_const_zero(model, _v):
             _vic417[('g', _d)].append(_v.Index())
             _vic417[('p', _n)].append(_v.Index())
+    _giorni418 = _v418_giornate(model, data, x, slots) if _hinted and _time_limit_s >= 120 else {}
+    _ripresa418 = None
+    if sum(1 for v in _giorni418.values() if v) >= 5:
+        def _ripresa418(limite):
+            return _v418_ripresa(model, obj_t1, x, slots, _giorni418, cfg, min(420.0, limite * 0.3))
     solver, status_name, lex_report = _v91_lex_solve(
         model, ([(1, obj_t1), (6, obj_ev408), (5, obj_t5), (2, obj_t2), (4, obj_eq), (7, obj_sp417), (3, obj_t3)] if _stab_prima else
                 [(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (7, obj_sp417), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
-        first_cap_s=cfg.get('_v91_first_tier_cap_s'), vicinati=_vic417,
+        first_cap_s=cfg.get('_v91_first_tier_cap_s'), vicinati=_vic417, ripresa=_ripresa418,
+        conserva=[sum(v) for v in (v419_curva, v419_money) if v],
         minimi=[(cover[(d, sl)], hard_min[d][sl]) for d in DAYS for sl in sorted(day_slots.get(d, set())) if hard_min[d][sl] > 0])
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93
@@ -7895,7 +8014,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v99.0'  # v99.0: D-415 (reparti), D-416 (esito), D-417 (spezzati). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.1'  # v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

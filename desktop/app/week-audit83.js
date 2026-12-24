@@ -636,7 +636,8 @@ function auditSchedule(){
 /** Copertura per fascia di un giorno, con le stesse regole di auditSchedule (fonte unica per la vista giorno 90).
  * have = persone che contano nel presidio generale; present = persone in turno (anche escluse dal presidio);
  * required = minimo obbligatorio; target = target curva (se configurato); max = massimo (se configurato);
- * groups = {REPARTO:{have,required}} per i reparti con minimo. Giorno chiuso: null. */
+ * groups = {REPARTO:{have,required,obbligatorie}} per i reparti con un minimo ATTIVO: con la regola spenta (generale o del
+ * reparto) il minimo non esiste (D-420, prima veniva contato lo stesso). obbligatorie = parte che blocca. Giorno chiuso: null. */
 function coverage(g){
   const c=cfg(),op=opening(g);if(!op)return null;
   const gran=[15,30].includes(Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)))?Math.round(num(c.gran_slot||c.solver_strategy?.gran_slot_final,15)):15;
@@ -652,7 +653,9 @@ function coverage(g){
     const tr=c.presidio_bdg?.[g]?.[hourKey(sl)],mr=c.presidio_max_fasce?.[g]?.[hourKey(sl)];
     const groups={};
     (D.gruppi_presidio||[]).forEach(gd=>{const gn=String(gd.nome||'').trim().toUpperCase(),req=reqGroup(gd,g,sl,op);if(req<=0)return;
-      groups[gn]={required:req,have:counts[gn]||0};});
+      const P=P95(),isCash=!!gd.solo_cassa||gn==='CASSA',defM=mode(isCash?'cassa_min':'presidio_min_reparto','hard'),m=P?P.modeOf(gd,defM):defM;if(m!=='hard'&&m!=='soft')return;
+      const v2=!!P?.isV2?.(gd),v=v2?P.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D):null,rid=P?.reducedPct?.(gd,defM);
+      groups[gn]={required:req,have:counts[gn]||0,obbligatorie:v2?Math.min(req,v?.obl||0):m==='hard'&&!rid?req:0};});
     slots.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have,present,in_attivita:inAct,required,
       target:tr===undefined||tr===null||tr===''?null:Math.max(0,Math.round(num(tr,0))),
       max:mr===undefined||mr===null||mr===''?null:Math.max(0,Math.round(num(mr))),groups});

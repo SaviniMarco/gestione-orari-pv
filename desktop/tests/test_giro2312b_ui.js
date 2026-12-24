@@ -63,6 +63,11 @@ process.on('exit',()=>srv.kill());
  // ---- D-413 turno fissato fuori dall'orario del giorno: segnalato in Prepara, un clic lo sposta dentro
  const N=await p.evaluate(()=>{let n;GOPVUI.commit(D=>{const r=D.entries.MER.find(r=>!r.causale&&r.e1==='10:00');Object.assign(r,{e1:'09:00',u1:'15:00',solver_mode:'locked',generated_by_solver:false});n=r.dipendente;});return n;});
  const fu=await p.evaluate(()=>GOPV92Feasibility.outsideShifts(GOPV92Coverage.dryRunPayload().payload));a.deepEqual(fu.map(x=>[x.persona,x.giorno,x.proposta]),[[N,'MER','10:00–16:00']]);
+ // ---- D-421 lo stesso turno si vede in Genera orario; D-420 la finestra dei risultati non taglia la colonna dei valori
+ await p.locator('#gopv-nav >> text=Genera orario').first().click();await p.waitForSelector('[data-fuori421]',{timeout:20000});
+ const box=await p.locator('[data-fuori421]').innerText();a.match(box,/Un turno fisso è fuori dall’orario di apertura: l’orario calcolato non si potrà approvare/);a.ok(box.includes(N),box);a.ok(!/dat[oi] rest/.test(await p.locator('.u-step').first().innerText()));await shot('genera');
+ for(const w of [1920,1366]){await p.setViewportSize({width:w,height:900});const over=await p.evaluate(()=>{const d=document.createElement('div');d.id='prova420';d.style.cssText='position:fixed;left:10px;top:10px;width:644px;background:#fff;z-index:99999';d.innerHTML=GOPV340Ind.panel({indicatori_v100:{indicatori:[{k:'reparti',etichetta:'Minimi di reparto coperti',valore:100,nota:'Calcolato solo su: CASSA. Senza minimo da controllare: DIREZIONE, SOPPALCO, MAGAZZINO, UOMO, ECOMM, SCARPE, DONNA+JUNIOR.'}]}});document.body.appendChild(d);const t=d.querySelector('table').getBoundingClientRect().width;d.remove();return t;});a.ok(over<=645,w+': '+over);}
+ console.log('PASS D-420/D-421 avviso esplicito in Genera orario; tabella dei risultati dentro la finestra');
  await p.locator('#gopv-nav [data-nav="prepare"], #gopv-nav >> text=Prepara la settimana').first().click();await p.waitForSelector('[data-shiftin]',{timeout:20000});await shot('prepara');
  await p.locator('[data-shiftin]').first().click();await delay(600);
  a.deepEqual(await p.evaluate(n=>{const r=D.entries.MER.find(r=>r.dipendente===n);return [r.e1,r.u1];},N),['10:00','16:00']);

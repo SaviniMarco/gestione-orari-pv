@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## 99.1.0 (24/12/2026) — Il calcolo riparte davvero dall'orario che hai (PR #26; motore v99.1, NB-99.1)
+- **Su Colab va caricato il notebook NB-99.1.** Il motore è cambiato.
+- Se in griglia c'è già un orario, il calcolo parte da lì: ricalcola i turni non più validi, tiene gli altri come partenza e poi migliora. La finestra dei risultati dice quanti turni erano ancora validi e quali no. Vale per calcoli da almeno 2 minuti. Per ricominciare da zero: «Cancella orario…» prima di creare il file (D-418).
+- Ridurre gli spezzati e curare la qualità non può più togliere copertura né Money Time già raggiunti (D-419).
+- «Ore sotto il presidio minimo»: non contano più i reparti con il minimo spento. Corretto alla fonte: vale per confronto dei risultati, Pianificazione, Sostituzioni e stampe (D-420).
+- Finestra «Scegli soluzione»: la colonna dei valori non è più tagliata; una sola misura nel confronto; accanto a ciò che peggiora si dice se calano le giornate con pausa oltre un'ora (D-420).
+- Genera orario: i turni fissi fuori dall'apertura hanno un avviso proprio, con nome e giorno, che dice che l'orario non si potrà approvare e porta alla correzione (D-421).
+
 ## 99.0.0 (23/12/2026) — Correzioni dopo il primo calcolo vero (PR #26; motore v99.0, NB-99.0)
 - **Su Colab va caricato il notebook NB-99.0.** Il motore è cambiato.
 - Attività: l'orario può seguire l'apertura («30 minuti prima dell'apertura»). Se un giorno il negozio apre alle 10, l'attività si sposta da sola. Vale anche nell'Excel unico (D-411).

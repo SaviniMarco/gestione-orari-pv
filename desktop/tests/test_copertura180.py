@@ -63,7 +63,7 @@ assert not [p for p in l70 if p.get('reparto') == 'CALZATURE'], [p['tipo'] for p
 print('PASS soglia 60%: file per Colab con minimo flessibile + quota 60%, nessuna mancanza certa per CALZATURE')
 out = run(d70, 40)
 assert out['turni'] and out['solver_status'] in ('OPTIMAL', 'FEASIBLE'), (out['solver_status'], out['solver_solution_mode'])
-assert out['solver_engine_build'] == 'v99.0'
+assert out['solver_engine_build'] == 'v99.1'
 sg = out['diagnostics']['post_solve_groups']['summary_by_group']['CALZATURE']
 assert sg['actual_media'] >= 0.6 * sg['required_media'], sg
 a = audit(d70, out)

@@ -204,7 +204,7 @@ function finish(rows){
  const n=k=>rows.filter(r=>r.categoria===k).length;
  const stato=n('mancanza')?'Mancanza certa':n('dati')?'Dati da completare':n('obiettivo')?'Obiettivo a rischio':'Nessuna impossibilità evidente';
  const aperte=rows.filter(r=>r.categoria==='mancanza'&&!r.presa_in_carico);
- return{stato,righe:rows,mancanze:n('mancanza'),mancanze_aperte:aperte.length,obiettivi:n('obiettivo'),avvisi:n('avviso'),dati:n('dati'),manuali:rows.filter(r=>r.manuale).length};
+ return{stato,righe:rows,mancanze:n('mancanza'),mancanze_aperte:aperte.length,obiettivi:n('obiettivo'),avvisi:n('avviso'),dati:n('dati'),fuori:rows.filter(r=>r.fuori).map(r=>r.testo),manuali:rows.filter(r=>r.manuale).length};
 }
 
 // ---------- P1-4 (D-322): controllo preventivo per reparto, prima di Colab ----------
@@ -522,7 +522,7 @@ let gcache={sig:null,w:null,r:null};
 function gateSig(d){return JSON.stringify(d,(k,v)=>GATE_SKIP.has(k)?undefined:v);}
 /** Stesso criterio del pulsante «Crea il file per Colab»: i dati da completare avvisano, non bloccano. */
 function gateOf(a,payload){const m=a.manuali||0,o=a.mancanze_aperte||0,go=!!payload&&!m&&!o;
- const r={go,k:'ok',n:0,aperte:o,manuali:m,dati:a.dati||0,stato:a.stato,t:'',text:''};if(go)return r;
+ const r={go,k:'ok',n:0,aperte:o,manuali:m,dati:a.dati||0,fuori:a.fuori||[],stato:a.stato,t:'',text:''};if(go)return r;
  if(!payload)return Object.assign(r,{k:'dati',n:a.dati||1,t:'Completa i dati della settimana',text:'Mancano dati senza i quali il file per Colab non si può creare.'});
  if(m)return Object.assign(r,{k:'manuali',n:m,t:m===1?'Correggi 1 turno a mano':`Correggi ${m} turni a mano`,text:`${m===1?'Un turno inserito':m+' turni inseriti'} a mano ${m===1?'è':'sono'} fuori dalle regole obbligatorie: Colab non può calcolare.`});
  return Object.assign(r,{k:'mancanze',n:o,t:`Risolvi ${plural(o,'mancanza','mancanze')}`,text:`${plural(o,'mancanza certa','mancanze certe')}: con le persone e le ore di questa settimana il minimo non si può rispettare. Risolvi o prendi atto prima di creare il file.`});}

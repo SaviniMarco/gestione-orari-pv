@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-23 · **Versione in sviluppo:** 99.0.0 (`desktop/app/version.js`, motore v99.0, notebook NB-99.0) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-24 · **Versione in sviluppo:** 99.1.0 (`desktop/app/version.js`, motore v99.1, notebook NB-99.1) · **Linea attiva:** `desktop/`
 
 **Suite completa 99.0.0 (23/12, a gruppi, container 4 CPU):** 228 test eseguiti. 6 rossi iniziali per aspettative o dati di prova superati dal nuovo comportamento, adeguati e rieseguiti verdi (nessuna soglia cambiata); `test_cr_import_attivita_motore_ui` rosso nel gruppo e verde da solo (tempo di calcolo); `test_spezzati344` intermittente (equità degli spezzati: 2 verdi e 2 rossi sul motore v99.0, 1 e 1 sul v98.9), già tra le prove di prestazione (D-323).
 
