@@ -593,9 +593,11 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         if best_solver is not None and conserva and k in (7, 3, 5):
             # D-419: il livello «fabbisogno» e' una somma e la somma non puo' scendere, ma le sue voci si': ridurre gli
             # spezzati costava Money Time (24/12: 92,1% -> 87,7%). Copertura e Money Time raggiunti restano un minimo.
-            for voce in conserva:
-                model.Add(voce >= int(round(best_solver.Value(voce))))
-            conserva = None
+            raggiunti = [int(round(best_solver.Value(voce))) for voce in conserva]
+            for voce, minimo in zip(conserva, raggiunti):
+                model.Add(voce >= minimo)
+            report['conservati_v419'] = {'raggiunti': raggiunti}
+            tenute, conserva = conserva, None
         if k == 7 and best_solver is not None:
             iniziale = int(round(best_solver.Value(expr)))
             try:
@@ -665,6 +667,8 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         report['livelli'].append(row)
     report['tempo_s'] = round(time.monotonic() - started, 2)
     report['valore_finale'] = report['livelli'][-1].get('valore') if report['livelli'] else None
+    if 'conservati_v419' in report:
+        report['conservati_v419']['finali'] = [int(round(best_solver.Value(voce))) for voce in tenute]
     return best_solver, ('OPTIMAL' if all_optimal else 'FEASIBLE'), report
 
 

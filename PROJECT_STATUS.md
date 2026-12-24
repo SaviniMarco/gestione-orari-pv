@@ -2,6 +2,8 @@
 
 **Aggiornato:** 2026-12-24 · **Versione in sviluppo:** 99.1.0 (`desktop/app/version.js`, motore v99.1, notebook NB-99.1) · **Linea attiva:** `desktop/`
 
+**Suite completa 99.1.0 (24/12, due metà, container 4 CPU):** 230 test, 227 verdi al primo giro. `test_giro2412_motore` (nuovo) misurava male il Money Time: ora legge i valori finali dal motore, verde. `test_spezzati344` verde ripetuto (D-323, intermittente). `test_equita96` rosso sulle preferenze di riposo, rosso anche col motore v99.0 in 2 prove su 2 (una sulla stessa verifica, una sulla domenica di chi ne ha già lavorate 10): non è una regressione, ma il motore non garantisce quelle due preferenze a tempo breve; da guardare a parte. Dopo il giro è cambiato solo il rapporto del motore (valori D-419): ripetuti 8 test del motore, tutti verdi.
+
 **Suite completa 99.0.0 (23/12, a gruppi, container 4 CPU):** 228 test eseguiti. 6 rossi iniziali per aspettative o dati di prova superati dal nuovo comportamento, adeguati e rieseguiti verdi (nessuna soglia cambiata); `test_cr_import_attivita_motore_ui` rosso nel gruppo e verde da solo (tempo di calcolo); `test_spezzati344` intermittente (equità degli spezzati: 2 verdi e 2 rossi sul motore v99.0, 1 e 1 sul v98.9), già tra le prove di prestazione (D-323).
 
 ## Revisione UX/UI — consegna A+B (15/12/2026, PR #26, in revisione)

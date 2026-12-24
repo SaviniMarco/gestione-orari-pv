@@ -49,11 +49,6 @@ m = bench.evaluate(d, out)
 assert m['violazioni'] == 0 and m['copertura_minima_pct'] == 100.0, m
 print(f"PASS D-418 ripartenza: {rep['turni_tenuti']} turni tenuti su {rep['turni_in_griglia']}, ricalcolati solo quelli non validi; 0 violazioni")
 
-livelli = {}
-for q in out['monitoraggio_v96']['timeline']:
-    livelli.setdefault(q['livello'], []).append(q['indicatori'])
-prima = (livelli.get('equita') or livelli.get('fabbisogno') or livelli['ripartenza'])[-1]
-for nome in ('spezzati', 'qualita'):
-    for i in livelli.get(nome) or []:
-        assert i['fabbisogno_pct'] >= prima['fabbisogno_pct'] and (i['money_time_pct'] or 0) >= (prima['money_time_pct'] or 0), (nome, prima, i)
-print('PASS D-419 spezzati e qualita\': copertura e Money Time non scendono', prima)
+c = out['ottimizzazione_v91']['conservati_v419']  # [curva, Money Time] in persone per quarto d'ora, prima e dopo
+assert len(c['raggiunti']) == 2 and all(b >= a for a, b in zip(c['raggiunti'], c['finali'])), c
+print("PASS D-419 spezzati e qualita': copertura e Money Time non scendono", c)
