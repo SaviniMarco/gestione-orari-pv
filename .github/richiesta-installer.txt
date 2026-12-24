@@ -1,2 +1,2 @@
 Modificare questo file per chiedere a GitHub prove complete e installer.
-2026-12-23 98.9.0 (secondo avvio, testata di Pianificazione su una riga)
+2026-12-24 99.0.0
