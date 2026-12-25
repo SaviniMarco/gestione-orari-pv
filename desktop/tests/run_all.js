@@ -25,7 +25,7 @@ for(const f of files){
  if(["test_multinegozio832.js","test_browser86.js"].includes(f)&&!hasPythonDeps())skip="richiede Python con ortools, reportlab e openpyxl (GOPV_TEST_PYTHON)";
  if(skip){results.push({file:f,status:'SKIP',reason:skip,ms:0});console.log('SKIP',f,'—',skip);continue;}
  const cmd=f.endsWith('.py')?[py,[path.join('tests',f)]]:[process.execPath,['--no-warnings',path.join('tests',f)]];
- const r=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});
+ const r=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,TZ:process.env.TZ||'Europe/Rome',GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});
  const ms=Date.now()-started,ok=r.status===0;
  const log=(r.stdout||'')+(r.stderr||'');fs.writeFileSync(path.join(out,f+'.log'),log);
  const passes=(log.match(/^(PASS|OK)\b/gm)||[]).length;
@@ -37,7 +37,7 @@ for(const f of files){
 // è «INSTABILE»: non blocca, ma resta nel riepilogo e nel registro con il log del primo fallimento (niente nascosto).
 if(process.env.GOPV_TEST_RIPROVA==='1')for(const r of results.filter(x=>x.status==='FAIL')){
  const f=r.file,cmd=f.endsWith('.py')?[py,[path.join('tests',f)]]:[process.execPath,['--no-warnings',path.join('tests',f)]];
- const t0=Date.now(),r2=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});
+ const t0=Date.now(),r2=spawnSync(cmd[0],cmd[1],{cwd:root,encoding:'utf8',timeout:15*60*1000,env:{...process.env,TZ:process.env.TZ||'Europe/Rome',GOPV_TEST_PYTHON:py},maxBuffer:64*1024*1024});
  fs.writeFileSync(path.join(out,f+'.riprova.log'),(r2.stdout||'')+(r2.stderr||''));
  if(r2.status===0){r.status='INSTABILE';r.reason='fallito al primo giro, passato alla ripetizione (log: '+f+'.log)';}
  console.log((r2.status===0?'INSTABILE':'FAIL').padEnd(9),f.padEnd(40),((Date.now()-t0)/1000).toFixed(1)+'s ripetizione');}

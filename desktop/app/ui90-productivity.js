@@ -35,7 +35,8 @@ function keysText(list){const by={};for(const t of list){const [g,k,n]=t.split('
  const merged={};for(const p of parts){const id=p.days.join(',')+'|'+p.have+'/'+p.need;(merged[id]??={...p,ks:[]}).ks.push(p.k);}
  return Object.values(merged).map(p=>`${p.days.length===7?'tutti i giorni':p.days.join(', ')}, ${p.ks.join(' e ')}: ${p.have} persone con le chiavi su ${p.need} richieste`).join(' · ');}
 
-function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),legacy=r.budget?null:{fte:pr.fte_bdg,vacation:pr.ferie_ore_sett,sales:g.reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0)||null,overtime:pr.strao_bdg},b=r.budget||legacy||{},act=r.actual||{},s=D.week_start,ft=A()?.fullTimeHours?A().fullTimeHours(D):40;
+/** Cifre della settimana (budget, ore, €/h per giorno): fonte unica per la pagina e per la stampa «Produttività». */
+function weekFigures(D,m){const g=D.produttivita?.giorni||[];
  const avail=safe(()=>root.calcOreDispo()),estH=safe(()=>root.calcOreDispoConsuntivo());const sales=g.reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0),cons=g.reduce((a,x)=>a+U.num(x?.ricavi_cons,'itMoney'),0);
  const ab=absences(D),tot=ab.reduce((a,x)=>({nr:a.nr+x.nr,fp:a.fp+x.fp,fest:a.fest+x.fest}),{nr:0,fp:0,fest:0});
  const obd=with85(()=>DAYS.map((_,i)=>safe(()=>root.calcOreBdgGiorno(i),U.num(g[i]?.ore_bdg))));
@@ -44,6 +45,10 @@ function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),
  // Consuntivo confrontato con i soli giorni in cui è inserito (un consuntivo parziale non è un calo dei ricavi).
  const cd=rows.filter(x=>x.rc>0),consB=cd.reduce((a,x)=>a+x.rs,0),consH=cd.reduce((a,x)=>a+x.t.hours,0);
  const obT=rows.reduce((a,x)=>a+x.ob,0),target=avail?sales/avail:0,plan=m.planned?sales/m.planned:0,prodC=consH&&cons?cons/consH:0,maxP=Math.max(1,...rows.map(x=>Math.max(x.pp,x.pb)),target);
+ return {avail,estH,sales,cons,tot,rows,cd,consB,consH,obT,target,plan,prodC,maxP};}
+
+function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),legacy=r.budget?null:{fte:pr.fte_bdg,vacation:pr.ferie_ore_sett,sales:g.reduce((a,x)=>a+U.num(x?.ricavi_bdg,'itMoney'),0)||null,overtime:pr.strao_bdg},b=r.budget||legacy||{},act=r.actual||{},s=D.week_start,ft=A()?.fullTimeHours?A().fullTimeHours(D):40;
+ const {avail,estH,sales,cons,tot,rows,cd,consB,obT,target,plan,prodC,maxP}=weekFigures(D,m);
  const field=(sect,k,lab,unit)=>`<label class="u-field"><span>${lab}</span><span class="u-switch">${numInput(`data-week-field="${sect}.${k}" data-week="${esc(s)}"`,(sect==='budget'?b:act)[k],lab,110,k==='sales'?'money':'decimal')}<span class="u-muted">${unit}</span></span><small>${esc(r.source?.[sect]?.[k]?.source||((sect==='budget'?b:act)[k]!=null?(sect==='budget'&&legacy?'dalla settimana (non ancora nel libro annuale)':'memorizzato'):'da compilare'))}</small></label>`;
  const auto=pr._fteConsMode85==='db'||pr.fte_cons==null||pr._fteConsMode85==null&&pr.fte_cons===0,fteEst=safe(()=>root._prod86FteEstimate(pr)),fteDb=safe(()=>root._fteConsPresidioAttivo());
  const risk=with85(()=>{try{return root.GOPV86UI?.riskSummary?root.GOPV86UI.riskSummary():null;}catch(_){return null;}});
@@ -165,6 +170,7 @@ function action(a,b){if(root.GOPV100UI?.action(a,b,ctx))return;if(a==='tab'){ctx
  // D-387 (Marco 19/12): niente più «Applica» (produttività → obiettivi per fascia): gli obiettivi li decide la curva degli ingressi.
  }
 // Apertura diretta di una scheda (da Regole e presidi, palette, Home): gopvOpenProd('traffic','SAB').
+root.GOPVProduttivita={weekFigures};
 root.gopvOpenProd=function(tab,day){const c=U.ctxFor({id:'productivity'});if(tab)c.tab=tab;if(day)c.day=day;root.v68ShowDemand?.('prod');U.rerender();layout(document.querySelector('#p-prod>.ui90'));};
 // Eccezioni per data (chiusure, aperture straordinarie): si impostano dal giorno, nella scheda Ingressi e obiettivi.
 // UX-02: chiusure e aperture straordinarie di una data si impostano nel Calendario annuale.

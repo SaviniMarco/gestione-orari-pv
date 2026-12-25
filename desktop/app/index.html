@@ -5220,7 +5220,7 @@ function _renderFerieDip(p,nm,annoKey,numGiorni,startDow,GSETT,MESI,mkKey,cellBg
     const dow=(data.getDay()+6)%7;
     const lunedi=new Date(data);
     lunedi.setDate(data.getDate()-dow);
-    const wkKey=lunedi.toISOString().split('T')[0];
+    const wkKey=_repYmd(lunedi);
     const ggName=['LUN','MAR','MER','GIO','VEN','SAB','DOM'][dow];
 
     // 1. Cerca in entries della settimana CORRENTE (priorità massima)
@@ -6839,7 +6839,7 @@ function apriCopiaSett(){
   if(cur){
     const d=new Date(cur);
     d.setDate(d.getDate()+7);
-    nextMon=d.toISOString().split('T')[0];
+    nextMon=_repYmd(d);
   }
 
   const div=document.createElement('div');
@@ -6899,7 +6899,7 @@ function eseguiCopiaSett(btn){
   // Forza al lunedì
   const d=new Date(newDate);
   const dow=d.getDay()||7;
-  if(dow!==1){d.setDate(d.getDate()-(dow-1));newDate=d.toISOString().split('T')[0];}
+  if(dow!==1){d.setDate(d.getDate()-(dow-1));newDate=_repYmd(d);}
 
   const cpTurni=modal.querySelector('#cp-turni').checked;
   const cpNote=modal.querySelector('#cp-note').checked;
@@ -6972,7 +6972,7 @@ function onWkChange(){
     const dow=d.getDay()||7;
     if(dow!==1){
       d.setDate(d.getDate()-(dow-1));
-      v=d.toISOString().split('T')[0];
+      v=_repYmd(d);
       document.getElementById('wkstart').value=v;
     }
   }
@@ -7047,7 +7047,7 @@ function updateWkLbl(){
   }
 }
 
-function getMon(){const d=new Date(),day=d.getDay()||7;d.setDate(d.getDate()-day+1);return d.toISOString().split('T')[0]}
+function getMon(){const d=new Date(),day=d.getDay()||7;d.setDate(d.getDate()-day+1);return _repYmd(d)}
 
 // ═══════════════════════════════════════════
 //  AUTOFORMAT ORARI
@@ -8822,328 +8822,43 @@ function sincronizzaCompleta(){
 // SISTEMA STAMPA COMPLETO
 // ═══════════════════════════════════════════════════════════════════
 
-// CSS comune per tutti i documenti stampabili
+// Aspetto unico di tutti i documenti stampabili (99.2.0): nero su bianco, un solo colore, leggibile anche in bianco e nero.
 function _printCSS(){
-  return 'body{font-family:Arial,sans-serif;font-size:9.5px;margin:0;color:#222}'
-    +'.noprint{display:none}'
-    +'@media print{'
-    +' .noprint{display:none!important}'
-    +' @page{size:A4 landscape;margin:6mm}'
-    +' body{-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    +' .pg{page-break-before:always}'
-    +'}'
-    +'.toolbar-p{position:sticky;top:0;z-index:99;background:#E3F2FD;border-bottom:1px solid #90CAF9;'
-    +'  padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}'
-    +'.ptitle{font-size:14px;font-weight:700;color:#1565C0;padding:4mm 8mm 2mm;'
-    +' border-bottom:2px solid #1565C0;margin-bottom:3mm;display:flex;align-items:baseline;gap:8px}'
-    +'.psubtitle{font-size:11px;font-weight:400;color:#666}'
-    +'table{width:calc(100% - 16mm);margin:0 8mm 5mm;border-collapse:collapse;font-size:9px}'
-    +'thead th{background:#1565C0;color:#fff;padding:4px 5px;font-size:8.5px;text-align:left}'
-    +'td{padding:3px 5px;border-bottom:1px solid #EBEBEB;vertical-align:top}'
-    +'.nm{font-weight:700}.grp-hdr td{background:#455A64!important;color:#fff!important;'
-    +' font-weight:700;padding:3px 6px}.odd td{background:#F9FAFB}'
-    +'.h-ferie td{background:#C8E6C9!important}.h-malat td{background:#FFCDD2!important}'
-    +'.h-ass td{background:#FFF9C4!important}'
-    +'.tot-row td{background:#006064!important;color:#fff!important;font-weight:700}'
-    +'.card-p{background:#fff;margin:2mm 8mm 4mm;border-radius:4px;border:1px solid #E0E0E0;overflow:hidden}'
-    +'.card-h{background:#37474F;color:#fff;padding:5px 8px;font-weight:700;font-size:10px}'
-    +'.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:4px;padding:6px 8mm}'
-    +'.kpi-item{background:#F5F5F5;border-radius:4px;padding:6px 8px;text-align:center}'
-    +'.kpi-val{font-size:16px;font-weight:700;color:#1565C0}'
-    +'.kpi-lbl{font-size:8px;color:#888;margin-top:2px}';
+  return ':root{--ink:#16202b;--line:#c3ccd6;--soft:#f1f4f7;--mute:#55636f}'
+    +'*{box-sizing:border-box}body{font-family:"Segoe UI",Arial,sans-serif;font-size:11px;line-height:1.35;margin:0;color:var(--ink);background:#fff}'
+    +'@page{size:A4 landscape;margin:9mm 9mm 11mm;@bottom-right{content:counter(page) " / " counter(pages);font:9px "Segoe UI",Arial,sans-serif;color:#55636f}}'
+    +'@media screen{body{background:#e9edf1}.foglio{max-width:1180px;margin:16px auto;background:#fff;padding:22px 26px;box-shadow:0 1px 6px rgba(20,35,50,.18)}}'
+    +'@media print{.noprint{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}.pg{page-break-before:always}thead{display:table-header-group}tr{break-inside:avoid}}'
+    +'.toolbar-p{position:sticky;top:0;z-index:99;background:#fff;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
+    +'.toolbar-p button{font:600 13px "Segoe UI",Arial,sans-serif;padding:7px 18px;border-radius:7px;border:1px solid #1f5fbf;background:#1f5fbf;color:#fff;cursor:pointer}'
+    +'.toolbar-p button.sec{background:#fff;color:#1f5fbf}.toolbar-p span{color:var(--mute);font-size:12px}'
+    +'.ptitle{font-size:17px;font-weight:700;padding:0 0 6px;border-bottom:2px solid var(--ink);margin:0 0 10px;display:flex;align-items:baseline;gap:10px}'
+    +'.psubtitle{font-size:12px;font-weight:400;color:var(--mute)}.ptitle .pv{margin-left:auto;font-size:11px;font-weight:400;color:var(--mute)}'
+    +'table{width:100%;border-collapse:collapse;margin:0 0 5mm}th,td{padding:3px 5px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}'
+    +'thead th{background:var(--soft);border-bottom:1.5px solid var(--ink);font-size:10px}.nm{font-weight:700}'
+    +'.grp-hdr td,.tot-row td{background:var(--soft)!important;font-weight:700}.h-ferie td,.h-malat td,.h-ass td{background:var(--soft)!important}';
 }
 
 function _printToolbar(title){
-  return '<div class="toolbar-p noprint">'
-    +'<button onclick="window.print()" style="padding:7px 18px;background:#1565C0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700">🖨️ Stampa</button>'
-    +'<button onclick="window.close()" style="padding:7px 12px;border:1px solid #CCC;border-radius:6px;cursor:pointer;font-size:12px">✕ Chiudi</button>'
-    +'<span style="font-size:10px;color:#666;flex:1">'+title+'</span>'
-    +'<span style="font-size:10px;color:#888">Per salvare come PDF: Stampa → Salva come PDF</span>'
-    +'</div>';
+  return '<div class="toolbar-p noprint"><button onclick="window.print()">Stampa</button><button class="sec" onclick="window.close()">Chiudi</button>'
+    +'<span>'+(typeof _esc==='function'?_esc(title):title)+'</span><span style="margin-left:auto">Per avere un PDF scegli «Salva come PDF» al posto della stampante</span></div>';
 }
 
+// La barra dei comandi resta fuori dal foglio.
+function _foglio(h){const i=h.indexOf('</div>');return h.startsWith('<div class="toolbar-p')&&i>0?h.slice(0,i+6)+'<main class="foglio">'+h.slice(i+6)+'</main>':'<main class="foglio">'+h+'</main>';}
 function _openWin(titleStr, htmlBody){
   const win=window.open('','_blank','width=1200,height=900');
   if(!win){alert('Popup bloccato — consenti popup per questo sito');return null;}
   win.document.write(
     '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+titleStr+'</title>'
     +'<style>'+_printCSS()+'</style></head><body>'
-    +htmlBody
+    +_foglio(htmlBody)
     +'</body></html>');
   win.document.close();
   return win;
 }
 
-// ── Singolo giorno ──
-function stampaSingoloGiorno(g){
-  const gi=GG.indexOf(g);
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const lunedi=D.week_start?new Date(D.week_start+'T00:00:00'):null;
-  const dataStr=lunedi?new Date(lunedi.getTime()+gi*86400000)
-    .toLocaleDateString('it-IT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}):'';
-  const rows=buildDayRows(g);
-  _openWin(GGI(gi)+' — '+wkLabel,
-    _printToolbar('A4 Orizzontale · '+dataStr)
-    +'<div class="ptitle">'+GGI(gi)+'<span class="psubtitle">'+dataStr+' — '+wkLabel+'</span></div>'
-    +'<table><thead><tr>'
-    +'<th style="min-width:110px">DIPENDENTE</th><th>TURNO</th>'
-    +'<th>NOTE</th><th style="min-width:110px">ORARI</th>'
-    +'<th style="min-width:70px">CAUSALE</th>'
-    +'<th style="text-align:right">H.GG</th><th style="text-align:right">H.WK</th>'
-    +'</tr></thead><tbody>'+rows+'</tbody></table>');
-}
-
-// ── Tutti i giorni ──
-function stampaSettimana(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const lunedi=D.week_start?new Date(D.week_start+'T00:00:00'):null;
-  let body='<div style="text-align:center;padding:4mm 0;font-size:14px;font-weight:700;color:#1565C0">📅 '+wkLabel+'</div>';
-  GG.forEach((g,gi)=>{
-    const rows=buildDayRows(g);
-    const d=lunedi?new Date(lunedi.getTime()+gi*86400000):null;
-    const dataStr=d?d.toLocaleDateString('it-IT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}):'';
-    body+='<div class="ptitle'+(gi>0?' pg':'')+'">'+GGI(gi)
-      +'<span class="psubtitle">'+dataStr+'</span></div>'
-      +'<table><thead><tr>'
-      +'<th style="min-width:110px">DIPENDENTE</th><th>TURNO</th>'
-      +'<th>NOTE</th><th style="min-width:110px">ORARI</th>'
-      +'<th>CAUSALE</th><th style="text-align:right">H.GG</th><th style="text-align:right">H.WK</th>'
-      +'</tr></thead><tbody>'+rows+'</tbody></table>';
-  });
-  _openWin('Settimana — '+wkLabel, _printToolbar('Tutti i giorni · A4 Orizzontale · ogni giorno = nuova pagina')+body);
-}
-
-// ── Riepilogo settimanale ──
-function stampaRiepilogo(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const p=document.getElementById('p-riep');
-  if(!p||!p.innerHTML){renderRiep();}
-  const html=document.getElementById('p-riep')?.innerHTML||'';
-  _openWin('Riepilogo — '+wkLabel,
-    _printToolbar('Riepilogo settimanale')
-    +'<div class="ptitle">📋 Riepilogo settimana <span class="psubtitle">'+wkLabel+'</span></div>'
-    +'<div style="padding:0 8mm">'+html+'</div>');
-}
-
-// ── Note ──
-function stampaNoteTab(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const p=document.getElementById('p-note');
-  if(!p||!p.innerHTML){renderNote();}
-  const html=document.getElementById('p-note')?.innerHTML||'';
-  _openWin('Note — '+wkLabel,
-    _printToolbar('Note turni')
-    +'<div class="ptitle">📝 Note turni <span class="psubtitle">'+wkLabel+'</span></div>'
-    +'<div style="padding:0 8mm">'+html+'</div>');
-}
-
-// ── DB dipendenti ──
-function stampaDB(){
-  const p=document.getElementById('p-db');
-  if(!p||!p.innerHTML){renderDB();}
-  const html=document.getElementById('p-db')?.innerHTML||'';
-  _openWin('DB Dipendenti',
-    _printToolbar('Database dipendenti e causali')
-    +'<div class="ptitle">👥 Database dipendenti</div>'
-    +'<div style="padding:0 8mm">'+html+'</div>');
-}
-
-// ── Produttività ──
-function stampaProd(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const p=document.getElementById('p-prod');
-  if(!p||!p.innerHTML){renderProd();}
-  const html=document.getElementById('p-prod')?.innerHTML||'';
-  _openWin('Produttività — '+wkLabel,
-    _printToolbar('Produttività settimanale')
-    +'<div class="ptitle">📊 Produttività <span class="psubtitle">'+wkLabel+'</span></div>'
-    +'<div style="padding:0 8mm">'+html+'</div>');
-}
-
-// ── Riepilogo calendario per MESE ──
-function stampaCalendarioMese(anno, mese){
-  // Ora apre sempre il modal avanzato invece di stampare il mese corrente
-  apriStampaCalendarioAvanzata();
-}
-
-// ── Riepilogo calendario per DIPENDENTE ──
-function stampaCalendarioDipendente(nome){
-  if(!nome) nome=Object.keys(D.turni_db).sort()[0];
-  if(!nome) return;
-  const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-  const fte=D.turni_db[nome]?.fte||40;
-  const quota=_calOreGiorno(nome);
-  const anniDisp=[...(new Set(Object.keys(D.ferie_annuali||{})))].sort().reverse();
-  if(!anniDisp.length) anniDisp.push(String(new Date().getFullYear()));
-
-  let body=_printToolbar('Riepilogo calendario dipendente')
-    +'<div class="ptitle">👤 '+nome+' <span class="psubtitle">FTE: '+fte+'h/sett · quota giorn.: '+quota+'h</span></div>';
-
-  anniDisp.forEach(annoKey=>{
-    const anno=parseInt(annoKey);
-    const datiAnno=(D.ferie_annuali||{})[annoKey]?.[nome]||{};
-    if(!Object.keys(datiAnno).length) return;
-
-    // Summary by month
-    const byMese=Array(12).fill(null).map(()=>({h:0,ferie:0,perm:0,mal:0,ass:0,giorni:0}));
-    Object.entries(datiAnno).forEach(([dk,e])=>{
-      if(!e||!e.tipo) return;
-      const ms=parseInt(dk.split('-')[1])-1;
-      const ore=e.ore!=null&&e.ore>0?e.ore:quota;
-      byMese[ms].h+=ore; byMese[ms].giorni++;
-      if(e.tipo==='ferie')byMese[ms].ferie+=ore;
-      else if(e.tipo==='permesso'||e.tipo==='permesso_parziale')byMese[ms].perm+=ore;
-      else if(e.tipo==='malattia')byMese[ms].mal+=ore;
-      else byMese[ms].ass+=ore;
-    });
-
-    let mesRows='';
-    let totAnnH=0,totAnnFer=0,totAnnPer=0,totAnnMal=0,totAnnAss=0;
-    byMese.forEach((ms,mi)=>{
-      if(!ms.giorni) return;
-      totAnnH+=ms.h; totAnnFer+=ms.ferie; totAnnPer+=ms.perm; totAnnMal+=ms.mal; totAnnAss+=ms.ass;
-      mesRows+='<tr>'
-        +'<td style="font-weight:600">'+MESI[mi]+'</td>'
-        +'<td style="text-align:center">'+ms.giorni+'</td>'
-        +'<td style="text-align:right;font-weight:700">'+r2(ms.h)+'h</td>'
-        +'<td style="text-align:right;background:#C8E6C9">'+(ms.ferie>0?r2(ms.ferie)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#BBDEFB">'+(ms.perm>0?r2(ms.perm)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#FFCDD2">'+(ms.mal>0?r2(ms.mal)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#FFF9C4">'+(ms.ass>0?r2(ms.ass)+'h':'—')+'</td>'
-        +'</tr>';
-    });
-    mesRows+='<tr class="tot-row">'
-      +'<td><b>TOTALE '+annoKey+'</b></td>'
-      +'<td style="text-align:center">'+Object.keys(datiAnno).length+'</td>'
-      +'<td style="text-align:right">'+r2(totAnnH)+'h</td>'
-      +'<td style="text-align:right">'+r2(totAnnFer)+'h</td>'
-      +'<td style="text-align:right">'+r2(totAnnPer)+'h</td>'
-      +'<td style="text-align:right">'+r2(totAnnMal)+'h</td>'
-      +'<td style="text-align:right">'+r2(totAnnAss)+'h</td>'
-      +'</tr>';
-
-    body+='<div style="margin:3mm 8mm 1mm;font-size:10px;font-weight:700;color:#37474F">'+annoKey+'</div>'
-      +'<table><thead><tr>'
-      +'<th style="min-width:80px">MESE</th><th style="text-align:center">GIORNI</th>'
-      +'<th style="text-align:right">TOT h</th>'
-      +'<th style="text-align:right;background:#A5D6A7">FERIE h</th>'
-      +'<th style="text-align:right;background:#90CAF9">PERM. h</th>'
-      +'<th style="text-align:right;background:#EF9A9A">MALAT. h</th>'
-      +'<th style="text-align:right;background:#FFE082">ASS.NR h</th>'
-      +'</tr></thead><tbody>'+mesRows+'</tbody></table>';
-
-    // Detail: day by day for this year
-    const detailRows=Object.entries(datiAnno).sort((a,b)=>a[0].localeCompare(b[0])).map(([dk,e])=>{
-      if(!e||!e.tipo) return '';
-      const ore=e.ore!=null&&e.ore>0?e.ore:quota;
-      const dow=(new Date(dk+'T00:00:00').getDay()+6)%7;
-      const ggNome=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'][dow];
-      const bg=e.tipo==='ferie'?'#C8E6C9':e.tipo==='permesso'||e.tipo==='permesso_parziale'?'#BBDEFB':e.tipo==='malattia'?'#FFCDD2':'#FFF9C4';
-      return '<tr style="background:'+bg+'"><td>'+dk+'</td><td>'+ggNome+'</td>'
-        +'<td>'+e.tipo+(e.tipo==='permesso_parziale'?' (parziale)':'')+'</td>'
-        +'<td style="text-align:right;font-weight:700">'+r2(ore)+'h</td>'
-        +'<td style="color:#666">'+(e.note||'')+'</td></tr>';
-    }).join('');
-
-    body+='<details style="margin:1mm 8mm 3mm"><summary style="cursor:pointer;font-size:9px;color:#888">▶ Dettaglio giornaliero '+annoKey+'</summary>'
-      +'<table style="margin-top:3px"><thead><tr>'
-      +'<th>DATA</th><th>GIORNO</th><th>TIPO</th><th style="text-align:right">ORE</th><th>NOTE</th>'
-      +'</tr></thead><tbody>'+detailRows+'</tbody></table></details>';
-  });
-
-  _openWin('Calendario — '+nome, body);
-}
-
-// ── Menu stampa principale ──
-function apriMenuStampa(){
-  const div=document.createElement('div');
-  div.className='mbg open';
-  const modal=document.createElement('div');
-  modal.className='modal';
-  modal.style.cssText='width:600px';
-
-  const wkLabel=document.getElementById('wklbl').textContent||'—';
-  const nm=Object.keys(D.turni_db).sort();
-  const wk=D.week_start||'settimana';
-
-  // Riga con tasto stampa + tasto PDF
-  const riga=(lbl, fnStampa, fnPdf, colorS, colorP)=>'<div style="display:flex;gap:6px;margin-bottom:6px">'
-    +'<button onclick="'+fnStampa+';this.closest(\'.mbg\').remove()" '
-    +'style="flex:1;padding:9px 6px;background:'+(colorS||'#5C6BC0')+';color:#fff;border:none;'
-    +'border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">🖨️ '+lbl+'</button>'
-    +'<button onclick="'+fnPdf+';this.closest(\'.mbg\').remove()" '
-    +'style="padding:9px 12px;background:'+(colorP||'#2E7D32')+';color:#fff;border:none;'
-    +'border-radius:6px;cursor:pointer;font-size:11px;font-weight:700" title="Salva PDF direttamente">⬇️ PDF</button>'
-    +'</div>';
-
-  const dipOptions=nm.map(n=>'<option value="'+n+'">'+n+'</option>').join('');
-
-  modal.innerHTML='<div class="mh">🖨️ Stampa / Esporta PDF</div>'
-    +'<div style="padding:14px;display:flex;flex-direction:column;gap:10px">'
-
-    // Fogli giornalieri
-    +'<div><div style="font-size:10px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase">📅 Fogli giornalieri — '+wkLabel+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
-    +GG.map((g,gi)=>
-        riga(GGI(gi),
-          "stampaSingoloGiorno('"+g+"')",
-          "_generaPDF('"+GGI(gi)+"',_htmlGiorno('"+g+"'),_pdfName(['turni','"+(D.week_start||'sett')+"','"+g+"']))"
-        )
-      ).join('')
-    +'</div>'
-    +riga('TUTTI I GIORNI (unico documento)',
-        "stampaSettimana()",
-        "_generaPDF('Settimana '+wkLabel,_htmlSettimana(),_pdfName(['turni_settimana',wk]))",
-        '#1565C0','#1B5E20')
-    +'</div>'
-
-    // Report settimana
-    +'<div style="border-top:1px solid #EEE;padding-top:10px">'
-    +'<div style="font-size:10px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase">📊 Report settimana</div>'
-    +riga('Riepilogo',
-        "stampaRiepilogo()",
-        "_generaPDF('Riepilogo '+wkLabel,_htmlRiepilogo(),_pdfName(['riepilogo',wk]))",
-        '#00695C','#1B5E20')
-    +riga('Note turni',
-        "stampaNoteTab()",
-        "_generaPDF('Note '+wkLabel,_htmlNote(),_pdfName(['note',wk]))",
-        '#37474F','#1B5E20')
-    +riga('Produttività',
-        "stampaProd()",
-        "_generaPDF('Produttività '+wkLabel,_htmlProd(),_pdfName(['produttivita',wk]))",
-        '#1565C0','#1B5E20')
-    +'</div>'
-
-    // Calendario
-    +'<div style="border-top:1px solid #EEE;padding-top:10px">'
-    +'<div style="font-size:10px;font-weight:700;color:#888;margin-bottom:6px;text-transform:uppercase">📅 Calendario ferie / assenze</div>'
-    +riga('Mese corrente',
-        "stampaCalendarioMese()",
-        "_generaPDF('Calendario '+(new Date()).toLocaleDateString('it-IT',{month:'long',year:'numeric'}),_htmlCalendarioMese(),_pdfName(['calendario',String(_ferieAnno),String(_ferieMese+1)]))",
-        '#6A1B9A','#4A148C')
-    +'<div style="display:flex;gap:6px">'
-    +'<button onclick="_generaPDF(\'Calendario \'+document.getElementById(\'ps-dip2\').value,_htmlCalendarioDip(document.getElementById(\'ps-dip2\').value),_pdfName([\'calendario_dip\',document.getElementById(\'ps-dip2\').value]));this.closest(\'.mbg\').remove()" '
-    +'style="padding:9px 12px;background:#1B5E20;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:11px;font-weight:700">⬇️ PDF per dipendente</button>'
-    +'<button onclick="stampaCalendarioDipendente(document.getElementById(\'ps-dip2\').value);this.closest(\'.mbg\').remove()" '
-    +'style="padding:9px 12px;background:#2E7D32;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600">🖨️ Stampa</button>'
-    +'<select id="ps-dip2" style="flex:1;padding:6px;border:1px solid #CCC;border-radius:4px;font-size:11px">'+dipOptions+'</select>'
-    +'</div>'
-    +'</div>'
-
-    // DB
-    +'<div style="border-top:1px solid #EEE;padding-top:10px;display:flex;gap:6px">'
-    +riga('DB dipendenti',"stampaDB()","_generaPDF('DB Dipendenti',_htmlDB(),_pdfName(['db_dipendenti',wk]))","#455A64","#1B5E20")
-    +'</div>'
-
-    +'<div style="text-align:right;border-top:1px solid #EEE;padding-top:10px">'
-    +'<button class="btn" onclick="this.closest(\'.mbg\').remove()">Chiudi</button>'
-    +'</div>'
-    +'</div>';
-
-  div.appendChild(modal);
-  div.addEventListener('click',e=>{if(e.target===div)div.remove();});
-  document.body.appendChild(div);
-}
+// Fogli della settimana (un giorno, tutti i giorni, riepilogo, note, produttività, anagrafica): app/stampe98.js.
 
 // ── Hook: ogni modifica schedula salvataggio cloud ──
 (function(){
@@ -9173,181 +8888,6 @@ async function _generaPDF(titleStr, htmlBody, filename){
 // Costruisce filename sicuro
 function _pdfName(parts){
   return parts.filter(Boolean).join('_').replace(/[^a-zA-Z0-9_\-\.àèìòùÀÈÌÒÙ]/g,'_').replace(/__+/g,'_') + '.pdf';
-}
-
-// ── Builder HTML per PDF (usati da _generaPDF) ──
-function _htmlGiorno(g){
-  const gi=GG.indexOf(g);
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const lunedi=D.week_start?new Date(D.week_start+'T00:00:00'):null;
-  const dataStr=lunedi?new Date(lunedi.getTime()+gi*86400000).toLocaleDateString('it-IT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}):'';
-  return '<div class="ptitle">'+GGI(gi)+'<span class="psubtitle">'+dataStr+' — '+wkLabel+'</span></div>'
-    +'<table><thead><tr><th style="min-width:110px">DIPENDENTE</th><th>TURNO</th>'
-    +'<th>NOTE</th><th style="min-width:110px">ORARI</th>'
-    +'<th>CAUSALE</th><th style="text-align:right">H.GG</th><th style="text-align:right">H.WK</th>'
-    +'</tr></thead><tbody>'+buildDayRows(g)+'</tbody></table>';
-}
-
-function _htmlSettimana(){
-  const wkLabel=document.getElementById('wklbl').textContent||D.week_start||'';
-  const lunedi=D.week_start?new Date(D.week_start+'T00:00:00'):null;
-  let body='<div style="text-align:center;padding:4mm 0;font-size:14px;font-weight:700;color:#1565C0">📅 '+wkLabel+'</div>';
-  GG.forEach((g,gi)=>{
-    const rows=buildDayRows(g);
-    const d=lunedi?new Date(lunedi.getTime()+gi*86400000):null;
-    const dataStr=d?d.toLocaleDateString('it-IT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'}):'';
-    body+='<div class="ptitle'+(gi>0?' pg':'')+'">'+GGI(gi)+'<span class="psubtitle">'+dataStr+'</span></div>'
-      +'<table><thead><tr><th style="min-width:110px">DIPENDENTE</th><th>TURNO</th>'
-      +'<th>NOTE</th><th style="min-width:110px">ORARI</th>'
-      +'<th>CAUSALE</th><th style="text-align:right">H.GG</th><th style="text-align:right">H.WK</th>'
-      +'</tr></thead><tbody>'+rows+'</tbody></table>';
-  });
-  return body;
-}
-
-function _htmlRiepilogo(){
-  if(typeof renderRiep==='function'){
-    const p=document.getElementById('p-riep');
-    if(p&&!p.innerHTML)renderRiep();
-    const wkLabel=document.getElementById('wklbl').textContent||'';
-    return '<div class="ptitle">📋 Riepilogo <span class="psubtitle">'+wkLabel+'</span></div>'
-      +'<div style="padding:0 8mm">'+(document.getElementById('p-riep')?.innerHTML||'')+'</div>';
-  }
-  return '';
-}
-
-function _htmlNote(){
-  if(typeof renderNote==='function'){
-    const p=document.getElementById('p-note');
-    if(p&&!p.innerHTML)renderNote();
-    const wkLabel=document.getElementById('wklbl').textContent||'';
-    return '<div class="ptitle">📝 Note <span class="psubtitle">'+wkLabel+'</span></div>'
-      +'<div style="padding:0 8mm">'+(document.getElementById('p-note')?.innerHTML||'')+'</div>';
-  }
-  return '';
-}
-
-function _htmlProd(){
-  if(typeof renderProd==='function'){
-    const p=document.getElementById('p-prod');
-    if(p&&!p.innerHTML)renderProd();
-    const wkLabel=document.getElementById('wklbl').textContent||'';
-    return '<div class="ptitle">📊 Produttività <span class="psubtitle">'+wkLabel+'</span></div>'
-      +'<div style="padding:0 8mm">'+(document.getElementById('p-prod')?.innerHTML||'')+'</div>';
-  }
-  return '';
-}
-
-function _htmlDB(){
-  if(typeof renderDB==='function'){
-    const p=document.getElementById('p-db');
-    if(p&&!p.innerHTML)renderDB();
-    return '<div class="ptitle">👥 DB Dipendenti</div>'
-      +'<div style="padding:0 8mm">'+(document.getElementById('p-db')?.innerHTML||'')+'</div>';
-  }
-  return '';
-}
-
-function _htmlCalendarioMese(anno, mese){
-  // Costruisce HTML tabella calendario mese usando la logica di stampaCalendarioMese
-  // Richiama la funzione esistente ma cattura il contenuto invece di aprire una finestra
-  if(anno===undefined){anno=_ferieAnno;mese=_ferieMese;}
-  const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-  const GSETT=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-  const annoKey=String(anno);
-  const numGiorni=new Date(anno,mese+1,0).getDate();
-  const nm=Object.keys(D.turni_db).sort();
-  let thDays='<th style="min-width:90px">DIPENDENTE</th>';
-  for(let d=1;d<=numGiorni;d++){
-    const dow=(new Date(anno,mese,d).getDay()+6)%7;
-    const isWk=dow>=5;
-    thDays+='<th style="text-align:center;min-width:26px;font-size:8px;background:'+(isWk?'#546E7A':'#1565C0')+';color:#fff">'
-      +'<div>'+d+'</div><div style="font-size:7px;opacity:.7">'+GSETT[dow]+'</div></th>';
-  }
-  thDays+='<th style="text-align:right">TOT</th><th style="text-align:right">Fer.</th>'
-    +'<th style="text-align:right">Perm.</th><th style="text-align:right">Mal.</th>';
-  let dipRows='';
-  nm.forEach(nome=>{
-    const quota=_calOreGiorno(nome);
-    const dati=(D.ferie_annuali||{})[annoKey]?.[nome]||{};
-    let totH=0,totFer=0,totPer=0,totMal=0;
-    let cells='<td style="font-weight:700">'+nome+'</td>';
-    for(let d=1;d<=numGiorni;d++){
-      const mk=annoKey+'-'+String(mese+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-      const e=dati[mk];
-      const dow=(new Date(anno,mese,d).getDay()+6)%7;
-      const isWk=dow>=5;
-      if(e&&e.tipo){
-        const ore=e.ore>0?e.ore:quota;
-        const bg=e.tipo==='ferie'?'#C8E6C9':e.tipo==='permesso'||e.tipo==='permesso_parziale'?'#BBDEFB':e.tipo==='malattia'?'#FFCDD2':'#FFF9C4';
-        const abbr=e.tipo==='ferie'?'F':e.tipo==='permesso'||e.tipo==='permesso_parziale'?'P':e.tipo==='malattia'?'M':'A';
-        cells+='<td style="text-align:center;background:'+bg+';font-size:8px;font-weight:700" title="'+(e.note||'')+'">'
-          +'<div>'+abbr+'</div>'+(ore?'<div style="font-size:7px">'+ore+'h</div>':'')+'</td>';
-        if(e.tipo==='ferie')totFer+=ore;
-        else if(e.tipo==='permesso'||e.tipo==='permesso_parziale')totPer+=ore;
-        else if(e.tipo==='malattia')totMal+=ore;
-        totH+=ore;
-      } else {
-        cells+='<td style="text-align:center;'+(isWk?'background:#F5F5F5;color:#CCC':'')+'">'+(isWk?'R':'')+'</td>';
-      }
-    }
-    cells+='<td style="text-align:right;font-weight:700;background:#E3F2FD">'+(totH>0?r2(totH)+'h':'')+'</td>'
-      +'<td style="text-align:right;background:#C8E6C9">'+(totFer>0?r2(totFer)+'h':'')+'</td>'
-      +'<td style="text-align:right;background:#BBDEFB">'+(totPer>0?r2(totPer)+'h':'')+'</td>'
-      +'<td style="text-align:right;background:#FFCDD2">'+(totMal>0?r2(totMal)+'h':'')+'</td>';
-    if(totH>0||Object.keys(dati).some(k=>k.startsWith(annoKey+'-'+String(mese+1).padStart(2,'0'))))
-      dipRows+='<tr>'+cells+'</tr>';
-  });
-  return '<div class="ptitle">📅 Calendario '+MESI[mese]+' '+anno+'</div>'
-    +'<div style="overflow-x:auto;margin:0 8mm">'
-    +'<table style="margin:0;width:100%"><thead><tr>'+thDays+'</tr></thead>'
-    +'<tbody>'+(dipRows||'<tr><td colspan="99" style="text-align:center;color:#888;padding:12px">Nessuna voce</td></tr>')+'</tbody></table></div>'
-    +'<div style="margin:4px 8mm;font-size:9px;color:#888">'
-    +'<span style="background:#C8E6C9;padding:1px 5px;border-radius:2px;margin-right:3px">F=Ferie</span>'
-    +'<span style="background:#BBDEFB;padding:1px 5px;border-radius:2px;margin-right:3px">P=Permesso</span>'
-    +'<span style="background:#FFCDD2;padding:1px 5px;border-radius:2px;margin-right:3px">M=Malattia</span>'
-    +'<span style="background:#FFF9C4;padding:1px 5px;border-radius:2px">A=Assenza NR</span></div>';
-}
-
-function _htmlCalendarioDip(nome){
-  if(!nome) return '';
-  const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-  const fte=D.turni_db[nome]?.fte||40;
-  const quota=_calOreGiorno(nome);
-  const anniDisp=[...(new Set(Object.keys(D.ferie_annuali||{})))].sort().reverse();
-  if(!anniDisp.length) anniDisp.push(String(new Date().getFullYear()));
-  let body='<div class="ptitle">👤 '+nome+' <span class="psubtitle">FTE: '+fte+'h/sett</span></div>';
-  anniDisp.forEach(annoKey=>{
-    const datiAnno=(D.ferie_annuali||{})[annoKey]?.[nome]||{};
-    if(!Object.keys(datiAnno).length) return;
-    const byMese=Array(12).fill(null).map(()=>({h:0,ferie:0,perm:0,mal:0,ass:0,giorni:0}));
-    Object.entries(datiAnno).forEach(([dk,e])=>{
-      if(!e||!e.tipo) return;
-      const ms=parseInt(dk.split('-')[1])-1;
-      const ore=e.ore>0?e.ore:quota;
-      byMese[ms].h+=ore; byMese[ms].giorni++;
-      if(e.tipo==='ferie')byMese[ms].ferie+=ore;
-      else if(e.tipo==='permesso'||e.tipo==='permesso_parziale')byMese[ms].perm+=ore;
-      else if(e.tipo==='malattia')byMese[ms].mal+=ore;
-      else byMese[ms].ass+=ore;
-    });
-    let mesRows='';
-    byMese.forEach((ms,mi)=>{
-      if(!ms.giorni) return;
-      mesRows+='<tr><td>'+MESI[mi]+'</td><td style="text-align:center">'+ms.giorni+'</td>'
-        +'<td style="text-align:right;font-weight:700">'+r2(ms.h)+'h</td>'
-        +'<td style="text-align:right;background:#C8E6C9">'+(ms.ferie>0?r2(ms.ferie)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#BBDEFB">'+(ms.perm>0?r2(ms.perm)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#FFCDD2">'+(ms.mal>0?r2(ms.mal)+'h':'—')+'</td>'
-        +'<td style="text-align:right;background:#FFF9C4">'+(ms.ass>0?r2(ms.ass)+'h':'—')+'</td></tr>';
-    });
-    body+='<div style="margin:2mm 8mm 1mm;font-size:10px;font-weight:700;color:#37474F">'+annoKey+'</div>'
-      +'<table><thead><tr><th>MESE</th><th style="text-align:center">GG</th>'
-      +'<th style="text-align:right">TOT h</th><th style="text-align:right">FERIE h</th>'
-      +'<th style="text-align:right">PERM. h</th><th style="text-align:right">MAL. h</th>'
-      +'<th style="text-align:right">ASS.NR h</th></tr></thead><tbody>'+mesRows+'</tbody></table>';
-  });
-  return body;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -9623,406 +9163,7 @@ document.addEventListener('keydown', function(e){
   if(openModal){ openModal.classList.remove('open'); }
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// STAMPA FERIE AVANZATA — selezione periodo + dipendente/PV
-// ═══════════════════════════════════════════════════════════════════
-function apriStampaCalendarioAvanzata(){
-  document.getElementById('cal-print-overlay')?.remove();
-
-  const oggi = new Date();
-  const primoMese = new Date(oggi.getFullYear(), oggi.getMonth(), 1).toISOString().split('T')[0];
-  const fineAnno  = new Date(oggi.getFullYear(), 11, 31).toISOString().split('T')[0];
-  const nm = Object.keys(D.turni_db||{}).sort();
-
-  const overlay = document.createElement('div');
-  overlay.id = 'cal-print-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:8000;background:rgba(0,0,0,.5);'
-    +'display:flex;align-items:center;justify-content:center;font-family:inherit';
-  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
-
-  overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);
-      width:520px;max-width:96vw;max-height:90vh;overflow-y:auto">
-      <div style="background:#6A1B9A;color:#fff;padding:14px 18px;display:flex;
-        align-items:center;position:sticky;top:0;z-index:1">
-        <span style="font-size:15px;font-weight:700">📅 Report calendario ferie</span>
-        <div style="flex:1"></div>
-        <button onclick="document.getElementById('cal-print-overlay').remove()"
-          style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:5px;
-            padding:3px 10px;cursor:pointer;font-size:15px">✕</button>
-      </div>
-      <div style="padding:18px;display:flex;flex-direction:column;gap:14px">
-
-        <!-- Periodo -->
-        <div>
-          <div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;
-            margin-bottom:8px;letter-spacing:.5px">📆 Periodo</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div>
-              <label style="font-size:11px;color:#555;display:block;margin-bottom:4px">Dal</label>
-              <input type="date" id="cpa-dal" value="${primoMese}"
-                style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;
-                  font-size:13px;box-sizing:border-box">
-            </div>
-            <div>
-              <label style="font-size:11px;color:#555;display:block;margin-bottom:4px">Al</label>
-              <input type="date" id="cpa-al" value="${fineAnno}"
-                style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;
-                  font-size:13px;box-sizing:border-box">
-            </div>
-          </div>
-        </div>
-
-        <!-- Chi stampare -->
-        <div>
-          <div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;
-            margin-bottom:8px;letter-spacing:.5px">👥 Chi</div>
-          <div style="display:flex;flex-direction:column;gap:6px">
-            <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;
-              border:2px solid #DDD;border-radius:8px;cursor:pointer"
-              id="lbl-pv">
-              <input type="radio" name="cpa-chi" value="pv" checked
-                style="accent-color:#6A1B9A" onchange="_cpaSelChi(this)">
-              <div>
-                <div style="font-weight:700;font-size:13px">🏪 Tutto il punto vendita</div>
-                <div style="font-size:11px;color:#888">Un foglio per ogni dipendente</div>
-              </div>
-            </label>
-            <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;
-              border:2px solid #DDD;border-radius:8px;cursor:pointer" id="lbl-sing"
-              onclick="document.querySelector('[name=cpa-chi][value=singolo]').checked=true;_cpaSelChi(document.querySelector('[name=cpa-chi][value=singolo]'))">
-              <input type="radio" name="cpa-chi" value="singolo"
-                style="accent-color:#6A1B9A" onchange="_cpaSelChi(this)">
-              <div style="flex:1">
-                <div style="font-weight:700;font-size:13px">👤 Singolo dipendente</div>
-              </div>
-              <select id="cpa-dip" style="padding:6px 10px;border:1px solid #DDD;
-                border-radius:6px;font-size:12px"
-                onchange="document.querySelector('[name=cpa-chi][value=singolo]').checked=true;_cpaSelChi(document.querySelector('[name=cpa-chi][value=singolo]'))">
-                ${nm.map(n=>`<option value="${n}">${n}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Flag tipi da includere -->
-        <div>
-          <div style="font-size:11px;font-weight:700;color:#888;text-transform:uppercase;
-            margin-bottom:8px;letter-spacing:.5px">🏷️ Cosa includere nel report</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-            ${[
-              ['cpa-t-ferie',    '#C8E6C9', '#1B5E20', '🏖️', 'Ferie'],
-              ['cpa-t-permesso', '#BBDEFB', '#0D47A1', '📋', 'Permessi'],
-              ['cpa-t-malattia', '#FFCDD2', '#C62828', '🤒', 'Malattia'],
-              ['cpa-t-assenza',  '#FFF9C4', '#795548', '📝', 'Assenze NR'],
-            ].map(([id,bg,c,ico,lbl])=>`
-              <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-                background:${bg};border-radius:7px;cursor:pointer;font-size:12px;
-                font-weight:600;color:${c}">
-                <input type="checkbox" id="${id}" checked style="accent-color:${c}">
-                ${ico} ${lbl}
-              </label>`).join('')}
-          </div>
-          <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-            margin-top:6px;background:#F5F5F5;border-radius:7px;cursor:pointer;
-            font-size:12px;color:#555">
-            <input type="checkbox" id="cpa-vuoti" style="accent-color:#6A1B9A">
-            📅 Mostra anche i giorni senza eventi (calendario completo)
-          </label>
-        </div>
-
-        <!-- Azioni -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:4px">
-          <button onclick="_eseguiStampaCalendario('stampa')"
-            style="padding:12px;background:#6A1B9A;color:#fff;border:none;border-radius:8px;
-              font-size:13px;font-weight:700;cursor:pointer">🖨️ Stampa</button>
-          <button onclick="_eseguiStampaCalendario('pdf')"
-            style="padding:12px;background:#4A148C;color:#fff;border:none;border-radius:8px;
-              font-size:13px;font-weight:700;cursor:pointer">⬇️ Salva PDF</button>
-        </div>
-
-      </div>
-    </div>`;
-
-  document.body.appendChild(overlay);
-}
-
-function _cpaSelChi(radio){
-  document.getElementById('lbl-pv').style.borderColor   = radio.value==='pv'?'#6A1B9A':'#DDD';
-  document.getElementById('lbl-sing').style.borderColor = radio.value==='singolo'?'#6A1B9A':'#DDD';
-}
-
-async function _eseguiStampaCalendario(mode){
-  const dal  = document.getElementById('cpa-dal')?.value;
-  const al   = document.getElementById('cpa-al')?.value;
-  const chi  = document.querySelector('input[name="cpa-chi"]:checked')?.value||'pv';
-  const dip  = document.getElementById('cpa-dip')?.value;
-  const mostraVuoti = document.getElementById('cpa-vuoti')?.checked||false;
-
-  // Flag tipi
-  const tipiAttivi = {
-    ferie:    document.getElementById('cpa-t-ferie')?.checked!==false,
-    permesso: document.getElementById('cpa-t-permesso')?.checked!==false,
-    malattia: document.getElementById('cpa-t-malattia')?.checked!==false,
-    assenza:  document.getElementById('cpa-t-assenza')?.checked!==false,
-  };
-
-  if(!dal||!al){ alert('Seleziona il periodo'); return; }
-  if(new Date(dal)>new Date(al)){ alert('"Al" deve essere dopo "Dal"'); return; }
-
-  // Verifica almeno un tipo selezionato
-  if(!Object.values(tipiAttivi).some(Boolean)){
-    alert('Seleziona almeno un tipo da includere nel report');
-    return;
-  }
-
-  document.getElementById('cal-print-overlay')?.remove();
-
-  const soloNome = chi==='singolo' ? dip : null;
-  const label    = soloNome || 'Punto Vendita';
-  const html     = _buildCalPeriodo(new Date(dal+'T00:00:00'), new Date(al+'T00:00:00'),
-                     soloNome, mostraVuoti, tipiAttivi);
-  const fname    = ['report_ferie', dal, al, label.replace(/\s+/g,'_')].join('_')+'.pdf';
-
-  if(mode==='pdf'){
-    await _generaPDF('Report ferie '+label, html, fname);
-  } else {
-    _openWin('Report ferie '+label, _printToolbar(label+' · '+dal+' → '+al)+html);
-  }
-}
-
-function _buildCalPeriodo(dalD, alD, soloNome, mostraVuoti, tipiAttivi){
-  const MESI  = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno',
-                 'Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-  const GSETT = ['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-  const GG_MAP= ['DOM','LUN','MAR','MER','GIO','VEN','SAB'];
-  const nomi  = soloNome ? [soloNome] : Object.keys(D.turni_db||{}).sort();
-
-  const TA = tipiAttivi || {ferie:true,permesso:true,malattia:true,assenza:true};
-
-  const TIPO_STYLE = {
-    ferie:            {bg:'#C8E6C9', c:'#1B5E20', abbr:'F'},
-    permesso:         {bg:'#BBDEFB', c:'#0D47A1', abbr:'P'},
-    permesso_parziale:{bg:'#DCEEFB', c:'#0D47A1', abbr:'PP'},
-    malattia:         {bg:'#FFCDD2', c:'#C62828', abbr:'M'},
-    assenza:          {bg:'#FFF9C4', c:'#795548', abbr:'A'},
-  };
-
-  function tipoAttivo(tipo){
-    if(!tipo) return false;
-    if(tipo==='ferie')  return TA.ferie!==false;
-    if(tipo==='permesso'||tipo==='permesso_parziale') return TA.permesso!==false;
-    if(tipo==='malattia') return TA.malattia!==false;
-    if(tipo==='assenza')  return TA.assenza!==false;
-    return true;
-  }
-
-  // Helper: recupera orario salvato per un dipendente in una data specifica
-  // Cerca in entries corrente e in storico_turni
-  function getTurnoPerData(nome, dataObj){
-    const dow    = dataObj.getDay(); // 0=Dom
-    const ggName = GG_MAP[dow];
-    // Calcola lunedì della settimana
-    const lunedi = new Date(dataObj);
-    const diffLun = (dow === 0 ? -6 : 1 - dow);
-    lunedi.setDate(dataObj.getDate() + diffLun);
-    const wkKey = lunedi.toISOString().split('T')[0];
-
-    let entry = null;
-    // 1. Settimana corrente
-    if(D.week_start === wkKey){
-      entry = (D.entries[ggName]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-    }
-    // 2. Storico
-    if(!entry && D.storico_turni){
-      const wkData = D.storico_turni[wkKey];
-      if(wkData) entry = (wkData[ggName]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-      // 3. Cerca in tutti gli storici se non trovato
-      if(!entry){
-        for(const [wk, wkD] of Object.entries(D.storico_turni)){
-          if(wk === wkKey) continue;
-          const wkS = new Date(wk+'T00:00:00');
-          const wkE = new Date(wkS); wkE.setDate(wkS.getDate()+6);
-          if(dataObj >= wkS && dataObj <= wkE){
-            entry = (wkD[ggName]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-            if(entry) break;
-          }
-        }
-      }
-    }
-    if(!entry) return null;
-    // Formatta orari: "09:00–17:00" oppure "09:00–13:00 / 14:00–17:00"
-    const fasce = [];
-    for(let i=1;i<=4;i++){
-      if(entry['e'+i]&&entry['u'+i]) fasce.push(entry['e'+i]+'–'+entry['u'+i]);
-    }
-    return fasce.join(' / ') || null;
-  }
-
-  let html = '';
-  let cursorMese = new Date(dalD.getFullYear(), dalD.getMonth(), 1);
-  const alMese   = new Date(alD.getFullYear(), alD.getMonth(), 1);
-
-  while(cursorMese <= alMese){
-    const anno   = cursorMese.getFullYear();
-    const mese   = cursorMese.getMonth();
-    const annoKey= String(anno);
-    const numGG  = new Date(anno, mese+1, 0).getDate();
-
-    const giorniRange = [];
-    for(let d=1; d<=numGG; d++){
-      const gd = new Date(anno,mese,d);
-      if(gd>=dalD && gd<=alD) giorniRange.push(d);
-    }
-    if(!giorniRange.length){ cursorMese.setMonth(cursorMese.getMonth()+1); continue; }
-
-    // Header colonne — più spazio per gli orari
-    let thDays = `<th style="min-width:110px;position:sticky;left:0;background:#6A1B9A;
-      color:#fff;font-size:11px;z-index:1">DIPENDENTE</th>`;
-    giorniRange.forEach(d=>{
-      const dow  = new Date(anno,mese,d).getDay();
-      const isWk = dow===0||dow===6;
-      thDays += `<th style="text-align:center;min-width:52px;font-size:8px;
-        padding:3px 2px;background:${isWk?'#546E7A':'#6A1B9A'};color:#fff">
-        <div style="font-weight:800">${d}</div>
-        <div style="opacity:.7">${GSETT[dow]}</div></th>`;
-    });
-    const colTot = [
-      ['TOT',  '#6A1B9A','#fff'],
-      ...(TA.ferie    ? [['FER','#2E7D32','#fff']] : []),
-      ...(TA.permesso ? [['PER','#0D47A1','#fff']] : []),
-      ...(TA.malattia ? [['MAL','#C62828','#fff']] : []),
-      ...(TA.assenza  ? [['ASS','#795548','#fff']] : []),
-    ];
-    colTot.forEach(([lbl,bg,c])=>{
-      thDays += `<th style="text-align:right;background:${bg};color:${c};
-        font-size:9px;white-space:nowrap;padding:2px 5px">${lbl}<br>h</th>`;
-    });
-
-    let dipRows = '';
-    const totMese = {tot:0,ferie:0,permesso:0,malattia:0,assenza:0};
-
-    nomi.forEach(nome=>{
-      const dati  = (D.ferie_annuali||{})[annoKey]?.[nome]||{};
-      const quota = _calOreGiorno(nome);
-      let hasDati = false;
-      const tot   = {tot:0,ferie:0,permesso:0,malattia:0,assenza:0};
-
-      let cells = `<td style="font-weight:700;position:sticky;left:0;background:#FAFAFA;
-        white-space:nowrap;font-size:11px;padding:4px 8px;border-right:1px solid #EEE;
-        min-width:110px">${nome}</td>`;
-
-      giorniRange.forEach(d=>{
-        const dataObj = new Date(anno,mese,d);
-        const dow     = dataObj.getDay();
-        const isWk    = dow===0||dow===6;
-        const mk      = annoKey+'-'+String(mese+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
-        const e       = dati[mk];
-        // Turno lavorativo salvato (dal planning)
-        const turno   = getTurnoPerData(nome, dataObj);
-
-        if(e && e.tipo && tipoAttivo(e.tipo)){
-          // CAUSALE (ferie, malattia, permesso, ecc.)
-          hasDati = true;
-          const ore = e.ore>0 ? e.ore : quota;
-          const st  = e.tipo==='PERM.RICHIES.' ? _permBgColor(e)
-                    : TIPO_STYLE[e.tipo]||{bg:'#F5F5F5',c:'#555',abbr:'?'};
-          tot.tot += ore;
-          const cat = e.tipo==='permesso'||e.tipo==='permesso_parziale'?'permesso':e.tipo;
-          if(tot[cat]!==undefined) tot[cat]+=ore;
-
-          cells += `<td style="text-align:center;background:${st.bg};color:${st.c};
-            font-size:8px;font-weight:700;padding:2px 1px;border:1px solid rgba(0,0,0,.05);
-            vertical-align:top" title="${e.tipo+(e.note?' — '+e.note:'')}">
-            <div style="font-weight:800">${st.abbr}</div>
-            ${ore?`<div style="font-size:7px">${ore}h</div>`:''}
-            ${e.fascia_dal&&e.fascia_al?`<div style="font-size:7px;opacity:.7">${e.fascia_dal}–${e.fascia_al}</div>`:''}
-          </td>`;
-
-        } else if(e && e.tipo && !tipoAttivo(e.tipo)){
-          // Tipo filtrato — grigio
-          cells += `<td style="background:#F9F9F9;border:1px solid #F0F0F0;vertical-align:top">
-            ${turno?`<div style="font-size:7px;color:#BBB;text-align:center;padding:1px">${turno}</div>`:''}
-          </td>`;
-
-        } else if(turno){
-          // TURNO LAVORATIVO (nessuna causale, solo orari)
-          hasDati = true;
-          cells += `<td style="text-align:center;background:#fff;border:1px solid #E3E8F0;
-            padding:2px 1px;vertical-align:top;font-size:7px;color:#1565C0;font-weight:600;
-            white-space:nowrap">
-            ${turno.split(' / ').map(f=>`<div>${f}</div>`).join('')}
-          </td>`;
-
-        } else if(isWk && mostraVuoti){
-          cells += `<td style="background:#F5F5F5;border:1px solid #F0F0F0;text-align:center;
-            font-size:8px;color:#DDD">R</td>`;
-        } else if(mostraVuoti){
-          cells += `<td style="border:1px solid #F5F5F5"></td>`;
-        } else {
-          cells += `<td style="background:${isWk?'#F5F5F5':''};border:1px solid #F5F5F5"></td>`;
-        }
-      });
-
-      // Totali
-      const fmtT = v => v>0 ? `<b>${r2(v)}</b>` : '<span style="color:#CCC">—</span>';
-      colTot.forEach(([lbl,bg,c])=>{
-        const key = lbl==='TOT'?'tot':lbl==='FER'?'ferie':lbl==='PER'?'permesso':
-                    lbl==='MAL'?'malattia':'assenza';
-        cells += `<td style="text-align:right;background:${bg}22;color:${c};
-          font-size:11px;padding:2px 6px;white-space:nowrap">${fmtT(tot[key])}</td>`;
-        if(tot[key]) totMese[key==='tot'?'tot':key] += tot[key];
-      });
-
-      if(hasDati || mostraVuoti){
-        dipRows += `<tr style="border-bottom:1px solid #F0F0F0">${cells}</tr>`;
-      }
-    });
-
-    // Riga totali mese
-    let totRow = `<td style="font-weight:800;font-size:11px;padding:4px 8px;
-      background:#6A1B9A;color:#fff;position:sticky;left:0">TOTALE MESE</td>`;
-    giorniRange.forEach(()=>{ totRow+=`<td style="background:#E8EAF6"></td>`; });
-    colTot.forEach(([lbl,bg,c])=>{
-      const key = lbl==='TOT'?'tot':lbl==='FER'?'ferie':lbl==='PER'?'permesso':
-                  lbl==='MAL'?'malattia':'assenza';
-      const v = totMese[key]||0;
-      totRow += `<td style="text-align:right;background:${bg};color:${c};
-        font-size:12px;font-weight:800;padding:3px 6px">${v>0?r2(v)+'h':'—'}</td>`;
-    });
-
-    if(!dipRows){
-      dipRows = `<tr><td colspan="999" style="text-align:center;padding:10px;
-        color:#AAA;font-size:11px">Nessuna voce per questo mese</td></tr>`;
-    }
-
-    html += `
-      <div class="${html?'pg':''}">
-        <div class="ptitle">📅 ${MESI[mese]} ${anno}
-          <span class="psubtitle">${soloNome||'Punto Vendita'}</span>
-        </div>
-        <div style="overflow-x:auto;margin:0 8mm">
-          <table style="margin:0;border-collapse:collapse;font-size:11px">
-            <thead><tr>${thDays}</tr></thead>
-            <tbody>${dipRows}</tbody>
-            <tfoot><tr style="border-top:2px solid #6A1B9A">${totRow}</tr></tfoot>
-          </table>
-        </div>
-        <div style="margin:4px 8mm;font-size:9px;color:#888;display:flex;gap:10px;flex-wrap:wrap">
-          ${Object.entries(TIPO_STYLE).filter(([t])=>tipoAttivo(t)).map(([t,st])=>
-            `<span style="background:${st.bg};color:${st.c};padding:1px 7px;
-              border-radius:3px;font-weight:700">${st.abbr}=${t}</span>`
-          ).join('')}
-          <span style="color:#1565C0;font-weight:700">■=Turno lavorativo</span>
-        </div>
-      </div>`;
-
-    cursorMese.setMonth(cursorMese.getMonth()+1);
-  }
-
-  return html || `<div style="padding:24px;text-align:center;color:#888">
-    Nessun dato nel periodo selezionato</div>`;
-}
+// Calendario ferie e presenze: finestre e stampe in app/stampe-persone.js.
 
 // ═══════════════════════════════════════════════════════════════════
 // RICHIESTE FERIE / PERMESSI
@@ -10386,7 +9527,7 @@ async function generaDocumentoRichiesta(req, modalita){
 function apriNuovaRichiesta(dipendente, dal, al, tipoPrecomp, notePrecomp){
   document.getElementById('rif-overlay')?.remove();
   const nm   = Object.keys(D.turni_db||{}).sort();
-  const oggi = new Date().toISOString().split('T')[0];
+  const oggi = _repYmd(new Date());
   const tp   = tipoPrecomp||'ferie';
 
   const overlay = document.createElement('div');
@@ -10587,7 +9728,7 @@ function apriArchivioRichieste(){
   // Range predefinito: 1 mese fa → 1 mese avanti
   const dal1m = new Date(oggi); dal1m.setMonth(dal1m.getMonth()-1);
   const al1m  = new Date(oggi); al1m.setMonth(al1m.getMonth()+1);
-  const fmtDate = d => d.toISOString().split('T')[0];
+  const fmtDate = d => _repYmd(d);
 
   // Anni disponibili (dal primo anno in ferie_annuali al corrente+1)
   const anniDisp = [];
@@ -10864,7 +10005,7 @@ async function _archRifiuta(id){
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape')return;
   const ids=['apri-menu-overlay','salva-menu-overlay','account-menu-overlay',
-    'rif-overlay','arch-overlay','cal-print-overlay','ob-overlay'];
+    'rif-overlay','arch-overlay','ob-overlay'];
   for(const id of ids){const el=document.getElementById(id);if(el){el.remove();return;}}
   const sub=document.getElementById('subscription-screen');
   if(sub&&sub.style.display!=='none'){sub.style.display='none';return;}
@@ -11833,282 +10974,6 @@ function isDomenica(dateKey){
 // Verifica se è sabato
 function isSabato(dateKey){
   return new Date(dateKey+'T00:00:00').getDay()===6;
-}
-
-// ══════════════════════════════════════════════════════════════
-// REPORT PRESENZE — Festività, sabati, domeniche, clausole
-// ══════════════════════════════════════════════════════════════
-function apriReportPresenze(){
-  document.getElementById('rep-pres-overlay')?.remove();
-
-  const oggi = new Date();
-  const nm   = Object.keys(D.turni_db||{}).sort();
-
-  // Default: mese corrente
-  const dalDef = oggi.getFullYear()+'-'+String(oggi.getMonth()+1).padStart(2,'0')+'-01';
-  const alDef  = new Date(oggi.getFullYear(), oggi.getMonth()+1, 0)
-                   .toISOString().split('T')[0];
-
-  // Anni disponibili
-  const _fa=D.ferie_annuali||{};
-  const _faKeys=Object.keys(_fa).map(Number).filter(Boolean);
-  const annoMin=_faKeys.length?Math.min(..._faKeys,oggi.getFullYear()):oggi.getFullYear();
-  const anniDisp = [];
-  for(let a=annoMin; a<=oggi.getFullYear()+1; a++) anniDisp.push(a);
-
-  const MESI_IT=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno',
-                 'Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-
-  const overlay=document.createElement('div');
-  overlay.id='rep-pres-overlay';
-  overlay.style.cssText='position:fixed;inset:0;z-index:8500;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-family:inherit';
-  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
-
-  overlay.innerHTML=`
-    <div style="background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);
-      width:700px;max-width:97vw;max-height:93vh;display:flex;flex-direction:column;overflow:hidden">
-
-      <div style="background:#4A148C;color:#fff;padding:13px 18px;display:flex;align-items:center;gap:10px;flex-shrink:0">
-        <span style="font-size:15px;font-weight:700">📊 Report Presenze e Festività</span>
-        <div style="flex:1"></div>
-        <button onclick="document.getElementById('rep-pres-overlay').remove()"
-          style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:5px;padding:3px 10px;cursor:pointer;font-size:16px">✕</button>
-      </div>
-
-      <!-- Filtri -->
-      <div style="padding:10px 14px;background:#F3E5F5;border-bottom:1px solid #E0E0E0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-
-        <!-- Dipendente -->
-        <select id="rp-dip" style="padding:6px 10px;border:1px solid #DDD;border-radius:5px;font-size:12px">
-          <option value="">👥 Tutti i dipendenti</option>
-          ${nm.map(n=>`<option value="${n}">${n}</option>`).join('')}
-        </select>
-
-        <!-- Periodo dal -->
-        <div style="display:flex;align-items:center;gap:3px">
-          <span style="font-size:11px;color:#666">Dal</span>
-          <select id="rp-dal-anno" style="padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-            ${anniDisp.map(a=>`<option value="${a}" ${a===oggi.getFullYear()?'selected':''}>${a}</option>`).join('')}
-          </select>
-          <select id="rp-dal-mese" style="padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-            ${MESI_IT.map((m,i)=>`<option value="${i+1}" ${i===oggi.getMonth()?'selected':''}>${m.slice(0,3)}</option>`).join('')}
-          </select>
-          <input type="number" id="rp-dal-gg" value="1" min="1" max="31"
-            style="width:42px;padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-        </div>
-        <span style="color:#888">→</span>
-        <!-- Al -->
-        <div style="display:flex;align-items:center;gap:3px">
-          <span style="font-size:11px;color:#666">Al</span>
-          <select id="rp-al-anno" style="padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-            ${anniDisp.map(a=>`<option value="${a}" ${a===oggi.getFullYear()?'selected':''}>${a}</option>`).join('')}
-          </select>
-          <select id="rp-al-mese" style="padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-            ${MESI_IT.map((m,i)=>`<option value="${i+1}" ${i===oggi.getMonth()?'selected':''}>${m.slice(0,3)}</option>`).join('')}
-          </select>
-          <input type="number" id="rp-al-gg" value="${new Date(oggi.getFullYear(),oggi.getMonth()+1,0).getDate()}" min="1" max="31"
-            style="width:42px;padding:5px;border:1px solid #DDD;border-radius:4px;font-size:11px">
-        </div>
-
-        <!-- Flag giorni -->
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${[['rp-lun','Lun'],['rp-mar','Mar'],['rp-mer','Mer'],['rp-gio','Gio'],['rp-ven','Ven'],
-             ['rp-sab','Sab'],['rp-dom','Dom'],['rp-fest','🎉 Festivo']].map(([id,lbl])=>
-            `<label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;
-              padding:3px 7px;border-radius:4px;background:rgba(255,255,255,.6)">
-              <input type="checkbox" id="${id}" checked> ${lbl}</label>`
-          ).join('')}
-        </div>
-
-        <button onclick="_eseguiReportPresenze()"
-          style="padding:7px 16px;background:#4A148C;color:#fff;border:none;border-radius:5px;font-size:12px;font-weight:700;cursor:pointer">
-          🔍 Genera report</button>
-      </div>
-
-      <div id="rep-pres-body" style="overflow-y:auto;flex:1;padding:10px 14px">
-        <div style="text-align:center;color:#888;padding:30px">
-          Seleziona i filtri e premi "Genera report"
-        </div>
-      </div>
-
-      <div style="padding:8px 14px;border-top:1px solid #EEE;background:#FAFAFA;display:flex;gap:8px;justify-content:flex-end">
-        <button onclick="_stampaReportPresenze()"
-          style="padding:6px 14px;background:#37474F;color:#fff;border:none;border-radius:5px;font-size:12px;cursor:pointer">
-          🖨️ Stampa</button>
-        <button onclick="document.getElementById('rep-pres-overlay').remove()"
-          style="padding:6px 14px;background:#fff;border:1px solid #DDD;border-radius:5px;font-size:12px;cursor:pointer">
-          Chiudi</button>
-      </div>
-    </div>`;
-
-  document.body.appendChild(overlay);
-}
-
-function _eseguiReportPresenze(){
-  const dip   = document.getElementById('rp-dip')?.value||'';
-  const body  = document.getElementById('rep-pres-body');
-  if(!body) return;
-
-  // Leggi periodo
-  const getDate=(pref)=>{
-    const a=document.getElementById('rp-'+pref+'-anno')?.value;
-    const m=document.getElementById('rp-'+pref+'-mese')?.value;
-    const g=document.getElementById('rp-'+pref+'-gg')?.value;
-    return a&&m&&g ? new Date(parseInt(a),parseInt(m)-1,parseInt(g)) : null;
-  };
-  const dalD = getDate('dal');
-  const alD  = getDate('al');
-  if(!dalD||!alD||dalD>alD){ body.innerHTML='<div style="padding:20px;color:#C62828">⚠️ Periodo non valido</div>'; return; }
-
-  // Flag giorni selezionati
-  const giorniSel = {
-    1:!!document.getElementById('rp-lun')?.checked,
-    2:!!document.getElementById('rp-mar')?.checked,
-    3:!!document.getElementById('rp-mer')?.checked,
-    4:!!document.getElementById('rp-gio')?.checked,
-    5:!!document.getElementById('rp-ven')?.checked,
-    6:!!document.getElementById('rp-sab')?.checked,
-    0:!!document.getElementById('rp-dom')?.checked,
-  };
-  const inclFest = !!document.getElementById('rp-fest')?.checked;
-
-  const nomi = dip ? [dip] : Object.keys(D.turni_db||{}).sort();
-  if(!nomi.length){ body.innerHTML='<div style="padding:20px;color:#888">Nessun dipendente in DB</div>'; return; }
-
-  body.innerHTML='<div style="padding:20px;text-align:center;color:#888">⏳ Elaborazione...</div>';
-
-  setTimeout(()=>{
-    let html='';
-    const TIPO_BG={ferie:'#C8E6C9',permesso:'#BBDEFB','PERM.RICHIES.':'#FFE082',
-                   malattia:'#FFCDD2',festivita:'#E1BEE7',assenza:'#FFF9C4'};
-
-    nomi.forEach(nome=>{
-      const rows=[];
-      let d=new Date(dalD);
-      while(d<=alD){
-        const dow=d.getDay(); // 0=dom, 1=lun...
-        const dateKey=d.toISOString().split('T')[0];
-        const festa=isFestivo(dateKey);
-
-        // Filtro giorno settimana
-        const inclGiorno = giorniSel[dow];
-        const inclComeF  = inclFest && !!festa;
-        if(!inclGiorno && !inclComeF){ d.setDate(d.getDate()+1); continue; }
-
-        // Cerca turno in entries/storico
-        const anno=String(d.getFullYear());
-        const gi=(dow+6)%7; // 0=lun
-        const ggName=['LUN','MAR','MER','GIO','VEN','SAB','DOM'][gi];
-
-        // Cerca entry in settimana corrente o storico
-        let entryTurno=null;
-        if(D.week_start){
-          const lun=new Date(d); lun.setDate(d.getDate()-gi);
-          const wkKey=lun.toISOString().split('T')[0];
-          if(D.week_start===wkKey){
-            entryTurno=(D.entries[ggName]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-          }
-        }
-        if(!entryTurno && D.storico_turni){
-          const lun=new Date(d); lun.setDate(d.getDate()-gi);
-          const wkKey=lun.toISOString().split('T')[0];
-          const wkData=D.storico_turni[wkKey];
-          if(wkData) entryTurno=(wkData[ggName]||[]).find(e=>e.dipendente===nome&&(e.e1||e.e2||e.turno||e.causale));
-        }
-
-        // Cerca causale nel calendario ferie
-        const feriaEntry=(D.ferie_annuali||{})[anno]?.[nome]?.[dateKey];
-
-        // Determina stato giorno
-        let stato='', stBg='#fff', stColor='#333', orario='';
-
-        if(feriaEntry&&feriaEntry.tipo){
-          const t=feriaEntry.tipo;
-          stato=t==='ferie'?'🏖️ Ferie':t==='malattia'?'🤒 Malattia':
-                t==='permesso'?'📋 Permesso':t==='formazione'?'🎓 Formazione':t==='PERM.RICHIES.'?
-                  ({da_approvare:'⏳ Perm. da approvare',approvato:'✅ Permesso approvato',
-                    respinto:'✗ Permesso respinto'}[feriaEntry.stato]||'📋 Permesso'):
-                t==='assenza'?'📝 Assenza':'📌 '+t;
-          stBg=TIPO_BG[t]||'#FFF9C4';
-          orario=feriaEntry.ore?feriaEntry.ore+'h':'';
-        } else if(entryTurno){
-          if(entryTurno.causale && CAUSALE_BEHAVIOR[entryTurno.causale]?.tipo){
-            const ct=CAUSALE_BEHAVIOR[entryTurno.causale].tipo;
-            stato=ct==='malattia'?'🤒 Malattia':ct==='ferie'?'🏖️ Ferie':
-                  ct==='permesso'?'📋 Permesso':ct==='formazione'?'🎓 Formazione':'📌 '+entryTurno.causale;
-            stBg=TIPO_BG[ct]||'#FFF9C4';
-          } else if(entryTurno.turno&&isCausaleWeek(entryTurno.turno)){
-            const cw=causaleWeekInfo(entryTurno.turno);
-            stato=cw?.tipo==='ferie'?'🏖️ '+entryTurno.turno:
-                  cw?.tipo==='malattia'?'🤒 '+entryTurno.turno:'📌 '+entryTurno.turno;
-            stBg=TIPO_BG[cw?.tipo]||'#FFF9C4';
-          } else {
-            stato='✅ Lavora'+(festa?' (festivo!)':'')+(dow===0?' (domenica)':dow===6?' (sabato)':'');
-            stBg=festa?'#FFCCBC':dow===0?'#EDE7F6':dow===6?'#E8F5E9':'#E3F2FD';
-            stColor=festa?'#BF360C':dow===0?'#4A148C':dow===6?'#1B5E20':'#0D47A1';
-            orario=[1,2,3,4].map(i=>entryTurno['e'+i]&&entryTurno['u'+i]?
-              entryTurno['e'+i]+'–'+entryTurno['u'+i]:'').filter(Boolean).join(' ');
-          }
-        } else {
-          stato=festa?'🎉 Festività non lavorata':
-                dow===0?'🔴 Riposo (domenica)':dow===6?'🟡 Riposo (sabato)':'— Riposo';
-          stBg=festa?'#FFE0B2':dow===0?'#FCE4EC':dow===6?'#FFFDE7':'';
-        }
-
-        rows.push({dateKey,d:new Date(d),dow,festa,stato,stBg,stColor,orario,
-                   feriaEntry,entryTurno});
-        d.setDate(d.getDate()+1);
-      }
-
-      if(!rows.length) return;
-
-      const GG_IT=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-      html+=`<div style="margin-bottom:16px">
-        <div style="font-weight:700;font-size:13px;color:#4A148C;padding:6px 10px;
-          background:#F3E5F5;border-radius:6px;margin-bottom:6px">${nome}</div>
-        <table style="width:100%;border-collapse:collapse;font-size:11px">
-          <thead><tr style="background:#EDE7F6">
-            <th style="padding:5px 8px;text-align:left;border:1px solid #EEE">Data</th>
-            <th style="padding:5px 8px;text-align:left;border:1px solid #EEE">Giorno</th>
-            <th style="padding:5px 8px;text-align:left;border:1px solid #EEE">Festività</th>
-            <th style="padding:5px 8px;text-align:left;border:1px solid #EEE">Stato</th>
-            <th style="padding:5px 8px;text-align:left;border:1px solid #EEE">Orario</th>
-          </tr></thead>
-          <tbody>
-            ${rows.map(r=>`<tr style="background:${r.stBg};border-bottom:1px solid #EEE">
-              <td style="padding:5px 8px;font-family:'IBM Plex Mono',monospace;border:1px solid #EEE">
-                ${r.d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit'})}</td>
-              <td style="padding:5px 8px;border:1px solid #EEE;color:${r.dow===0?'#C62828':r.dow===6?'#1565C0':'#333'}">
-                ${GG_IT[r.dow]}</td>
-              <td style="padding:5px 8px;border:1px solid #EEE;font-size:10px;color:#E65100">
-                ${r.festa||''}</td>
-              <td style="padding:5px 8px;border:1px solid #EEE;font-weight:600;color:${r.stColor||'#333'}">
-                ${r.stato}</td>
-              <td style="padding:5px 8px;border:1px solid #EEE;font-family:'IBM Plex Mono',monospace;font-size:10px">
-                ${r.orario}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>`;
-    });
-
-    body.innerHTML = html || '<div style="padding:20px;color:#888">Nessun dato trovato per il periodo e i filtri selezionati</div>';
-  }, 50);
-}
-
-function _stampaReportPresenze(){
-  const body=document.getElementById('rep-pres-body');
-  if(!body) return;
-  const win=window.open('','_blank');
-  if(!win) return;
-  win.document.write(`<!DOCTYPE html><html><head><title>Report Presenze</title>
-  <style>body{font-family:Arial,sans-serif;font-size:11px;padding:10mm}
-  table{border-collapse:collapse;width:100%;margin-bottom:12px}
-  th,td{border:1px solid #CCC;padding:4px 7px;font-size:10px}
-  th{background:#EEE;font-weight:700}
-  @media print{@page{margin:10mm}}</style></head><body>${body.innerHTML}</body></html>`);
-  win.document.close();
-  setTimeout(()=>win.print(),500);
 }
 
 function _sanificaLocalStorage(){
@@ -13191,7 +12056,7 @@ function _schExportJSON(){
   if(D.week_start){
     const _lunC=new Date(D.week_start+'T00:00:00');
     const _domP=new Date(_lunC); _domP.setDate(_lunC.getDate()-1);
-    const _domPKey=_domP.toISOString().split('T')[0];
+    const _domPKey=_repYmd(_domP);
     const _settP=(D.storico_settimane||{})[_domPKey];
     if(_settP?.turni?.DOM){
       _settP.turni.DOM.forEach(t=>{
@@ -14170,7 +13035,7 @@ function _schCalcolaStoricoAnno(nome){
 
       // Giorno della settimana
       const d=new Date(lunedì); d.setDate(lunedì.getDate()+gi);
-      const dateKey=d.toISOString().split('T')[0];
+      const dateKey=_repYmd(d);
       const diSettimana=d.getDay(); // 0=dom,6=sab
 
       if(diSettimana===0) risultato.domeniche++;
@@ -17596,5 +16461,5 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 <script src="solver79.js"></script><script src="indicatori340.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
 <link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="reparti280.js"></script><script src="ui90-planning.js"></script><script src="ui280-copertura.js"></script><link rel="stylesheet" href="ui280.css"><script src="indisp390.js"></script>
 <script src="fuori392.js"></script><script src="confronto414.js"></script><script src="turni397.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="ui330-calendario.js"></script><script src="ui393-reparti.js"></script><script src="settimane375.js"></script><script src="cancella406.js"></script><script src="regole410.js"></script><script src="salvataggi97.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="anagrafica98.js"></script><script src="annuale98.js"></script><script src="master98.js"></script><script src="matrice100.js"></script><script src="ferie100.js"></script>
-<script src="guida101.js"></script><script src="sostituzioni100.js"></script><script src="confronto402.js"></script><script src="storico100.js"></script><script src="copia100.js"></script><script src="gerarchia100.js"></script><script src="generatore100.js"></script><script src="flusso100.js"></script><script src="ui100-attivita.js"></script><script src="settimana101.js"></script><script src="stampe98.js"></script><script src="resoconto99.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script><script src="colab200.js"></script><link rel="stylesheet" href="colab200.css"></body>
+<script src="guida101.js"></script><script src="sostituzioni100.js"></script><script src="confronto402.js"></script><script src="storico100.js"></script><script src="copia100.js"></script><script src="gerarchia100.js"></script><script src="generatore100.js"></script><script src="flusso100.js"></script><script src="ui100-attivita.js"></script><script src="settimana101.js"></script><script src="stampe98.js"></script><script src="stampe-persone.js"></script><script src="resoconto99.js"></script><script src="feasibility92.js"></script><script src="outcome93.js"></script><script src="rotation93.js"></script><script src="coverage92.js"></script><script src="equity94.js"></script><script src="equita96.js"></script><script src="prepare94.js"></script><script src="zucchetti95.js"></script><link rel="stylesheet" href="weeks95.css"><script src="weeks95.js"></script><script src="calcoli96.js"></script><script src="colab200.js"></script><link rel="stylesheet" href="colab200.css"></body>
 </html>
