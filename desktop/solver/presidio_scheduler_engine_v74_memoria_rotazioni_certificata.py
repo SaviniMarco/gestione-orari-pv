@@ -8059,21 +8059,47 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         partial = _run_scheduler_v63_base(g_prep, allow_overtime=False, overtime_max_h=0.0, solution_label='A_CON_MANCANZE')
         rest = max(5.0, original_limit - (time.monotonic() - started))
         if partial.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and partial.get('turni') and rest >= 10:
-            s2 = _v63_prepare_data(clean)
-            s2['_v91_warm_start'] = partial.get('turni') or {}
-            c2 = s2.setdefault('config', {})
-            c2[limit_key] = rest
-            c2['_v91_first_tier_cap_s'] = max(5.0, rest * 0.9)
-            strict2 = _run_scheduler_v63_base(s2, allow_overtime=False, overtime_max_h=0.0, solution_label=label_full)
-            if strict2.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and strict2.get('turni'):
-                _v79_real_coverage(s2, strict2)
-                res = _v72_decorate(s2, strict2, strict_status=strict2.get('solver_status'), fallback_used=False)
-                res['solver_engine_build'] = _V91_ENGINE_BUILD
-                diag = res.setdefault('diagnostics', {})
-                diag['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
-                diag['percorso_v91'] = 'completo dopo ripartenza dall\'orario con mancanze'
-                _v91_primo_completo(res, strict2, started, original_limit)
-                return res
+            # v99.2 (D-426): una sola ripartenza poteva restare bloccata e il risultato era l'orario con mancanze, a volte quasi
+            # vuoto. Con abbastanza tempo i tentativi sono due: il secondo riparte da zero con un'altra sequenza di ricerca. Da
+            # un orario con mancanze sotto il 60% delle ore dovute non si riparte: e' un cattivo punto di partenza.
+            due = sum(float(e.get('fte') or 0) for e in g_prep.get('dipendenti') or [] if not e.get('escluso_presidio'))
+            fatte = sum(_row_minutes(r) for rows in (partial.get('turni') or {}).values() for r in rows or [] if r.get('nome')) / 60.0
+            buono = due <= 0 or fatte >= 0.6 * due
+            if rest < 60:
+                piano = [(True, 0, 0.9)]
+            elif buono:
+                piano = [(True, 0, 0.5), (False, 101, 0.9)]
+            else:
+                piano = [(False, 101, 0.5), (False, 202, 0.9)]
+            tentativi = []
+            for con_base, salto, quota in piano:
+                rest = original_limit - (time.monotonic() - started)
+                if rest < 10:
+                    break
+                s2 = _v63_prepare_data(clean)
+                if con_base:
+                    s2['_v91_warm_start'] = partial.get('turni') or {}
+                c2 = s2.setdefault('config', {})
+                c2[limit_key] = rest
+                c2['_v91_first_tier_cap_s'] = max(5.0, rest * quota)
+                if salto:
+                    st2 = c2['solver_strategy'] = dict(c2.get('solver_strategy') or {})
+                    st2['random_seed'] = _to_int(st2.get('random_seed', 7), 7) + salto
+                strict2 = _run_scheduler_v63_base(s2, allow_overtime=False, overtime_max_h=0.0, solution_label=label_full)
+                tentativi.append({'da_orario_con_mancanze': con_base, 'esito': strict2.get('solver_status')})
+                if strict2.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and strict2.get('turni'):
+                    _v79_real_coverage(s2, strict2)
+                    res = _v72_decorate(s2, strict2, strict_status=strict2.get('solver_status'), fallback_used=False)
+                    res['solver_engine_build'] = _V91_ENGINE_BUILD
+                    diag = res.setdefault('diagnostics', {})
+                    diag['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
+                    diag['percorso_v91'] = ('completo dopo ripartenza dall\'orario con mancanze' if con_base
+                                            else 'completo dopo una nuova partenza da zero')
+                    diag['ripartenze_v426'] = tentativi
+                    _v91_primo_completo(res, strict2, started, original_limit)
+                    return res
+                if strict2.get('solver_status') != 'UNKNOWN':
+                    break
         if partial.get('solver_status') in ('OPTIMAL', 'FEASIBLE') and partial.get('turni'):
             _v79_real_coverage(strict_prepared, partial)
             result = _v72_decorate(g_prep, partial, strict_status=strict_status, fallback_used=True)

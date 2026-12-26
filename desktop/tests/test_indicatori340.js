@@ -5,7 +5,7 @@ const solA={indicatori_v100:{indicatori:[{k:'vincoli',etichetta:'Regole obbligat
 const solB={indicatori_v100:{indicatori:[{k:'vincoli',etichetta:'Regole obbligatorie rispettate (persone)',valore:90,disponibile:true,nota:''},{k:'preferenze',etichetta:'Riposi preferiti rispettati',valore:null,disponibile:false,nota:'Nessuna preferenza di riposo indicata.'}]}};
 const h=I.panel(solA,solB);
 assert(/Non disponibile/.test(h)&&/Nessuna preferenza/.test(h),'non disponibile con nota');
-assert(/B -10\.0/.test(h),'differenza B vs A');
+assert(/B −10</.test(h),'differenza B vs A');
 assert(!/\/100/.test(h)&&/non esiste un voto unico/.test(h),'nessun punteggio /100');
 // risultato vecchio: ricostruzione dalle metriche, i mancanti restano «non disponibile»
 const old=I.list({metriche:{pct_ccnl:95,pct_curva:88}});

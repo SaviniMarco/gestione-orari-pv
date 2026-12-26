@@ -48,9 +48,9 @@ function restored(raw,sol){const P=root.GOPV84Privacy;return P?.restore?P.restor
 /** Avviso per la finestra «Scegli soluzione»: '' se il nuovo non è peggiore o non c'è niente da confrontare. */
 function html(raw,D){const L=[];for(const [k,s] of Object.entries(raw?.soluzioni||{})){if(!s?.turni)continue;let c=null;try{c=compare(D,restored(raw,s));}catch(e){console.error('confronto prima di importare',e);}if(c?.peggio)L.push(text(c,k));}
  const e=root.GOPVUI?.esc||(x=>x);let nomi={};try{nomi=root.GOPV96Runs?.identityMap(raw)||{};}catch(_){}
- const da=ripartenza(raw?.soluzioni?.A,nomi),info=da?`<div data-c418 style="color:#444;font-size:12px;margin:0 0 10px">${e(da)}</div>`:'';
+ const da=ripartenza(raw?.soluzioni?.A,nomi),info=da?`<div data-c418 class="sol-info">${e(da)}</div>`:'';
  if(!L.length)return info;
- return `<div data-c414="peggio" role="alert" style="border:1px solid #f0c36d;border-left:4px solid #E65100;background:#fff8e6;border-radius:6px;padding:8px 12px;margin:0 0 10px;font-size:13px"><b>Attenzione: il nuovo orario copre meno di quello in griglia.</b>${L.map(x=>`<div>${e(x)}</div>`).join('')}<div style="color:#555;margin-top:4px">Se applichi, l’orario in griglia viene sostituito. Con «Annulla» resta com’è. Per migliorarlo crea un nuovo file con questo orario in griglia: il calcolo riparte dai turni ancora validi.</div></div>`+info;}
+ return `<div data-c414="peggio" role="alert" class="sol-peggio"><b>Attenzione: il nuovo orario copre meno di quello in griglia.</b>${L.map(x=>`<div>${e(x)}</div>`).join('')}<div class="u-muted">Se applichi, l’orario in griglia viene sostituito. Con «Annulla» resta com’è. Per migliorarlo crea un nuovo file con questo orario in griglia: il calcolo riparte dai turni ancora validi.</div></div>`+info;}
 /** Risultato con una sola soluzione: true = si può proseguire. */
 function confirmSingle(raw,D){let c=null;try{c=compare(D,restored(raw,raw));}catch(e){console.error('confronto prima di importare',e);}
  return !c?.peggio||!root.confirm||root.confirm(text(c)+'\n\nOK = importa comunque · Annulla = tieni l’orario in griglia');}

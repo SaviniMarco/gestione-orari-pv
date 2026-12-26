@@ -12652,32 +12652,29 @@ function _schImportUnificato(raw){
   const solA=raw.soluzioni?.A; const solB=raw.soluzioni?.B;
   const scP=raw.scelta;
 
+  document.getElementById('_sol-overlay')?.remove();
   const ov=document.createElement('div');
-  ov.id='_sol-overlay';
-  ov.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;font-family:inherit';
-  ov.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:680px;width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.3)">
-    <div style="background:#0D47A1;color:#fff;padding:14px 18px;border-radius:12px 12px 0 0;display:flex;align-items:center;gap:10px">
-      <div style="font-size:15px;font-weight:700">Scegli soluzione — Settimana ${week}</div>
-      ${scP?`<span style="background:rgba(255,255,255,.2);padding:2px 8px;border-radius:8px;font-size:11px">Precedente: ${scP}</span>`:''}
-    </div>
-    <div style="padding:18px">
-      <div style="display:grid;grid-template-columns:1fr ${solB?'1fr':''};gap:12px;margin-bottom:10px">
-        <div style="border:2px solid #0D47A1;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;font-weight:700;color:#0D47A1">SOLUZIONE A — ${solA?.solver_status==='PARTIAL'||solA?.mancanze?.totale_segnalazioni>0?'con mancanze segnalate':'completa'}</div></div>
-        ${solB?`<div style="border:2px solid #4527A0;border-radius:8px;padding:8px;text-align:center"><div style="font-size:11px;font-weight:700;color:#4527A0">SOLUZIONE B — Straordinario equo</div>${(solB.vincoli_soft||[]).length?`<div style="font-size:10px;color:#E65100;margin-top:4px">Deroghe: ${(solB.vincoli_soft||[]).join(', ')}</div>`:''}</div>`:''}
+  ov.id='_sol-overlay';ov.className='sol-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-labelledby','_sol-tit');
+  const mancA=solA?.solver_status==='PARTIAL'||solA?.mancanze?.totale_segnalazioni>0;
+  const sett=window.GOPVWeeks&&week?GOPVWeeks.label(week):week;
+  ov.innerHTML=`<div class="sol-box${solB?' due':''}">
+    <div class="sol-h"><h2 id="_sol-tit">Scegli soluzione</h2><span>Settimana ${sett}</span>${scP?`<span class="ds-pill">già applicata: ${scP}</span>`:''}</div>
+    <div class="sol-body">
+      <div class="sol-teste">
+        <div><b>Soluzione A</b> <span class="${mancA?'warn':'ok'}">${mancA?'con mancanze segnalate':'completa'}</span><small>solo ore di contratto</small></div>
+        ${solB?`<div><b>Soluzione B</b> <span>con straordinario distribuito in modo equo</span>${(solB.vincoli_soft||[]).length?`<small class="warn">Deroghe: ${(solB.vincoli_soft||[]).join(', ')}</small>`:''}</div>`:''}
       </div>
       ${window.GOPVConfronto414?window.GOPVConfronto414.html(raw,D):''}
-      <div style="margin-bottom:14px">${window.GOPV340Ind?window.GOPV340Ind.panel(solA,solB):''}</div>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-        <button onclick="_schApplicaSoluzione('A')"
-          style="background:#0D47A1;color:#fff;border:none;padding:11px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">✅ Applica A</button>
-        ${solB?`<button onclick="_schApplicaSoluzione('B')"
-          style="background:#4527A0;color:#fff;border:none;padding:11px 24px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">✅ Applica B</button>`:''}
-        <button onclick="document.getElementById('_sol-overlay')?.remove()"
-          style="background:#F5F5F5;color:#333;border:1px solid #CCC;padding:11px 18px;border-radius:8px;cursor:pointer;font-size:13px">Annulla</button>
-      </div>
+      ${window.GOPV340Ind?window.GOPV340Ind.panel(solA,solB):''}
     </div>
+    <footer><span>L’orario in griglia viene sostituito; turni bloccati e assenze restano.</span>
+      <button type="button" class="ds-btn sec" onclick="document.getElementById('_sol-overlay')?.remove()">Annulla</button>
+      ${solB?`<button type="button" class="ds-btn sec" onclick="_schApplicaSoluzione('B')">Applica B</button>`:''}
+      <button type="button" class="ds-btn" onclick="_schApplicaSoluzione('A')">Applica A</button></footer>
   </div>`;
+  ov.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();ov.remove();}});
   document.body.appendChild(ov);
+  ov.querySelector('footer .ds-btn:last-child')?.focus();
 }
 
 function _schApplicaSoluzione(scelta,mode){

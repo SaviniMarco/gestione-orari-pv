@@ -21,7 +21,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await go('home');let h=await panel();
  a.equal(await p.locator('#p94-home').count(),0,'nessun riquadro doppio');
  a.equal(await p.locator('.gopv-home button:visible',{hasText:/Risolvi 1 mancanza/}).count(),1,'una sola azione');a.equal(await p.locator('.gopv-home [data-todo="prepara"] button').count(),0);
- const homeMiss=await p.evaluate(()=>GOPVHome.current(D).under);a.equal(homeMiss,planMiss,'ore mancanti uguali in Home e Pianificazione');a.match(h,new RegExp('−'+planMiss.toLocaleString('it-IT',{minimumFractionDigits:1})));
+ const homeMiss=await p.evaluate(()=>GOPVHome.current(D).under);a.equal(homeMiss,planMiss,'ore mancanti uguali in Home e Pianificazione');a.match(h,new RegExp('−'+(await p.evaluate(v=>GOPVHours.ore(v),planMiss))+' h'));
  a.equal(await p.locator('.f100').first().getAttribute('data-f100'),'prepara','«Prepara» non è fatta');
  await go('colab');const c=await panel();a.doesNotMatch(c,/Dati pronti|Controlli superati/);a.match(c,/1 mancanza certa/);a.match(c,/c’è già 1 turno/);
  a.equal(await p.locator('#panels>.panel.on button:visible',{hasText:'Crea il file per Colab'}).count(),0);

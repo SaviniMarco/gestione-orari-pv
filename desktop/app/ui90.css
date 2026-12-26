@@ -405,3 +405,5 @@ input.t95-fix,textarea.t95-fix,.u-turni [aria-invalid]{outline:3px solid #c62828
 .c406-o{display:flex;gap:10px;padding:10px 12px;margin:8px 0;border:1px solid var(--ds-line);border-radius:var(--ds-radius);cursor:pointer}.c406-o:has(input:checked){border-color:var(--ds-acc);background:var(--ds-acc-bg)}.c406-o.off{opacity:.55;cursor:default}
 .c406-o small{display:block;margin-top:2px;color:var(--ds-muted)}.c406-o .c406-r{color:var(--ds-ink);font-weight:600}.c406 .gopv82-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .c406-undo{text-decoration:underline;font-weight:700}
+
+.u-come>summary{cursor:pointer;color:var(--ds-acc);font-weight:600;margin-bottom:4px}

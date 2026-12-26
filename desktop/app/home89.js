@@ -98,21 +98,26 @@ function proposeHtml(m){const W=root.GOPVWeeks,S=state();if(!W||!S)return '';let
 // Revisione UX/UI 15/12 (blocco B, D-362): Home = scrivania del direttore. In alto la settimana, lo stato (senza lettere)
 // e UNA sola azione principale (la prossima da fare); sotto le 4 fasi, i 7 giorni a colpo d'occhio, cosa fare adesso e
 // gli indicatori in una riga. Stessi dati e stesse funzioni di prima (model/nextAction/phase): cambia solo la disposizione.
-function dayTiles(m){const W=root.GOPVWeeks;const base=m.week?new Date(m.week+'T12:00:00'):null;const early=m._early;
+/** Ore di presenza pianificate e obiettivo di ogni giorno (dalla curva ingressi): stessi valori di «Ingressi e obiettivi». */
+function dayGoals(){try{return root.GOPV100Curve?.compute?root.GOPV100Curve.compute(state()).summary.per_giorno:null;}catch(_){return null;}}
+function dayBar(x,max){if(!x||!x.aperto||!(x.obiettivo>0)||!(max>0))return '';const w=v=>Math.min(100,v/max*100).toFixed(1),o=root.GOPVHours.ore,pct=Math.round(x.pianificate/x.obiettivo*100);
+ return `<span class="h-bar" title="Ore di presenza in vendita: ${o(x.pianificate)} h pianificate, ${o(x.obiettivo)} h chieste dagli ingressi (${pct}%)"><i style="width:${w(x.pianificate)}%"></i><b style="left:${w(x.obiettivo)}%"></b></span>`;}
+function dayTiles(m){const pg=m._goals===undefined?(m._goals=m.week?dayGoals():null):m._goals,top=pg?Math.max(...Object.values(pg).map(x=>x.aperto?Math.max(x.pianificate||0,x.obiettivo||0):0)):0;const W=root.GOPVWeeks;const base=m.week?new Date(m.week+'T12:00:00'):null;const early=m._early;
  return `<div class="h-days" role="list" aria-label="I 7 giorni della settimana">${m.byDay.map((d,i)=>{const dt=base?new Date(base.getTime()+i*864e5):null;
   const cov=d.closed?['closed','Chiuso','—']:!m.rows||early?['idle','Da pianificare','○']:d.cover.stato==='ok'?['ok',d.cover.breve,'✓']:[d.cover.stato,d.cover.breve,'⚠'];
   return `<button type="button" role="listitem" class="h-day t-${cov[0]}" ${call('v68ShowPlanning',[d.g])} title="${esc((d.cover&&d.cover.n&&m.rows&&!early?d.cover.dettaglio+'\n':'')+'Apri '+DAY_LONG[i]+' in Pianificazione')}">
    <span class="h-dn"><b>${DAY_SHORT[i]}</b> ${dt?dt.getDate():''}</span>
    <span class="h-cov"><i aria-hidden="true">${cov[2]}</i> ${esc(cov[1])}</span>
    <span class="h-row"><span>${root.GOPVHours.ore(d.h)} h</span><span>${d.people} pers.</span></span>
-   <span class="h-row"><span>${d.sales?fmt(d.sales)+' €':'budget —'}</span>${d.abs?`<span title="persone in ferie o assenti">${d.abs} ass.</span>`:'<span></span>'}</span></button>`;}).join('')}</div>`;}
+   ${d.closed?'':dayBar(pg?.[d.g],top)}
+   <span class="h-row"><span>${d.sales?fmt(d.sales)+' €':'budget —'}</span>${d.abs?`<span title="persone in ferie o assenti">${d.abs} ass.</span>`:'<span></span>'}</span></button>`;}).join('')}</div>${top?'<p class="h-leg"><i></i> ore pianificate <b></b> ore chieste dagli ingressi del giorno</p>':''}`;}
 function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=root.GOPVWeeks;const date=m.week?new Date(m.week+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'';
  m._early=!!ph?.early;const S=state();
  const pill=ph?W.pillHtml(ph.code,W.stateText?W.stateText(S,m.week,ph.code):ph.short):`<span class="ds-pill ${esc(m.status)}">${esc(m.status)}</span>`;
  const pv=m.prod&&root.GOPVUI?.provisional?root.GOPVUI.provisional(m.planned,m.due,m.sales):{incomplete:false,note:''};
  // UX ciclo 2 (16/12): niente riquadri che ripetono i giorni; una riga di sintesi della settimana (stessi valori di prima).
  // Nella riga si vede solo etichetta + valore; il dettaglio è nel suggerimento (wd = dettaglio breve sempre visibile).
- const line=`<div class="kpis line" aria-label="Sintesi della settimana">
+ const line=`<div class="kpis" aria-label="Sintesi della settimana">
  ${kpi('Persone in turno',`${m.worked} / ${m.headcount}`,`${fmt(m.fte,1)} FTE`,false,true)}
  ${kpi('Ore pianificate',root.GOPVHours.ore(m.planned)+' h',`contratto ${root.GOPVHours.ore(m.contract)} h`+(m.avail?` · disponibili ${root.GOPVHours.ore(m.avail)} h`:''))}
  ${kpi('Ferie e assenze',m.absDays+' gg',`${m.absentPeople} ${m.absentPeople===1?'persona':'persone'}`)}
@@ -125,9 +130,9 @@ function html(m){const ph=phaseOf(m);const n=ph?ph.next:nextAction(m);const W=ro
  <button class="ds-btn next" ${call(n.fn,n.args)}>${esc(n.t)} <span aria-hidden="true">→</span></button></div>
  ${S&&root.GOPVFlusso?root.GOPVFlusso.bar(S,''):''}
  ${proposeHtml(m)}
- ${ph?phaseCard(ph):legacyCard(m)}
+ ${line}
  ${dayTiles(m)}
- ${line}</div>`;}
+ ${ph?phaseCard(ph):legacyCard(m)}</div>`;}
 function legacyCard(m){const show=m.issues.slice(0,12);return `<section class="card"><h2>Criticità <span class="ds-pill ${m.blocking?'bozza':'validata'}">${m.issues.length}</span></h2>
  ${show.map(x=>`<div class="issue"><span class="sev ${x.sev}">${x.sev==='blocca'?'Bloccante':'Avviso'}</span><span class="t"><b>${esc(x.area)}</b> · ${esc(x.message)}</span><button class="ds-btn sec" ${call(x.go.fn,x.go.args)} title="${esc(x.go.label)}">Risolvi <span aria-hidden="true">→</span></button></div>`).join('')||'<p class="ok">Nessuna criticità.</p>'}</section>`;}
 

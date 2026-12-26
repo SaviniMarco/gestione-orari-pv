@@ -48,7 +48,7 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .ds-pill.bozza{background:#fde68a;color:#5b3d00}.ds-pill.validata{background:#bbf7d0;color:#064e3b}.ds-pill.pubblicata{background:#bfdbfe;color:#0b2a5b}
 
 /* ---------- Home ---------- */
-.gopv-home{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:var(--ds-sp-3) var(--ds-sp-4) 32px;max-width:1600px}
+.gopv-home{font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink);padding:var(--ds-sp-3) var(--ds-sp-4) 32px;max-width:1840px}
 .gopv-home h1{font-size:var(--ds-fs-xl);margin:0;line-height:1.25}
 .gopv-home .sub{color:var(--ds-muted);margin:0 0 var(--ds-sp-2)}.gopv-home .sub b{color:var(--ds-ink);font-weight:600}
 .gopv-home .head{display:flex;align-items:flex-start;gap:var(--ds-sp-3);flex-wrap:wrap}
@@ -57,7 +57,7 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:var(--ds-sp-2);margin-bottom:var(--ds-sp-3)}
 .gopv-home .kpi{background:var(--ds-surface);border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:7px 10px;min-width:0}
 .gopv-home .kpi .l{color:var(--ds-muted);font-size:var(--ds-fs-sm)}
-.gopv-home .kpi .v{font-size:var(--ds-fs-md);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.gopv-home .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
 .gopv-home .kpi .v.na{color:var(--ds-muted)}
 .gopv-home .kpi .d{font-size:var(--ds-fs-sm);color:var(--ds-muted);overflow-wrap:anywhere}
 .gopv-home .kpi .d .bad,.gopv-home .bad{color:var(--ds-bad)}.gopv-home .ok{color:var(--ds-ok)}
@@ -96,6 +96,9 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .h-day.t-warn{border-top-color:var(--ds-warn)}.gopv-home .h-day.t-warn .h-cov{color:var(--ds-warn)}
 .gopv-home .h-day.t-bad{border-top-color:var(--ds-bad)}.gopv-home .h-day.t-bad .h-cov{color:var(--ds-bad)}
 .gopv-home .h-day.t-idle .h-cov,.gopv-home .h-day.t-closed .h-cov{color:var(--ds-muted)}.gopv-home .h-day.t-closed{background:var(--ds-surface-2)}
+.gopv-home .h-bar{position:relative;display:block;height:8px;margin:4px 0;border-radius:4px;background:var(--ds-surface-2);overflow:hidden}.gopv-home .h-bar i{position:absolute;inset:0 auto 0 0;background:var(--ds-acc);opacity:.75}.gopv-home .h-bar b,.gopv-home .h-leg b{position:absolute;top:0;bottom:0;width:3px;margin-left:-3px;background:var(--ds-ink)}
+.gopv-home .h-leg{margin:-6px 0 var(--ds-sp-3);font-size:var(--ds-fs-sm);color:var(--ds-muted)}.gopv-home .h-leg i{display:inline-block;width:18px;height:8px;border-radius:4px;background:var(--ds-acc);opacity:.75}.gopv-home .h-leg b{position:static;display:inline-block;height:10px;margin:0 0 -1px 12px}
+@media (min-width:1500px){.gopv-home .h-day{padding:10px 12px;font-size:var(--ds-fs)}.gopv-home .kpi{padding:10px 14px}.gopv-home .kpi .v{font-size:26px}}
 @media (max-width:900px){.gopv-home .h-days{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:520px){.gopv-home .h-days{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gopv-home table{border-collapse:collapse;width:100%}.gopv-home th,.gopv-home td{padding:4px 6px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:nowrap}
 .gopv-home th{font-size:var(--ds-fs-sm);color:var(--ds-muted)!important;background:var(--ds-surface-2)!important;font-weight:600;border:0;border-bottom:1px solid var(--ds-line)}.gopv-home td{background:none!important;border-left:0;border-right:0}.gopv-home td.n,.gopv-home th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -115,3 +118,15 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 /* ---------- C3: valori KPI mai troncati ---------- */
 .v68-kpi .v{overflow-wrap:anywhere;white-space:normal!important;text-overflow:clip!important}
 .v68-kpi .v.na{color:var(--ds-muted);font-size:var(--ds-fs-md)!important}
+
+/* v99.2: finestra «Scegli soluzione» — intestazione e pulsanti sempre visibili, scorre solo il contenuto */
+.sol-ov{position:fixed;inset:0;z-index:9999;background:rgba(15,30,50,.55);display:flex;align-items:center;justify-content:center;font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink)}
+.sol-box{background:var(--ds-surface);border-radius:10px;width:min(720px,95vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.3);overflow:hidden}.sol-box.due{width:min(900px,95vw)}
+.sol-box .sol-h,.sol-box footer{flex:none;display:flex;align-items:center;gap:10px;padding:12px 18px}.sol-box .sol-h{border-bottom:1px solid var(--ds-line)}.sol-box footer{border-top:1px solid var(--ds-line);background:var(--ds-surface-2)}
+.sol-box h2{font-size:var(--ds-fs-lg);margin:0}.sol-box .sol-h span{color:var(--ds-muted)}.sol-box footer span{color:var(--ds-muted);font-size:var(--ds-fs-sm);margin-right:auto}
+.sol-body{overflow-y:auto;padding:14px 18px;min-height:0}.sol-teste{display:flex;gap:10px;margin-bottom:10px}.sol-teste>div{flex:1;border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:8px 12px}.sol-teste small,.ind340 small{display:block;color:var(--ds-muted);font-size:var(--ds-fs-sm);font-weight:400}
+.sol-box .ok,.ind340 .ok{color:var(--ds-ok)}.sol-box .warn,.ind340 .warn{color:var(--ds-warn)}.sol-box .bad,.ind340 .bad{color:var(--ds-bad)}
+.sol-info{color:var(--ds-muted);margin:0 0 10px}.sol-peggio{border:1px solid var(--ds-line);border-left:4px solid var(--ds-warn);background:var(--ds-warn-bg);border-radius:var(--ds-radius);padding:8px 12px;margin:0 0 10px}
+.ind340-v{border:1px solid var(--ds-line);border-left:4px solid var(--ds-ok);border-radius:var(--ds-radius);padding:8px 12px;margin:0 0 10px;color:var(--ds-ink)!important}.ind340-v.bad{border-left-color:var(--ds-bad)}.ind340-v.warn{border-left-color:var(--ds-warn)}
+.ind340-v.bad>b{color:var(--ds-bad)}.ind340-v.warn>b{color:var(--ds-warn)}.ind340-v.ok>b{color:var(--ds-ok)}.ind340-v h4{margin:6px 0 2px;font-size:var(--ds-fs-sm)}.ind340-v ul{margin:0 0 4px 18px;padding:0}.ind340-v li{margin:2px 0}.ind340-v summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}.ind340-v p{margin:2px 0;color:var(--ds-muted)}
+.ind340 table{width:100%;border-collapse:collapse}.ind340 th,.ind340 td{padding:6px 8px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:normal;background:none}.ind340 th{color:var(--ds-muted);font-size:var(--ds-fs-sm);font-weight:600}.ind340 .n{text-align:right;white-space:nowrap}
