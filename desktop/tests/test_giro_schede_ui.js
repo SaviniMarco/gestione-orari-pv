@@ -12,7 +12,7 @@ const SKIP=/Elimina|Cancella|Reset|Importa|Ripristina|Scegli il file|cartella|Ap
  let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[];
  await p.clock.setFixedTime(new Date('2026-12-08T10:00:00'));
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss().catch(()=>{}));p.on('popup',w=>w.close().catch(()=>{}));
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss().catch(()=>{}));require('./_dialoghi').auto(p,'no');p.on('popup',w=>w.close().catch(()=>{}));
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  await p.evaluate(()=>{const R=GOPVRisorse;D.attivita_v100={rev:1,catalogo:[R.blank({id:'scarico',nome:'Scarico merce',obbligatoria:true,ora_da:'08:00',ora_a:'09:00',ricorrenza:{tipo:'giorni',giorni:['LUN']},persone:{tutti:true,abilitate:[],obbligatorie:[],preferenziali:[],escluse:[],responsabili:[]}})]};});

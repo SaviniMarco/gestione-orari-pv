@@ -163,7 +163,7 @@ async function before(reason){const d=DK();if(!d?.createBackup)throw new Error('
 // RS-10: se dopo la modifica il salvataggio fallisce, la finestra torna allo stato di prima (già salvato da before):
 // niente dati cambiati a metà, niente copia di recupero con la modifica non confermata.
 function rollback(D,snap){if(!snap)return;const prev=JSON.parse(snap);Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,prev);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/try{DK()?.replaceUnsaved?.(null);}catch(_){}}
-async function saveAndReload(reason,msg){const r=await root.gopvSaveNow?.(reason);if(!r)throw new Error('Salvataggio non riuscito: nessuna modifica confermata. Controlla la barra di salvataggio e riprova.');root.alert?.(msg);DK().reload();}
+async function saveAndReload(reason,msg){const r=await root.gopvSaveNow?.(reason);if(!r)throw new Error('Salvataggio non riuscito: nessuna modifica confermata. Controlla la barra di salvataggio e riprova.');await root.GOPVDialog.say(msg);DK().reload();}
 async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))return;c.ok='';let snap=null;
  try{
   if(a==='b97all'){c.all=!c.all;return U.rerender();}
@@ -173,10 +173,10 @@ async function action(a,b){const c=ctx(),D=U.state();if(!a.startsWith('b97'))ret
   if(a==='b97new'){b.disabled=true;await before('manuale');c.ok='Punto di ripristino creato.';c.loaded=false;return U.rerender();}
   if(a==='b97copy'){b.disabled=true;if(!await root.gopvSaveNow?.('manual'))throw new Error('Copia non creata: il salvataggio nel database non è riuscito, la copia non avrebbe le ultime modifiche. Riprova quando la barra di salvataggio è verde.');const p=await DK().exportFullCopy();c.ok='Copia completa salvata: '+p;return U.rerender();}
   if(a==='b97do'){const p=(c.points||[]).find(x=>x.name===c.sel);if(!p)return;const scope=c.scope||'settimana',lab=(SCOPES.find(x=>x[0]===scope)||[])[1];
-   if(scope==='tutto'){if(root.confirm&&!root.confirm(`Ripristinare TUTTO com’era il ${when(p.at)}? Quello fatto dopo resta solo nel punto di ripristino creato adesso.`))return;
-    b.disabled=true;await before('prima_del_ripristino');await DK().restorePoint(p.name);root.alert?.('Ripristino completato. Il programma si riapre.');return DK().reload();}
+   if(scope==='tutto'){if(!await root.GOPVDialog.ask(`Ripristinare tutto com’era il ${when(p.at)}?\n\nQuello fatto dopo resta solo nel punto di ripristino creato adesso.`,{ok:'Ripristina tutto',danger:true}))return;
+    b.disabled=true;await before('prima_del_ripristino');await DK().restorePoint(p.name);await root.GOPVDialog.say('Ripristino completato\n\nIl programma si riapre.');return DK().reload();}
    const old=await payloadOf(c,p.name);apply(clone(D),old,scope,c.week);// prova su una copia: se c'è un errore non cambia niente
-   if(root.confirm&&!root.confirm(`Ripristinare «${lab}»${scope==='settimana'?' del '+wLabel(c.week):''} com’era il ${when(p.at)}?`))return;
+   if(!await root.GOPVDialog.ask(`Ripristinare «${lab}»${scope==='settimana'?' del '+wLabel(c.week):''} com’era il ${when(p.at)}?`,{ok:'Ripristina'}))return;
    b.disabled=true;await before('prima_del_ripristino');snap=JSON.stringify(D);apply(D,old,scope,c.week);
    return await saveAndReload('ripristino',`Ripristinato: ${lab}${scope==='settimana'?' del '+wLabel(c.week):''}. Il programma si riapre.`);}
   if(a==='b97clear'){const w=c.cw||D.week_start;if(!typed(c.cwtxt,wLabel(w))){c.derr=`Per confermare scrivi la data della settimana: ${wLabel(w)}.`;return U.rerender();}

@@ -259,7 +259,7 @@ function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dat
   const old=k?G.store(U.state())?.periodi?.find(p=>p.id===k):null;
   const r=safe(()=>U.commit(D=>{G.savePeriod(D,{...(old||{}),id:k||undefined,nome:q('nome').value,dal:q('dal').value,al:q('al').value,valori,attivo:q('attivo').checked});U.draftDone('cal-per');}));
   if(r!==true){c.perr=r.message;}else{c.per=null;c.perr='';c.selset=null;}U.rerender();return;}
- if(a==='c330pdel'){const p=G.store(U.state())?.periodi?.find(x=>x.id===k);if(p&&root.confirm&&!root.confirm(`Eliminare il periodo «${p.nome}»? I giorni tornano ai valori generali (le settimane validate non cambiano).`))return;U.commit(D=>G.removePeriod(D,k));return;}
+ if(a==='c330pdel'){const p=G.store(U.state())?.periodi?.find(x=>x.id===k);if(p)root.GOPVDialog.ask(`Eliminare il periodo «${p.nome}»?\n\nI giorni tornano ai valori generali. Le settimane validate non cambiano.`,{ok:'Elimina',danger:true}).then(si=>{if(si)U.commit(D=>G.removePeriod(D,k));});return;}
  if(a==='c330pmove'){const [id,dl]=k.split('|');U.commit(D=>G.movePeriod(D,id,+dl));return;}
  if(a==='c330paste'){const text=val(box,'[data-c330paste="text"]'),start=val(box,'[data-c330paste="start"]');c.pasteText=text;c.pasteStart=start;const p=G.parsePaste(text,start);
   if(p.errors.length){c.pmsg={err:true,text:p.errors.slice(0,3).join(' ')+(p.errors.length>3?` e altri ${p.errors.length-3}.`:'')+' Nessun valore salvato.'};U.rerender();return;}
@@ -276,7 +276,9 @@ function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dat
   const r=safe(()=>{res=U.commit(D=>G.copyYearApply(D,p,{giorni}));});c.copy=null;if(r===true){c.y=p.to;c.ok=`Copiati ${res.periodi} periodi e ${res.giorni} eccezioni sul ${p.to}.`;}else c.err=r.message;U.rerender();return;}}
 function onChange(e,box,c){const t=e.target,G=C();
  if(t.dataset.weekField){setTimeout(U.rerender,0);return true;}// settimana aperta: salvataggio dal gestore comune (productivity-ui86 manual())
- if(t.dataset.c330wb){c.err='';try{U.commit(()=>root.GOPV86UI.setWeekBudget(t.dataset.week,t.dataset.c330wb,t.value));c.ok='Budget della settimana salvato.';}catch(x){c.err=x.message;t.setAttribute('aria-invalid','true');}U.rerender();return true;}
+ if(t.dataset.c330wb){const {week,c330wb:key}=t.dataset,raw=t.value,salva=()=>{let attesa=false;c.err=c.ok='';
+   try{U.commit(()=>root.GOPV86UI.setWeekBudget(week,key,raw,m=>{const si=root.GOPVDialog.gate(m,{ok:'Conferma il valore',no:'Correggo'},salva,U.rerender);attesa=!si;return si;}));if(!attesa)c.ok='Budget della settimana salvato.';}catch(x){c.err=x.message;t.setAttribute('aria-invalid','true');}
+   if(!attesa)U.rerender();};salva();return true;}
  if(t.dataset.c330p==='precedenza'){U.commit(D=>{G.ensure(D).precedenza=t.value;});return true;}
  if(t.dataset.c330h){const n=t.dataset.c330h;c.herr='';const r=(()=>{try{U.commit(D=>G.setHoliday(D,n,t.value===''?null:t.value==='chiuso'?{chiuso:true}:{a:'10:00',b:'20:00'}));return true;}catch(x){return x;}})();if(r!==true){c.herr=r.message;U.rerender();}return true;}
  if(t.dataset.c330ho){const n=t.dataset.c330ho,old=G.store(U.state())?.festivita?.[n]||{chiuso:true};c.herr='';

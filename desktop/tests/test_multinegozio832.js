@@ -45,7 +45,7 @@ async function check(browser,f){
  fs.mkdirSync(path.join(temp,'Documents'));const env={...process.env,LOCALAPPDATA:temp,USERPROFILE:temp,OneDrive:temp,OneDriveCommercial:temp};
  const srv=spawn(process.execPath,['--no-warnings','app/server.js'],{env,stdio:'inherit'});
  const ctx=await browser.newContext({acceptDownloads:true});const page=await ctx.newPage();page.setDefaultTimeout(18000);
- const alerts=[],exceptions=[];page.on('pageerror',e=>exceptions.push(e.message));page.on('dialog',d=>{alerts.push(d.message());return d.type()==='confirm'||d.type()==='beforeunload'?d.accept():d.dismiss();});
+ const alerts=[],exceptions=[];page.on('pageerror',e=>exceptions.push(e.message));page.on('dialog',d=>{alerts.push(d.message());return d.type()==='confirm'||d.type()==='beforeunload'?d.accept():d.dismiss();});require('./_dialoghi').auto(page,'si',alerts);
  try{
   let svc;
   for(let i=0;i<120&&!svc;i++){try{svc=JSON.parse(fs.readFileSync(path.join(temp,'GestioneOrariPV/server.json')));}catch{await pause(30);}}

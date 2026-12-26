@@ -107,13 +107,13 @@ function weekOccHtml(D,a){if(!D.week_start)return '';const L=R.occurrences(D,D.w
  return `<h3>Questa settimana</h3>${L.length?`<table class="u-table"><tbody>${L.map(o=>`<tr><td>${o.giorno?DL[o.giorno]+' '+o.data.slice(8)+'/'+o.data.slice(5,7):'settimana'}</td><td>${o.modalita==='fissa'?R.hh(o.da)+'–'+R.hh(o.a):h(o.durata_min)}</td><td>${op(o.ore_persona_min)}</td>
   <td>${o.data?`<button class="ds-btn sec" data-u="att-skip" data-d="${o.data}">Elimina solo questo giorno</button> <button class="ds-btn sec" data-u="att-move" data-d="${o.data}">Sposta…</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="u-note">Nessuna occorrenza in questa settimana.</p>'}
   ${ex.length?`<p class="u-note">Eccezioni: ${ex.map(e=>`${e.data} ${e.tipo==='annulla'?'annullata':'spostata al '+e.nuova_data} <button class="ds-btn sec" data-u="att-unex" data-d="${e.data}">ripristina</button>`).join(' · ')}</p>`:''}
-  <p><button class="ds-btn sec" data-u="att-series">Cambia da questa settimana in poi…</button> <small class="u-note">le settimane precedenti (anche consuntivate) restano come erano</small></p>`;}
+  <p class="u-riga"><button class="ds-btn sec" data-u="att-series">Cambia da questa settimana in poi…</button> <small class="u-note">le settimane precedenti (anche consuntivate) restano come erano</small></p>`;}
 const f0=v=>(Math.round((Number(v)||0)*10)/10).toLocaleString('it-IT');
 function balanceHtml(D,occ){const A=root.GOPVWeekAudit;if(!A||!D.week_start)return '';let due={};try{due=A.forState(D).auditSchedule().due||{};}catch(_){}
  // revisione 22/12: chi ha un orario ma non conta nel presidio (es. il direttore) non entra in questo bilancio della vendita: lo diciamo
  let fuori=[];try{const w=A.forState(D);fuori=Object.entries(D.turni_db||{}).filter(([n,x])=>w.isExcluded?.(n)&&!x.escluso_pianificazione&&String(x.gruppo_presidio||'').trim().toUpperCase()!=='REGIA'&&x.pianificazione!=='non_disponibile').map(([n,x])=>n+' '+f0(x.fte)+' h');}catch(_){}
  // AU-02: riconciliazione per attività e giorno (risorse100.balance); una sola fonte per richieste, assegnate e mancanti
- const b=R.balance(D,{due,occ}),f=v=>v==null?'—':(Math.round(v*100)/100).toLocaleString('it-IT');
+ const b=R.balance(D,{due,occ}),f=v=>v==null?'—':U.ore(v);// ore e minuti come nel resto del programma
  const short=b.per_attivita.filter(x=>!x.vendita&&(x.mancanti>0||x.eccedenti>0));
  return `<div class="u-card"><h3>Bilancio ore della settimana</h3><table class="u-table att-bal"><tbody>
   <tr><td>Ore contrattuali di chi conta nel presidio</td><td class="n">${f(b.contrattuali)}</td></tr><tr><td>− ferie e assenze</td><td class="n">${f(b.assenze)}</td></tr><tr><td>− permessi a ore</td><td class="n">${f(b.permessi)}</td></tr>

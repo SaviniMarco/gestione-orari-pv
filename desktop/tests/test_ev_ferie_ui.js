@@ -9,7 +9,7 @@ const dataDir=path.join(root,'GestioneOrariPV');
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root,GOPV_TEST_TODAY:'2026-12-08'},stdio:'ignore'});
 const SHOTS=process.env.GOPV_SHOTS||'';
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
- b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1366,height:900}})).newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1366,height:900}})).newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');
  // solo due persone con le chiavi: ROSSI ANNA e VERDI SARA; VERDI SARA in ferie approvate la settimana del 21/12

@@ -12,7 +12,7 @@ const shots=process.env.GOPV_SHOTS||'';
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:shots?2:1}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:shots?2:1}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVReparti&&window.GOPVRepartiUI);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');
  // Reparti: CASSE minimo obbligatorio 2 / desiderato 3; ABBIGLIAMENTO minimo preferibile 1 / desiderato 2;

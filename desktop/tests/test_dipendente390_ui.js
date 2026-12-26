@@ -12,7 +12,7 @@ function stored(){const db=new DatabaseSync(path.join(dataDir,'data','gestione_o
 async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){try{if(f())return;}catch{}await delay(150);}throw Error('timeout: '+what);}
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1366,height:768}})).newPage();const errors=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');
  await p.evaluate(()=>{const R=GOPVRisorse;R.upsert(D,R.blank({id:'sc',nome:'Scarico merce',modalita:'fissa',ora_da:'07:00',ora_a:'09:00',ricorrenza:{tipo:'giorni',giorni:['LUN']},persone:{abilitate:['ROSSI ANNA'],obbligatorie:[],preferenziali:[],escluse:[],responsabili:['ROSSI ANNA']}}));

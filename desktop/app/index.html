@@ -870,12 +870,6 @@ let _ob = {
 
 
 // Entry point: chiamato dopo caricaDaCloud
-async function checkOnboarding(){
-  // v66.6: popup iniziale rimosso. La configurazione resta disponibile nella pagina Persone.
-  const overlay = document.getElementById('ob-overlay');
-  if(overlay) overlay.remove();
-  return false;
-}
 
 // ── Render wizard ──
 
@@ -1514,6 +1508,7 @@ function oreEff(entry){
 // ── Giorni lavorativi contrattuali (per calcolo ferie/malattia) ──
 // Usa giorni_lav_contratto se impostato nel DB, altrimenti deduce da FTE
 // 40h = 5gg | PT = 6gg (ma alcuni contratti PT possono essere 5gg)
+
 function _giorniLavContratto(nome){
   const db=D.turni_db[nome];
   if(!db) return 5;
@@ -2020,9 +2015,9 @@ function _restoreAutosave(){
     const when = d.toLocaleDateString('it-IT')+' '+
                  d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
 
-    if(confirm('📂 Trovato un salvataggio del '+when+
-               '.\n\nVuoi ripristinarlo?\n\n'+
-               '(Premi ANNULLA per partire con dati puliti)')){
+    if(GOPVDialog.gate('Ripristinare i dati salvati?\n\nC’è un salvataggio del '+when+'. Se parti da zero viene cancellato.',{ok:'Ripristina',no:'Parti da zero'},
+      ()=>{if(_restoreAutosave()){const s=document.getElementById('savest');if(s){s.textContent='♻️';s.className='sok';}}},
+      ()=>{safeClearGestioneOrariStorage();notify('Partenza pulita');})){
 
       const parsed = JSON.parse(saved);
 
@@ -2091,12 +2086,8 @@ function _restoreAutosave(){
       notify('♻️ Dati ripristinati ✓');
       return true;
 
-    } else {
-      // NO → cancella localStorage e D resta vuoto (già inizializzato pulito)
-      safeClearGestioneOrariStorage();
-      notify('🗑 Partenza pulita');
-      return false;
     }
+    return false;// la risposta arriva dalla finestra (D-430)
   }catch(e){ console.warn('_restoreAutosave:', e); }
   return false;
 }
@@ -2325,33 +2316,6 @@ function _repCsv(){
   (a.rows||[]).forEach(r=>lines.push([r.data,r.giorno,r.orario,Number(r.ore).toFixed(2),r.maxPausa?Math.round(r.maxPausa/60*100)/100:'',r.apertura?1:0,r.mattina?1:0,r.pomeriggio?1:0,r.chiusura?1:0,r.spezzato?1:0].join(';')));
   const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
   const url=URL.createObjectURL(blob);const ael=document.createElement('a');ael.href=url;ael.download='report_turni_'+dip.replace(/\s+/g,'_')+'_'+dal+'_'+al+'.csv';ael.click();URL.revokeObjectURL(url);
-}
-function renderReport(){
-  const p=document.getElementById('p-report');if(!p)return;
-  const dipList=Object.keys(D.turni_db||{}).sort((a,b)=>a.localeCompare(b,'it'));
-  const r=_repRangeAuto();
-  const dip=_reportTurniState.dip&&dipList.includes(_reportTurniState.dip)?_reportTurniState.dip:(dipList[0]||'');
-  const dal=_reportTurniState.dal||r.dal;
-  const al=_reportTurniState.al||r.al;
-  const opts=dipList.map(n=>'<option value="'+_repEsc(n)+'" '+(n===dip?'selected':'')+'>'+_repEsc(n)+'</option>').join('');
-  p.innerHTML='<div class="toolbar" style="border-radius:7px;box-shadow:var(--shadow);margin-bottom:8px;align-items:end">'+
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Dipendente</div><select id="rep-dip" onchange="_repRun()" style="min-width:220px;padding:6px;border:1px solid #CCC;border-radius:4px">'+opts+'</select></div>'+ 
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Dal</div><input id="rep-dal" type="date" value="'+_repEsc(dal)+'" onchange="_repRun()" style="padding:5px;border:1px solid #CCC;border-radius:4px"></div>'+ 
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Al</div><input id="rep-al" type="date" value="'+_repEsc(al)+'" onchange="_repRun()" style="padding:5px;border:1px solid #CCC;border-radius:4px"></div>'+ 
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Apertura se inizia ≤</div><input id="rep-apertura" type="time" value="'+_repEsc(_reportTurniState.apertura||'10:00')+'" onchange="_repRun()" style="padding:5px;border:1px solid #CCC;border-radius:4px;width:100px"></div>'+ 
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Chiusura se finisce ≥</div><input id="rep-chiusura" type="time" value="'+_repEsc(_reportTurniState.chiusura||'19:00')+'" onchange="_repRun()" style="padding:5px;border:1px solid #CCC;border-radius:4px;width:100px"></div>'+ 
-    '<div><div style="font-size:10px;font-weight:700;color:#555;margin-bottom:3px">Spezzato da pausa h</div><input id="rep-pausa" type="number" min="0" step="0.25" value="'+_repEsc(_reportTurniState.pausa||'2')+'" onchange="_repRun()" style="padding:5px;border:1px solid #CCC;border-radius:4px;width:80px"></div>'+ 
-    '<button class="btn blu" onclick="_repRun()">Analizza</button>'+ 
-    '<button class="btn" onclick="_repSetWeekRange()">Settimana</button>'+ 
-    '<button class="btn" onclick="_repSetAutoRange()">Tutto storico</button>'+ 
-    '<span class="sp"></span>'+ 
-    '<button class="btn" onclick="_repPrint()">🖨️ Stampa</button>'+ 
-    '<button class="btn grn" onclick="_repPdf()">PDF</button>'+ 
-    '<button class="btn vio" onclick="_repCsv()">CSV</button>'+ 
-  '</div>'+ 
-  '<div style="font-size:11px;color:#666;background:#FFFDE7;border:1px solid #FFF59D;border-radius:6px;padding:8px 10px;margin-bottom:8px">Il report legge la settimana aperta nel planning e lo <b>storico turni</b> salvato. Le assenze non contano come turni lavorati. Lo spezzato viene contato solo se la pausa massima tra due fasce è pari o superiore alla soglia impostata.</div>'+ 
-  '<div id="report-out"></div>';
-  setTimeout(_repRun,0);
 }
 
 function buildTabs(){
@@ -3208,10 +3172,11 @@ function openDip(nome){
 
 
 
+function nuovaSett(){}// la versione vera la mette installWeeks71: qui solo perché il menu «Altro» si costruisce prima
 function deleteDip(nome){
   _syncDipDb();
   if(!nome || !D.turni_db[nome]){ notify('⚠️ Dipendente non trovato nel DB: aggiorno elenco'); renderDB(); return; }
-  if(!confirm('Eliminare {n}?'.replace('{n}',nome)))return;
+  if(!GOPVDialog.gate('Eliminare '+nome+'?\n\nEsce dall’elenco dipendenti. Puoi tornare indietro con Annulla.',{ok:'Elimina',danger:true},()=>deleteDip(nome)))return;
   delete D.turni_db[nome];
   D._dipOrdine=(D._dipOrdine||[]).filter(n=>n!==nome);
   GG.forEach(g=>{D.entries[g]=(D.entries[g]||[]).filter(e=>e.dipendente!==nome);});
@@ -3441,7 +3406,7 @@ function renderDB(){
 
 
 function deleteCausale(nome){
-  if(!confirm('Eliminare la causale {n}?'.replace('{n}',nome)))return;
+  if(!GOPVDialog.gate('Eliminare la causale '+nome+'?',{ok:'Elimina',danger:true},()=>deleteCausale(nome)))return;
   const idx=D.causali.indexOf(nome);
   if(idx>=0)D.causali.splice(idx,1);
   delete CAUSALE_BEHAVIOR[nome];
@@ -5156,8 +5121,8 @@ function apriCellaFerie(key, keyEnd){
   const _existingRecurrenceId = existing?.recurrence_id || existing?.ricorrenza_id || '';
   const _btnCancellaSerie = modal.querySelector('#cf-cancella-serie');
   if(_btnCancellaSerie){
-    _btnCancellaSerie.onclick=()=>{
-      if(!confirm('Cancellare tutta la ricorrenza ripetuta per '+_ferieNome+'?')) return;
+    _btnCancellaSerie.onclick=async()=>{
+      if(!await GOPVDialog.ask('Cancellare tutta la ricorrenza di '+_ferieNome+'?\n\nVengono tolti tutti i giorni ripetuti, non solo questo.',{ok:'Cancella tutti',danger:true})) return;
       const n=_calDeleteRecurringEvent(_ferieNome,_existingRecurrenceId);
       div.remove();setMod();renderFerie();
       notify('🗑 Ricorrenza cancellata: '+n+' occorrenze');
@@ -5755,93 +5720,8 @@ function _autoBackupDB(){
 setInterval(_autoBackupDB, 2*60*1000);
 
 // ── RIPRISTINA DA BACKUP localStorage ─────────────────────
-function ripristinaDBBackup(){
-  try {
-    const raw = localStorage.getItem('gestione_orari_db_master');
-    const ts  = localStorage.getItem('gestione_orari_db_master_ts');
-    if(!raw) { alert('Nessun backup DB trovato nel browser.'); return; }
-    const data = JSON.parse(raw);
-    const tsStr = ts ? new Date(ts).toLocaleString('it-IT') : '?';
-    if(!confirm(`Ripristinare il DB del ${tsStr}?\nSovrascrive dipendenti, calendari e configurazione.`)) return;
-    // Applica i dati master
-    if(data.turni_db)     D.turni_db     = data.turni_db;
-    if(data._dipOrdine)   D._dipOrdine   = data._dipOrdine;
-    if(data.gruppi_presidio) D.gruppi_presidio = data.gruppi_presidio;
-    if(data.righe_totale_presidio) D.righe_totale_presidio = data.righe_totale_presidio;
-    if(data.ferie_annuali) D.ferie_annuali = data.ferie_annuali;
-    if(data.richieste_ferie) D.richieste_ferie = data.richieste_ferie;
-    if(data.produttivita) D.produttivita  = data.produttivita;
-    if(data.scheduler_cfg) D.scheduler_cfg = data.scheduler_cfg;
-  if(data.storico_settimane) D.storico_settimane = data.storico_settimane;
-    if(data.rotazioni_history) D.rotazioni_history = data.rotazioni_history;
-    if(data.calendar_audit) D.calendar_audit = data.calendar_audit;
-    if(data.v62_data) D._v62 = data.v62_data;
-    if(data.nome_pv)      D.nome_pv      = data.nome_pv;
-    if(data.codice_negozio) D.codice_negozio = data.codice_negozio;
-    if(data.nome_manager) D.nome_manager  = data.nome_manager;
-    if(data.causali)      D.causali      = data.causali;
-    if(data.causali_week) D.causali_week  = data.causali_week;
-    setMod(); buildTabs(); renderDB();
-    notify(`✅ DB ripristinato dal backup del ${tsStr}`);
-  } catch(e) {
-    alert('Errore ripristino backup: ' + e.message);
-  }
-}
 
 // ── CARICA DB MASTER (ripristina dati permanenti mantenendo orari correnti) ──
-function caricaMaster(file){
-  if(!file) return;
-  const r=new FileReader();
-  r.onload=e=>{
-    try{
-      const m=JSON.parse(e.target.result);
-      if(m._tipo!=='master'){
-        alert('⚠️ Questo non è un file DB Master. Usa il tasto 📂 Apri per i file settimana.');
-        return;
-      }
-      if(!confirm('📥 CARICA DB MASTER\n\nViene importato:\n✓ DB Dipendenti\n✓ Calendario ferie\n✓ Produttività e gruppi\n\nViene mantenuto:\n✓ Orari settimana corrente\n✓ Data settimana\n\nContinuare?')) return;
-      const entriesCorrente=JSON.parse(JSON.stringify(D.entries));
-      const weekStartCorrente=D.week_start;
-      D.turni_db=m.turni_db||{};
-      D._dipOrdine=m._dipOrdine||Object.keys(D.turni_db);
-      D.gruppi_presidio=m.gruppi_presidio||[];
-      D.righe_totale_presidio=m.righe_totale_presidio||D.righe_totale_presidio;
-      D.ferie_annuali=m.ferie_annuali||{};
-      D.richieste_ferie=m.richieste_ferie||[];
-      D.produttivita=m.produttivita||D.produttivita;
-      D.scheduler_cfg=m.scheduler_cfg||D.scheduler_cfg;
-      D.nome_pv=m.nome_pv||D.nome_pv;
-      D.causali=m.causali||D.causali;
-      D.causali_week=m.causali_week||D.causali_week;
-      D.slot_colors=m.slot_colors||{};
-      if(m.storico_settimane) D.storico_settimane=m.storico_settimane;
-      const _posMap2=m._dipPosizioni||{};
-      if(!m._dipPosizioni&&m.entries){const _g0=Object.keys(m.entries)[0];
-        if(_g0)(m.entries[_g0]||[]).forEach(e=>{
-          if(e.dipendente&&!_posMap2[e.dipendente])_posMap2[e.dipendente]={grp:e._grp||'',slot:e._slot||0};
-        });}
-      const hasWk=weekStartCorrente&&Object.values(entriesCorrente).some(a=>(a||[]).some(e=>e.dipendente&&(e.e1||e.e2||e.turno||e.causale)));
-      if(hasWk){
-        D.entries=entriesCorrente;
-        GG.forEach(g=>(D.entries[g]||[]).forEach(e=>{
-          if(e.dipendente&&_posMap2[e.dipendente]){e._grp=_posMap2[e.dipendente].grp;e._slot=_posMap2[e.dipendente].slot;}
-        }));
-      } else {
-        GG.forEach(g=>{D.entries[g]=[];ensureGroupRows(g);});
-        Object.entries(_posMap2).sort((a,b)=>a[1].slot-b[1].slot).forEach(([nome,pos])=>{
-          if(!D.turni_db[nome])return;
-          GG.forEach(g=>{const rows=D.entries[g].filter(e=>e._grp===pos.grp);
-            const t=rows.find(e=>e._slot===pos.slot&&!e.dipendente)||rows.find(e=>!e.dipendente);
-            if(t){t.dipendente=nome;t.dept=pos.grp;}});
-        });
-      }
-      D.week_start=weekStartCorrente;
-      buildTabs(); updateWkLbl(); renderDB(); GG.forEach(g=>renderDay(g));
-      notify('✅ DB Master caricato — dipendenti posizionati nei gruppi');
-    }catch(err){alert('Errore file master: '+err.message);}
-  };
-  r.readAsText(file);
-}
 
 
 
@@ -6136,7 +6016,7 @@ async function _eliminaSettimana(weekKey){
   const label = !isNaN(d.getTime())
     ? d.toLocaleDateString('it-IT',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})
     : weekKey;
-  if(!confirm('Eliminare la settimana:\n"'+label+'"?\n\nQuesta azione non è reversibile.')) return;
+  if(!await GOPVDialog.ask('Eliminare la settimana di '+label+'?\n\nNon si può annullare.',{ok:'Elimina',danger:true})) return;
   const ok = await deleteSettimana(weekKey);
   if(ok){
     notify('🗑️ Settimana eliminata');
@@ -6239,55 +6119,6 @@ function loadFile(input){
   r.readAsText(file); input.value='';
 }
 
-function nuovaSett(){
-  const msg = '🆕 NUOVA SETTIMANA\n\nVerrà mantenuto:\n'
-    +'✓ Tutti i dipendenti e le ore contrattuali\n'
-    +'✓ Turni A/B/C configurati nel DB\n'
-    +'✓ Gruppi reparti e struttura fogli\n'
-    +'✓ Causali e parametri produttività\n'
-    +'✓ Dipendenti già assegnati ai reparti\n'
-    +'✓ Foglio produttività (BDG, ingressi, parametri)\n'
-    +'✓ Calendario ferie e permessi\n\n'
-    +'VERRÀ AZZERATO:\n'
-    +'✗ Tutti gli orari inseriti\n'
-    +'✗ La data settimana\n\n'
-    +'💡 Consiglio: prima esporta il DB Master (menu 💾 Salva → Esporta DB Master)\n\nContinuare?';
-  if(!confirm(msg)) return;
-
-  // Salva mappa dipendente→gruppo
-  const dipGruppoMap={};
-  GG.forEach(g=>{
-    (D.entries[g]||[]).forEach(e=>{
-      if(e.dipendente&&!dipGruppoMap[e.dipendente])
-        dipGruppoMap[e.dipendente]={grp:e._grp,slot:e._slot};
-    });
-  });
-
-  // Preserva produttività
-  const prodPreservato = JSON.parse(JSON.stringify(D.produttivita||{}));
-
-  // Reset entries
-  GG.forEach(g=>{ D.entries[g]=[]; ensureGroupRows(g); });
-
-  // Ripopola dipendenti
-  Object.entries(dipGruppoMap).forEach(([nome,pos])=>{
-    if(!D.turni_db[nome]) return;
-    GG.forEach(g=>{
-      const rows=D.entries[g].filter(e=>e._grp===pos.grp);
-      const target=rows.find(e=>e._slot===pos.slot&&!e.dipendente)||rows.find(e=>!e.dipendente);
-      if(target){target.dipendente=nome;target.dept=pos.grp;}
-    });
-  });
-
-  // Ripristina produttività (NON azzerarla)
-  D.produttivita=prodPreservato;
-
-  D.week_start='';
-  document.getElementById('wkstart').value='';
-  updateWkLbl();buildTabs();setMod();
-  const n=Object.keys(dipGruppoMap).length;
-  notify('✓ Nuova settimana — '+(n>0?n+' dipendenti mantenuti':'struttura pulita')+' · produttività preservata');
-}
 
 function apriCopiaSett(){
   // Calcola data settimana successiva (+7 giorni)
@@ -6301,123 +6132,19 @@ function apriCopiaSett(){
 
   const div=document.createElement('div');
   div.className='mbg open';
-  div.innerHTML='<div class="modal" style="width:520px">'
-    +'<div class="mh">📋 Copia settimana</div>'
-    +'<div style="padding:4px 0 12px;font-size:12px;color:#444;line-height:1.6">'
-    +'Copia gli orari della settimana corrente nella settimana successiva.<br>'
-    +'Scegli cosa portare avanti e cosa azzerare.'
-    +'</div>'
-
-    // Selezione data nuova settimana
-    +'<div class="fr"><label>Data inizio nuova settimana (Lunedì)</label>'
-    +'<input type="date" id="cp-data" value="'+nextMon+'" style="padding:5px 8px;border:1px solid #CCC;border-radius:4px;font-family:inherit">'
-    +'</div>'
-
-    // Opzioni cosa copiare
-    +'<div style="background:#F5F5F5;border-radius:6px;padding:12px;margin:10px 0">'
-    +'<div style="font-weight:700;font-size:11px;margin-bottom:8px;color:#444">COSA COPIARE:</div>'
-
-    +'<label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer">'
-    +'<input type="checkbox" id="cp-turni" checked> '
-    +'<span><b>Turni e orari</b> — copia E1/U1/E2/U2/E3/U3 e il turno (A/B/C o manuale) di ogni dipendente</span>'
-    +'</label>'
-
-    +'<label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer">'
-    +'<input type="checkbox" id="cp-note"> '
-    +'<span><b>Note</b> — copia le note inserite nelle righe</span>'
-    +'</label>'
-
-    +'<label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer">'
-    +'<input type="checkbox" id="cp-causali"> '
-    +'<span><b>Causali assenza</b> — attenzione: malattie e ferie si azzerano di solito</span>'
-    +'</label>'
-
-    +[['ingress','Ingressi specifici della settimana'],['targets','Presidi manuali'],['wfm','Fabbisogno / scenario'],['events','Eventi non strutturali'],['promo','Promozioni e saldi'],['ferie','Ferie nella griglia'],['permessi','Permessi nella griglia'],['straordinari','Straordinari marcati nella griglia'],['settings','Impostazioni settimanali del presidio']].map(([key,label])=>'<label style="display:block;margin-bottom:5px"><input type="checkbox" id="cp-'+key+'"> '+label+'</label>').join('')
-    +'</div>'
-
-    +'<div style="background:#FFF3E0;border-radius:6px;padding:10px;font-size:11px;color:#E65100;margin-bottom:12px">'
-    +'⚠️ <b>I dati attuali verranno sostituiti.</b> L\'operazione è annullabile con ↩ Annulla (Ctrl+Z).'
-    +'</div>'
-
-    +'<div class="mbtns">'
-    +'<button class="btn" onclick="this.closest(\'.mbg\').remove()">Annulla</button>'
-    +'<button class="btn" style="background:#F57C00;color:#fff" onclick="eseguiCopiaSett(this)">'+'Copia nella settimana successiva'+'</button>'
-    +'</div></div>';
+  const voce=([id,t,nota,on])=>`<label><input type="checkbox" id="cp-${id}"${on?' checked':''}><span>${t}${nota?`<small>${nota}</small>`:''}</span></label>`;
+  const voci=[['turni','Turni e orari','orari di ogni persona, con il turno A/B/C o manuale',true],['note','Note dei turni'],['causali','Altre assenze','di solito non si copiano: malattie e ferie valgono solo nella loro settimana'],
+    ...[['ingress','Ingressi specifici della settimana'],['targets','Presidi manuali'],['wfm','Fabbisogno / scenario'],['events','Eventi non strutturali'],['promo','Promozioni e saldi'],['ferie','Ferie nella griglia'],['permessi','Permessi nella griglia'],['straordinari','Straordinari marcati nella griglia'],['settings','Impostazioni settimanali del presidio']]];
+  div.innerHTML=`<div class="gopv-fin" role="dialog" aria-modal="true" aria-labelledby="cp-t"><h2 id="cp-t">Copia settimana</h2>
+    <p>Porta i dati della settimana aperta in un’altra settimana. Quelli già presenti lì vengono sostituiti; puoi tornare indietro con «Annulla».</p>
+    <label class="riga">Lunedì della settimana di arrivo <input type="date" id="cp-data" value="${nextMon}"></label>
+    <fieldset><legend>Cosa copiare</legend><div class="voci">${voci.map(voce).join('')}</div></fieldset>
+    <div class="piede"><button type="button" class="ds-btn sec" onclick="this.closest('.mbg').remove()">Annulla</button><button type="button" class="ds-btn" onclick="eseguiCopiaSett(this)">Copia</button></div></div>`;
 
   div.addEventListener('click',e=>{if(e.target===div)div.remove();});
   document.body.appendChild(div);
 }
 
-function eseguiCopiaSett(btn){
-  const modal=btn.closest('.mbg');
-  let newDate=modal.querySelector('#cp-data').value;
-  if(!newDate){alert('Inserisci la data di inizio settimana');return;}
-
-  // Forza al lunedì
-  const d=new Date(newDate);
-  const dow=d.getDay()||7;
-  if(dow!==1){d.setDate(d.getDate()-(dow-1));newDate=_repYmd(d);}
-
-  const cpTurni=modal.querySelector('#cp-turni').checked;
-  const cpNote=modal.querySelector('#cp-note').checked;
-  const cpCausali=modal.querySelector('#cp-causali').checked;
-  const cpRicavi=modal.querySelector('#cp-ricavi').checked;
-
-  // Deep-copy degli entries attuali
-  const vecchieEntries=JSON.parse(JSON.stringify(D.entries));
-
-  // Nuova settimana: azzera entries e ricrea struttura
-  GG.forEach(g=>{
-    D.entries[g]=[];
-    delete D.entries[g]._byGroup;
-    ensureGroupRows(g);
-  });
-
-  // Trasferisci dati selezionati
-  GG.forEach(g=>{
-    const old=vecchieEntries[g]||[];
-    old.forEach(oldRow=>{
-      if(!oldRow.dipendente)return;
-      // Trova riga corrispondente nella nuova struttura
-      const newRow=D.entries[g].find(r=>r._grp===oldRow._grp&&r.dipendente===oldRow.dipendente)
-        || D.entries[g].find(r=>r._grp===oldRow._grp&&!r.dipendente);
-      if(!newRow)return;
-      newRow.dipendente=oldRow.dipendente;
-      newRow.dept=oldRow.dept||oldRow._grp;
-      if(cpTurni){
-        newRow.turno=oldRow.turno;
-        newRow.e1=oldRow.e1;newRow.u1=oldRow.u1;
-        newRow.e2=oldRow.e2;newRow.u2=oldRow.u2;
-        newRow.e3=oldRow.e3||'';newRow.u3=oldRow.u3||'';
-      }
-      if(cpNote) newRow.note=oldRow.note;
-      if(cpCausali) newRow.causale=oldRow.causale;
-      else newRow.causale=''; // azzera causali (malattie, ferie specifiche)
-    });
-  });
-
-  // Ricavi BDG
-  if(cpRicavi){
-    // I ricavi BDG rimangono (non serve copiare, sono già nel D.produttivita)
-    // Azzera solo i consuntivi
-    D.produttivita.giorni.forEach(g=>{g.ricavi_cons=0;});
-  }else{
-    D.produttivita.giorni.forEach(g=>{g.ricavi_cons=0;});
-  }
-
-  // Imposta nuova data
-  D.week_start=newDate;
-  document.getElementById('wkstart').value=newDate;
-
-  modal.remove();
-  setMod();
-  updateWkLbl();
-  buildTabs();
-
-  // Formatta data per notify
-  const dFmt=new Date(newDate).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'});
-  notify('📋 Settimana copiata al '+dFmt+' ✓ — usa ↩ per annullare');
-}
 
 // ═══════════════════════════════════════════
 //  SETTIMANA
@@ -6555,12 +6282,6 @@ function fmtTime(raw){
 // ═══════════════════════════════════════════
 //  INFO PROGRAMMA
 // ═══════════════════════════════════════════
-function apriInfo(){
-  // V18-01 (verifica 18/12): la vecchia «guida completa» v60 (DB dipendenti, Fogli giorno, PDA, Scheduler…) è stata
-  // sostituita dalla guida riscritta sui nomi attuali (guida101.js).
-  if(window.GOPVGuida)return window.GOPVGuida.openFull();
-  alert('Guida non disponibile: riavvia il programma.');
-}
 
 // ═══════════════════════════════════════════
 //  ALERT CONFLITTI (rivisto)
@@ -7837,7 +7558,7 @@ function saveCausaleWeek(idxOrNull){
 function deleteCausaleWeek(idx){
   const cw = (D.causali_week||[])[idx];
   if(!cw) return;
-  if(!confirm('Eliminare la causale "'+cw.nome+'"?')) return;
+  if(!GOPVDialog.gate('Eliminare la causale '+cw.nome+'?\n\nViene tolta anche dai turni di questa settimana che la usano.',{ok:'Elimina',danger:true},()=>deleteCausaleWeek(idx))) return;
   // Clear from entries
   GG.forEach(g=>(D.entries[g]||[]).forEach(e=>{ if(e.turno===cw.nome){ e.turno=''; } }));
   D.causali_week.splice(idx,1);
@@ -8747,7 +8468,7 @@ async function generaDocumentoRichiesta(req, modalita){
   // Nome PV: da D.nome_pv o chiedi se vuoto
   const pvNome = D.nome_pv || '';
   if(!pvNome){
-    const inserito = prompt('📋 Inserisci il nome del Punto Vendita per il documento:\n(verrà salvato anche nel DB)');
+    const inserito = await GOPVDialog.prompt('Nome del punto vendita\n\nServe per il documento e resta salvato nei dati del negozio.',{ok:'Salva',no:'Continua senza'});
     if(inserito?.trim()){
       D.nome_pv = inserito.trim();
       setMod();
@@ -8981,88 +8702,20 @@ function apriNuovaRichiesta(dipendente, dal, al, tipoPrecomp, notePrecomp){
   overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});
 
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);
-      width:500px;max-width:95vw;max-height:90vh;overflow-y:auto">
-      <div style="background:#2E7D32;color:#fff;padding:14px 18px;display:flex;align-items:center;
-        position:sticky;top:0;z-index:1">
-        <span style="font-size:15px;font-weight:700">📋 Nuova richiesta</span>
-        <div style="flex:1"></div>
-        <button onclick="document.getElementById('rif-overlay').remove()"
-          style="background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:5px;
-            padding:3px 10px;cursor:pointer;font-size:15px">✕</button>
+    <div class="gopv-fin" role="dialog" aria-modal="true" aria-labelledby="rif-t"><h2 id="rif-t">Nuova richiesta</h2>
+      <div class="campi">
+        <label>Dipendente<select id="rif-dip">${nm.map(n=>`<option value="${n}" ${n===dipendente?'selected':''}>${n}</option>`).join('')}</select></label>
+        <label>Tipo<select id="rif-tipo">${[['ferie','Ferie'],['permesso','Permesso'],['permesso_parziale','Permesso parziale'],['assenza','Assenza'],['malattia','Malattia']].map(([k,l])=>`<option value="${k}" ${tp===k?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label>Dal<input type="date" id="rif-dal" value="${dal||oggi}"></label>
+        <label>Al<input type="date" id="rif-al" value="${al||dal||oggi}"></label>
       </div>
-      <div style="padding:18px;display:flex;flex-direction:column;gap:12px">
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <div>
-            <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">
-              Dipendente *</label>
-            <select id="rif-dip" style="width:100%;padding:8px;border:1px solid #DDD;
-              border-radius:6px;font-size:13px;box-sizing:border-box">
-              ${nm.map(n=>`<option value="${n}" ${n===dipendente?'selected':''}>${n}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">
-              Tipo *</label>
-            <select id="rif-tipo" style="width:100%;padding:8px;border:1px solid #DDD;
-              border-radius:6px;font-size:13px;box-sizing:border-box">
-              <option value="ferie" ${tp==='ferie'?'selected':''}>🏖️ Ferie</option>
-              <option value="permesso" ${tp==='permesso'?'selected':''}>📋 Permesso</option>
-              <option value="permesso_parziale" ${tp==='permesso_parziale'?'selected':''}>📋 Permesso parziale</option>
-              <option value="assenza" ${tp==='assenza'?'selected':''}>📝 Assenza</option>
-              <option value="malattia" ${tp==='malattia'?'selected':''}>🤒 Malattia</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <div>
-            <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">Dal *</label>
-            <input type="date" id="rif-dal" value="${dal||oggi}"
-              style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;font-size:13px;box-sizing:border-box">
-          </div>
-          <div>
-            <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">Al *</label>
-            <input type="date" id="rif-al" value="${al||dal||oggi}"
-              style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;font-size:13px;box-sizing:border-box">
-          </div>
-        </div>
-
-        <div id="rif-ore-row" style="${tp==='permesso_parziale'?'':'display:none'}">
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">Ore</label>
-          <input type="number" id="rif-ore" min="0.5" max="8" step="0.5" value="4"
-            style="width:80px;padding:8px;border:1px solid #DDD;border-radius:6px;font-size:13px">
-        </div>
-
-        <div>
-          <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:4px">
-            Note / Motivazione</label>
-          <textarea id="rif-note" rows="3" placeholder="es. Motivi personali, visita medica..."
-            style="width:100%;padding:8px;border:1px solid #DDD;border-radius:6px;font-size:13px;
-              box-sizing:border-box;resize:vertical">${notePrecomp||''}</textarea>
-        </div>
-
-        <div style="background:#E8F5E9;border-radius:8px;padding:10px 12px;font-size:11px;color:#2E7D32">
-          📄 Il documento include spazio per <b>firma dipendente</b> e <b>firma Store Manager</b> —
-          stampabile o esportabile in PDF
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:8px">
-          <button onclick="_salvaRichiesta('solo')"
-            style="padding:11px;background:#2E7D32;color:#fff;border:none;border-radius:8px;
-              font-size:13px;font-weight:700;cursor:pointer">✅ Salva</button>
-          <button onclick="_salvaRichiesta('pdf')"
-            style="padding:11px 14px;background:#1565C0;color:#fff;border:none;border-radius:8px;
-              font-size:13px;font-weight:700;cursor:pointer" title="Salva e scarica PDF">⬇️ PDF</button>
-          <button onclick="_salvaRichiesta('stampa')"
-            style="padding:11px 14px;background:#37474F;color:#fff;border:none;border-radius:8px;
-              font-size:13px;font-weight:700;cursor:pointer" title="Salva e stampa">🖨️</button>
-          <button onclick="document.getElementById('rif-overlay').remove()"
-            style="padding:11px 12px;background:#fff;border:1px solid #DDD;border-radius:8px;
-              font-size:12px;cursor:pointer">✕</button>
-        </div>
-      </div>
+      <div id="rif-ore-row" style="${tp==='permesso_parziale'?'':'display:none'}"><label class="riga">Ore <input type="number" id="rif-ore" min="0.5" max="8" step="0.5" value="4" style="width:80px"></label></div>
+      <label class="blocco">Note o motivo<textarea id="rif-note" rows="3" placeholder="es. motivi personali, visita medica">${notePrecomp||''}</textarea></label>
+      <p>Il documento ha lo spazio per la firma del dipendente e dello Store Manager.</p>
+      <div class="piede"><button type="button" class="ds-btn sec" onclick="document.getElementById('rif-overlay').remove()">Annulla</button>
+        <button type="button" class="ds-btn sec" onclick="_salvaRichiesta('stampa')">Salva e stampa</button>
+        <button type="button" class="ds-btn sec" onclick="_salvaRichiesta('pdf')">Salva e PDF</button>
+        <button type="button" class="ds-btn" onclick="_salvaRichiesta('solo')">Salva</button></div>
     </div>`;
 
   overlay.querySelector('#rif-tipo').addEventListener('change',function(){
@@ -9511,118 +9164,8 @@ async function _archEsportaTutte(){
 
 
 
-async function _salvaPermesso(nome, dateKey, gName){
-  const tipo   = document.querySelector('input[name="perm-tipo"]:checked')?.value||'giorno';
-  const stato  = document.querySelector('input[name="perm-stato"]:checked')?.value||'da_approvare';
-  const note   = document.getElementById('perm-note')?.value?.trim()||'';
-  const stampa = document.getElementById('perm-stampa')?.checked||false;
-  const oreRicap = document.getElementById('perm-ore-val');
-
-  // Calcola ore
-  let ore=0, fasciaDal='', fasciaAl='';
-  if(tipo==='fascia'){
-    fasciaDal=document.getElementById('perm-dal')?.value||'';
-    fasciaAl =document.getElementById('perm-al')?.value||'';
-    if(fasciaDal&&fasciaAl){
-      const [hd,md]=fasciaDal.split(':').map(Number);
-      const [ha,ma]=fasciaAl.split(':').map(Number);
-      ore=((ha*60+ma)-(hd*60+md))/60;
-      if(ore<=0) ore+=24;
-    } else { alert('Inserisci fascia oraria'); return; }
-  } else if(tipo==='custom'){
-    ore=GOPV85.parse(document.getElementById('perm-ore-custom')?.value)||0;
-    if(!ore){ alert('Inserisci le ore'); return; }
-  } else {
-    ore=parseFloat(oreRicap?.textContent)||0;
-  }
-
-  const [ay,am,ad]=dateKey.split('-');
-  if(!D.ferie_annuali) D.ferie_annuali={};
-  if(!D.ferie_annuali[ay]) D.ferie_annuali[ay]={};
-  if(!D.ferie_annuali[ay][nome]) D.ferie_annuali[ay][nome]={};
-
-  // Salva in ferie_annuali con stato reale:
-  // approvato = PERMESSO effettivo; respinto = storico non calcolato; in attesa = blocca export solver.
-  D.ferie_annuali[ay][nome][dateKey]=_calEntryRichiestaPermesso({
-    tipo:'PERM.RICHIES.',
-    ore: r2(ore),
-    note, stato,
-    fascia_dal: fasciaDal,
-    fascia_al:  fasciaAl,
-    tipo_richiesta: tipo,
-  });
-
-  // Se tipo=fascia e stato=approvato → modifica anche entry planning
-  if(tipo==='fascia' && stato==='approvato' && fasciaDal && fasciaAl){
-    _applicaPermessoATurno(nome, gName, fasciaDal, fasciaAl, ore, note);
-  }
-
-  // Se giorno intero approvato → comporta come ferie ma con causale PERMESSO
-  if((tipo==='giorno'||tipo==='mattina'||tipo==='pomeriggio') && stato==='approvato'){
-    const entries = D.entries[gName]||[];
-    const entry = entries.find(e=>e.dipendente===nome);
-    if(entry){
-      entry.causale='PERMESSO';
-      entry.note=(note?(note+' — '):'') + (tipo==='giorno'?'Giornata intera':
-        tipo==='mattina'?'Mattina libera':'Pomeriggio libero');
-    }
-  }
-
-  // Salva anche in richieste_ferie
-  const req={
-    dipendente:nome, tipo:'permesso', data_dal:dateKey, data_al:dateKey,
-    ore:r2(ore), note, stato,
-    fascia_dal:fasciaDal, fascia_al:fasciaAl,
-  };
-  await salvaRichiestaFerie(req);
-
-  document.getElementById('perm-req-overlay')?.remove();
-  setMod();
-  renderFerie&&renderFerie();
-  // Aggiorna archivio se aperto
-  if(document.getElementById('arch-overlay')) _archCarica();
-  // Aggiorna alert panel
-  _aggiornaAlertPanel();
-
-  notify(stato==='approvato'?'✅ Permesso approvato salvato':'⏳ Richiesta permesso salvata');
-
-  if(stampa){
-    await generaDocumentoRichiesta({...req,id:Date.now(),approvato_da:D.nome_manager},'pdf');
-  }
-}
 
 // Applica permesso su fascia al turno esistente nel planning
-function _applicaPermessoATurno(nome, gName, fasciaDal, fasciaAl, orePerm, note){
-  const entries = D.entries[gName]||[];
-  const entry   = entries.find(e=>e.dipendente===nome);
-  if(!entry) return;
-
-  // Trova quale fascia sovrappone
-  const pd=pt(fasciaDal), pa=pt(fasciaAl);
-  for(let i=1;i<=4;i++){
-    const es=pt(entry['e'+i]), ue=ptEnd(entry['u'+i]);
-    if(es<0||ue<=es) continue;
-    // Il permesso è dentro o a cavallo di questa fascia
-    if(pd>=es && pa<=ue){
-      // Tronca: aggiorna uscita a inizio permesso
-      entry['u'+i]=fasciaDal;
-      // Se c'era del tempo dopo il permesso, crea fascia successiva
-      if(pa<ue && i<4){
-        // shift fasce successive
-        for(let j=4;j>i;j--){
-          entry['e'+j]=entry['e'+(j-1)];
-          entry['u'+j]=entry['u'+(j-1)];
-        }
-        entry['e'+(i+1)]=fasciaAl;
-        entry['u'+(i+1)]=entry['u'+(i+2)]; // ripristina uscita originale
-      }
-      break;
-    }
-  }
-  // Aggiunge nota sul planning
-  entry.note=(entry.note?entry.note+' | ':'')+`PERM ${fasciaDal}-${fasciaAl} (${GOPVHours.fmt(orePerm)}h)`;
-  GG.forEach(gg=>{ if(gg===gName) renderDay(gg); });
-}
 
 async function _aggiornaAlertPanel(){
   // Carica richieste da approvare
@@ -9656,115 +9199,6 @@ function riaprialertPanel(){
   checkConflitti(null);
 }
 
-function renderInfoPV(){
-  const p = document.getElementById('p-db');
-  if(!p) return;
-  document.getElementById('info-pv-panel')?.remove();
-
-  const panel = document.createElement('div');
-  panel.id = 'info-pv-panel';
-  panel.style.cssText = [
-    'background:#E3F2FD','border:2px solid #1565C0','border-radius:10px',
-    'padding:14px 18px','margin-bottom:16px'
-  ].join(';');
-
-  const pvOk  = !!(D.nome_pv&&D.nome_pv.trim());
-  const smOk  = !!(D.nome_manager&&D.nome_manager.trim());
-  const cdOk  = !!(D.codice_negozio&&D.codice_negozio.trim());
-
-  panel.innerHTML = `
-    <div style="font-size:12px;font-weight:800;color:#1565C0;margin-bottom:12px;
-      display:flex;align-items:center;gap:8px">
-      🏪 Informazioni Punto Vendita
-      <span style="font-size:10px;font-weight:400;color:#888">
-        — compaiono nei documenti e report
-      </span>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start">
-
-      <!-- Nome PV -->
-      <div>
-        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:5px">
-          📍 Nome Punto Vendita *</label>
-        <input id="inp-nome-pv"
-          value="${D.nome_pv||''}"
-          placeholder="es. Nome del negozio"
-          style="width:100%;padding:8px 10px;border:2px solid ${pvOk?'#1565C0':'#FF7043'};
-            border-radius:6px;font-size:13px;font-weight:${pvOk?'600':'400'};
-            box-sizing:border-box;font-family:inherit"
-          oninput="D.nome_pv=this.value.trim();setMod();
-            this.style.borderColor=this.value.trim()?'#1565C0':'#FF7043';
-            this.style.fontWeight=this.value.trim()?'600':'400'">
-        <div style="font-size:10px;margin-top:4px;color:${pvOk?'#2E7D32':'#E65100'}">
-          ${pvOk?'✓ Impostato':'⚠️ Necessario per i documenti'}
-        </div>
-      </div>
-
-      <!-- Codice negozio -->
-      <div>
-        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:5px">
-          🔢 Codice negozio</label>
-        <input id="inp-codice-negozio"
-          value="${D.codice_negozio||''}"
-          placeholder="es. 085"
-          style="width:90px;padding:8px 10px;border:2px solid ${cdOk?'#1565C0':'#DDD'};
-            border-radius:6px;font-size:13px;font-weight:${cdOk?'600':'400'};
-            box-sizing:border-box;font-family:'IBM Plex Mono',monospace;text-align:center"
-          oninput="D.codice_negozio=this.value.trim();setMod();
-            this.style.borderColor=this.value.trim()?'#1565C0':'#DDD';
-            this.style.fontWeight=this.value.trim()?'600':'400'">
-        <div style="font-size:10px;margin-top:4px;color:#888">
-          ${cdOk?'✓ '+D.codice_negozio:'Facoltativo'}
-        </div>
-      </div>
-
-      <!-- Store Manager -->
-      <div>
-        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:5px">
-          👤 Store Manager *</label>
-        <input id="inp-nome-manager"
-          value="${D.nome_manager||''}"
-          placeholder="Nome e Cognome SM"
-          style="width:100%;padding:8px 10px;border:2px solid ${smOk?'#1565C0':'#FF7043'};
-            border-radius:6px;font-size:13px;font-weight:${smOk?'600':'400'};
-            box-sizing:border-box;font-family:inherit"
-          oninput="D.nome_manager=this.value.trim();setMod();
-            this.style.borderColor=this.value.trim()?'#1565C0':'#FF7043';
-            this.style.fontWeight=this.value.trim()?'600':'400'">
-        <div style="font-size:10px;margin-top:4px;color:${smOk?'#2E7D32':'#E65100'}">
-          ${smOk?'✓ Impostato':'⚠️ Appare sulla firma SM'}
-        </div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">
-      <div>
-        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:5px">
-          🎉 Data patrono (MM-GG)</label>
-        <input id="inp-patrono-data"
-          value="${D.patrono_data||''}"
-          placeholder="es. 06-24"
-          maxlength="5"
-          style="width:100%;padding:6px 8px;border:1px solid #90CAF9;border-radius:5px;font-size:13px;box-sizing:border-box;font-family:'IBM Plex Mono',monospace"
-          oninput="D.patrono_data=this.value.trim();setMod()">
-      </div>
-      <div>
-        <label style="font-size:11px;font-weight:700;color:#555;display:block;margin-bottom:5px">
-          📛 Nome patrono</label>
-        <input id="inp-patrono-nome"
-          value="${D.patrono_nome||''}"
-          placeholder="es. San Giovanni"
-          style="width:100%;padding:6px 8px;border:1px solid #90CAF9;border-radius:5px;font-size:13px;box-sizing:border-box"
-          oninput="D.patrono_nome=this.value.trim();setMod()">
-      </div>
-    </div>
-    <div style="margin-top:10px;font-size:10px;color:#1565C0;background:#fff;
-      padding:6px 10px;border-radius:5px;border:1px solid #BBDEFB">
-      📄 La data del documento viene presa automaticamente dal computer nel momento
-      in cui generi il PDF.
-    </div>`;
-
-  p.insertBefore(panel, p.firstChild);
-}
 
 // Colore cella calendario per PERM.RICHIES. in base allo stato
 function _permBgColor(entry){
@@ -10038,7 +9472,7 @@ function _aggiungiRigaTot(){
 
 function _eliminaRigaTot(ri){
   if(!D.righe_totale_presidio||D.righe_totale_presidio.length<=1) return;
-  if(!confirm('Eliminare questa riga?')) return;
+  if(!GOPVDialog.gate('Eliminare questa riga dei totali?',{ok:'Elimina',danger:true},()=>_eliminaRigaTot(ri))) return;
   D.righe_totale_presidio.splice(ri,1);
   document.getElementById('cfg-tot-overlay').remove();
   setMod(); GG.forEach(g=>renderDay(g));
@@ -10080,7 +9514,7 @@ function resetDemoSafe(){
 
 function resetDemo(){
   // Chiamata solo dopo conferma di resetDemoSafe
-  if(!confirm('ULTIMA CONFERMA — continuare?')) return;
+  if(!GOPVDialog.gate('Cancellare tutti i dati del programma?\n\nÈ l’ultima conferma: dipendenti, regole, settimane e storico vengono azzerati.',{ok:'Cancella tutto',danger:true},()=>window.resetDemo())) return;
 
   // 1. Cancella localStorage
   safeClearGestioneOrariStorage();
@@ -10323,15 +9757,6 @@ function _menuVista(btn){
 }
 
 // ── Menu Output ──
-function _menuOutput(btn){
-  _apriMenuDropdown(btn,[
-    ['🖨️','Stampa / PDF',                ()=>apriMenuStampa()],
-    ['📊','Export presenze/HR',            ()=>esportaZucchetti()],
-    ['📤','Esporta riepilogo settimanale',()=>esportaRiepilogo()],
-    [null],
-    ['📋','Report presenze e festività',  ()=>apriReportPresenze()],
-  ]);
-}
 
 // ── Menu Pericolo (azioni distruttive) ──
 function _menuPericolo(btn){
@@ -10340,10 +9765,10 @@ function _menuPericolo(btn){
     ['📅','Svuota settimana corrente...',()=>_menuSvuotaSettimana(),'color:#E65100'],
     [null],
     ['⚠️','Reset completo (irreversibile)',()=>resetDemoSafe(),'color:#C62828;font-weight:600'],
-    ['❌','Svuota riga selezionata',()=>{
+    ['❌','Svuota riga selezionata',async()=>{
       if(typeof meG==='undefined'||meG===null||meIdx===null)
         {notify('Seleziona prima una riga');return;}
-      if(!confirm('Svuotare questa riga?')) return;
+      const _g=meG,_grp=meGrp,_i=meIdx;if(!await GOPVDialog.ask('Svuotare la riga selezionata?',{ok:'Svuota',danger:true})||meG!==_g||meGrp!==_grp||meIdx!==_i) return;
       const e=(D.entries[meG]||[]).filter(r=>r._grp===meGrp)[meIdx];
       if(e){
         e.dipendente='';e.turno='';e.causale='';e.note='';
@@ -10478,7 +9903,7 @@ function _prod85Input(el,user=false,commit=false){
  const valid=(v===null&&!field)||Number.isFinite(v)&&(v>=0||field?.startsWith('ricavi_'));
  if(!valid){el.setAttribute('aria-invalid','true');el.title='Numero non valido: usare un valore non negativo. Ultimo valore valido conservato.';const msg=document.getElementById('prod85-feedback');if(msg)msg.textContent='Valore non valido: correggi la cella evidenziata. Ultimo valore valido conservato.';return;}
  // C4: la conferma di un valore fuori scala si chiede quando il campo viene confermato (change), non a ogni tasto.
- if(user&&field&&window.GOPV86?.plausible(field.startsWith('fte_')?'fte':field.startsWith('ricavi_')?'sales':field,v,_maxTestePresidioAttive())){if(!commit){el.dataset.pendingScale='1';return;}delete el.dataset.pendingScale;if(!confirm('Valore fuori scala: '+GOPV85.format(v,0)+'. Confermi?')){el.setAttribute('aria-invalid','true');el.dataset.scaleRejected='1';return;}}
+ if(user&&field&&window.GOPV86?.plausible(field.startsWith('fte_')?'fte':field.startsWith('ricavi_')?'sales':field,v,_maxTestePresidioAttive())){if(!commit){el.dataset.pendingScale='1';return;}delete el.dataset.pendingScale;delete el.dataset.scaleRejected;const scritto=el.value;/* mentre la finestra è aperta la pagina può rimettere il valore di prima */if(!GOPVDialog.gate('Confermi il valore '+GOPV85.format(v,0)+'?\n\nÈ fuori scala rispetto ai valori normali di questo campo.',{ok:'Conferma il valore',no:'Correggo'},()=>{el.value=scritto;_prod85Input(el,true,true);})){el.setAttribute('aria-invalid','true');el.dataset.scaleRejected='1';return;}}
  el.removeAttribute('aria-invalid');
  let obj,key;
  if(field){obj=el.dataset.prodDay!==undefined?D.produttivita.giorni[+el.dataset.prodDay]:D.produttivita;key=field;}
@@ -10561,7 +9986,7 @@ function _curvaPaste(e,gStart,oraStart){
 }
 function _azzeraCurva(){
   if(window.GOPV86UI&&D.week_start)return GOPV86UI.restoreProfile();
-  if(!confirm('Azzerare tutti i dati della curva ingressi?')) return;
+  if(!GOPVDialog.gate('Azzerare tutti gli ingressi?',{ok:'Azzera',danger:true},()=>_azzeraCurva())) return;
   D.produttivita.curva_ingressi={};
   setMod();
   _prod85RefreshNow();
@@ -10904,7 +10329,7 @@ function salvaImpostazioniAvanzate(){
 }
 
 function ripristinaImpostazioniAvanzate(){
-  if(!confirm('Ripristinare tutti i valori consigliati? Le tue modifiche andranno perse.')) return;
+  if(!GOPVDialog.gate('Ripristinare tutti i valori consigliati?\n\nLe tue modifiche a questi valori si perdono.',{ok:'Ripristina',danger:true},()=>ripristinaImpostazioniAvanzate())) return;
   const cfg = _schCfg();
   const D2 = _DEF_AVANZATE;
   ['min_turno_h','max_turno_h','min_parte_spezzato_h','pausa_ccnl_min',
@@ -11931,7 +11356,7 @@ function _schExportJSON(){
   return saveSolverInput81(window.v79PrepareSolverInput(payload));
 }
 
-function saveSolverInput81(payload){
+async function saveSolverInput81(payload){
   payload.solver_engine_expected='v80_COPERTURA_REPARTI';
   // Collaudo 95.0.0 (D-120): versioni reali e modalità di arresto nel file; doppione di un file già creato e mai usato.
   if(window.GOPV96Runs){
@@ -11944,7 +11369,7 @@ function saveSolverInput81(payload){
   const privacy=window.GOPV84Privacy.anonymize(payload,D);
   const text=JSON.stringify(privacy.payload,null,2);
   const dup=window.GOPV96Runs?.duplicateOf(D,privacy.payload);
-  if(dup&&!confirm('Hai già creato un file per Colab con gli stessi dati il '+new Date(dup.created_at).toLocaleString('it-IT')+' (calcolo …'+dup.id.slice(-12)+').\n\nSe l’hai già caricato su Colab non serve crearne un altro: il risultato di quel calcolo si importa comunque.\n\nOK = crea un nuovo file · Annulla = usa il file già creato (apro la cartella)')){
+  if(dup&&!await GOPVDialog.ask('Hai già un file per Colab con gli stessi dati\n\nCreato il '+new Date(dup.created_at).toLocaleString('it-IT')+' (calcolo …'+dup.id.slice(-12)+'). Se l’hai già caricato su Colab non serve crearne un altro: il suo risultato si importa comunque.',{ok:'Crea un nuovo file',no:'Usa quello che c’è'})){
     if(window.GOPVDesktop&&!window.GOPVColabFiles)GOPVDesktop.openPath('solverInput').catch(()=>{});
     return {path:dup.input_path||null,week:dup.week,reused:dup.id};
   }
@@ -11982,7 +11407,7 @@ function saveSolverInput81(payload){
 
 
 function _schImportUnificato(raw){
-  if(typeof window.v72ValidateSolverIdentity==='function'&&!window.v72ValidateSolverIdentity(raw)) return;
+  if(typeof window.v72ValidateSolverIdentity==='function'&&!window.v72ValidateSolverIdentity(raw,()=>_schImportUnificato(raw))) return;
   try{window.GOPV84Privacy?.validateResult(raw,(window.GOPV96Runs?window.GOPV96Runs.identityMap(raw):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}),D.turni_db);}catch(e){alert(e.message);return false;}
   window._pianificazioneUnificata=raw;
   const week=raw.week_start||'';
@@ -13105,11 +12530,11 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
     const report=window.v63AnalyzeZucchetti?.();
     const a=report?{...report,rows:report.rows.map(r=>({...r,e1:r.pairs[0]?.[0],u1:r.pairs[0]?.[1],e2:r.pairs[1]?.[0],u2:r.pairs[1]?.[1],e3:r.pairs[2]?.[0],u3:r.pairs[2]?.[1],e4:r.pairs[3]?.[0],u4:r.pairs[3]?.[1]}))}:{issues:[{level:'bad',msg:'Controllo Zucchetti non disponibile.'}],rows:[]};
     const bad=a.issues.filter(i=>i.level==='bad').length, warn=a.issues.filter(i=>i.level==='warn').length;
-    const rows=a.rows.slice(0,400).map(r=>`<tr><td>${esc(r.matricola)}</td><td>${esc(r.cognome)}</td><td>${esc(r.nome)}</td><td>${esc(r.data)}</td><td>${esc(r.e1)}-${esc(r.u1)}</td><td>${esc(r.e2)}-${esc(r.u2)}</td><td>${esc(r.e3)}-${esc(r.u3)}</td><td>${esc(r.e4)}-${esc(r.u4)}</td><td><b>${esc(r.causale)}</b></td><td>${esc(r.ore)}</td><td>${r.errors.length?'<span class="v60-pill bad">ERR</span>':r.warnings.length?'<span class="v60-pill warn">WARN</span>':'<span class="v60-pill ok">OK</span>'}</td></tr>`).join('')||'<tr><td colspan="10" style="text-align:center;color:#777">Nessuna riga export.</td></tr>';
+    const rows=a.rows.slice(0,400).map(r=>`<tr><td>${esc(r.matricola)}</td><td>${esc(r.cognome)}</td><td>${esc(r.nome)}</td><td>${esc(r.data)}</td><td class="n">${r.e1?esc(r.e1)+'–'+esc(r.u1):''}</td><td class="n">${r.e2?esc(r.e2)+'–'+esc(r.u2):''}</td><td class="n">${r.e3?esc(r.e3)+'–'+esc(r.u3):''}</td><td class="n">${r.e4?esc(r.e4)+'–'+esc(r.u4):''}</td><td><b>${esc(r.causale)}</b></td><td>${esc(r.ore)}</td><td>${r.errors.length?'<span class="bad">errore</span>':r.warnings.length?'<span class="warn">avviso</span>':'<span class="ok">✓</span>'}</td></tr>`).join('')||'<tr><td colspan="10" style="text-align:center;color:#777">Nessuna riga export.</td></tr>';
     const issues=a.issues.slice(0,160).map(i=>`<div class="v60-issue ${i.level}">${esc(i.msg)}</div>`).join('')||'<div class="v60-issue ok">Nessuna anomalia formale rilevata.</div>';
     document.getElementById('v60-modal')?.remove();
     const bg=document.createElement('div'); bg.className='v60-modal-bg'; bg.id='v60-modal';
-    bg.innerHTML=`<div class="v60-modal"><div class="v60-modal-h"><b>Controllo export Zucchetti</b>${bad?'<span class="v60-pill bad">BLOCCANTE</span>':warn?'<span class="v60-pill warn">DA CONTROLLARE</span>':'<span class="v60-pill ok">OK</span>'}<span style="flex:1"></span><button class="btn" onclick="document.getElementById('v60-modal').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v60-action-row"><button class="btn blu" onclick="esportaZucchetti(true)">Scarica CSV import</button><button class="btn" onclick="v63ExportZucchettiControllo()">Scarica CSV controllo</button><button class="btn" onclick="v60ScaricaSnapshot()">Backup completo</button><span class="v60-pill info">Matricola mancante = errore</span><span class="v60-pill info">No server</span></div><div style="margin-top:12px" class="v60-loc-grid"><div class="v60-loc-card"><b>Criticità</b><div class="v60-list" style="margin-top:8px">${issues}</div></div><div class="v60-loc-card" style="overflow:auto"><b>Anteprima righe</b><table class="v59-mini-table" style="margin-top:8px"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Data</th><th>F1</th><th>F2</th><th>F3</th><th>F4</th><th>Causale</th><th>Ore</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table></div></div><div class="v60-issue warn" style="margin-top:12px">Compatibilità formale migliorata, ma la certificazione definitiva richiede il tracciato ufficiale Zucchetti aziendale.</div></div></div>`;
+    bg.innerHTML=`<div class="v60-modal"><div class="v60-modal-h"><b>Anteprima per Zucchetti</b>${bad?`<span class="u-chip bad">${bad} ${bad===1?'blocco':'blocchi'}</span>`:warn?'<span class="u-chip warn">da controllare</span>':'<span class="u-chip ok">pronta</span>'}<span style="flex:1"></span><button class="ds-btn sec" onclick="document.getElementById('v60-modal').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v60-action-row"><button class="ds-btn" onclick="esportaZucchetti(true)">Scarica il file per Zucchetti</button><button class="ds-btn sec" onclick="v63ExportZucchettiControllo()">Scarica il file di controllo</button><button class="ds-btn sec" onclick="document.getElementById('v60-modal').remove();v63OpenZucchettiProfile()">Codici delle causali</button></div><div style="margin-top:12px" class="v60-loc-grid"><div class="v60-loc-card"><b>Criticità</b><div class="v60-list" style="margin-top:8px">${issues}</div></div><div class="v60-loc-card" style="overflow:auto"><b>Anteprima righe</b><table class="u-tab" style="margin-top:8px"><thead><tr><th>Matricola</th><th>Cognome</th><th>Nome</th><th>Data</th><th>Fascia 1</th><th>Fascia 2</th><th>Fascia 3</th><th>Fascia 4</th><th>Causale</th><th>Ore</th><th>Stato</th></tr></thead><tbody>${rows}</tbody></table></div></div><p class="u-note">Prima del primo invio confronta il file con il tracciato ufficiale Zucchetti dell’azienda.</p></div></div>`;
     document.body.appendChild(bg);
   }
   window.apriPreviewZucchetti=showZucchettiPreviewV60;
@@ -13178,10 +12603,9 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
   function num(path,label,help,min,max,step,unit){const val=getPath(path);return `<div class="v61-row"><div><div class="v61-lbl">${esc(label)}</div><div class="v61-help">${esc(help)}</div></div><div style="display:flex;gap:5px;align-items:center"><input class="v61-input" type="number" min="${min}" max="${max}" step="${step}" value="${esc(val)}" onchange="_v61SetNum('${path}',this.value)"><span style="font-size:10px;color:#627D98;min-width:28px">${esc(unit||'')}</span></div></div>`;}
   function sel(path,label,help,opts){const val=getPath(path);return `<div class="v61-row"><div><div class="v61-lbl">${esc(label)}</div><div class="v61-help">${esc(help)}</div></div><select class="v61-select" onchange="_v61Set('${path}',this.value)">${opts.map(o=>`<option value="${esc(o[0])}" ${String(val)===String(o[0])?'selected':''}>${esc(o[1])}</option>`).join('')}</select></div>`;}
   window._v61Set=setPath;window._v61SetNum=(p,v)=>setPath(p,Number(v));
-  window._v61Reset=function(){if(!confirm('Ripristinare le regole consigliate v61?'))return;D.scheduler_cfg.rules_v61=window._v61DefaultRules();D.scheduler_cfg.solver_strategy=window._v61DefaultSolverStrategy();window._v61EnsureRules();if(typeof setMod==='function')setMod();renderRules();};
+  window._v61Reset=function(){D.scheduler_cfg.rules_v61=window._v61DefaultRules();D.scheduler_cfg.solver_strategy=window._v61DefaultSolverStrategy();window._v61EnsureRules();if(typeof setMod==='function')setMod();renderRules();};
   window._v61ScaricaRegole=function(){window._v61EnsureRules();const data={rules_v61:D.scheduler_cfg.rules_v61,solver_strategy:D.scheduler_cfg.solver_strategy,complexity:window._v61SolverComplexity(),exported_at:new Date().toISOString()};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='regole_solver_v61_'+(D.week_start||'config')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};
   window._v61Precheck=function(){const c=window._v61SolverComplexity();const issues=[];if(c.livello==='ALTISSIMA'||c.livello==='ALTA')issues.push(['warn',`Complessità ${c.livello}: ${c.decision_hint} decisioni base stimate. Usa Colab e timeout più alto.`]);if(c.gran_slot_min===15&&c.score>130)issues.push(['warn','Granularità 15 min su caso pesante: per diagnosi usa 30 min, poi rifinisci a 15 min.']);const noMat=Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.matricola);if(noMat.length)issues.push(['bad',`${noMat.length} dipendenti senza matricola: Zucchetti bloccato.`]);const fixedNoTpl=Object.entries(D.turni_db||{}).filter(([n,t])=>t&&t.fless!==true&&!t.turni).map(x=>x[0]);if(fixedNoTpl.length)issues.push(['bad',`${fixedNoTpl.length} dipendenti fissi senza template turni: solver a rischio infeasible.`]);if(!issues.length)issues.push(['ok','Precheck senza blocchi evidenti.']);alert(issues.map(i=>(i[0]==='bad'?'⛔ ':i[0]==='warn'?'⚠️ ':'✅ ')+i[1]).join('\n'));};
-  window.renderRules=function(){window._v61EnsureRules();const p=document.getElementById('p-rules');if(!p)return;const c=window._v61SolverComplexity();const lvlCls=c.livello==='ALTISSIMA'||c.livello==='ALTA'?'warn':'ok';p.innerHTML=`<div class="toolbar" style="border-radius:9px;margin-bottom:10px"><button class="btn blu" onclick="_v61Precheck()">🧪 Precheck solver</button><button class="btn" onclick="_v61ScaricaRegole()">⬇️ Esporta regole</button><button class="btn red" onclick="_v61Reset()">Reset consigliate</button><span class="sp"></span><span class="v61-badge ${lvlCls}">Complessità ${esc(c.livello||'N/D')}</span><span class="v61-badge info">No server obbligatorio</span><span class="v61-badge info">Solver esterno consigliato</span></div><div class="v61-banner ${lvlCls==='warn'?'warn':''}"><b>Decisione tecnica:</b> se tutti i casi sono pesanti, il solver non va spostato sul PC negozio come unica strada. Il programma deve preparare un JSON pulito, validato e configurabile; Colab/ambiente esterno resta il motore principale. La modalità locale servirà solo per precheck, import/export e casi leggeri.</div><div class="v61-grid" style="margin-top:12px"><div class="v61-card"><div class="v61-card-h">📊 Complessità calcolo</div><div class="v61-card-b"><div class="v61-grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"><div class="v61-kpi"><div class="n">${esc(c.dipendenti)}</div><div class="l">Dipendenti attivi</div></div><div class="v61-kpi"><div class="n">${esc(c.slot_totali)}</div><div class="l">Slot settimana</div></div><div class="v61-kpi"><div class="n">${esc(c.decision_hint)}</div><div class="l">Decisioni base</div></div><div class="v61-kpi"><div class="n">${esc(c.score)}</div><div class="l">Score complessità</div></div></div><div class="v61-help" style="margin-top:8px">Score alto = non è questione di PC lento: servono precheck, scenari progressivi e timeout controllati.</div></div></div><div class="v61-card"><div class="v61-card-h">🧠 Strategia solver casi pesanti</div><div class="v61-card-b">${sel('scheduler_cfg.solver_strategy.mode','Modalità calcolo','Per casi pesanti usa Colab heavy. Diagnostico 30 min serve solo a capire se i vincoli sono impossibili.',[['heavy_colab','Heavy Colab — consigliata'],['feasible_first','Prima soluzione fattibile'],['diagnostic_30min','Diagnosi rapida 30 min'],['quality_refine','Rifinitura qualità']])}${num('scheduler_cfg.solver_strategy.tempo_max_a_min','Timeout Soluzione A','Tempo massimo per soluzione principale.',5,180,1,'min')}${num('scheduler_cfg.solver_strategy.tempo_max_b_min','Timeout Soluzione B','Tempo massimo scenario straordinario/equità.',1,60,1,'min')}${num('scheduler_cfg.solver_strategy.n_workers','Workers Colab','Colab Pro può usare più thread; se instabile usa 4.',1,16,1,'')}${sel('scheduler_cfg.solver_strategy.gran_slot_final','Granularità finale','15 min è preciso ma pesante. 30 min solo per diagnosi.',[[15,'15 minuti — finale'],[30,'30 minuti — diagnosi']])}</div></div><div class="v61-card"><div class="v61-card-h">⚖️ Vincoli contrattuali</div><div class="v61-card-b">${level('scheduler_cfg.rules_v61.vincoli.ore_contrattuali','Ore contrattuali','Il solver deve rispettare FTE netto settimanale.')}${level('scheduler_cfg.rules_v61.vincoli.max_ore_giorno','Max ore giorno','Default 8h: coerente con il motore attuale.')}${level('scheduler_cfg.rules_v61.vincoli.riposo_11h','Riposo 11h','Controllo tra fine turno e inizio successivo.')}${level('scheduler_cfg.rules_v61.vincoli.riposi_minimi','Riposi minimi','Numero minimo riposi settimanali.')}${level('scheduler_cfg.rules_v61.vincoli.riposi_consecutivi','Riposi consecutivi','Meglio soft: evita infeasible inutili.')}${num('scheduler_cfg.rules_v61.limiti.max_ore_giorno','Max ore giorno','Default operativo consigliato.',4,10,0.5,'h')}${num('scheduler_cfg.rules_v61.limiti.max_giorni_consecutivi','Max giorni consecutivi','Limite di qualità/benessere.',3,7,1,'gg')}</div></div><div class="v61-card"><div class="v61-card-h">⏱️ Turni e spezzati</div><div class="v61-card-b">${level('scheduler_cfg.rules_v61.vincoli.min_ore_turno','Min ore turno','Evita microturni inutilizzabili.')}${level('scheduler_cfg.rules_v61.vincoli.no_spezzato_sotto_6h','No spezzato sotto 6h','Se il turno è breve, deve essere compatto.')}${level('scheduler_cfg.rules_v61.vincoli.max_spezzati_sett','Max spezzati sett.','Bilanciamento su persone.')}${level('scheduler_cfg.rules_v61.vincoli.max_pausa_spezzato','Max pausa spezzato','Evita pause infinite.')}${num('scheduler_cfg.rules_v61.limiti.min_ore_turno','Min turno','Minimo turno singolo.',2,6,0.5,'h')}${num('scheduler_cfg.rules_v61.limiti.max_pausa_spezzato_h','Max pausa','Pausa massima spezzato.',0.5,5,0.25,'h')}${num('scheduler_cfg.rules_v61.limiti.max_spezzati_sett','Max spezzati','Per dipendente/settimana.',0,7,1,'')}</div></div><div class="v61-card"><div class="v61-card-h">🏬 Presidio, reparti, cassa</div><div class="v61-card-b">${level('scheduler_cfg.rules_v61.vincoli.presidio_min_generale','Presidio minimo generale','Teste minime per fascia.')}${level('scheduler_cfg.rules_v61.vincoli.presidio_min_reparto','Presidio minimo reparto','Copertura dei reparti configurati.')}${level('scheduler_cfg.rules_v61.vincoli.presidio_target_curva','Curva ingressi / Money Time','Allinea ore ai picchi di traffico.')}${level('scheduler_cfg.rules_v61.vincoli.cassa_min','Cassa minima','Presidio cassa per fascia.')}${level('scheduler_cfg.rules_v61.vincoli.chiavi_apertura','Chiavi apertura','Almeno N abilitati in apertura.')}${level('scheduler_cfg.rules_v61.vincoli.chiavi_chiusura','Chiavi chiusura','Almeno N abilitati in chiusura.')}${num('scheduler_cfg.rules_v61.limiti.presidio_min_default','Min presidio default','Se fascia non compilata.',0,20,1,'p')}${num('scheduler_cfg.rules_v61.limiti.apertura_min_chiavi','Min chiavi apertura','Numero persone abilitate.',0,5,1,'')}${num('scheduler_cfg.rules_v61.limiti.chiusura_min_chiavi','Min chiavi chiusura','Numero persone abilitate.',0,5,1,'')}</div></div><div class="v61-card"><div class="v61-card-h">📤 Zucchetti e pubblicazione</div><div class="v61-card-b">${level('scheduler_cfg.rules_v61.vincoli.zucchetti_matricola','Matricola Zucchetti','Deve bloccare export se manca.')}${level('scheduler_cfg.rules_v61.vincoli.zucchetti_causale','Causali Zucchetti','Assenze senza codice non esportabili.')}${level('scheduler_cfg.rules_v61.vincoli.stabilita_post_pubblicazione','Stabilità post pubblicazione','Dopo pubblicazione cambiare il meno possibile.')}${level('scheduler_cfg.rules_v61.vincoli.turni_manual_locked','Turni bloccati','Il solver non può modificarli.')}${level('scheduler_cfg.rules_v61.vincoli.turni_manual_preferred','Turni preferiti','Il solver prova a mantenerli.')}${sel('scheduler_cfg.rules_v61.zucchetti.data_format','Formato data Zucchetti','Da confermare con tracciato ufficiale.',[['DD/MM/YYYY','DD/MM/YYYY'],['YYYY-MM-DD','YYYY-MM-DD']])}</div></div></div>`;};
   const oldSwitch=window.switchTab;window.switchTab=function(id){if(id==='rules'){curTab=id;document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));document.getElementById('tb-rules')?.classList.add('on');document.getElementById('p-rules')?.classList.add('on');renderRules();return;}return oldSwitch.apply(this,arguments);};
   window.buildTabs=function(){const tb=document.getElementById('tabs'),pa=document.getElementById('panels');if(!tb||!pa)return;tb.innerHTML='';pa.innerHTML='';addTab(tb,pa,'dashboard','🚦 Dashboard');addTab(tb,pa,'db','👥 Persone');addTab(tb,pa,'rules','⚙️ Regole');(window.GG||DAYS).forEach((g,i)=>addTab(tb,pa,g,(typeof GGIS==='function'?GGIS(i):g)+'.'));addTab(tb,pa,'prod','📊 Fabbisogno');addTab(tb,pa,'riep','✅ Riepilogo');addTab(tb,pa,'ferie','📅 Assenze');addTab(tb,pa,'report','📈 Report');addTab(tb,pa,'pda','📋 PDA');addTab(tb,pa,'note','📝 Note');try{updateWkLbl();}catch(_){ }switchTab(curTab&&curTab!=='LUN'?curTab:'dashboard');};
   const oldExport=window._schExportJSON;window._schExportJSON=function(){window._v61EnsureRules();const c=window._v61SolverComplexity();if(window.GOPV82.timing(c,D.scheduler_cfg.tempo_max_a_min).heavy)alert('Calcolo complesso. Il file usa intervalli di 15 minuti per la copertura. Per una prova più rapida puoi impostare intervalli di 30 minuti nelle Regole del negozio: il risultato sarà meno preciso.');return oldExport.apply(this,arguments);};
@@ -13298,21 +12722,6 @@ header{background:linear-gradient(90deg,#0B1F33,#0F5FA8)!important;}
     return rot;
   };
 
-  window._v62ProdSnapshot=function(silent){
-    _v62EnsureData();
-    _v62NormalizeCalendario();
-    const rot=_v62UpdateRotazioniHistory();
-    const pr=D.produttivita||{};
-    const days=(pr.giorni||[]).map((x,i)=>({giorno:GG2[i],label:x.giorno||GG2[i],ricavi_bdg:Number(x.ricavi_bdg||0),ricavi_cons:Number(x.ricavi_cons||0),ore_bdg:typeof calcOreBdgGiorno==='function'?calcOreBdgGiorno(i):Number(x.ore_bdg||0),presidio:Number(x.presidio||0)}));
-    const snap={schema:'v62_prod_snapshot',week_start:wk(),created_at:nowIso(),fte_bdg:Number(pr.fte_bdg||0),fte_cons:Number(pr.fte_cons||0),ferie_ore_sett:Number(pr.ferie_ore_sett||0),strao_bdg:Number(pr.strao_bdg||0),presidio_min:Number(pr.presidio_min||0),prod_bdg:Number(pr.prod_bdg||0),ore_dispo:typeof calcOreDispo==='function'?calcOreDispo():Number(pr.ore_dispo||0),ore_cons:typeof calcOreDispoConsuntivo==='function'?calcOreDispoConsuntivo():(typeof calcOreDisposCons==='function'?calcOreDisposCons():0),giorni:days,curva_ingressi:clone(pr.curva_ingressi),orari_apertura_gg:clone(pr.orari_apertura_gg),scheduler_presidio_bdg:clone(D.scheduler_cfg?.presidio_bdg),rotazioni_week:clone(rot)};
-    D.produttivita.weekly_history[wk()]=snap;
-    D.produttivita.snapshots[wk()]=snap;
-    D.produttivita.last_snapshot=snap;
-    D._v62.last_prod_snapshot_at=snap.created_at;
-    try{localStorage.setItem('go_v62_prod_snapshot_'+wk(),JSON.stringify(snap));}catch(_){ }
-    if(!silent && typeof notify==='function') notify('📊 Snapshot produttività salvato per '+wk());
-    return snap;
-  };
 
   window._v62CheckProduttivita=function(show=true){
     _v62EnsureData(); const pr=D.produttivita||{}; const issues=[];
@@ -13500,7 +12909,7 @@ if(['validata','pubblicata'].includes(status)){
   window._v61EnsureRules?.();
   const a=window.v70AuditScheduleHard(false);
   if(!a.ok){alert(window.v83ExplainWeekAudit(a,status==='pubblicata'?'Pubblicazione bloccata':'Validazione bloccata'));return false;}
-  if(status==='pubblicata'&&currentStatus63()!==status&&!confirm('Pubblicare la settimana del '+D.week_start+'? Il programma la segnerà come definitiva e aggiornerà lo storico.'))return false;
+  if(status==='pubblicata'&&currentStatus63()!==status&&!GOPVDialog.gate('Pubblicare la settimana '+(window.GOPVWeeks?.label?.(D.week_start)||'del '+D.week_start)+'?\n\nDiventa definitiva e aggiorna lo storico di rotazioni, domeniche e ore.',{ok:'Pubblica'},()=>window.v63SetWeekStatus(status)))return false;
 }
 D.week_status=status;D.week_status_by_week[D.week_start]=status;D.status_history.push({week_start:D.week_start,status,at:iso63(),manager:D.nome_manager||''});if(['validata','pubblicata'].includes(status)){_aggiornaStoricoTurni(true);_v62UpdateRotazioniHistory(true);_v62ProdSnapshot(true,true);archiveWeek63(D.week_start,true);}renderState63();if(typeof _autoBackupDB==='function')_autoBackupDB();if(typeof notify==='function')notify('Stato settimana: '+stateLabel63(status));};
 window.v63OpenState=function(){ensure63();const bg=document.createElement('div');bg.className='v60-modal-bg';bg.id='v63-state-modal';bg.innerHTML=`<div class="v60-modal" style="max-width:620px"><div class="v60-modal-h"><b>Stato settimana ${esc63(D.week_start||'—')}</b><span style="flex:1"></span><button class="btn" onclick="document.getElementById('v63-state-modal').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v63-panel"><div class="v63-note">Le rotazioni definitive e gli snapshot storici vengono consolidati solo in stato <b>Validata</b> o <b>Pubblicata</b>. Una modifica successiva riporta la settimana in bozza.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="v63-btn" onclick="v63SetWeekStatus('bozza');document.getElementById('v63-state-modal').remove()">Bozza</button><button class="v63-btn ok" data-week-approval disabled onclick="v63SetWeekStatus('validata');document.getElementById('v63-state-modal').remove()">✓ Valida</button><button class="v63-btn pub" data-week-approval disabled onclick="v63SetWeekStatus('pubblicata');document.getElementById('v63-state-modal').remove()">📣 Pubblica</button></div></div></div></div>`;document.body.appendChild(bg);};
@@ -13509,8 +12918,8 @@ window.v63BuildMaster=function(){ensure63();v63NormalizeCalendar(true);return {_
 function download63(name,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},300);}
 window.salvaMaster=function(){const m=v63BuildMaster(),json=JSON.stringify(m,null,2);try{localStorage.setItem('gestione_orari_db_master',json);localStorage.setItem('gestione_orari_db_master_ts',iso63());}catch(e){}try{if(window.GOPV?.saveJson)window.GOPV.saveJson('master/master_'+(D.codice_negozio||'PV')+'.json',json);}catch(e){}download63('master_'+String(D.nome_pv||D.codice_negozio||'Gestione_Orari_PV').replace(/\s+/g,'_')+'_v63.json',json);if(typeof notify==='function')notify('💼 DB Master v63 salvato integralmente');};
 window.v63ApplyMaster=function(m,preserveWeek=true){if(!m||m._tipo!=='master')throw new Error('File non riconosciuto come DB Master');const entries=clone63(D.entries),week=D.week_start,status=D.week_status;const fields=['turni_db','_dipOrdine','gruppi_presidio','righe_totale_presidio','ferie_annuali','richieste_ferie','storico_turni','storico_turni_draft','rotazioni_history','rotazioni_draft','calendar_audit','produttivita','scheduler_cfg','nome_pv','codice_negozio','nome_manager','patrono_data','patrono_nome','causali','causali_week','note_reparti','slot_colors','week_archive','week_status_by_week','status_history'];fields.forEach(f=>{if(m[f]!==undefined)D[f]=clone63(m[f]);});D._v63=clone63(m.v63_data||m.v62_data||D._v63||{});if(preserveWeek){D.entries=entries;D.week_start=week;D.week_status=status;}else if(m.entries)D.entries=clone63(m.entries);ensure63();if(typeof _v61EnsureRules==='function')_v61EnsureRules();if(typeof buildTabs==='function')buildTabs();if(typeof renderDB==='function')renderDB();if(typeof renderProd==='function')renderProd();renderState63();};
-window.caricaMaster=function(file){if(!file)return;const r=new FileReader();r.onload=e=>{try{const m=JSON.parse(e.target.result);if(!confirm('Caricare il DB Master completo mantenendo gli orari della settimana corrente?'))return;v63ApplyMaster(m,true);if(typeof _autoBackupDB==='function')_autoBackupDB();if(typeof notify==='function')notify('✅ DB Master v63 caricato integralmente');}catch(x){alert('Errore DB Master: '+x.message);}};r.readAsText(file);};
-window.ripristinaDBBackup=function(){try{const raw=localStorage.getItem('gestione_orari_db_master'),ts=localStorage.getItem('gestione_orari_db_master_ts');if(!raw){alert('Nessun backup DB trovato.');return;}if(!confirm('Ripristinare il DB completo del '+(ts?new Date(ts).toLocaleString('it-IT'):'backup disponibile')+'?'))return;v63ApplyMaster(JSON.parse(raw),true);if(typeof notify==='function')notify('✅ Backup DB completo ripristinato');}catch(e){alert('Errore ripristino: '+e.message);}};
+window.caricaMaster=function(file){if(!file)return;const r=new FileReader();r.onload=async e=>{try{const m=JSON.parse(e.target.result);if(!await GOPVDialog.ask('Caricare anagrafica e impostazioni dal file?\n\nSostituisce dipendenti, regole, calendario e storico. Gli orari della settimana aperta restano.',{ok:'Carica',danger:true}))return;v63ApplyMaster(m,true);if(typeof _autoBackupDB==='function')_autoBackupDB();if(typeof notify==='function')notify('✅ DB Master v63 caricato integralmente');}catch(x){alert('Errore DB Master: '+x.message);}};r.readAsText(file);};
+window.ripristinaDBBackup=function(){try{const raw=localStorage.getItem('gestione_orari_db_master'),ts=localStorage.getItem('gestione_orari_db_master_ts');if(!raw){alert('Nessun backup DB trovato.');return;}if(!GOPVDialog.gate('Ripristinare anagrafica e impostazioni?\n\nSalvate il '+(ts?new Date(ts).toLocaleString('it-IT'):'(data non disponibile)')+'. Gli orari della settimana aperta restano.',{ok:'Ripristina',danger:true},()=>window.ripristinaDBBackup()))return;v63ApplyMaster(JSON.parse(raw),true);if(typeof notify==='function')notify('✅ Backup DB completo ripristinato');}catch(e){alert('Errore ripristino: '+e.message);}};
 window._autoBackupDB=function(){if(window.GOPVDesktop)return;try{const m=v63BuildMaster();localStorage.setItem('gestione_orari_db_master',JSON.stringify(m));localStorage.setItem('gestione_orari_db_master_ts',iso63());}catch(e){console.warn('v63 backup',e);}};
 function profile63(){ensure63();return D.scheduler_cfg.zucchetti_profile;}
 function causCode63(e){const p=profile63(),c=String(e.causale||'').trim(),cw=(D.causali_week||[]).find(x=>x.nome===e.turno);if(cw?.zucchetti)return String(cw.zucchetti).trim();const sub=String(e.causale_sotto||'').trim();if(sub&&String(p.causali_map?.[sub]||'').trim())return String(p.causali_map[sub]).trim();return String(p.causali_map?.[c]||'').trim();}// D-391: MATERNITA col suo codice, altrimenti quello di CONGEDO
@@ -13561,12 +12970,17 @@ function analyzeZ63(){
 window.v63AnalyzeZucchetti=analyzeZ63;
 function csvEsc63(v){const s=String(v??'').replace(/\r?\n/g,' ');return /[;"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 function csvZ63(rows,control=false){const p=profile63(),n=Number(p.max_fasce||3),head=['MATRICOLA','COGNOME','NOME','DATA'];for(let i=1;i<=n;i++)head.push(i===1?'ENTRATA':'ENTRATA'+i,i===1?'USCITA':'USCITA'+i);head.push('CAUSALE','NOTE');if(control)head.push('GIORNO','ERRORI','WARNING');const out=[];if(p.include_header!==false)out.push(head.join(p.delimiter||';'));rows.forEach(r=>{const a=[r.matricola,r.cognome,r.nome,r.data];for(let i=0;i<n;i++)a.push(r.pairs[i]?.[0]||'',r.pairs[i]?.[1]||'');a.push(r.causale,r.note);if(control)a.push(r.giorno,r.errors.join(' | '),r.warnings.join(' | '));out.push(a.map(csvEsc63).join(p.delimiter||';'));});return '\uFEFF'+out.join('\r\n');}
-window.v63OpenZucchettiProfile=function(){document.getElementById('v63-zprofile')?.remove();const p=profile63(),bg=document.createElement('div');bg.className='v60-modal-bg';bg.id='v63-zprofile';bg.innerHTML=`<div class="v60-modal" style="max-width:760px"><div class="v60-modal-h"><b>Profilo export Zucchetti</b><span style="flex:1"></span><button class="btn" onclick="document.getElementById('v63-zprofile').remove()">Chiudi</button></div><div class="v60-modal-b"><div class="v63-grid"><div class="v63-field"><label>Formato data</label><select id="z63-date"><option value="DD/MM/YYYY" ${p.date_format==='DD/MM/YYYY'?'selected':''}>DD/MM/YYYY</option><option value="YYYY-MM-DD" ${p.date_format==='YYYY-MM-DD'?'selected':''}>YYYY-MM-DD</option></select></div><div class="v63-field"><label>Numero massimo fasce</label><select id="z63-fasce"><option ${p.max_fasce==3?'selected':''}>3</option><option ${p.max_fasce==4?'selected':''}>4</option></select></div><div class="v63-field"><label>Intestazione CSV</label><select id="z63-head"><option value="1" ${p.include_header!==false?'selected':''}>Sì</option><option value="0" ${p.include_header===false?'selected':''}>No</option></select></div></div><div class="v63-field" style="margin-top:10px"><label>Mappatura causali JSON (es. {"FERIE":"FER"})</label><textarea id="z63-map" rows="8">${esc63(JSON.stringify(p.causali_map||{},null,2))}</textarea></div><div style="margin-top:10px"><button class="btn blu" onclick="v63SaveZucchettiProfile()">Salva profilo</button> <button class="btn" onclick="v63SaveZucchettiProfile(true)">Segna profilo verificato</button></div><div class="v63-note" style="margin-top:8px">${p.confirmed?'Profilo verificato. Se cambi il tracciato o le causali, verifica di nuovo.':'Confronta il CSV con il tracciato aziendale Zucchetti. Solo dopo il confronto, scegli Segna profilo verificato: l’avviso sparirà dai prossimi export.'}</div></div></div>`;document.body.appendChild(bg);};
+window.v63OpenZucchettiProfile=function(){document.getElementById('v63-zprofile')?.remove();const p=profile63(),bg=document.createElement('div');bg.className='v60-modal-bg';bg.id='v63-zprofile';const usate=new Set();for(const g of DAYS63)for(const e of D.entries?.[g]||[])if(e.causale){usate.add(String(e.causale).trim());if(e.causale_sotto)usate.add(String(e.causale_sotto).trim());}
+ const nomi=[...new Set([...usate,...(D.causali||[]).map(x=>String(x||'').trim()),...Object.keys(p.causali_map||{})])].filter(Boolean),sel=(id,v,L)=>`<select id="z63-${id}">${L.map(([k,l])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${l}</option>`).join('')}</select>`;
+ bg.innerHTML=`<div class="gopv-fin larga" role="dialog" aria-modal="true" aria-labelledby="z63-t"><h2 id="z63-t">Profilo Zucchetti</h2>
+  <div class="campi tre"><label>Formato data${sel('date',p.date_format,[['DD/MM/YYYY','GG/MM/AAAA'],['YYYY-MM-DD','AAAA-MM-GG']])}</label><label>Fasce per giorno, al massimo${sel('fasce',p.max_fasce,[[3,'3'],[4,'4']])}</label><label>Prima riga con i titoli${sel('head',p.include_header===false?0:1,[[1,'Sì'],[0,'No']])}</label></div>
+  <fieldset><legend>Codice Zucchetti di ogni causale</legend><div class="codici">${nomi.map(n=>`<label class="${usate.has(n)&&!p.causali_map?.[n]?'manca':''}"><span>${esc63(n)}${usate.has(n)?'<small>usata in questa settimana</small>':''}</span><input type="text" data-zc="${esc63(n)}" value="${esc63(p.causali_map?.[n]||'')}" maxlength="20" placeholder="codice" aria-label="Codice Zucchetti di ${esc63(n)}"></label>`).join('')||'<p>Nessuna causale.</p>'}</div></fieldset>
+  <p>${p.confirmed?'Profilo verificato. Se cambi il tracciato o i codici, verificalo di nuovo.':'Confronta il file con il tracciato aziendale Zucchetti. Dopo il confronto premi «Salva come verificato»: l’avviso sparisce dalle prossime esportazioni.'}</p>
+  <div class="piede"><button type="button" class="ds-btn sec" onclick="document.getElementById('v63-zprofile').remove()">Chiudi</button><button type="button" class="ds-btn sec" onclick="v63SaveZucchettiProfile(true)">Salva come verificato</button><button type="button" class="ds-btn" onclick="v63SaveZucchettiProfile()">Salva</button></div></div>`;document.body.appendChild(bg);};
 window.v63SaveZucchettiProfile=function(mark=false){
   try{
     const p=profile63(),get=id=>document.getElementById('z63-'+id).value;
-    const mapping=JSON.parse(get('map')||'{}');
-    if(!mapping||typeof mapping!=='object'||Array.isArray(mapping)||Object.values(mapping).some(v=>typeof v!=='string'))throw Error('Usa una mappa di codici, per esempio {"FERIE":"FER"}.');
+    const mapping={};document.querySelectorAll('#v63-zprofile [data-zc]').forEach(x=>{const v=x.value.trim();if(v)mapping[x.dataset.zc]=v;});
     const draft={date_format:get('date'),max_fasce:Number(get('fasce')),include_header:get('head')==='1',causali_map:mapping};
     Object.assign(p,window.GOPV82.profileUpdate(p,draft,mark?'mark':p.confirmed));
     document.getElementById('v63-zprofile').remove();
@@ -13698,8 +13112,7 @@ window.v64OpenPath=key=>GOPVDesktop.openPath(key);
 window.v64Backup=async function(includeDrive=true){if(!await saveNow('manual'))throw new Error('Backup annullato: salvataggio non riuscito');const r=await GOPVDesktop.createBackup('manuale',includeDrive);if(typeof notify==='function')notify(r.driveError?'Punto di ripristino creato; errore Drive: '+r.driveError:(r.driveTarget?'Punto di ripristino creato (anche su Drive)':'Punto di ripristino creato'));if(document.getElementById('p-backup97')?.classList.contains('on'))window.gopvShowBackup?.();};
 window.v64ConfigureDrive=async function(){try{const p=await GOPVDesktop.configureDriveBackup();if(p&&typeof notify==='function')notify('Google Drive configurato: '+p);await window.v64OpenDesktop(true);}catch(e){alert('Cartella non utilizzabile: '+e.message);}};
 window.v64DisableDrive=async function(){await GOPVDesktop.disableDriveBackup();if(typeof notify==='function')notify('Backup Drive disattivato');await window.v64OpenDesktop(true);};
-window.v64Restore=async function(){if(!confirm('Ripristinare un backup? Il database corrente verrà prima salvato automaticamente.'))return;try{const p=await GOPVDesktop.restoreBackup();if(p){alert('Backup ripristinato. Il programma verrà ricaricato.');await GOPVDesktop.reload();}}catch(e){alert('Ripristino fallito: '+e.message);}};
-window.v64ImportSolverOutput=async function(){try{const f=await GOPVDesktop.chooseSolverOutput();if(!f)return;const raw=JSON.parse(f.text);if(raw.soluzioni&&typeof _schImportUnificato==='function')_schImportUnificato(raw);else if(typeof _schApplyTurni==='function')_schApplyTurni(raw);else throw new Error('Funzione di import solver non disponibile');await saveNow('import_solver');if(typeof notify==='function')notify('✅ Risultato solver importato da '+f.path);}catch(e){alert('Import solver fallito: '+e.message);}};
+window.v64Restore=async function(){if(!await GOPVDialog.ask('Ripristinare un backup?\n\nI dati di adesso vengono prima salvati in un punto di ripristino.',{ok:'Scegli il backup'}))return;try{const p=await GOPVDesktop.restoreBackup();if(p){await GOPVDialog.say('Backup ripristinato\n\nIl programma si riapre.');await GOPVDesktop.reload();}}catch(e){alert('Ripristino fallito: '+e.message);}};
 window.v64SetRetention=async function(v){const n=Math.max(5,Math.min(365,parseInt(v,10)||30));await GOPVDesktop.setSetting('backup_retention',n);if(typeof notify==='function')notify('Conservazione backup: '+n+' copie');};
 window.v64OpenDesktop=async function(refresh=false){
   if(!desktop())return;if(window.gopvShowBackup){window.gopvShowBackup();return;}// UX-20: schermata normaleif(refresh)document.getElementById('v64-modal')?.remove();
@@ -13720,10 +13133,10 @@ async function offerRecovery(){
   let data;try{data=JSON.parse(rec.payload);}catch(_){await GOPVDesktop.recovery.clear().catch(()=>{});return;}
   if(rec.payload===lastSavedPayload){await GOPVDesktop.recovery.clear().catch(()=>{});return;}
   const changed=rec.baseRevision!==undefined&&rec.baseRevision!==null&&rec.baseRevision!==GOPVDesktop.currentRevision?.();
-  const msg='Ci sono modifiche NON salvate del '+fmtDate(rec.at)+' (motivo: '+(rec.message||'salvataggio non riuscito')+').\n\n'+
-    (changed?'Attenzione: dopo quel momento il database è stato modificato da un\'altra sessione; ripristinando, quelle modifiche verranno sostituite (resta un backup).\n\n':'')+
-    'OK = ripristina le modifiche e salvale ora (prima viene fatto un backup).\nAnnulla = scartale e tieni i dati del database.';
-  if(!confirm(msg)){await GOPVDesktop.recovery.clear().catch(()=>{});notify?.('Modifiche non salvate scartate.');return;}
+  const msg='Ci sono modifiche non salvate\n\nSono del '+fmtDate(rec.at)+' (motivo: '+(rec.message||'salvataggio non riuscito')+').\n\n'+
+    (changed?'Attenzione: dopo quel momento i dati sono stati modificati da un\'altra finestra. Se ripristini, quelle modifiche vengono sostituite (resta un backup).\n\n':'')+
+    'Prima di ripristinarle viene fatto un backup. Se le scarti, restano i dati del database.';
+  if(!await GOPVDialog.ask(msg,{ok:'Ripristina le modifiche',no:'Scartale'})){await GOPVDesktop.recovery.clear().catch(()=>{});notify?.('Modifiche non salvate scartate.');return;}
   // RS-10: senza punto di ripristino il recupero (che sostituisce i dati) non parte; la copia di recupero resta.
   try{await GOPVDesktop.createBackup('prima_recupero_modifiche',false);}catch(e){console.warn('Backup prima del recupero',e);alert('Recupero non eseguito: il punto di ripristino non è stato creato ('+e.message+'). I dati del database sono invariati e la copia delle modifiche resta: riapri il programma per riprovare.');return;}
   Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,data);refreshViews();try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
@@ -13995,7 +13408,6 @@ window.v832OpenSolverArchive=function(){if(window.GOPVDesktop)return GOPVDesktop
 window.v66OpenSolverFolder=function(){if(window.GOPVDesktop)return GOPVDesktop.openPath('solver');alert('Apri la cartella Solver del pacchetto del programma.');};
 // Collaudo 11/12: con 'noopener' window.open restituisce SEMPRE null (specifica HTML), quindi l'avviso «bloccata» compariva anche quando Colab si apriva.
 window.v66OpenGoogleColab=function(){const w=window.open('https://colab.research.google.com/','_blank');if(w){try{w.opener=null;}catch(_){}}else alert('Il browser ha bloccato la nuova finestra. Apri manualmente colab.research.google.com.');};
-window.v66ImportColabResult=async function(){try{if(window.GOPVDesktop){const f=await GOPVDesktop.chooseSolverOutput();if(!f)return;const raw=JSON.parse(f.text);if(raw.soluzioni&&typeof _schImportUnificato==='function')_schImportUnificato(raw);else if(typeof _schApplyTurni==='function')_schApplyTurni(raw);else throw new Error('Funzione di importazione non disponibile');if(window.v64SaveNow)await v64SaveNow();ensure().colab_imported_at=new Date().toISOString();saveUi();renderColab();if(typeof notify==='function')notify('✅ Orario Colab importato. Ora controllalo nella pagina Orario.');}else if(typeof _schRicaricaGiorni==='function'){_schRicaricaGiorni();}}catch(e){alert('Importazione non riuscita: '+e.message);}};
 function contextData(id){return({
   db:['1','Prima configura il negozio, poi aggiungi i dipendenti','Le causali sono impostazioni avanzate: normalmente non devi modificarle.','Aggiungi dipendente','openDip(null)'],
   ferie:['2','Inserisci assenze, ferie e indisponibilità','Clicca un giorno del calendario e scegli il tipo. Il programma applica le regole automaticamente.','Nuovo evento',"apriNuovaRichiesta(null,null,null,'vincolo_pianif',null,true)"],
@@ -14473,22 +13885,10 @@ function ensureEmployeeRow(g,name){
   const db=D.turni_db?.[name]||{},grp=db.gruppo_presidio||D.gruppi_presidio?.[0]?.nome||'';
   r={dipendente:name,_grp:grp,dept:grp,turno:'',causale:'',note:'',pda:'',solver_mode:'auto',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:''};D.entries[g].push(r);return r;
 }
-window.v69ApproveSwap=function(id){
+window.v69RejectSwap=async function(id){
   ensure();const r=D.richieste_cambio_turno_v69.find(x=>x.id===id);if(!r||r.status!=='da_approvare')return;
-  if(r.week_start!==D.week_start){alert('Apri la settimana '+r.week_start+' prima di applicare il cambio.');return;}
-  const a=ensureEmployeeRow(r.giorno,r.richiedente),b=ensureEmployeeRow(r.giorno,r.destinatario);
-  if(a.causale||b.causale){alert('Cambio non applicato: una delle due righe ora contiene un’assenza o una causale.');return;}
-  const keys=['e1','u1','e2','u2','e3','u3','e4','u4','turno'];
-  const va=Object.fromEntries(keys.map(k=>[k,a[k]||''])),vb=Object.fromEntries(keys.map(k=>[k,b[k]||'']));
-  keys.forEach(k=>{a[k]=vb[k];b[k]=va[k];});
-  a.solver_mode='locked';b.solver_mode='locked';a.generated_by_solver=false;b.generated_by_solver=false;
-  const tag='Cambio turno '+r.id; a.note=[a.note,tag].filter(Boolean).join(' | ');b.note=[b.note,tag].filter(Boolean).join(' | ');
-  r.status='approvata';r.decided_at=new Date().toISOString();r.applied_at=r.decided_at;r.applied_turno_richiedente=shiftText(a);r.applied_turno_destinatario=shiftText(b);
-  markDirty();try{if(typeof renderDay==='function')renderDay(r.giorno);}catch(_){}renderSwaps();if(typeof notify==='function')notify('Cambio turno approvato e applicato');
-};
-window.v69RejectSwap=function(id){
-  ensure();const r=D.richieste_cambio_turno_v69.find(x=>x.id===id);if(!r||r.status!=='da_approvare')return;
-  r.status='respinta';r.decision_note=prompt('Motivo del rifiuto (facoltativo):','')||'';r.decided_at=new Date().toISOString();markDirty();renderSwaps();if(typeof notify==='function')notify('Richiesta cambio turno respinta');
+  const nota=await GOPVDialog.prompt('Respingere il cambio turno?\n\nMotivo (facoltativo):',{ok:'Respingi'});if(nota===null||r.status!=='da_approvare')return;
+  r.status='respinta';r.decision_note=nota;r.decided_at=new Date().toISOString();markDirty();renderSwaps();if(typeof notify==='function')notify('Richiesta cambio turno respinta');
 };
 
 function pendingSwaps(){ensure();return D.richieste_cambio_turno_v69.filter(r=>r.week_start===D.week_start&&r.status==='da_approvare');}
@@ -14814,8 +14214,8 @@ function blankRow71(r){
   r.solver_mode='auto';r.generated_by_solver=false;delete r._fasce_orarie;delete r.reparti_assegnati;
 }
 function newWeek71(){
-  const msg='🆕 NUOVA SETTIMANA\n\nLa settimana corrente sarà archiviata. Dipendenti, regole, calendario, storico, rotazioni e produttività resteranno memorizzati; saranno cancellati soltanto data e turni della griglia corrente.\n\nContinuare?';
-  if(!confirm(msg))return;
+  const msg='Iniziare una nuova settimana?\n\nQuella aperta viene archiviata. Dipendenti, regole, calendario, storico e produttività restano: si svuotano solo la data e i turni in griglia.';
+  if(!GOPVDialog.gate(msg,{ok:'Nuova settimana'},()=>window.nuovaSett()))return;
   const leaving=D.week_start||'';
   if(leaving){
     try{window.v63ArchiveWeek?.(leaving,['validata','pubblicata'].includes(D.week_status_by_week?.[leaving]||D.week_status));}catch(_){}
@@ -14838,7 +14238,7 @@ function copyWeek71(btn){
  const pick={turni:'Turni',note:'Note',causali:'Altre assenze',ferie:'Ferie',permessi:'Permessi',straordinari:'Straordinari pianificati',ingress:'Ingressi specifici',targets:'Presidi',wfm:'Fabbisogno',events:'Eventi non strutturali',promo:'Promozioni',settings:'Impostazioni settimanali'};
  const flags=Object.fromEntries(Object.keys(pick).map(k=>[k,!!modal.querySelector('#cp-'+k)?.checked]));
  if(!Object.values(flags).some(Boolean)){alert('Seleziona almeno un dato da copiare.');return;}
- if(!confirm('Copia in '+to+'?\nVerranno copiati: '+Object.keys(pick).filter(k=>flags[k]).map(k=>pick[k]).join(', ')+'\nNon copiati: '+Object.keys(pick).filter(k=>!flags[k]).map(k=>pick[k]).join(', ')+'.\nBudget e consuntivo ufficiale restano quelli della destinazione.'))return;
+ if(!GOPVDialog.gate('Copiare nella settimana '+(window.GOPVWeeks?.label?.(to)||to)+'?\nVerranno copiati: '+Object.keys(pick).filter(k=>flags[k]).map(k=>pick[k]).join(', ')+'\nNon copiati: '+Object.keys(pick).filter(k=>!flags[k]).map(k=>pick[k]).join(', ')+'.\nBudget e consuntivo restano quelli della destinazione.',{ok:'Copia'},()=>copyWeek71(btn)))return;
  const prev=clone71(D.entries), annual=GOPV86.book(D.produttivita), specific=annual.overrides[from]||{};
  const events=Object.fromEntries(DAYS71.flatMap(g=>{
   const e=GOPV86UI.openingEvent(g);if(!e||e.type==='Chiusura'||e.from||e.to)return [];
@@ -15082,32 +14482,6 @@ function makeInputId72(){
   const rand=(window.crypto?.getRandomValues?Array.from(window.crypto.getRandomValues(new Uint32Array(2))).map(x=>x.toString(36)).join(''):Math.random().toString(36).slice(2));
   return 'solver-'+String(D.week_start||'settimana')+'-'+Date.now().toString(36)+'-'+rand;
 }
-window.v72ValidateSolverIdentity=function(raw){
-  const expected=String(D.ui_v66?.solver_by_week?.[D.week_start]?.input_id||((!D.last_solver_input_week||D.last_solver_input_week===D.week_start)?D.last_solver_input_id:'')||'');
-  const got=String(raw?.solver_input_id||raw?.input_id||raw?.soluzioni?.A?.solver_input_id||'');
-  const week=String(raw?.week_start||raw?.soluzioni?.A?.week_start||'');
-  if(!expected){
-    alert('⛔ Import bloccato: prima crea un nuovo file per Colab con questa versione del programma.');
-    return false;
-  }
-  if(!got){
-    alert('⛔ Import bloccato: il risultato non contiene l’identificativo dell’input. È un file vecchio o non compatibile.');
-    return false;
-  }
-  if(got!==expected){
-    alert('⛔ Import bloccato: questo risultato appartiene a un altro calcolo. Riesporta i dati e usa soltanto il relativo output.');
-    return false;
-  }
-  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>x&&((x.solver_input_id&&x.solver_input_id!==got)||(x.week_start&&x.week_start!==week)))){alert('Il pacchetto contiene soluzioni di settimane o calcoli diversi. Nessun turno modificato.');return false;}
-  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>!x||x.solver_engine_version!=='v80_COPERTURA_REPARTI')){alert('Risultato con versione motore assente o incompatibile.');return false;}
-  const version=String(raw?.solver_engine_version||raw?.soluzioni?.A?.solver_engine_version||'');
-  if(version!=='v80_COPERTURA_REPARTI'){alert('Risultato di un motore non compatibile ('+(version||'versione assente')+'). Usa il notebook incluso in questa versione del programma.');return false;}
-  if(week&&D.week_start&&week!==D.week_start){
-    alert('⛔ Import bloccato: risultato della settimana '+week+', settimana aperta '+D.week_start+'.');
-    return false;
-  }
-  return true;
-};
 function installExport72(){
   const oldPrep=window._v62PrepareExportData;
   if(typeof oldPrep==='function'&&!oldPrep.__v72){
@@ -15378,7 +14752,7 @@ function openManagerEvent73(pref){
   if(!names.length){alert('Inserisci prima almeno un dipendente.');return;}
   const today=localKey73(new Date()),type=String(pref||'vincolo_pianif');
   const bg=document.createElement('div');bg.id='v73-event-modal';bg.className='v64-overlay';
-  bg.innerHTML=`<div class="v64-modal" style="max-width:650px"><div class="v64-head"><b>Nuovo evento calendario</b><span style="flex:1"></span><button class="btn" onclick="document.getElementById('v73-event-modal').remove()">Chiudi</button></div><div class="v64-body">
+  bg.innerHTML=`<div class="v64-modal" style="max-width:650px"><div class="v64-head"><b>Nuova assenza o vincolo</b></div><div class="v64-body">
   <div class="v63-grid"><div class="v63-field"><label>Dipendente *</label><select id="v73-e-name">${names.map(n=>`<option value="${esc73(n)}">${esc73(n)}</option>`).join('')}</select></div>
   <div class="v63-field"><label>Tipo *</label><select id="v73-e-type">
   <option value="ferie">Ferie — giornata</option><option value="permesso">Permesso — giornata</option><option value="permesso_ore">Permesso — fascia oraria</option>
@@ -15389,7 +14763,7 @@ function openManagerEvent73(pref){
   <div class="v63-field" id="v73-e-range-row"><label>Fascia oraria *</label><div style="display:flex;gap:6px"><input id="v73-e-start" type="time" step="900" value="10:00"><input id="v73-e-end" type="time" step="900" value="12:00"></div></div></div>
   <div class="v63-field" style="margin-top:10px"><label>Note</label><textarea id="v73-e-notes" rows="3"></textarea></div>
   <div class="v63-note" style="margin-top:8px">Ferie, malattia e permessi riducono le ore entro il contratto. La formazione conta come lavoro fuori PV. Le indisponibilità bloccano il giorno o la fascia ma non aggiungono ore.</div>
-  <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn" onclick="document.getElementById('v73-event-modal').remove()">Annulla</button><button class="btn blu" onclick="v73SaveManagerModal()">Salva e memorizza</button></div></div></div>`;
+  <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="ds-btn sec" onclick="document.getElementById('v73-event-modal').remove()">Annulla</button><button class="ds-btn" onclick="v73SaveManagerModal()">Salva</button></div></div></div>`;
   document.body.appendChild(bg);const sel=document.getElementById('v73-e-type');sel.value=[...sel.options].some(o=>o.value===type)?type:'vincolo_pianif';
   const toggle=()=>{const t=sel.value,p=PARTIAL_PAID73.has(t)||PARTIAL_BLOCK73.has(t);document.getElementById('v73-e-range-row').style.display=p?'':'none';document.getElementById('v73-e-hours-row').style.display=p||t==='indisp_giornata'?'none':'';};
   sel.onchange=toggle;toggle();
@@ -15664,10 +15038,11 @@ async function importSolverFile(file){
   if(window.GOPV96Runs&&!(await window.GOPV96Runs.prepare(raw)))return;// D-121: recupero dei calcoli 95.0.0 senza mappa propria
   if(window.GOPV93Outcome&&!window.GOPV93Outcome.guard(raw))return;// Fase 10: prima di scelta, backup e sostituzione
   window.GOPV84Privacy?.validateResult(raw,(window.GOPV96Runs?window.GOPV96Runs.identityMap(raw):D.ui_v66?.solver_by_week?.[D.week_start]?.identity_map||{}),D.turni_db);
+  if(window.GOPV96Runs?.approve&&!(await window.GOPV96Runs.approve(raw)))return;
   if(typeof v72ValidateSolverIdentity==='function'&&!v72ValidateSolverIdentity(raw))return;
   window.GOPV96Runs?.markRead(raw);// stato «Risultato disponibile» anche se poi non si applica
   if(kind==='unified'){_schImportUnificato(raw);return;}
-  if(window.GOPVConfronto414&&!window.GOPVConfronto414.confirmSingle(raw,D))return;// D-414
+  if(window.GOPVConfronto414&&!(await window.GOPVConfronto414.confirmSingle(raw,D)))return;// D-414
   const state=D,week=D.week_start;
   const mode=await window.GOPV82.chooseImport(D);
   if(!['keep','replace'].includes(mode)||state!==D||week!==D.week_start)return;
@@ -15773,7 +15148,7 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
 (function(){
  const old=window._schApplicaSoluzione;
  window._schApplicaSoluzione=async function(choice){
-  try{const raw=window._pianificazioneUnificata,sol=raw?.soluzioni?.[choice];if(!sol)throw new Error('Soluzione non disponibile');if(!v72ValidateSolverIdentity(sol))return;
+  try{const raw=window._pianificazioneUnificata,sol=raw?.soluzioni?.[choice];if(!sol)throw new Error('Soluzione non disponibile');if(window.GOPV96Runs?.approve&&!(await window.GOPV96Runs.approve(sol)))return;if(!v72ValidateSolverIdentity(sol))return;
    const state=D,week=D.week_start;
    const mode=await window.GOPV82.chooseImport(D);if(!['keep','replace'].includes(mode)||state!==D||week!==D.week_start)return;
    if(window.GOPVDesktop){await GOPVDesktop.saveState(JSON.stringify(D),'manual');await GOPVDesktop.createBackup('prima_import_solver',true);}
@@ -15791,7 +15166,7 @@ document.addEventListener('DOMContentLoaded',()=>{boot();setTimeout(async()=>{if
  try{_schApplicaSoluzione=window._schApplicaSoluzione;}catch(_){}
 })();
 </script>
-<link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
+<link rel="stylesheet" href="ux76.css"><link rel="stylesheet" href="correttiva82.css"><script src="correttiva82.js"></script><script src="dialoghi430.js"></script><script src="privacy84.js"></script><script src="ux76.js"></script>
 <script src="solver79.js"></script><script src="indicatori340.js"></script><script src="issues78.js"></script><script src="groups77.js"></script><script src="ux77.js"></script><script src="jszip.min.js"></script><script src="turni95.js"></script><script src="people82.js"></script><script src="workbook86.js"></script><script src="productivity-ui86.js"></script><script src="curva100.js"></script>
 <link rel="stylesheet" href="design89.css"><link rel="stylesheet" href="ui90.css"><script src="home89.js"></script><script src="ui90-core.js"></script><script src="ui100-curve.js"></script><link rel="stylesheet" href="ui100.css"><script src="ui90-week-model.js"></script><script src="reparti280.js"></script><script src="ui90-planning.js"></script><script src="ui280-copertura.js"></script><link rel="stylesheet" href="ui280.css"><script src="indisp390.js"></script>
 <script src="fuori392.js"></script><script src="confronto414.js"></script><script src="turni397.js"></script><script src="ui90-people.js"></script><script src="ui90-absences.js"></script><script src="ui90-rules.js"></script><script src="ui90-productivity.js"></script><script src="ui90-colab.js"></script><script src="ui90-publish.js"></script><script src="ui90-report.js"></script><script src="ui330-calendario.js"></script><script src="ui393-reparti.js"></script><script src="settimane375.js"></script><script src="cancella406.js"></script><script src="regole410.js"></script><script src="salvataggi97.js"></script><script src="shell89.js"></script><script src="topbar91.js"></script><script src="presidi95.js"></script><script src="ui95-reparti.js"></script><script src="anagrafica98.js"></script><script src="annuale98.js"></script><script src="master98.js"></script><script src="matrice100.js"></script><script src="ferie100.js"></script>

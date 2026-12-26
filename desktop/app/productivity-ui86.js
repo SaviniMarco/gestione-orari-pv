@@ -126,7 +126,7 @@ function legacyEdit(key,v){
 }
 function restoreProfile(){
  const s=D.week_start;if(!A.validDate(s))return;
- if(!confirm('Eliminare le sole modifiche ingressi di questa settimana e ripristinare il profilo mensile?'))return;
+ if(!GOPVDialog.gate('Tornare agli ingressi del profilo mensile?\n\nSi perdono solo gli ingressi scritti a mano in questa settimana.',{ok:'Torna al profilo',danger:true},restoreProfile))return;
  const o=B().overrides[s];if(o)delete o.ingress;
  applyWeek();setMod();_prod85RefreshNow();status('Profilo mensile ripristinato. Gli eventi per data restano attivi.');
 }
@@ -139,7 +139,7 @@ function manual(el,commit=false){
  el.removeAttribute('aria-invalid');
  const a=B(),y=A.year(s,calendarMode()),path=['weeks',s,sect,key],old=A.pathVal(A.get(a,y),path);
  if(old===v)return;
- if(A.plausible(key,v,_maxTestePresidioAttive())){if(!commit){status('Valore fuori scala: confermalo uscendo dal campo.',true);return;}if(!confirm('Valore fuori scala ('+fmt(v)+'). Confermi il valore in '+sect+'?')){el.value=GOPV85.format(old,0);return;}}
+ if(A.plausible(key,v,_maxTestePresidioAttive())){if(!commit){status('Valore fuori scala: confermalo uscendo dal campo.',true);return;}const scritto=el.value;if(!GOPVDialog.gate('Confermi il valore '+fmt(v)+'?\n\nÈ fuori scala rispetto ai valori normali di questo campo.',{ok:'Conferma il valore',no:'Rimetti quello di prima'},()=>{el.value=scritto;manual(el,true);},()=>{el.value=GOPV85.format(old,0);}))return;}
  A.apply(a,y,[{path,old,value:v}],sect==='actual'?'Manuale · ufficiale':'Manuale');
  projectBudget();setMod();
 }
@@ -150,7 +150,7 @@ function setWeekBudget(s,key,raw,confirmFn){if(!A.validDate(s))throw new Error('
  if(v===null)return old??null;// come manual(): campo vuoto = nessuna modifica
  if(!Number.isFinite(v)||v<0||Math.abs(v)>1e12)throw new Error(`${A.names[key]}: numero non valido. Per i ricavi scrivi per esempio 25.000 o 25000.`);
  if(old===v)return v;
- if(A.plausible(key,v,typeof _maxTestePresidioAttive==='function'?_maxTestePresidioAttive():0)&&!(confirmFn||confirm)(`Valore fuori scala (${fmt(v)}). Confermi ${A.names[key]}?`))return old;
+ if(A.plausible(key,v,typeof _maxTestePresidioAttive==='function'?_maxTestePresidioAttive():0)&&!(confirmFn||(m=>GOPVDialog.gate(m,{ok:'Conferma il valore',no:'Correggo'},()=>{setWeekBudget(s,key,raw);setMod();})))(`Confermi ${A.names[key]} ${fmt(v)}?\n\nÈ fuori scala rispetto ai valori normali di questo campo.`))return old;
  A.apply(a,y,[{path,old,value:v}],'Manuale · calendario');if(s===D.week_start)projectBudget();return v;}
 function editEvent(g){
  if(!isReady()||!A.validDate(D.week_start))return;
@@ -162,7 +162,7 @@ function editEvent(g){
   const f=new FormData(box.querySelector('form')),pct=A.numeric(f.get('pct')),from=f.get('from'),to=f.get('to'),type=f.get('tipo');
   if(!remove&&(!Number.isFinite(pct)||pct< -100||pct>10000||((from||to||type==='Apertura straordinaria')&&!(A.time(from)<A.time(to))))){box.querySelector('.p86-error').textContent='Controlla percentuale e orari (apertura prima della chiusura).';return;}
   if(approved(A.monday(d))&&(type==='Chiusura'||old?.type==='Chiusura'||from||to||old?.from||old?.to)){box.querySelector('.p86-error').textContent='La settimana è definitiva. Riportala in bozza prima di cambiare l’apertura.';return;}
-  if(remove&&!confirm('Eliminare l’evento di '+d+'?'))return;
+  if(remove&&!GOPVDialog.gate('Eliminare l’evento del '+d.split('-').reverse().join('/')+'?',{ok:'Elimina',danger:true},()=>save(true)))return;
   A.apply(store,y,[{path,old,value:remove?null:{type,pct,from,to,note:f.get('note')}}],'Evento · manuale');
   if(store.overrides[s]?.events)delete store.overrides[s].events[g];
   close();applyWeek();setMod();_prod85RefreshNow();
@@ -249,7 +249,7 @@ function reportErrors(errors){
 function saveFile(blob,name){const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),3000);}
 async function undoExcel(){
  if(!isReady())return;const store=B(),state=D;
- if(!store.lastImport||!confirm('Annullare l’ultima importazione Excel? Le modifiche successive non saranno sovrascritte.'))return;
+ if(!store.lastImport||!await GOPVDialog.ask('Annullare l’ultima importazione da Excel?\n\nLe modifiche fatte dopo restano.',{ok:'Annulla l’importazione',no:'Lascia com’è'})||B()!==store||D!==state)return;
  const prev=clone(D.produttivita),next=clone(store);
  try{
   A.undoImport(next);D.produttivita.annual86=next;applyWeek();_prod85Derived();

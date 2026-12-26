@@ -25,7 +25,7 @@ const api=(inf,p,body={})=>fetch('http://127.0.0.1:'+inf.port+'/api/'+p,{method:
  a.deepEqual(JSON.parse(bk.prepare('SELECT payload FROM app_state').get().payload),old,'backup = dati 97.0.0 intatti (ritorno indietro)');bk.close();
  console.log('PASS aggiornamento 97.0.0 → '+V.version+': backup PROTETTO integro con i dati originali');
  // 3) programma funzionante sui vecchi dati, senza attività
- p=await b.newPage({viewport:{width:1366,height:900}});const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ p=await b.newPage({viewport:{width:1366,height:900}});const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI);await p.waitForTimeout(4200);
  const chk=await p.evaluate(()=>({people:Object.keys(D.turni_db).length,att:GOPVRisorse.hasActivities(D),week:D.week_start}));
  a.equal(chk.people,Object.keys(old.turni_db).length);a.equal(chk.att,false);a.equal(chk.week,old.week_start);

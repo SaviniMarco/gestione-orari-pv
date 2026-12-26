@@ -8,7 +8,7 @@ const seed=require('./fixtures/ravenna_ux_seed.js');const delay=t=>new Promise(r
 const start=home=>{const k=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});kids.push(k);return k;};
 const mk=()=>{const h=fs.mkdtempSync(path.join(os.tmpdir(),'rs18-'));fs.mkdirSync(path.join(h,'Documents'));return h;};
 async function open(home){let inf;for(let i=0;i<200&&!inf;i++){await delay(100);try{inf=JSON.parse(fs.readFileSync(path.join(home,'GestioneOrariPV','server.json')));}catch{}}
- const p=await b.newPage({viewport:{width:1366,height:900}});p.on('dialog',d=>d.accept());p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
+ const p=await b.newPage({viewport:{width:1366,height:900}});p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.errs=[];p.on('pageerror',e=>p.errs.push(e.message));
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav')&&window.GOPVMaster&&window.GOPVCal&&window.GOPVRisorse);await p.waitForFunction(()=>performance.now()>4500);return p;}
 const dbOf=home=>{const db=new DatabaseSync(path.join(home,'GestioneOrariPV','data','gestione_orari.db'),{readOnly:true});try{const s=JSON.parse(db.prepare('SELECT payload FROM app_state WHERE id=1').get().payload);let m=0;
  for(const g of Object.values(s.entries||{}))for(const r of g||[])if(r.e1&&r.u1)m+=(+r.u1.slice(0,2)*60+ +r.u1.slice(3))-(+r.e1.slice(0,2)*60+ +r.e1.slice(3));return {dip:Object.keys(s.turni_db||{}).length,ore:m/60};}finally{db.close();}};

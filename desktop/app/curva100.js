@@ -362,7 +362,7 @@ function exportInfo(){const m=compute(st()),s=m.summary;
 function dialog(html,buttons){return new Promise(res=>{const d=document.createElement('dialog');d.className='p86-dialog gopv100-dlg';
  d.innerHTML=`<form method="dialog">${html}<div class="p86-actions">${buttons.map(([v,l,c])=>`<button value="${v}" class="ds-btn ${c||'sec'}">${esc(l)}</button>`).join('')}</div></form>`;
  d.addEventListener('close',()=>{const v=d.returnValue;d.remove();res(v||'cancel');},{once:true});document.body.append(d);d.showModal();});}
-function summaryHtml(m,compact=false){const s=m.summary,h=v=>fmtN(v,1)+' h';
+function summaryHtml(m,compact=false){const s=m.summary,h=v=>root.GOPVHours?.ore&&Number.isFinite(+v)?root.GOPVHours.ore(v)+' h':fmtN(v,1)+' h';
  const dayRows=DAYS.map((g,i)=>{const x=s.per_giorno[g];if(!x.aperto)return `<tr><td>${DAY_LONG[i]}</td><td class="n" colspan="4"><small class="u-muted">chiuso</small></td></tr>`;
   const inS=sumIn(s)>0?x.ingressi/sumIn(s)*100:null,hS=s.distribuite>0?x.stimate/s.distribuite*100:null;
   return `<tr><td>${DAY_LONG[i]}</td><td class="n">${fmtN(x.ingressi)}${inS!=null?` <small class="u-muted">${fmtN(inS,1)}%</small>`:''}</td><td class="n">${h(x.minimo)}</td><td class="n"><b>${h(x.obiettivo)}</b></td><td class="n">${h(x.stimate)}${hS!=null?` <small class="u-muted">${fmtN(hS,1)}%</small>`:''}</td></tr>`;}).join('');
@@ -394,7 +394,7 @@ async function beforeExport(){const D=st();let m;try{m=compute(D);}catch(e){cons
  return true;}
 function colabCard(D){let m;try{m=compute(D);}catch(e){return '';}
  const bad=m.issues.filter(i=>i.level==='bad');
- return `<details class="u-card gopv100-card" ${bad.length?'open':''}><summary><b>Ore e obiettivi commerciali inviati a Colab</b> · ${fmtN(m.summary.disponibili,1)} h disponibili, ${m.summary.fasce_mt} fasce Money Time${m.issues.length?` · <span class="${bad.length?'bad':'warn'}">${m.issues.length} da controllare</span>`:''}</summary>
+ return `<details class="u-card gopv100-card" ${bad.length?'open':''}><summary><b>Ore e obiettivi commerciali inviati a Colab</b> · ${root.GOPVHours?.ore?root.GOPVHours.ore(m.summary.disponibili):fmtN(m.summary.disponibili,1)} h disponibili, ${m.summary.fasce_mt} fasce Money Time${m.issues.length?` · <span class="${bad.length?'bad':'warn'}">${m.issues.length} da controllare</span>`:''}</summary>
   ${m.issues.map(i=>`<p class="${i.level==='bad'?'bad':'warn'}">${esc(i.text)}${i.fix==='auto'?` <button type="button" class="ds-btn sec" data-u="go" data-args="${esc(JSON.stringify(['gopv100RestoreAuto',[]]))}">Usa il calcolo automatico</button>`:''}</p>`).join('')}
   ${summaryHtml(m)}<p class="u-note"><button type="button" class="ds-btn link" data-u="go" data-args="${esc(JSON.stringify(['gopv100OpenCurve',[]]))}">Vedi le curve per fascia</button></p></details>`;}
 

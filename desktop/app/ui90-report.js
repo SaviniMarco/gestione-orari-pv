@@ -39,7 +39,7 @@ function storico(c,D,people){const an=G('_repAnalyze'),st=RS()||{};if(!an)return
  const a=an(dip,r.dal,r.al,ap,ch,pa),s=a.summary||{},rows=a.rows||[],pc=v=>s.giorni?` · ${Math.round(v/s.giorni*100)}%`:'';
  if(a.error)return hidden+`<p class="u-alert bad">${esc(a.error==='Range date non valido'?'Periodo non valido: controlla le date.':a.error)}</p>`;
  return `${hidden}<div id="report-printable" data-ux19="storico"><h2>Storico turni · ${esc(dip)} <small class="u-muted">${esc(it(r.dal))} – ${esc(it(r.al))}</small></h2>
- <div class="u-kpis">${U.kpi('Giorni lavorati',fmt(s.giorni||0),`su ${fmt(s.range_giorni||0)} giorni del periodo`)}${U.kpi('Ore lavorate',U.ore(s.ore||0)+' h','dai turni salvati')}
+ <div class="u-kpis sette">${U.kpi('Giorni lavorati',fmt(s.giorni||0),`su ${fmt(s.range_giorni||0)} giorni del periodo`)}${U.kpi('Ore lavorate',U.ore(s.ore||0)+' h','dai turni salvati')}
   ${U.kpi('Aperture',fmt(s.aperture||0),`inizio entro le ${esc(ap)}${pc(s.aperture)}`)}${U.kpi('Chiusure',fmt(s.chiusure||0),`fine dalle ${esc(ch)}${pc(s.chiusure)}`)}
   ${U.kpi('Mattine / pomeriggi',`${fmt(s.mattine||0)} / ${fmt(s.pomeriggi||0)}`,'inizio prima / dopo le 12:00')}${U.kpi('Spezzati lunghi',fmt(s.spezzati2h||0),`pausa di almeno ${esc(String(pa).replace('.',','))} h${pc(s.spezzati2h)}`)}
   ${U.kpi('Weekend',fmt(s.weekend||0),`${fmt(s.sabati||0)} ${(s.sabati||0)===1?'sabato':'sabati'} · ${fmt(s.domeniche||0)} ${(s.domeniche||0)===1?'domenica':'domeniche'}`)}</div>

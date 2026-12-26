@@ -22,7 +22,7 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900},timezoneId:'Europe/Rome'});const p=await ctx.newPage(),errors=[];
  await ctx.addInitScript(()=>{window.__GOPV_TODAY__='2026-12-23';});
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVWeeks&&window.GOPV94Prepare);await p.waitForTimeout(4500);
  await p.evaluate('('+seed.toString()+')()');await saved(d=>d.turni_db?.['DIRETTORE DEMO']&&d.week_start==='2026-12-07','scenario');
  const week=()=>p.evaluate(()=>D.week_start);

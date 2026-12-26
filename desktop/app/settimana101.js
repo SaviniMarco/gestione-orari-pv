@@ -134,7 +134,7 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
  const rows=cat.filter(a=>ids.includes(a.id)||ex(a).length).map(a=>{const todo=Rs.needsPeople?Rs.needsPeople(a):false,named=Rs.namedPeople?Rs.namedPeople(a):[];
   const cells=wd.map(({g,date})=>{const o=occ.find(x=>x.id===a.id&&x.giorno===g),e=ex(a).find(x=>x.data===date);
    if(o){const who=assigned(a.id,g);return `<td class="s101-c on"><b>${esc(occLabel(o))}</b><small>${esc(hp(o.ore_persona_min))}${o.persone_min>1?` · ${o.persone_min} pers.`:''}</small>${who.length?`<small class="u-muted">${esc(who.join(', '))}</small>`:''}
-     ${lock||!o.data?'':`<button type="button" class="ds-btn link" data-u="lav-skip" data-id="${esc(a.id)}" data-d="${o.data}" title="Elimina solo in questa data">elimina</button>`}</td>`;}
+     ${lock||!o.data?'':`<button type="button" class="ds-btn link" data-u="lav-skip" data-id="${esc(a.id)}" data-d="${o.data}" title="Elimina solo in questa data" aria-label="Elimina solo in questa data">elimina</button>`}</td>`;}
    if(e)return `<td class="s101-c off"><small>${e.tipo==='annulla'?'eliminata':e.tipo==='sposta'?'spostata al '+esc(dm(e.nuova_data)):'modificata'}</small>${lock?'':`<button type="button" class="ds-btn link" data-u="lav-unex" data-id="${esc(a.id)}" data-d="${e.data}">ripristina</button>`}</td>`;
    return '<td class="s101-c"></td>';}).join('');
   const w=weekly.filter(o=>o.id===a.id);

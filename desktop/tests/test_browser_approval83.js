@@ -25,7 +25,7 @@ const readDb=root=>{
   browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
   const page=await browser.newPage();page.setDefaultTimeout(20000);
   const exceptions=[];page.on('pageerror',e=>exceptions.push(e.message));
-  const popups=[];page.on('dialog',d=>{popups.push(d.message());return d.type()==='confirm'||d.type()==='beforeunload'?d.accept():d.dismiss();});
+  const popups=[];page.on('dialog',d=>{popups.push(d.message());return d.type()==='confirm'||d.type()==='beforeunload'?d.accept():d.dismiss();});require('./_dialoghi').auto(page,'si',popups);
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__GOPV_READY__===true&&window.v70AuditScheduleHard&&window.__V64_HOOKS__);
   await page.evaluate(({days,week})=>{

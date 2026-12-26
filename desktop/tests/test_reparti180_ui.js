@@ -12,7 +12,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));
- let answer=true;p.on('dialog',d=>{dialogs.push(d.message());answer?d.accept():d.dismiss();});
+ let answer=true;p.on('dialog',d=>{dialogs.push(d.message());answer?d.accept():d.dismiss();});require('./_dialoghi').auto(p,m=>{dialogs.push(m);return answer;});
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPV95Presidi);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const R='#p-rep393 .ui90 ';// D-393

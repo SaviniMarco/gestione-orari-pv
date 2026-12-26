@@ -201,7 +201,6 @@ const ESITO_LABEL={completo:'Completo',completo_avvisi:'Completo con avvisi',par
 // ---------- controllo di identità ----------
 const approvals=new Map();// id → impronta attuale autorizzata dal direttore (vale solo per quei dati)
 function say(msg){try{root.alert(msg);}catch(_){}}
-function ask(msg){try{return !!root.confirm(msg);}catch(_){return false;}}
 function when(t){try{return t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';}catch(_){return String(t||'');}}
 function dataProtocol(raw){const v=raw?.protocollo_dati??raw?.soluzioni?.A?.protocollo_dati;const n=parseInt(v,10);return Number.isFinite(n)?n:2;}
 function identityOf(raw){
@@ -209,7 +208,26 @@ function identityOf(raw){
   version:String(raw?.solver_engine_version||raw?.soluzioni?.A?.solver_engine_version||'')};
 }
 /** Ritorna true se il risultato può modificare il planning. Ripetuto prima del salvataggio definitivo. */
-function validate(raw,D=cur()){
+function validate(raw,D=cur(),retry){
+ const q=pendingChange(raw,D);// D-430: domanda da fare solo se tutti gli altri controlli sono passati
+ if(!verify(raw,D))return false;
+ if(!q)return true;
+ if(!gate(q.msg,q.opz,()=>{approvals.set(q.id,q.hash);retry?.();}))return false;
+ approvals.set(q.id,q.hash);return true;
+}
+function gate(msg,opz,si){if(root.GOPVDialog)return root.GOPVDialog.gate(msg,opz,si);try{return !!root.confirm(msg);}catch(_){return false;}}
+/** Come validate(), ma attende la risposta: true = si prosegue (gli altri blocchi li spiega validate). */
+async function approve(raw,D=cur()){const q=pendingChange(raw,D);if(!q)return true;
+ const ok=root.GOPVDialog?await root.GOPVDialog.ask(q.msg,q.opz):!!root.confirm?.(q.msg);if(ok)approvals.set(q.id,q.hash);return ok;}
+/** Dati cambiati dopo il calcolo, senza blocchi: testo della conferma, o null. */
+function pendingChange(raw,D){
+ const {got,week}=identityOf(raw),run=got&&D?find(D,got):null;if(!run?.fp||!run.identity_map||run.week!==D.week_start||(week&&week!==D.week_start))return null;
+ const now=fingerprint(D,run.week),cmp=compare(run.fp,now);
+ if(!cmp||cmp.blocking.length||!cmp.changed.length||approvals.get(got)===now.hash)return null;
+ return {id:got,hash:now.hash,opz:{ok:'Importa comunque',no:'Non importare'},msg:'Alcuni dati sono cambiati dopo il calcolo\n\nFile per Colab creato il '+when(run.created_at)+'. Da allora sono cambiati:\n• '+cmp.labels.join('\n• ')+
+  '\n\nIl risultato usa i dati di prima: importandolo potresti sovrascrivere modifiche fatte dopo. Prima di importare viene fatto un backup.'};
+}
+function verify(raw,D){
  const {got,week,version}=identityOf(raw);
  if(!D?.week_start){say('⛔ Import bloccato: apri prima la settimana del calcolo.');return false;}
  if(!got){say('⛔ Import bloccato: il risultato non contiene l’identificativo dell’input. È un file vecchio o non compatibile.');return false;}
@@ -234,11 +252,6 @@ function validate(raw,D=cur()){
    say('⛔ Import bloccato: dopo la creazione del file per Colab ('+when(run.created_at)+') sono cambiati:\n• '+cmp.blocking.map(k=>SECTION_LABEL[k]).join('\n• ')+
     '\n\nIl risultato potrebbe assegnare turni a persone assenti o non più presenti. Nessun turno modificato. Crea un nuovo file per Colab e ricalcola.');
    return false;
-  }
-  if(cmp&&cmp.changed.length&&approvals.get(got)!==now.hash){
-   if(!ask('Dopo la creazione del file per Colab ('+when(run.created_at)+') sono cambiati:\n• '+cmp.labels.join('\n• ')+
-    '\n\nIl risultato è stato calcolato con i dati precedenti. Importandolo potresti sovrascrivere modifiche fatte dopo il calcolo.\n\nOK = importa comunque (dopo il backup automatico) · Annulla = non importare')){return false;}
-   approvals.set(got,now.hash);
   }
  }
  return true;
@@ -394,7 +407,7 @@ function pickZip(zip){
 }
 root.GOPV96Zip={pick:pickZip};
 
-const api={dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
+const api={approve,dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
  validate,identityMap,recover,prepare,markRead,markImported,statusOf,resultSummary,renderVersions,renderMode,renderHistory,detailsHtml,improvementText,atomic,approvals};
 root.GOPV96Runs=api;
 if(typeof window!=='undefined'){

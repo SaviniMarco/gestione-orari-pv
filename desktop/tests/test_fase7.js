@@ -12,7 +12,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,arg))return;await delay(100);}throw new Error('Condizione non raggiunta: '+msg);};
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVOpening);await p.waitForTimeout(4200);};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');await delay(300);

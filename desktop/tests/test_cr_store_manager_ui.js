@@ -30,7 +30,7 @@ let cur=0;const X='NERI PAOLO',Y='GIALLI MARTA',Z='BLU ENRICO',T0=Date.now(),log
 (async()=>{
  srv=start();let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch();let p;const errors=[],dialogs=[];
- const wire=pg=>{pg.on('pageerror',e=>errors.push(`dopo il passo ${cur}: ${e.message}`));pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});pg.setDefaultTimeout(30000);};
+ const wire=pg=>{pg.on('pageerror',e=>errors.push(`dopo il passo ${cur}: ${e.message}`));pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(pg,'si',dialogs);pg.setDefaultTimeout(30000);};
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__&&window.GOPVFerie&&window.GOPVDisp&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);};
  const nav=async k=>{await p.locator(`#gopv-nav [data-nav="${k}"]`).click();};
  const free=async()=>{await p.keyboard.press('Escape');await p.locator('body').click({position:{x:3,y:3}}).catch(()=>{});};

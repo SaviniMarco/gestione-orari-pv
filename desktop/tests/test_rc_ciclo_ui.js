@@ -27,7 +27,7 @@ es=out.get('esito_v93') or {};print(json.dumps({'codice':es.get('codice'),'build
  srv=start();let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  let p=await b.newPage({viewport:{width:1366,height:900},acceptDownloads:true});const errors=[],dialogs=[];
- const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});pg.setDefaultTimeout(30000);};wire(p);
+ const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(pg,'si',dialogs);pg.setDefaultTimeout(30000);};wire(p);
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);};
  await p.goto('http://127.0.0.1:'+info.port);await ready();
  // 1) negozio

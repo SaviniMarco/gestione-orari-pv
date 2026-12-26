@@ -58,6 +58,6 @@ function html(D,short){let s=null;try{s=status(D);}catch(e){return '';}if(!s)ret
   <p class="u-note">Calcolo creato il ${esc(when(s.run.created_at))}. I controlli usano sempre le regole di adesso.</p>
   ${fin?'':`<div class="u-chips"><button type="button" class="ds-btn sec" ${go('v68ShowFinal',['colab'])}>Genera di nuovo con le regole nuove</button><button type="button" class="ds-btn sec" ${go('gopvRegoleCalcolo')}>Rimetti le regole del calcolo</button></div>`}</div>`;}
 root.gopvRegoleCalcolo=function(){const U=root.GOPVUI,D=U?.state();if(!D)return;const L=changes(D);if(!L.length)return;
- if(root.confirm&&!root.confirm('Rimettere le regole con cui Colab ha calcolato questo orario?\n\n'+L.slice(0,12).map(x=>'• '+x.testo).join('\n')+'\n\nLe regole valgono per tutte le settimane. Puoi annullare con Annulla.'))return;
+ if(!root.GOPVDialog.gate('Rimettere le regole con cui Colab ha calcolato questo orario?\n\n'+L.slice(0,12).map(x=>'• '+x.testo).join('\n')+'\n\nLe regole valgono per tutte le settimane. Dopo puoi tornare indietro con «Annulla» in alto.',{ok:'Rimetti le regole',no:'Lascia come sono'},()=>root.gopvRegoleCalcolo()))return;
  U.commit(D=>{restore(D);});root.notify?.('Regole del calcolo rimesse.');};
 return {take,current,changes,withOld,status,restore,html};});

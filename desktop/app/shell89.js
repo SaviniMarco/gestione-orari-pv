@@ -43,8 +43,8 @@ const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels,o])=>({ar
 function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
 /** T-182: apre un archivio (.orario, .json, .pvdb) che SOSTITUISCE tutti i dati: prima lo spiega e chiede conferma.
  * Il caricamento resta loadFile (index.html), che crea un backup «prima_import_json» prima di sostituire. */
-function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera orario › Importa il risultato.\n\nContinuare?';
- if(root.confirm&&!root.confirm(msg))return false;(root.v76ImportData||(()=>document.getElementById('fin')?.click()))();return true;}
+function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera orario › Importa il risultato.';
+ if(!root.GOPVDialog.gate(msg,{ok:'Scegli il file',danger:true},importArchive))return false;(root.v76ImportData||(()=>document.getElementById('fin')?.click()))();return true;}
 function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
  nav=document.createElement('nav');nav.id='gopv-nav';nav.setAttribute('aria-label','Menu principale');

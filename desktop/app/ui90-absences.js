@@ -123,8 +123,8 @@ function action(a,b){const D=U.state();const [n,k]=(b.dataset.k||'').split('|');
  if(a==='rmevita'){U.commit(D=>{IFX()?.rmEvita(D,n,k);});ctx.cell=null;U.rerender();return;}
  if(a==='approve')return setState(n,k,'approvato');
  if(a==='reject')return setState(n,k,'respinto');
- if(a==='remove'){if(!root.confirm||root.confirm(`Eliminare l’assenza di ${n} del ${k}?`))U.commit(D=>{const y=D.ferie_annuali?.[k.slice(0,4)]?.[n],I=root.GOPVIndispFisse;// D-391: indisponibilità fissa tolta solo in quella data; tolta un’assenza a mano, la fissa (se c’è) torna
-  if(y?.[k]?.source===I?.SRC)I.skipDate(D,n,k);if(y)delete y[k];try{I?.sync(D);}catch(_){}try{root.v63NormalizeCalendar?.(true);}catch(_){}});ctx.cell=null;return;}}
+ if(a==='remove'){root.GOPVDialog.ask(`Eliminare l’assenza di ${n} del ${k.split('-').reverse().join('/')}?`,{ok:'Elimina',danger:true}).then(si=>{if(!si)return;ctx.cell=null;U.commit(D=>{const y=D.ferie_annuali?.[k.slice(0,4)]?.[n],I=root.GOPVIndispFisse;// D-391: indisponibilità fissa tolta solo in quella data; tolta un’assenza a mano, la fissa (se c’è) torna
+  if(y?.[k]?.source===I?.SRC)I.skipDate(D,n,k);if(y)delete y[k];try{I?.sync(D);}catch(_){}try{root.v63NormalizeCalendar?.(true);}catch(_){}});});return;}}
 function bind(box){if(box.__u90abs)return;box.__u90abs=true;
  box.addEventListener('click',e=>{const td=e.target.closest('[data-cal]');if(!td)return;const [n,k]=td.dataset.cal.split('|');const D=U.state();
   ctx.cell={n,k};ctx.err='';ctx.form=ev(D,n,k)||IFX()?.evitaOn(D,n,k)?null:{dipendente:n,data_dal:k,data_al:k,tipo:ctx.form?.tipo||'ferie',stato:'approvato'};U.rerender();});

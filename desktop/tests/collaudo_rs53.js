@@ -25,7 +25,7 @@ const runPy=(args,ms)=>new Promise((res,rej)=>execFile(PY,args,{timeout:ms,maxBu
  const R={persone:N,settimane:[],tempi:{}};let b;
  try{let info;for(let i=0;i<200&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')));}catch{}}
   b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}});const errs=[];
-  p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(90000);
+  p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(90000);
   const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);
    await p.evaluate(()=>{window.__GOPV_TODAY__=window.__GOPV_TODAY__||'2027-01-11';const o=window.alert;window.__msgs=[];window.alert=m=>{window.__msgs.push(String(m));return o(m);};});};
   await p.goto('http://127.0.0.1:'+info.port);await ready();

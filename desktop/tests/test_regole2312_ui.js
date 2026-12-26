@@ -9,7 +9,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
 process.on('exit',()=>srv.kill());
 (async()=>{let info;for(let i=0;i<300&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(home+'/GestioneOrariPV/server.json'))}catch{}}
  b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:768}});const errors=[],dialogs=[];let accept=true;
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());accept?d.accept():d.dismiss();});
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());accept?d.accept():d.dismiss();});require('./_dialoghi').auto(p,m=>{dialogs.push(m);return accept;});
  await p.clock.setFixedTime(new Date('2026-12-08T10:00:00'));
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);await p.evaluate('('+seed.toString()+')()');await delay(300);
  const shot=async n=>{if(SHOT)await p.screenshot({path:SHOT+'/'+n+'.png',fullPage:false});};

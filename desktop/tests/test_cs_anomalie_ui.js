@@ -8,7 +8,7 @@ const scen=require('./fixtures/cs_scenari.js');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'csan-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<150&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
- const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());
+ const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVFerie&&window.GOPV94Prepare);await p.waitForTimeout(4500);
  const cases=[['A1'],['A2'],['A3','CALZATURE'],['A3','TESSILE'],['A3','CASSA'],['A4','false'],['A4','true'],['A4C','false'],['A4C','true']];
  const res={};for(const [k,v] of cases){const S=scen(k,v);

@@ -15,7 +15,7 @@ const file={Istruzioni:[['prova']],Reparti:[A.HEAD.reparti,['CASSA','Sì','Sì',
 (async()=>{
  let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1366,height:768},acceptDownloads:true}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));await delay(300);};
  await p.goto('http://127.0.0.1:'+info.port);await ready();
  const empty=await p.evaluate(()=>({g:(D.gruppi_presidio||[]).length,p:Object.keys(D.turni_db||{}).length}));

@@ -16,7 +16,7 @@ function stored(){const db=new DatabaseSync(path.join(root,'GestioneOrariPV','da
 async function saved(pred){for(let i=0;i<100;i++){try{if(pred(stored()))return;}catch{}await delay(100);}throw Error('Dato non persistito in SQLite');}
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});p.setDefaultTimeout(20000);
+ const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(p,'si',dialogs);p.setDefaultTimeout(20000);
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV93Outcome&&window.GOPV92Coverage&&window.GOPVWeek);await p.waitForTimeout(4200);};
  await p.goto('http://127.0.0.1:'+info.port);await ready();
  await p.evaluate('('+seed.toString()+')()');

@@ -10,7 +10,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const ctx=await b.newContext({viewport:{width:1366,height:768}});
  // Preferenze di una versione precedente: vista classica attiva su due schermate e barra precedente.
  await ctx.addInitScript(()=>{if(!sessionStorage.getItem('vc160')){sessionStorage.setItem('vc160','1');localStorage.setItem('gopv90-classic-planning','1');localStorage.setItem('gopv90-classic-productivity','1');localStorage.setItem('gopv91-topbar-classic','1');}});
- const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());
+ const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());require('./_dialoghi').auto(p,'no');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVWeek);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90').waitFor();};

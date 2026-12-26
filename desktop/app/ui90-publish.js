@@ -55,7 +55,7 @@ function phaseCard(ph,c){const W=root.GOPVWeeks,nb=ph.blockingShown,nw=ph.shown.
  return `<div class="u-card" data-w95-publish="${ph.code}">${head}${body}</div>`;}
 function action(a,b){
  if(a==='all'){ctx.all=true;U.rerender();return;}
- if(a==='status'){const k=b.dataset.k;if(k==='bozza'&&root.confirm&&!root.confirm('Riportare la settimana in bozza? Dovrai validarla di nuovo prima di pubblicarla.'))return;// I blocchi (audit server, consolidamento, backup) restano in v63SetWeekStatus: fonte unica, con messaggio all'utente.
+ if(a==='status'){const k=b.dataset.k;if(k==='bozza'&&!root.GOPVDialog.gate('Riportare la settimana in bozza?\n\nDovrai validarla di nuovo prima di pubblicarla.',{ok:'Riporta in bozza'},()=>action(a,b)))return;// I blocchi (audit server, consolidamento, backup) restano in v63SetWeekStatus: fonte unica, con messaggio all'utente.
   Promise.resolve(root.v63SetWeekStatus?.(k)).catch(()=>{}).finally(()=>{U.rerender();root.GOPVShell?.badges?.();});return;}
  if(a==='backup'){if(root.v64Backup)root.v64Backup(true);else root.salvaMaster?.();}}
 U.screen({id:'publish',title:'Verifica e pubblica',panels:['controls'],render,action,

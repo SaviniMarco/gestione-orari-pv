@@ -130,3 +130,25 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .ind340-v{border:1px solid var(--ds-line);border-left:4px solid var(--ds-ok);border-radius:var(--ds-radius);padding:8px 12px;margin:0 0 10px;color:var(--ds-ink)!important}.ind340-v.bad{border-left-color:var(--ds-bad)}.ind340-v.warn{border-left-color:var(--ds-warn)}
 .ind340-v.bad>b{color:var(--ds-bad)}.ind340-v.warn>b{color:var(--ds-warn)}.ind340-v.ok>b{color:var(--ds-ok)}.ind340-v h4{margin:6px 0 2px;font-size:var(--ds-fs-sm)}.ind340-v ul{margin:0 0 4px 18px;padding:0}.ind340-v li{margin:2px 0}.ind340-v summary{cursor:pointer;color:var(--ds-acc);font-size:var(--ds-fs-sm)}.ind340-v p{margin:2px 0;color:var(--ds-muted)}
 .ind340 table{width:100%;border-collapse:collapse}.ind340 th,.ind340 td{padding:6px 8px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:normal;background:none}.ind340 th{color:var(--ds-muted);font-size:var(--ds-fs-sm);font-weight:600}.ind340 .n{text-align:right;white-space:nowrap}
+/* D-430: finestre di conferma del programma */
+.gopv-dlg{width:min(480px,94vw);margin:auto;padding:0;border:0;border-radius:12px;background:var(--ds-surface);color:var(--ds-ink,#1b3550);font:400 14px/1.45 var(--ds-font);box-shadow:0 18px 50px #0f23384d;overflow:hidden}
+.gopv-dlg::backdrop{background:#14263a80}
+.gopv-dlg h2{margin:0;padding:18px 20px 0;font:700 17px/1.35 var(--ds-font);color:inherit;background:none;border:0}
+.gopv-dlg-b{padding:8px 20px 0;max-height:min(58vh,520px);overflow:auto;overflow-wrap:anywhere}
+.gopv-dlg-b p{margin:0 0 8px}.gopv-dlg-b ul{margin:0 0 8px;padding-left:20px}.gopv-dlg-b li{margin:2px 0}
+.gopv-dlg-b input{width:100%;box-sizing:border-box;padding:8px 10px;margin:2px 0 6px;border:1px solid #b7c7d6;border-radius:var(--ds-radius);font:inherit}
+.gopv-dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 20px 16px}
+.gopv-dlg-f .ds-btn{padding:8px 16px;white-space:normal}
+/* 99.3.0: finestre con campi (copia settimana, richiesta, profilo Zucchetti) */
+.gopv-fin{width:min(560px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box;background:var(--ds-surface);color:var(--ds-ink);border-radius:12px;padding:18px 20px 16px;font:400 13.5px/1.45 var(--ds-font);box-shadow:0 18px 50px #0f23384d}
+.gopv-fin.larga{width:min(720px,94vw)}.gopv-fin h2{margin:0 0 8px;font:700 17px/1.35 var(--ds-font);color:inherit;background:none;border:0;padding:0}.gopv-fin p{margin:0 0 12px;color:var(--ds-muted)}
+.gopv-fin :is(input:not([type=checkbox]),select,textarea){font:inherit;color:inherit;padding:7px 9px;border:1px solid #b7c7d6;border-radius:var(--ds-radius);background:#fff;box-sizing:border-box}
+.gopv-fin .campi{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}.gopv-fin .campi.tre{grid-template-columns:repeat(3,1fr)}.gopv-fin :is(.campi label,.blocco){display:grid;gap:4px;font-weight:600;font-size:var(--ds-fs-sm)}.gopv-fin :is(.campi label,.blocco)>*{width:100%;font-weight:400}.gopv-fin .blocco{margin-bottom:10px}
+.gopv-fin .riga{display:flex;gap:10px;align-items:center;margin-bottom:12px;font-weight:600}
+.gopv-fin fieldset{border:1px solid var(--ds-line);border-radius:var(--ds-radius-lg);padding:8px 14px 12px;margin:0 0 12px}.gopv-fin legend{font-weight:600;padding:0 6px}
+.gopv-fin .voci{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px}.gopv-fin .voci label{display:flex;gap:8px;align-items:flex-start}.gopv-fin .voci input{margin:3px 0 0}.gopv-fin small{display:block;color:var(--ds-muted);font-size:var(--ds-fs-xs);line-height:1.35}
+.gopv-fin .codici{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;max-height:38vh;overflow:auto}.gopv-fin .codici label{display:flex;justify-content:space-between;align-items:center;gap:8px}.gopv-fin .codici input{width:110px}.gopv-fin .codici .manca input{border-color:var(--ds-bad);background:var(--ds-bad-bg)}
+.gopv-fin .piede{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px}
+.v60-modal{font:400 13px/1.45 var(--ds-font)}.v60-modal-h b{font-size:17px}.v60-modal .u-tab{width:100%}.v60-modal .u-tab :is(td,th){white-space:nowrap}
+#v73-event-modal .v64-modal{border-radius:12px;font:400 13.5px/1.45 var(--ds-font)}#v73-event-modal .v64-head{background:none;color:var(--ds-ink);padding:18px 20px 0;font-size:17px}#v73-event-modal .v64-body{padding:12px 20px 16px;background:none}
+#v73-event-modal :is(input,select,textarea){background:#fff;font:inherit;padding:7px 9px;border:1px solid #b7c7d6;border-radius:var(--ds-radius)}#v73-event-modal :is(label,.v63-note){font-size:var(--ds-fs-sm)}

@@ -12,7 +12,7 @@ function seed(){const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],PLAN={LUN
  D.scheduler_cfg.rules_v61=Object.assign(D.scheduler_cfg.rules_v61||{},{vincoli:{...(D.scheduler_cfg.rules_v61?.vincoli||{}),chiavi_apertura:'off',chiavi_chiusura:'off'},limiti:{...(D.scheduler_cfg.rules_v61?.limiti||{}),max_ore_giorno:8,min_ore_turno:3,min_riposi_ft:2,min_riposi_pt:2,max_giorni_consecutivi:6,presidio_min_default:2}});
  document.getElementById('wkstart').value='2027-03-01';updateWkLbl();buildTabs();v68ShowHome();}
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
- b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVSostituzioni);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  await p.locator('#gopv-nav [data-nav="planning"]').click();await p.locator('#panels>.panel.on>.ui90').waitFor();

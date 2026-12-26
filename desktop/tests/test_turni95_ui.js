@@ -17,7 +17,7 @@ const W='2026-12-14';
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await (await b.newContext({viewport:{width:1366,height:900}})).newPage(),errors=[],dialogs=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(p,'si',dialogs);p.setDefaultTimeout(20000);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV94Prepare&&window.GOPV95Turni);await p.waitForTimeout(4500);
  await p.evaluate('('+seed.toString()+')()');
  await p.evaluate(W=>{D.week_start=W;D.week_status_by_week[W]='bozza';document.getElementById('wkstart').value=W;updateWkLbl();

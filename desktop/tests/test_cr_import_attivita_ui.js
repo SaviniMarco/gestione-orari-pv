@@ -29,7 +29,7 @@ out=e.run_scheduler(d,allow_overtime=False,solution_label='A')
 json.dump(out,open(sys.argv[2],'w'))
 print(json.dumps({'codice':(out.get('esito_v93') or {}).get('codice')}))`;
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
- b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(30000);
+ b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(30000);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__&&window.GOPVRisorse);await p.waitForTimeout(4500);
  await p.evaluate('('+seed.toString()+')()');
  const pre=await p.evaluate(async()=>{D.entries=Object.fromEntries(['LUN','MAR','MER','GIO','VEN','SAB','DOM'].map(g=>[g,Object.keys(D.turni_db).map(n=>({dipendente:n,_grp:D.turni_db[n].gruppo_presidio,e1:'',u1:'',e2:'',u2:'',causale:''}))]));window._v61EnsureRules();for(const g of D.gruppi_presidio)g.min_persone=g.nome==='CASSE'?1:0;D.scheduler_cfg.presidio_min_default=1;

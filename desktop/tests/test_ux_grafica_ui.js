@@ -14,7 +14,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
 (async()=>{let inf;for(let i=0;i<200&&!inf;i++){await delay(100);try{inf=JSON.parse(fs.readFileSync(path.join(home,'GestioneOrariPV','server.json')));}catch{}}
  const b=await chromium.launch();const fail=[],out=[];
  try{
-  const p=await b.newPage({viewport:{width:1366,height:768}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.dismiss());
+  const p=await b.newPage({viewport:{width:1366,height:768}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.dismiss());require('./_dialoghi').auto(p,'no');
   await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVCal&&window.GOPVRisorse&&document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);
   const made=await p.evaluate('('+seed.toString()+')()');a.equal(made.persone,33);
   // settimana compilata a rotazione (solo per la prova grafica): 5 giorni su 7, turni pieni o spezzati

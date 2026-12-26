@@ -12,7 +12,7 @@ async function start(){fs.mkdirSync(path.join(root,'Documents'),{recursive:true}
 async function stop(){if(child&&!child.killed)await new Promise(r=>{child.once('exit',r);child.kill('SIGTERM');});}
 (async()=>{let url=await start();browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{}),args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(30000);
-const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());require('./_dialoghi').auto(page,'si');
 await page.goto(url);await page.waitForFunction(()=>window.__GOPV_READY__===true);await page.waitForTimeout(4200);
 // T-160: viste classiche rimosse. FTE budget/stima, ferie e straordinari nella scheda «Settimana» della nuova Produttività;
 // ingressi della settimana nella scheda «Ingressi e obiettivi» (Settimana). Stessi percorsi di scrittura (_prod85Input, libro annuale).

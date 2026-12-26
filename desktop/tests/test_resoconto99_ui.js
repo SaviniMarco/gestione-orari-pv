@@ -8,7 +8,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'r99-')),delay=t=>new Promise(r=
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const ctx=await b.newContext({viewport:{width:1366,height:768}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const ctx=await b.newContext({viewport:{width:1366,height:768}}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  // Pubblicazione dal programma (v63SetWeekStatus) con il controllo orario sostituito: qui interessa cosa resta
@@ -20,9 +20,9 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.route('**/api/state/save',async route=>{const b=route.request().postDataJSON();let st={};try{st=JSON.parse(b.payload).week_status_by_week||{};}catch{}
   if(Object.values(st).includes('pubblicata')){fake++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({savedAt:new Date().toISOString(),revision:b.expectedRevision||rev,warning:null})});}
   return route.continue();});
- const pub=await p.evaluate(()=>{window.__GOPV_TODAY__='2026-12-14';const keep=[window.v83ApprovalReady,window.v70AuditScheduleHard];
+ const pub=await p.evaluate(async()=>{window.__GOPV_TODAY__='2026-12-14';const keep=[window.v83ApprovalReady,window.v70AuditScheduleHard];
   window.v83ApprovalReady=()=>true;window.v70AuditScheduleHard=()=>({ok:true,errors:[],warnings:[]});
-  v63SetWeekStatus('pubblicata');[window.v83ApprovalReady,window.v70AuditScheduleHard]=keep;
+  v63SetWeekStatus('pubblicata');await new Promise(r=>setTimeout(r,30));/* risposta alla finestra di conferma */[window.v83ApprovalReady,window.v70AuditScheduleHard]=keep;
   const v=D.versioni_settimana_v271?.['2026-12-07'],out={hook:v63SetWeekStatus.__r99===true,st:D.week_status_by_week['2026-12-07'],ore:v?.preventivo?.ore,ref:GOPVResoconto.hours(D.entries)};
   D.entries.GIO=D.entries.GIO.filter(r=>r.dipendente!=='ROSSI ANNA');D.entries.GIO.push({dipendente:'ROSSI ANNA',causale:'MALATTIA',_grp:'CASSE'});setMod();
   out.mod=D.week_status_by_week['2026-12-07'];return out;});

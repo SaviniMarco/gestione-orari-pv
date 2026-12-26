@@ -12,7 +12,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'curva100-')),delay=t=>new Promi
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV100Curve&&window.GOPV100UI);await p.waitForTimeout(4200);
  const load=async opt=>{await p.evaluate('('+seed.toString()+')('+JSON.stringify(opt||{})+')');await delay(200);};
  const exportPayload=()=>p.evaluate(async()=>{let payload=null;const prep=window.v79PrepareSolverInput;window.v79PrepareSolverInput=x=>{const o=prep(x);payload=JSON.parse(JSON.stringify(o));return o;};

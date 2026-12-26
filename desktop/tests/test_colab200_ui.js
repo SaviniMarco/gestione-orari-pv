@@ -34,7 +34,7 @@ async function exportColab(p){await p.evaluate(()=>{window.__gopv94Export();});a
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900}});await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://127.0.0.1:'+info.port});
  const p=await ctx.newPage(),errors=[],dialogs=[];
- p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,600));});p.on('dialog',d=>{dialogs.push(d.message());d.accept();});p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,600));});p.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(p,'si',dialogs);p.setDefaultTimeout(20000);
  await p.goto('http://127.0.0.1:'+info.port);
  await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.GOPVColabFiles&&window.__GOPV72_READY__);await p.waitForTimeout(1500);
  await p.evaluate(()=>{window.__msgs=[];const o=window.alert;window.alert=m=>{window.__msgs.push(String(m));};window.notify=m=>window.__msgs.push(String(m));});

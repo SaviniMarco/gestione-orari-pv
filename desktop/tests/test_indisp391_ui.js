@@ -14,7 +14,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch();const p=await (await b.newContext({viewport:{width:1366,height:768}})).newPage();const errors=[];
  await p.clock.setFixedTime(new Date('2026-12-08T10:00:00'));
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const P='#p-db',EV=(n,d)=>p.evaluate(([n,d])=>{const e=D.ferie_annuali?.[d.slice(0,4)]?.[n]?.[d];return e?{tipo:e.tipo,fs:e.fasce_orarie,src:e.source,note:e.note,sotto:e.sottotipo}:null;},[n,d]);

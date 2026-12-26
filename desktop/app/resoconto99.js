@@ -185,9 +185,10 @@ if(U){const ctx=()=>U.ctxFor(U.screens.find(x=>x.id==='res99')||{id:'res99'});
     const gb=t.closest?.('[data-r99go]');if(gb){root.GOPVWeeks?.go?.(gb.dataset.r99go);root.gopvShowResoconto?.();return;}
     if(t.closest?.('[data-r99cons]')){const S=st(),w=S.week_start,r=week(S,w);
      const msg=`Confermare il consuntivo della settimana ${wl(w)}?\n\nL’orario attuale (${fmtH(r.ore_attuali)} ore) diventa l’orario reale della settimana: il programma lo usa per lo storico (rotazioni, domeniche, ore lavorate).`+(r.diff&&r.diff.giorni?`\nDifferenze dalla versione pubblicata: ${r.diff.persone} ${r.diff.persone===1?'persona':'persone'}, ${r.diff.giorni} ${r.diff.giorni===1?'giorno':'giorni'}, ${sgnH(r.diff.ore)} ore.`:'')+'\n\nLa versione pubblicata resta conservata.';
-     if(root.confirm&&!root.confirm(msg))return;
+     const fatto=()=>{
      // non setMod: segnerebbe «modificata» una settimana pubblicata. Salvataggio come Valida/Pubblica.
-     const res=confirmActual(S);if(!res.ok){root.alert?.(res.msg);return;}try{root._autoBackupDB?.();}catch(_){}U.rerender();root.notify?.('Consuntivo confermato');}});},
+     const res=confirmActual(S);if(!res.ok){root.alert?.(res.msg);return;}try{root._autoBackupDB?.();}catch(_){}U.rerender();root.notify?.('Consuntivo confermato');};
+     root.GOPVDialog.ask(msg,{ok:'Conferma il consuntivo'}).then(si=>{if(si&&st()===S&&S.week_start===w)fatto();});}});},
   action:()=>false,sig:(S,c)=>JSON.stringify([c.y,c.f,c.open,S.week_start,S.week_status,S.week_status_by_week,S.entries,S[KEY],Object.keys(S.week_archive||{}).length,(S.status_history||[]).length])});
  root.gopvShowResoconto=function(){let p=document.getElementById('p-res99');const host=document.getElementById('panels');
   if(!p){p=document.createElement('div');p.id='p-res99';p.className='panel';(host||document.body).append(p);}

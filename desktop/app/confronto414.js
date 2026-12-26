@@ -51,8 +51,9 @@ function html(raw,D){const L=[];for(const [k,s] of Object.entries(raw?.soluzioni
  const da=ripartenza(raw?.soluzioni?.A,nomi),info=da?`<div data-c418 class="sol-info">${e(da)}</div>`:'';
  if(!L.length)return info;
  return `<div data-c414="peggio" role="alert" class="sol-peggio"><b>Attenzione: il nuovo orario copre meno di quello in griglia.</b>${L.map(x=>`<div>${e(x)}</div>`).join('')}<div class="u-muted">Se applichi, l’orario in griglia viene sostituito. Con «Annulla» resta com’è. Per migliorarlo crea un nuovo file con questo orario in griglia: il calcolo riparte dai turni ancora validi.</div></div>`+info;}
-/** Risultato con una sola soluzione: true = si può proseguire. */
+/** Risultato con una sola soluzione: true (o Promise di true) = si può proseguire. */
 function confirmSingle(raw,D){let c=null;try{c=compare(D,restored(raw,raw));}catch(e){console.error('confronto prima di importare',e);}
- return !c?.peggio||!root.confirm||root.confirm(text(c)+'\n\nOK = importa comunque · Annulla = tieni l’orario in griglia');}
+ if(!c?.peggio)return true;const m='Il nuovo orario copre meno di quello in griglia\n\n'+text(c);
+ return root.GOPVDialog?root.GOPVDialog.ask(m,{ok:'Importa comunque',no:'Tieni l’orario in griglia'}):!root.confirm||root.confirm(m);}
 const api={simulate,compare,html,confirmSingle,text,ripartenza};root.GOPVConfronto414=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

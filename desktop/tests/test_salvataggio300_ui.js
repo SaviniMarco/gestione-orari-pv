@@ -26,7 +26,7 @@ async function stop(){const s=srv;s.kill('SIGKILL');await new Promise(r=>s.exitC
 
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900}});let p=await ctx.newPage();const errors=[],dialogs=[];
- const wire=pg=>{pg.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,400));});pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});pg.setDefaultTimeout(30000);};wire(p);
+ const wire=pg=>{pg.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,400));});pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(pg,'si',dialogs);pg.setDefaultTimeout(30000);};wire(p);
  const ready=async pg=>{await pg.waitForFunction(()=>window.__GOPV_READY__===true&&window.__V64_HOOKS__&&window.v83ApprovalReady?.());await pg.waitForTimeout(1500);};
  await p.goto('http://127.0.0.1:'+info.port);await ready(p);
  await p.evaluate('('+seed.toString()+')()');await p.evaluate(()=>v75Save());

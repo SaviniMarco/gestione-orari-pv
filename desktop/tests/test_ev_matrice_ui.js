@@ -12,7 +12,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
 const SHOTS=process.env.GOPV_SHOTS||'';
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch();
- const ctx=await b.newContext({viewport:{width:1366,height:900}});let p=await ctx.newPage();const errors=[];const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>d.accept());};wire(p);
+ const ctx=await b.newContext({viewport:{width:1366,height:900}});let p=await ctx.newPage();const errors=[];const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>d.accept());require('./_dialoghi').auto(pg,'si');};wire(p);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await p.evaluate(()=>{D.scheduler_cfg.apertura='09:00';D.scheduler_cfg.chiusura='20:00';D.scheduler_cfg.apertura_gg={...(D.scheduler_cfg.apertura_gg||{}),DOM:'10:00'};
   D.scheduler_cfg.chiusura_gg={...(D.scheduler_cfg.chiusura_gg||{}),DOM:'19:00'};D.scheduler_cfg.chiuso_gg={};D.scheduler_cfg.gran_slot=15;setMod();});await delay(400);

@@ -56,7 +56,8 @@ function toast(message,persistent=/bloccat|errore|corrott|troncato|sconosciut|an
 }
 api.toast=toast;
 // Central adapter for the application’s legacy alert calls. Always render plain text.
-root.alert=message=>toast(message);
+// D-430: i testi lunghi (elenchi, spiegazioni) si leggono in una finestra, non in un avviso laterale.
+root.alert=message=>{const m=String(message??'');if(root.GOPVDialog&&m.split('\n').filter(x=>x.trim()).length>3)return void root.GOPVDialog.say(m);toast(m);};
 api.chooseImport=state=>{
  const p=retained(state);
  if(!p.manual.size)return Promise.resolve('replace');

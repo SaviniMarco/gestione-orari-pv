@@ -42,7 +42,7 @@ async function start(){srv=spawn(process.execPath,['app/server.js'],{env,stdio:'
 (async()=>{let info=await start();
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900}});let p=await ctx.newPage();const errors=[];
- const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>d.accept());pg.setDefaultTimeout(30000);};wire(p);
+ const wire=pg=>{pg.on('pageerror',e=>errors.push(e.message));pg.on('dialog',d=>d.accept());require('./_dialoghi').auto(pg,'si');pg.setDefaultTimeout(30000);};wire(p);
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Equita&&window.v83ApprovalReady?.());await p.waitForTimeout(3000);};
  await p.goto('http://127.0.0.1:'+info.port);await ready();
  await p.evaluate('('+seed.toString()+')("'+WEEKS[0]+'")');
@@ -68,7 +68,7 @@ async function start(){srv=spawn(process.execPath,['app/server.js'],{env,stdio:'
  const hist=()=>p.evaluate(()=>JSON.parse(JSON.stringify(D.rotazioni_history||{})));
  // contenuto della settimana senza l'istante di calcolo (la validazione ricalcola due volte la stessa settimana: dati identici)
  const body=w=>{const {created_at,...x}=w||{};return x;};
- const validate=async(status='validata')=>{const r=await p.evaluate(s=>{const before=D.week_status_by_week[D.week_start];const x=v63SetWeekStatus(s);return {r:x,st:D.week_status_by_week[D.week_start],before,err:x===false?v70AuditScheduleHard(false).errors.slice(0,4):null};},status);
+ const validate=async(status='validata')=>{const r=await p.evaluate(async s=>{const before=D.week_status_by_week[D.week_start];let x=v63SetWeekStatus(s);if(x===false){await new Promise(r=>setTimeout(r,30));if(D.week_status_by_week[D.week_start]===s)x=true;}/* risposta alla finestra di conferma */return {r:x,st:D.week_status_by_week[D.week_start],before,err:x===false?v70AuditScheduleHard(false).errors.slice(0,4):null};},status);
   a.equal(r.st,status,'stato '+status+' non raggiunto: '+JSON.stringify(r));};
  const same=(h,g,what)=>{for(const [n,c] of Object.entries(g)){const x=h.dipendenti?.[n];a.ok(x,what+': '+n+' mancante');
    for(const k of ['giorni','sabati','domeniche'])a.equal(+x[k],c[k],`${what}: ${n} ${k} storico ${x[k]} ≠ griglia ${c[k]}`);a.ok(Math.abs(+x.ore-c.ore)<0.01,`${what}: ${n} ore ${x.ore} ≠ ${c.ore}`);}};

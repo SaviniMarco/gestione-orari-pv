@@ -26,7 +26,7 @@ const unified=(input,sols)=>({schema:'v74_pianificazione_unificata',week_start:i
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await b.newPage({viewport:{width:1366,height:900}}),errors=[],dialogs=[];let reply=true;
- p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,600));});p.on('dialog',d=>{dialogs.push(d.message());reply?d.accept():d.dismiss();});p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR',e.stack?.slice(0,600));});p.on('dialog',d=>{dialogs.push(d.message());reply?d.accept():d.dismiss();});require('./_dialoghi').auto(p,m=>{dialogs.push(m);return reply;});p.setDefaultTimeout(20000);
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__);await p.waitForTimeout(1500);
   await p.evaluate(()=>{const o=window.alert;window.__msgs=[];window.alert=m=>{window.__msgs.push(String(m));return o(m);};});};
  const msgs=async()=>p.evaluate(()=>window.__msgs.splice(0));

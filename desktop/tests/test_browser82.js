@@ -20,7 +20,7 @@ const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
   const apiTrace=[];page.on('request',r=>{if(r.url().includes('/api/'))apiTrace.push('> '+r.url().split('/api/')[1]);});page.on('response',r=>{if(r.url().includes('/api/'))apiTrace.push(r.status()+' '+r.url().split('/api/')[1]);});page.on('requestfailed',r=>apiTrace.push(r.failure()?.errorText+' '+r.url().split('/api/')[1]));
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  page.on('dialog',async d=>{if(d.type()==='confirm'&&d.message().startsWith('Pubblicare la settimana'))await d.accept();else{errors.push('Dialog nativo inatteso: '+d.message());await d.dismiss();}});
+  page.on('dialog',async d=>{if(d.type()==='confirm'&&d.message().startsWith('Pubblicare la settimana'))await d.accept();else{errors.push('Dialog nativo inatteso: '+d.message());await d.dismiss();}});require('./_dialoghi').auto(page,m=>{const si=m.startsWith('Pubblicare la settimana');if(!si)errors.push('Finestra inattesa: '+m);return si;});
   await page.goto(url);await page.waitForFunction(()=>window.__GOPV_READY__===true&&window.v70AuditScheduleHard&&window.GOPV82);
   await page.evaluate(days=>{
    const week='2026-11-30',name='TEST UNO',group='VENDITA';

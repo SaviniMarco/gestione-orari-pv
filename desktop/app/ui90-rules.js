@@ -68,7 +68,7 @@ const fixed=p=>!!Z()?.isFixed(p);
 
 function ensure(){try{root._v61EnsureRules?.();}catch(_){}}
 /** D-408: conferma prima di allentare una regola di legge o di contratto; poi vale la scelta. */
-function okLegge(path,val){const m=root.GOPVLimiti?.loosens(path,get(U.state(),path),val);return !m||!root.confirm||root.confirm(m+'\n\nVuoi applicare la modifica?');}
+function okLegge(path,val,si,no){const m=root.GOPVLimiti?.loosens(path,get(U.state(),path),val);return !m||root.GOPVDialog.gate(m,{title:'Applicare la modifica?',ok:'Applica'},si,no);}
 function setPath(path,val){ensure();U.commit(D=>{let o=D;const ps=path.split('.');for(let i=0;i<ps.length-1;i++)o=o[ps[i]]||(o[ps[i]]={});o[ps.at(-1)]=val;
  if(path==='scheduler_cfg.presidio_min_default'||path===L+'presidio_min_default'){D.scheduler_cfg.presidio_min_default=val;const l=D.scheduler_cfg.rules_v61?.limiti;if(l)l.presidio_min_default=val;}});ensure();}
 function mode(D,path,label){const v=get(D,path)||'soft';return `<div class="u-mode" role="group" aria-label="${esc(label||'Modalità')}">${MODES.map(([k,l])=>`<button type="button" class="${v===k?'on '+k:''}" aria-pressed="${v===k}" data-u="mode" data-k="${esc(path+'|'+k)}">${l}</button>`).join('')}</div>`;}
@@ -347,7 +347,7 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
  if(t.dataset.p397){const [i,f]=t.dataset.p397.split('|'),bool=f==='ft'||f==='pt';let v=bool?t.checked:U.parse(t.value);
   if(!bool&&(!Number.isFinite(v)||v<0||v>(f==='oltre'?12:480))){t.setAttribute('aria-invalid','true');err(box,'p397',f==='oltre'?'Durata del turno in ore, da 0 a 12.':'Pausa in minuti, da 0 a 480.');return;}
   t.removeAttribute('aria-invalid');err(box,'p397','');U.commit(D=>{const x=D.scheduler_cfg.regole_pausa_v397?.[+i];if(x)x[f]=v;});return;}
- if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');if(!okLegge(t.dataset.num,v)){const old=get(D,t.dataset.num);t.value=old==null?'':String(old).replace('.',',');return;}setPath(t.dataset.num,v);return;}
+ if(t.dataset.num){const v=U.parse(t.value),min=+t.dataset.min,max=+t.dataset.max;if(!Number.isFinite(v)||v<min||v>max){t.setAttribute('aria-invalid','true');t.title=`Valore tra ${min} e ${max}`;return;}t.removeAttribute('aria-invalid');const k=t.dataset.num;if(okLegge(k,v,()=>{if(okLegge(k,v))setPath(k,v);},()=>{const old=get(U.state(),k);t.value=old==null?'':String(old).replace('.',',');}))setPath(k,v);return;}
  if(t.dataset.store){const k=t.dataset.store,v=t.value.trim();if(k==='patrono_data'&&v&&!/^\d{2}-\d{2}$/.test(v)){t.setAttribute('aria-invalid','true');err(box,'store','Patrono: scrivi mese e giorno, ad esempio 06-24.');return;}
   if(STORE.find(x=>x[0]===k)?.[2]&&!v){t.setAttribute('aria-invalid','true');err(box,'store','Campo obbligatorio: serve per report, PDF e backup.');return;}
   t.removeAttribute('aria-invalid');err(box,'store','');U.commit(D=>{D[k]=v;});return;}
@@ -386,9 +386,9 @@ function onChange(e,box){const t=e.target,D=U.state();if(root.GOPV100UI?.mtChang
   U.commit(D=>{const gg=D.gruppi_presidio[+i];if(k==='nome'){const old=gg.nome;gg.nome=v;renameGroup(D,old,v);}else if(v===null)delete gg[k];else gg[k]=v;if(k==='righe')DAYS.forEach(d=>{try{root.ensureGroupRows?.(d);}catch(_){}});});}}
 function action(a,b,ev){const D=U.state();if(a==='foall'||a==='foclear'){foAll(b,a==='foclear');return;}if(root.GOPV100UI?.mtAction(a,b,ev))return;if(root.GOPV95RepartiUI?.action(a,b,ctx))return;
  if(a==='topic'){ctx.topic=b.dataset.k;U.rerender();requestAnimationFrame(()=>document.querySelector('#p-rules .u-topic-ed h2')?.scrollIntoView({block:'nearest'}));return;}
- if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p)||!okLegge(p,v))return;setPath(p,v);return;}
+ if(a==='mode'){const [p,v]=b.dataset.k.split('|');if(fixed(p)||!okLegge(p,v,()=>{if(okLegge(p,v))setPath(p,v);}))return;setPath(p,v);return;}
  if(a==='t397on'){U.commit(D=>{D.scheduler_cfg.tipi_turno_v397=[T7().fromCurrent(D)];});return;}
- if(a==='t397off'){if(!root.confirm||root.confirm('Togliere i tipi di spezzato? Torna a valere un solo spezzato, con le quattro domande della pagina.'))U.commit(D=>{delete D.scheduler_cfg.tipi_turno_v397;});return;}
+ if(a==='t397off'){root.GOPVDialog.ask('Togliere i tipi di spezzato?\n\nTorna a valere un solo spezzato, con le quattro domande della pagina.',{ok:'Togli',danger:true}).then(si=>{if(si)U.commit(D=>{delete D.scheduler_cfg.tipi_turno_v397;});});return;}
  if(a==='t397add'){U.commit(D=>{const L=D.scheduler_cfg.tipi_turno_v397=D.scheduler_cfg.tipi_turno_v397||[];const base=L.at(-1)||T7().fromCurrent(D);let k=L.length+1;while(L.some(t=>t.id==='t'+k))k++;
   L.push({...base,id:'t'+k,nome:'Nuova tipologia '+k});});return;}
  if(a==='t397rm'){const i=+b.dataset.k;U.commit(D=>{D.scheduler_cfg.tipi_turno_v397?.splice(i,1);});return;}
@@ -400,9 +400,9 @@ function action(a,b,ev){const D=U.state();if(a==='foall'||a==='foclear'){foAll(b
  if(a==='grpmore'){ctx.grpMore=!ctx.grpMore;U.rerender();return;}
  if(a==='adopt'){U.commit(D=>{const k=GOPVOpening.adoptAsEvents(D);root.notify?.(`✓ ${k} eccezioni create negli eventi della Produttività.`);});return;}
  if(a==='dismiss'){U.commit(D=>GOPVOpening.dismiss(D));return;}
- if(a==='reset'){if(!root.confirm||root.confirm('Ripristinare i valori consigliati di tutte le regole dei turni? Reparti, orari e persone non cambiano.')){root._v61Reset?.();try{root.setMod?.();}catch(_){}U.rerender();}return;}
+ if(a==='reset'){root.GOPVDialog.ask('Ripristinare i valori consigliati di tutte le regole dei turni?\n\nReparti, orari e persone non cambiano.',{ok:'Ripristina',danger:true}).then(si=>{if(!si)return;root._v61Reset?.();try{root.setMod?.();}catch(_){}U.rerender();});return;}
  if(a==='addgrp'){U.commit(D=>{let k=1;while((D.gruppi_presidio||[]).some(g=>g.nome==='REPARTO '+k))k++;const g={nome:'REPARTO '+k,righe:2,min_persone:1,vincolo_min_attivo:true};if(root.GOPV95Presidi)g.presidio_v95=root.GOPV95Presidi.blank();(D.gruppi_presidio=D.gruppi_presidio||[]).push(g);if(ctx)ctx.r95sel=D.gruppi_presidio.length-1;});return;}
- if(a==='delgrp'){const i=+b.dataset.k,g=D.gruppi_presidio[i];if(!root.confirm||root.confirm(`Eliminare il reparto ${g.nome}? Le righe vuote dei turni di questo reparto verranno rimosse.`))U.commit(D=>{D.gruppi_presidio.splice(i,1);DAYS.forEach(d=>{D.entries[d]=(D.entries[d]||[]).filter(r=>r._grp!==g.nome||r.dipendente||GOPVHours.rowMinutes(r)||r.causale);});});}}
+ if(a==='delgrp'){const i=+b.dataset.k,g=D.gruppi_presidio[i];root.GOPVDialog.ask(`Eliminare il reparto ${g.nome}?\n\nLe righe vuote dei turni di questo reparto vengono tolte.`,{ok:'Elimina',danger:true}).then(si=>{if(!si||U.state().gruppi_presidio[i]?.nome!==g.nome)return;U.commit(D=>{D.gruppi_presidio.splice(i,1);DAYS.forEach(d=>{D.entries[d]=(D.entries[d]||[]).filter(r=>r._grp!==g.nome||r.dipendente||GOPVHours.rowMinutes(r)||r.causale);});});});}}
 function bind(box){if(box.__u90rules)return;box.__u90rules=true;box.addEventListener('change',e=>onChange(e,box));
  box.addEventListener('toggle',e=>{if(e.target.dataset?.ux409==='casi')ctx.spMore=e.target.open;if(e.target.dataset?.uDet==='ex')ctx.exOpen=e.target.open;if(e.target.dataset?.uDet==='mx')ctx.mxOpen=e.target.open;if(e.target.dataset?.uDet==='cw')ctx.cwOpen=e.target.open;},true);}
 // Apertura diretta di un argomento (da Produttività, Colab, criticità): gopvOpenRules('presidio').

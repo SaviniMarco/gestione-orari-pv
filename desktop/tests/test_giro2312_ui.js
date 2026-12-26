@@ -7,7 +7,7 @@ const home=fs.mkdtempSync(path.join(os.tmpdir(),'g2312-'));fs.mkdirSync(home+'/D
 const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});
 process.on('exit',()=>srv.kill());
 (async()=>{let info;for(let i=0;i<300&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(home+'/GestioneOrariPV/server.json'))}catch{}}
- b=await chromium.launch();const p=await b.newPage({viewport:{width:1920,height:1080}});const errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});
+ b=await chromium.launch();const p=await b.newPage({viewport:{width:1920,height:1080}});const errors=[],dialogs=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(p,'si',dialogs);
  const ready=()=>p.waitForFunction(()=>window.__GOPV_READY__===true&&document.getElementById('gopv-nav'));const shot=async n=>{if(SHOT)await p.screenshot({path:SHOT+'/'+n+'.png'});};
  await p.goto('http://127.0.0.1:'+info.port);await ready();await p.evaluate('('+seed.toString()+')()');await p.evaluate(()=>gopvSaveNow('manual'));await p.reload();await ready();await delay(5000);
  // ---- D-404 nomi interi a 1366
