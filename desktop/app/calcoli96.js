@@ -412,7 +412,7 @@ const api={approve,dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,wee
 root.GOPV96Runs=api;
 if(typeof window!=='undefined'){
  // Fonte unica del controllo di identità (prima in index.html, v72): stessa firma, stessi controlli, più calcoli per settimana.
- root.v72ValidateSolverIdentity=raw=>validate(raw,cur());
+ root.v72ValidateSolverIdentity=(raw,retry)=>validate(raw,cur(),retry);
  root.gopv96RunDetails=openDetails;
  // Trascina lo ZIP di Colab sulla pagina «Genera con Colab»: stessa importazione del pulsante.
  if(typeof document!=='undefined'){

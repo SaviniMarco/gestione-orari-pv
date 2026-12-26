@@ -34,13 +34,12 @@ test('Formazione non copre presidio',()=>{const d=base();d.scheduler_cfg.rules_v
 test('Presidio insufficiente rilevato',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.presidio_min_generale='hard';assert(has('PRESIDIO_MINIMO'));});
 test('Cassa non coperta rilevata',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.cassa_min='hard';d.gruppi_presidio=[{nome:'CASSA',min_persone:1}];assert(has('CASSA_MINIMA'));});
 test('Chiavi apertura mancanti rilevate',()=>{const d=base();d.scheduler_cfg.rules_v61.vincoli.chiavi_apertura='hard';d.turni_db['TEST UNO'].chiavi_apertura=true;d.entries.LUN[0].e1='10:00';assert(has('CHIAVI_APERTURA'));});
-const identity=blocks.find(x=>x[1].includes('v72-'));
-// Load only the validator declaration; it is unchanged from the real app.
-const start=html.indexOf('window.v72ValidateSolverIdentity=function(raw){'),end=html.indexOf('\nfunction installExport72()',start);
-vm.runInContext(html.slice(start,end),ctx);
-test('Output di un altro calcolo respinto',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-2'}),false);});
-test('Output di un’altra settimana respinto',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-10-05'}),false);});
-test('Output corrispondente accettato',()=>{base().last_solver_input_id='input-1';assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-09-28'}),true);});
+// Controllo di identità del risultato: quello in uso è in calcoli96.js (D-431: tolta la versione coperta di index.html).
+vm.runInContext(fs.readFileSync('app/calcoli96.js','utf8'),ctx);ctx.v72ValidateSolverIdentity=raw=>ctx.GOPV96Runs.validate(raw,ctx.D);
+const created=()=>{const d=base();d.last_solver_input_id='input-1';d.ui_v66={...(d.ui_v66||{}),solver_by_week:{'2026-09-28':{input_id:'input-1',identity_map:{}}}};return d;};
+test('Output di un altro calcolo respinto',()=>{created();assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-2',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-09-28'}),false);});
+test('Output di un’altra settimana respinto',()=>{created();assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-10-05'}),false);});
+test('Output corrispondente accettato',()=>{created();assert.equal(ctx.v72ValidateSolverIdentity({solver_input_id:'input-1',solver_engine_version:'v80_COPERTURA_REPARTI',week_start:'2026-09-28'}),true);});
 const core={causaleInfo:()=>({ore:true}),isCausaleWeek:()=>true,causaleWeekInfo:()=>({ore:true})};vm.createContext(core);vm.runInContext(fs.readFileSync('app/hours.js','utf8'),core);
 vm.runInContext(html.slice(html.indexOf('const pt=s=>'),html.indexOf('function localDateKey'))+html.slice(html.indexOf('function oreEff(entry){'),html.indexOf('// Ore del turno originale')),core);
 test('Quattro fasce conteggiate anche per causale week',()=>{assert.equal(core.oreEff({e1:'09:00',u1:'10:00',e2:'11:00',u2:'12:00',e3:'13:00',u3:'14:00',e4:'15:00',u4:'16:00'}),4);});
