@@ -48,7 +48,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.evaluate(t=>t.every(f=>typeof window[f]==='function'),tools),true);
  const ore=await p.evaluate(()=>{const tr=[...document.querySelectorAll('#u-cal tbody tr')].find(r=>r.querySelector('th').textContent==='VERDI SARA');const c=[...tr.querySelectorAll('td.n')];return c.map(x=>x.textContent);});
  const days=await p.evaluate(()=>Object.values(D.ferie_annuali['2026']['VERDI SARA']).filter(e=>e&&e.stato!=='respinto').length);
- const exp=(days*40/7).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+ const exp=require('../app/hours.js').ore(days*40/7);
  a.equal(ore[1],exp,`${days} giorni di ferie con contratto 40 h = ${exp} h`);a.equal(ore[2],exp);
  console.log('PASS ferie e calendario: 4 strumenti del calendario collegati, ore di assenza mese/anno (40 h ÷ 7 per giorno)');
 

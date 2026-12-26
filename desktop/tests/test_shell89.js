@@ -40,7 +40,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  // Numeri della Home = fonti uniche.
  const ref=await p.evaluate(()=>{let h=0;for(const g of Object.keys(D.entries))for(const r of D.entries[g])h+=GOPVHours.rowHours(r);return {h};});
  const kpi=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.gopv-home .kpi')].map(k=>[k.querySelector('.l').textContent,k.querySelector('.v').textContent.trim()])));
- a.equal(kpi['Ore pianificate'],ref.h.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h');
+ a.equal(kpi['Ore pianificate'],require('../app/hours.js').ore(ref.h)+' h');
  a.equal(kpi['Ricavi budget'],'29.400 €','B5: "4.200" deve valere 4200 €');
  a.equal(kpi['Produttività pianificata'],(29400/ref.h).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' €/h');
  a.equal(kpi['Ferie e assenze'],'1 gg');a.equal(kpi['Persone in turno'],'6 / 6');
@@ -65,7 +65,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  // Tempo reale: una modifica ai turni aggiorna la Home senza ricaricare.
  await p.locator('#gopv-nav [data-nav="home"]').click();await p.locator('.gopv-home').waitFor();
  await p.evaluate(()=>{D.entries.LUN[0].u2='19:00';setMod();document.body.dispatchEvent(new Event('change',{bubbles:true}));});
- const expected=(ref.h+1).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h';
+ const expected=require('../app/hours.js').ore(ref.h+1)+' h';
  await until(p,e=>[...document.querySelectorAll('.gopv-home .kpi')].find(k=>k.querySelector('.l').textContent==='Ore pianificate')?.querySelector('.v').textContent===e,expected,3000);
  console.log('PASS tempo reale: +1 h su un turno → Home aggiornata a '+expected+' senza ricaricare');
 

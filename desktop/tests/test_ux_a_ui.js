@@ -46,7 +46,7 @@ const delay=t=>new Promise(r=>setTimeout(r,t));
   const kp=await p.locator('.u-kpi:visible',{hasText:'Produttività a orario completo'}).first().innerText();
   a.match(kp,/provvisoria · [\d,]+%/i,'3.4 pianificazione: provvisoria con % sempre visibile (V18-05/08)');
   {const tip=await p.locator('.u-kpi:visible',{hasText:'Produttività a orario completo'}).first().getAttribute('title');// dettaglio completo nel suggerimento della riga indicatori
-   a.match(tip,/48[,.]0 h su \d/,'3.4 ore pianificate su dovute');a.match(tip,/\([\d,]+%\)/,'3.4 % completamento');a.match(tip,/mancano [\d.,]+ h/,'3.4 ore mancanti');}
+   a.match(tip,/48 h su \d/,'3.4 ore pianificate su dovute');a.match(tip,/\([\d,]+%\)/,'3.4 % completamento');a.match(tip,/mancano [\d.,]+ h/,'3.4 ore mancanti');}
   await p.locator('#gopv-nav [data-nav="prod"]').click();await delay(800);
   a.match(await p.locator('.u-kpi:visible',{hasText:'Produttività pianificata'}).first().innerText(),/provvisoria/i,'3.4 produttività: provvisoria');
   await p.locator('#gopv-nav [data-nav="home"]').click();await delay(1200);

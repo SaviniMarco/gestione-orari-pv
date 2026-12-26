@@ -116,7 +116,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 /* ---------- Griglia settimanale ---------- */
 .u-gridwrap{padding:0;overflow:auto;max-height:calc(100vh - 290px);min-height:240px}
 .u-grid{border-collapse:separate!important;border-spacing:0;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
-.u-grid col.nm{width:208px}.u-grid col.t{width:58px}.u-grid col.d{width:52px}
+.u-grid col.nm{width:208px}.u-grid col.t{width:58px}.u-grid col.d{width:60px}
 .u-grid th,.u-grid td{border-bottom:1px solid var(--ds-line);border-right:1px solid #eef1f5;padding:0;background:var(--ds-surface);color:var(--ds-ink);font-size:var(--ds-fs);text-align:center;height:30px}
 .u-grid thead th{position:sticky;top:0;z-index:3;text-align:center;background:var(--ds-surface-2)!important;font-weight:600;padding:3px 4px;height:auto}
 .u-grid thead th small,.u-grid th.nm small{display:block;font-weight:400;color:var(--ds-muted);font-size:var(--ds-fs-xs);line-height:1.2}
@@ -138,7 +138,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-grid td.c .off{color:#9aa6b3;font-size:var(--ds-fs-sm)}
 .u-grid td.c.k-abs .abs,.u-absbar{background:var(--ds-warn-bg);color:var(--ds-warn);border-radius:4px;padding:1px 6px;font-size:var(--ds-fs-sm);font-weight:700}
 .u-grid td.c.k-bad{background:var(--ds-bad-bg)}
-.u-grid td.c .mks{position:absolute;top:2px;right:2px;display:flex;gap:2px}.u-grid td.c .mk{font:700 11px/13px var(--ds-font);font-style:normal;width:13px;height:13px;text-align:center;border-radius:3px}.u-grid td.c .mk.mv{color:#8a5200;background:var(--ds-warn-bg)}.u-grid td.c .mk.act{color:#6a4bb0;background:#f1ecfa}
+.u-grid td.c .mks{position:absolute;top:1px;right:1px;display:flex;flex-direction:column;gap:1px}.u-grid td.c .mk.mv.molti{color:#fff;background:var(--ds-bad)}.u-grid td.c .mk{font:700 11px/13px var(--ds-font);font-style:normal;width:13px;height:13px;text-align:center;border-radius:3px}.u-grid td.c .mk.mv{color:#8a5200;background:var(--ds-warn-bg)}.u-grid td.c .mk.act{color:#6a4bb0;background:#f1ecfa}
 .u-grid td.c .dot{position:static;font:700 11px/13px var(--ds-font);width:13px;height:13px;border-radius:50%;background:var(--ds-bad);color:#fff;font-style:normal}
 .u-grid td.c.ed{padding:2px;background:#fff;overflow:visible}
 .u-cell-in{width:100%;min-width:0;border:2px solid var(--ds-acc)!important;border-radius:4px;padding:4px 6px!important;font:var(--ds-fs) ui-monospace,Consolas,monospace!important}
