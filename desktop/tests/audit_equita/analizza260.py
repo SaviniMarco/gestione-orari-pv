@@ -72,6 +72,9 @@ for n in people:
 print('\nNuovi assunti contro il gruppo nelle STESSE settimane (domeniche lavorate / occasioni):')
 for n, start in hires.items():
     p = per[n]
+    if not p['occasioni_dom']:
+        print(f'  {n}: mai disponibile di domenica, fuori dal confronto')
+        continue
     same = p['set_dom']
     g_w = sum(hist[wk]['dipendenti'][v]['domeniche'] for v in veterans for wk in same if (hist[wk]['dipendenti'].get(v) or {}).get('dom_disponibile') and hist[wk]['dipendenti'][v].get('giorni'))
     g_o = sum(1 for v in veterans for wk in same if (hist[wk]['dipendenti'].get(v) or {}).get('dom_disponibile') and hist[wk]['dipendenti'][v].get('giorni'))

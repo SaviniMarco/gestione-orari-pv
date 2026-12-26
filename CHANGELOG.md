@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## 99.3.0 (26/12/2026) — Finestre del programma, codice vecchio tolto, passata grafica (PR #26; motore v99.2 e NB-99.2 invariati)
+- **Su Colab non cambia niente:** resta valido il notebook NB-99.2.
+- Conferme e domande: finestre del programma al posto di quelle di Windows, con titolo, elenco di ciò che cambia e pulsanti con il nome dell'azione. Esc annulla. Se si cancella qualcosa, Invio non conferma per sbaglio (D-430).
+- Conferma di un valore «fuori scala»: il valore scritto resta nel campo mentre si risponde.
+- Finestre rifatte: Copia settimana, Nuova richiesta, Nuova assenza o vincolo, Profilo Zucchetti (codici in tabella, non più testo tecnico), Anteprima per Zucchetti.
+- Pianificazione: i segni dello spezzato non coprono più gli orari; colonne e pulsanti allineati. Ritocchi di spazi e allineamenti in Genera orario, Lavori, Dipendenti, Backup, Report e Prepara. Bilancio e curva in ore e minuti.
+- Tolte circa 540 righe di funzioni coperte da versioni più nuove (D-431).
+
 ## 99.2.0 (26/12/2026) — Meno cambi di reparto, copertura vera, stampe e aspetto rifatti (PR #26; motore v99.2, NB-99.2)
 - **Su Colab va caricato il notebook NB-99.2.** Il motore è cambiato.
 - Cambi di reparto: di norma nessuno nella giornata, al massimo uno al giorno per persona e solo se serve a coprire. Nuova voce in Regole e presidi › Cambi di reparto: valore e livello modificabili, anche dall'Excel unico. Verifica elenca chi supera il massimo (D-424).

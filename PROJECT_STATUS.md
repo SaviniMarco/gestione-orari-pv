@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-26 · **Versione in sviluppo:** 99.2.0 (`desktop/app/version.js`, motore v99.2, notebook NB-99.2) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-26 · **Versione in sviluppo:** 99.3.0 (`desktop/app/version.js`, motore v99.2, notebook NB-99.2) · **Linea attiva:** `desktop/`
 
 **Suite completa 99.2.0 (26/12, container 4 CPU, in più riprese per un riavvio del container):** 232 file, tutti verdi all'ultimo giro. Rossi al primo giro: quasi tutti per attese da aggiornare (ore in h:mm, numero di versione, regola nuova nella matrice, tempo massimo dello script); un difetto vero corretto in Pianificazione (indicatori su due righe). Cambi di reparto, prove sintetiche con massimo 1: 33 persone 168 → 5, 25 persone 174 → 4, 10 persone 11 → 3; reparti coperti 100%, curva invariata.
 
