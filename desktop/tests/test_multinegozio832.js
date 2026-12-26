@@ -10,9 +10,9 @@ const fixtures=[
   {id:'00031',first:'Noè',last:'Riva',h:20,n:5,g:0},
   {id:'R-052',first:'Iris',last:'Costa',h:20,n:5,g:1,keys:true}]},
  {code:'Y302',name:'Atelier Colline',depts:['Laboratorio'],open:[0,5],end:'12:45',min:1,people:[
-  {id:'PT002',first:'Lía',last:'Martínez',h:7.5,n:2,g:0,fixed:true,off:[1,4]}]},
+  {id:'PT002',first:'Lía',last:'Martínez',h:7.5,n:2,g:0,fixed:true,off:[1,4],keys:true}]},// RC-01: unica persona, apre e chiude (prima passava solo perché senza chiavi il controllo saltava)
  {code:'Q410',name:'Laboratorio della Torre',depts:['Servizio'],open:[0,1,2,3,4],end:'18:00',min:1,people:[
-  {id:'FT001',first:'Ada',last:'Verdi',h:40,n:5,g:0,fixed:true,off:[5,6],shift:['09:00','13:00','14:00','18:00']},
+  {id:'FT001',first:'Ada',last:'Verdi',h:40,n:5,g:0,fixed:true,off:[5,6],shift:['09:00','13:00','14:00','18:00'],keys:true},// RC-01: apre e chiude
   {id:'PT001',first:'Samir',last:'Neri',h:15,n:5,g:0,fixed:true,off:[5,6],shift:['12:00','15:00','','']}]},
  {code:'Z403',name:'Punto del Parco',depts:['Bottega'],open:[0,1,2,3,4,5],end:'13:00',min:2,people:[
   {id:'Z190',first:'Enea',last:'Greco',h:24,n:6,g:0}],partial:true}
@@ -32,11 +32,11 @@ async function workbook(f){
   for(const n of p.off||[])values['Riposo '+days[n]]='Sì';
   return headers.people.map(h=>values[h]??'');
  });
- const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string');
- const targets=[...rels.matchAll(/Target=["']([^"']*worksheets[^"']*)["']/g)].map(m=>m[1].startsWith('/')?m[1].slice(1):'xl/'+m[1]);
- A(targets.length>=2);
- zip.file(targets[0],sheet([headers.people,...people]));
- zip.file(targets[1],sheet([headers.shifts,...turni]));
+ // Il modello ha anche i fogli dei reparti (anagrafica98): i fogli si trovano per nome, non per posizione.
+ const rels=await zip.file('xl/_rels/workbook.xml.rels').async('string'),wbx=await zip.file('xl/workbook.xml').async('string');
+ const target=name=>{const id=new RegExp('name="'+name+'"[^>]*r:id="([^"]+)"').exec(wbx)[1],t=new RegExp('Id="'+id+'"[^>]*Target="([^"]+)"').exec(rels)?.[1]||new RegExp('Target="([^"]+)"[^>]*Id="'+id+'"').exec(rels)[1];return t.startsWith('/')?t.slice(1):'xl/'+t;};
+ zip.file(target('Dipendenti'),sheet([headers.people,...people]));
+ zip.file(target('Turni ABC'),sheet([headers.shifts,...turni]));
  return zip.generateAsync({type:'nodebuffer'});
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));

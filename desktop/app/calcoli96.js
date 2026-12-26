@@ -124,7 +124,7 @@ function ui(D){return D.ui_v66||(D.ui_v66={});}
 function registry(D){const u=ui(D);return u.solver_runs96||(u.solver_runs96={});}
 function versions(){
  const V=root.GOPVVersion||{};
- return {desktop:V.version||'',protocollo:V.solver?.engine||PROTOCOL,motore:V.solver?.build||'',notebook:V.solver?.notebook||''};
+ return {desktop:V.version||'',protocollo:V.solver?.engine||PROTOCOL,motore:V.solver?.build||'',notebook:V.solver?.notebook||'',dati:V.solver?.dati??null,dati_accettati:V.solver?.dati_accettati||[2]};
 }
 const MODES={
  rapida:{label:'Rapida',text:'Si ferma quando l’orario completo non migliora più per 1 minuto (dopo almeno 1 minuto di ottimizzazione). Massimo 10 minuti.',min_dopo_prima_s:60,stallo_s:60,soglia_pct:0.5,max_min:10},
@@ -141,7 +141,7 @@ function mode(D){
 function decoratePayload(payload,D){
  const v=versions(),m=mode(D);
  payload.app_version=v.desktop;// prima: 'v74_MEMORIA_ROTAZIONI_CERTIFICATA' (etichetta storica, confondeva)
- payload.versioni_v96={desktop:v.desktop,protocollo:v.protocollo,motore_atteso:v.motore,notebook_atteso:v.notebook};
+ payload.versioni_v96={desktop:v.desktop,protocollo:v.protocollo,motore_atteso:v.motore,notebook_atteso:v.notebook,...(v.dati!=null?{protocollo_dati:v.dati}:{})};
  const cfg=payload.config||(payload.config={});
  if(m.max_min&&Number(cfg.tempo_max_a_s||0)>m.max_min*60)cfg.tempo_max_a_s=m.max_min*60;
  cfg.arresto_v96={modalita:m.modalita,min_dopo_prima_s:m.min_dopo_prima_s,stallo_s:m.stallo_s,soglia_pct:m.soglia_pct};
@@ -161,7 +161,8 @@ function register(D,payload,map,path,text){
  const id=payload.solver_input_id,week=payload.week_start||D.week_start||'';if(!id)return null;
  const reg=registry(D),v=versions();
  const run={id,week,created_at:new Date().toISOString(),input_path:path||'',input_hash:inputHash(payload),file_hash:text?hash(text):'',
-  versions:{desktop:v.desktop,protocollo:payload.solver_engine_expected||v.protocollo,motore:v.motore,notebook:v.notebook},
+  versions:{desktop:v.desktop,protocollo:payload.solver_engine_expected||v.protocollo,motore:v.motore,notebook:v.notebook,dati:v.dati},
+  regole_v410:root.GOPVRegoleCalcolo?.take(D),// D-410: regole usate dal calcolo
   fp:fingerprint(D,week),identity_map:clone(map)||{names:{},ids:{}},
   config:{tempo_max_a_s:payload.config?.tempo_max_a_s??null,arresto:clone(payload.config?.arresto_v96)||null,genera_b:payload.config?.straordinario_b_attivo??null,
    persone:(payload.dipendenti||[]).length},status:'creato'};
@@ -202,6 +203,7 @@ const approvals=new Map();// id → impronta attuale autorizzata dal direttore (
 function say(msg){try{root.alert(msg);}catch(_){}}
 function ask(msg){try{return !!root.confirm(msg);}catch(_){return false;}}
 function when(t){try{return t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';}catch(_){return String(t||'');}}
+function dataProtocol(raw){const v=raw?.protocollo_dati??raw?.soluzioni?.A?.protocollo_dati;const n=parseInt(v,10);return Number.isFinite(n)?n:2;}
 function identityOf(raw){
  return {got:String(raw?.solver_input_id||raw?.input_id||raw?.soluzioni?.A?.solver_input_id||''),week:String(raw?.week_start||raw?.soluzioni?.A?.week_start||''),
   version:String(raw?.solver_engine_version||raw?.soluzioni?.A?.solver_engine_version||'')};
@@ -214,6 +216,9 @@ function validate(raw,D=cur()){
  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>x&&((x.solver_input_id&&x.solver_input_id!==got)||(x.week_start&&x.week_start!==week)))){say('Il pacchetto contiene soluzioni di settimane o calcoli diversi. Nessun turno modificato.');return false;}
  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>!x||x.solver_engine_version!==PROTOCOL)){say('Risultato con versione motore assente o incompatibile.');return false;}
  if(version!==PROTOCOL){say('Risultato di un motore non compatibile ('+(version||'versione assente')+'). Usa il notebook incluso in questa versione del programma.');return false;}
+ {// T-263: protocollo dati numerato (assente = PD-2, motori v96.x)
+  const pd=dataProtocol(raw),acc=versions().dati_accettati;
+  if(!acc.includes(pd)){say('⛔ Import bloccato: risultato con protocollo dati PD-'+pd+', questo programma ('+versions().desktop+') importa PD-'+acc.join(', PD-')+'. Usa il notebook incluso nella stessa versione del programma. Nessun turno modificato.');return false;}}
  if(week&&week!==D.week_start){say('⛔ Import bloccato: risultato della settimana '+week+', settimana aperta '+D.week_start+'.');return false;}
  const run=find(D,got);
  if(!run){say('⛔ Import bloccato: questo risultato appartiene a un calcolo che non risulta creato da questo programma (altro PC, oppure database ripristinato da un backup precedente). Nessun turno modificato.\n\nCrea un nuovo file per Colab e importa il suo risultato.');return false;}
@@ -275,7 +280,8 @@ async function prepare(raw,D=cur()){
  const {got}=identityOf(raw);const run=got?find(D,got):null;
  if(!run||run.identity_map||!run.legacy)return true;
  const r=await recover(raw,D);
- if(r.ok){try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
+ // Il registro recuperato si salva subito (prima restava in memoria fino al salvataggio automatico di 60 s: chiudendo il programma si perdeva).
+ if(r.ok){try{root.gopvSaveNow?.('manual');}catch(_){}try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
  if(r.reason==='dati_diversi'){
   say('⛔ Il risultato appartiene al calcolo del '+when(run.created_at)+'. Il file di quel calcolo è diverso dall’ultimo file creato in:\n• '+(r.diff.length?r.diff.map(k=>SECTION_LABEL[k]).join('\n• '):'dati non identificati')+
    '\n\nNon è possibile sapere con certezza a chi appartengono i turni. Nessun turno modificato.\n\nSe i dati attuali sono quelli del calcolo: premi «Crea il file per Colab» (non serve caricarlo su Colab) e importa di nuovo lo stesso ZIP. Altrimenti usa il risultato dell’ultimo file creato oppure ricalcola.');
@@ -302,6 +308,7 @@ function markImported(sol,D=cur(),choice){
 function statusOf(run,D=cur(),now){
  if(run.legacy)return {key:'storico',label:run.legacy_status?'Versione precedente · '+run.legacy_status:'Versione precedente',tone:''};
  if(run.status==='sostituito')return {key:'sostituito',label:'Sostituito da un calcolo successivo',tone:''};
+ if(run.status==='tolto')return {key:'tolto',label:'Tolto dalla griglia · si può importare di nuovo',tone:''};// D-406
  if(run.status==='importato')return {key:'importato',label:'Importato'+(run.choice?' (soluzione '+run.choice+')':''),tone:'ok'};
  now=now||fingerprint(D,run.week);const cmp=compare(run.fp,now);
  if(cmp&&cmp.changed.length)return {key:'non_compatibile',label:cmp.blocking.length?'Non più compatibile':'Dati cambiati dopo il calcolo',tone:cmp.blocking.length?'bad':'warn',changed:cmp.labels};
@@ -317,7 +324,7 @@ function runs(D,week){
 // ---------- interfaccia (schermata «Genera con Colab») ----------
 function renderVersions(D){
  const v=versions(),last=runs(D)[0];
- return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b> · protocollo ${esc(v.protocollo)}${last&&!last.legacy?` · ultimo calcolo <b>${esc(last.id.slice(-12))}</b>`:''}. Il notebook le controlla prima di iniziare.</div>`;
+ return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b>. Il notebook controlla da solo che siano compatibili. <span class="u-muted" title="${esc(`Protocollo ${v.protocollo}${v.dati!=null?' · dati PD-'+v.dati:''}${last&&!last.legacy?' · ultimo calcolo '+last.id:''}`)}">ⓘ dettagli</span></div>`;// UX-07: protocollo e codici solo nel suggerimento
 }
 function renderMode(D,go){
  const m=mode(D);
@@ -366,7 +373,7 @@ async function atomic(fn,D=cur()){
  const snap=JSON.stringify(D);
  try{return await fn();}
  catch(e){
-  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);
+  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
   try{root.GOPVUI?.rerender?.();}catch(_){}
   throw e;
  }
@@ -387,7 +394,7 @@ function pickZip(zip){
 }
 root.GOPV96Zip={pick:pickZip};
 
-const api={pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
+const api={dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
  validate,identityMap,recover,prepare,markRead,markImported,statusOf,resultSummary,renderVersions,renderMode,renderHistory,detailsHtml,improvementText,atomic,approvals};
 root.GOPV96Runs=api;
 if(typeof window!=='undefined'){

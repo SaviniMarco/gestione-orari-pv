@@ -25,7 +25,7 @@ const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStar
 function numeric(raw,kind='decimal',locale='auto'){
  if(raw==null||raw==='')return null;
  if(typeof raw==='number')return Number.isFinite(raw)?raw:NaN;
- let s=String(raw).trim().replace(/[\u00a0\u202f]/g,' ');if(!s)return null;
+ let s=String(raw).trim().replace(/[\u00a0\u202f]/g,' ').replace(/^€\s*|\s*€$/g,'');if(!s)return null;// P2-13 (D-348): «€ 2.500» incollato da Excel
  if(s.includes(' ')){if(!/^[+-]?\d{1,3}(?: \d{3})+(?:[,.]\d+)?$/.test(s))return NaN;s=s.replace(/ /g,'');}
  if(locale==='auto'&&['traffic','itMoney','heads'].includes(kind)&&/^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
  const marks=s.match(/[,.]/g)||[];
@@ -87,22 +87,25 @@ function totals(records){
  }
  return out;
 }
+function fasceText(f){return Object.entries(f||{}).sort().map(([k,v])=>k+' '+(v>0?'+':'')+v).join('; ');}
+// Variazione ingressi di un evento per fascia (D-387): la % della fascia, se c'è, sostituisce quella del giorno.
+function hourFactor(ev,key){const f=ev?.fasce?.[key];return 1+(Number.isFinite(+f)&&f!==''&&f!=null?+f:(ev?.pct??0))/100;}
 // Traffic values describe totals for their original interval; each overlap receives only its share.
 function profile(a,date,dow,from,to){
  const month=+date.slice(5,7),y=+date.slice(0,4), t=get(a,y).traffic||{};
- let total=0,covered=0;
+ let total=0,covered=0;const ev=event(a,date);
  for(let h=Math.floor(from/60);h<Math.ceil(to/60);h++){
   const x=t[month+'|'+clock(h*60)+'|'+dow];if(!x)continue;
   const overlap=Math.max(0,Math.min(to,x.to)-Math.max(from,x.from));
-  total+=overlap*x.value/(x.to-x.from);covered+=overlap;
+  total+=overlap*x.value/(x.to-x.from)*hourFactor(ev,clock(h*60));covered+=overlap;
  }
- return covered>0?{value:total*(1+(event(a,date)?.pct??0)/100),covered}:null;
+ return covered>0?{value:total,covered}:null;
 }
 function copyFields(o,selected){
  const v={};for(const k of ['ingress','targets','wfm','settings','events'])if(selected[k]&&o[k]!=null)v[k]=copy(o[k]);return v;
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const extraHeaders={Ingressi:['Mese','Fascia',...days,...days.flatMap(g=>[g+' da (min)',g+' a (min)'])],Eventi:['Data AAAA-MM-GG','Tipo','Variazione %','Apertura HH:MM','Chiusura HH:MM','Nota']};
+const extraHeaders={Ingressi:['Mese','Fascia',...days,...days.flatMap(g=>[g+' da (min)',g+' a (min)'])],Eventi:['Data AAAA-MM-GG','Tipo','Variazione %','Apertura HH:MM','Chiusura HH:MM','Nota','Variazione per fascia']};
 function changeSet(tables,store,y,pv,hours){
  const meta=tables.Modello||[], cal=weeks(y,store.calendarMode), index=new Map(cal.map(w=>[w.start,w]));
  if(meta[0]?.[0]!=='GOPV86-PROD-1'||String(meta[1]?.[1])!==String(y)||String(meta[2]?.[1]??'').trim()!==String(pv).trim())throw Error('Modello, anno o codice negozio non coincidono.');
@@ -123,9 +126,11 @@ function changeSet(tables,store,y,pv,hours){
    fields[sect].forEach((f,j)=>{const v=number(values[j],f,f==='sales'?-1e12:0);if(v!==null)add(['weeks',s,sect,f],v);});
   }catch(e){errors.push(sheet+' riga '+(i+2)+': '+e.message);}
  }
- for(const [name,header] of Object.entries(extraHeaders)){
+ for(let [name,header] of Object.entries(extraHeaders)){
   if(!Object.hasOwn(tables,name))continue;
   const got=tables[name]?.[0]||[];
+  // D-387: i file scaricati prima (Eventi senza «Variazione per fascia») restano importabili
+  if(name==='Eventi'&&got.length===header.length-1)header=header.slice(0,-1);
   for(let i=0;i<Math.max(header.length,got.length);i++)if(got[i]!==header[i])throw Error(name+' colonna '+(i+1)+': attesa '+(header[i]??'fine intestazione')+'. Scarica un nuovo modello.');
  }
  for(const [i,row] of (tables.Ingressi||[]).slice(1).entries())try{
@@ -144,7 +149,11 @@ function changeSet(tables,store,y,pv,hours){
  }catch(e){errors.push('Ingressi riga '+(i+2)+': '+e.message);}
  for(const [i,row] of (tables.Eventi||[]).slice(1).entries())try{
   if(!row.some(x=>x!==''&&x!=null))continue;
-  const [d,type,pct,from,to,note]=row;
+  const [d,type,pct,from,to,note,perHour]=row;
+  // «17:00 +50; 18:00 +80» → {'17:00':50,'18:00':80} (la % della fascia sostituisce quella del giorno)
+  let fasce;if(perHour!=null&&String(perHour).trim()!==''){fasce={};for(const part of String(perHour).split(/[;\n]+/).map(x=>x.trim()).filter(Boolean)){
+   const m=part.match(/^(\d{1,2})[:.](\d{2})\s*([+-]?\d+(?:[.,]\d+)?)\s*%?$/);if(!m)throw Error('Variazione per fascia: scrivere ad es. «17:00 +50; 18:00 +80».');
+   const n=Math.round(Number(m[3].replace(',','.')));if(n<=-100||n>500)throw Error('Variazione per fascia tra −99% e +500%.');if(n)fasce[m[1].padStart(2,'0')+':'+m[2]]=n;}}
   if(!validDate(d)||!d.startsWith(y+'-'))throw Error('Data fuori anno civile.');
   check('evento|'+d);
   if(type&&!eventTypes.includes(type))throw Error('Tipo evento non riconosciuto.');
@@ -153,6 +162,7 @@ function changeSet(tables,store,y,pv,hours){
   if(type==='Apertura straordinaria'&&!hasTime&&!current.events[d]?.from)throw Error('Indicare l’orario di apertura straordinaria.');
   const old=current.events[d]||{}, x={...old};
   if(type)x.type=type;if(v!==null)x.pct=v;if(hasTime){x.from=from;x.to=to;}if(note)x.note=String(note).slice(0,250);
+  if(fasce){if(Object.keys(fasce).length)x.fasce=fasce;else delete x.fasce;}
   if(Object.keys(x).length)add(['events',d],x);
  }catch(e){errors.push('Eventi riga '+(i+2)+': '+e.message);}
  if(errors.length){const e=Error(errors.slice(0,15).join('\n')+(errors.length>15?'\nAltri errori: '+(errors.length-15):''));e.importErrors=errors;throw e;}
@@ -180,14 +190,18 @@ function undoImport(store){
 }
 const plausible=(field,n,headcount)=>field==='fte'&&(n>60||headcount>0&&n>headcount*1.5+2)||field==='hours'&&n>Math.max(168,headcount*60)||field==='sales'&&n<0;
 // Fractional flow: one person cannot occupy two slots simultaneously and cannot spend more than their weekly residual.
-function staffed(slots,budgets,target){
- const people=Object.keys(budgets), n=2+people.length+slots.length, end=n-1, adj=Array.from({length:n},()=>[]);
+// P2-2 (D-342): maxDay (ore) facoltativo = ore massime per persona al giorno (nodo persona-giorno nel flusso).
+function staffed(slots,budgets,target,maxDay){
+ const people=Object.keys(budgets),dayOf=s=>s.day||String(s.key||'').split('|')[0];
+ const pd=new Map();if(maxDay>0)for(const s of slots)for(const p of new Set(s.people))if(p in budgets){const k=p+'|'+dayOf(s);if(!pd.has(k))pd.set(k,pd.size);}
+ const n=2+people.length+slots.length+pd.size, end=n-1, adj=Array.from({length:n},()=>[]);
  const edge=(a,b,c)=>{const e={to:b,cap:c,rev:adj[b].length};adj[a].push(e);adj[b].push({to:a,cap:0,rev:adj[a].length-1});return e;};
- const byPerson=new Map(people.map((p,i)=>[p,i+1]));
+ const byPerson=new Map(people.map((p,i)=>[p,i+1])),pdNode=k=>1+people.length+slots.length+pd.get(k);
  for(const p of people)edge(0,byPerson.get(p),Math.max(0,budgets[p]));
+ for(const [k] of pd)edge(byPerson.get(k.slice(0,k.lastIndexOf('|'))),pdNode(k),maxDay);
  const sink=[];
  slots.forEach((s,i)=>{const slot=1+people.length+i;
-  for(const p of new Set(s.people))if(byPerson.has(p))edge(byPerson.get(p),slot,s.duration);
+  for(const p of new Set(s.people))if(byPerson.has(p))edge(maxDay>0?pdNode(p+'|'+dayOf(s)):byPerson.get(p),slot,s.duration);
   sink.push(edge(slot,end,Math.max(0,Math.min(s.cap,target.values[s.key]??0))*s.duration));
  });
  function flow(limit){
@@ -210,5 +224,5 @@ function staffed(slots,budgets,target){
  const values=Object.fromEntries(slots.map((s,i)=>[s.key,adj[end][sink[i].rev].cap/s.duration]));
  return {...target,values,distributed:done,minimumShort:slots.filter(s=>values[s.key]+1e-8<(s.minimum??0)).length};
 }
-return {FULL_TIME_DEFAULT,fullTimeHours,contractHours,extraHeaders,days,day,validDate,monday,year,weeks,time,clock,numeric,fields,names,eventTypes,book,get,week,event,budgetHours,ratio,totals,profile,copyFields,changeSet,apply,undoImport,plausible,staffed,pathVal,same,sourcePath};
+return {FULL_TIME_DEFAULT,fullTimeHours,contractHours,extraHeaders,days,day,validDate,monday,year,weeks,time,clock,numeric,fields,names,eventTypes,book,get,week,event,hourFactor,fasceText,budgetHours,ratio,totals,profile,copyFields,changeSet,apply,undoImport,plausible,staffed,pathVal,same,sourcePath};
 });

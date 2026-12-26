@@ -46,6 +46,9 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const satBefore=await p.evaluate(()=>GOPV100Curve.compute(D).summary.per_giorno.SAB.obiettivo);
  await p.evaluate(()=>{for(const n of ['VEND 01','VEND 02','VEND 03','VEND 04','VEND 05','VEND 06','UODO 1','UODO 2'])D.entries.SAB.push({dipendente:n,causale:'FERIE',_grp:D.turni_db[n].gruppo_presidio});setMod();});
  const satAfter=await p.evaluate(()=>GOPV100Curve.compute(D).summary.per_giorno.SAB.obiettivo);
+ const ott=await p.evaluate(()=>{const s=GOPV100Curve.compute(D).summary.per_giorno.SAB;return {o:s.ottenibili,ob:s.obiettivo};});
+ a.ok(ott.o>0&&ott.ob<=ott.o+0.5,`SAB: obiettivo ${ott.ob} h entro il massimo ottenibile ${ott.o} h`);
+ a.ok(await p.evaluate(()=>{const sc=GOPV100Curve.compute(D).summary.scostamento;return !!sc&&Object.values(sc).every(x=>Math.abs(x.minimi+x.persone+x.manuali-x.obiettivo)<1e-6);}),'scostamento per causa calcolato per ogni giorno');
  a.ok(satAfter<satBefore,`8 persone in ferie il sabato: obiettivo SAB ${satBefore} → ${satAfter} h senza nessun comando`);
  await p.evaluate(()=>gopvOpenProd('traffic','SAB'));await p.locator('#u-slots input[data-c100t="SAB|16:00"]').waitFor();
  const inp=p.locator('#u-slots input[data-c100t="SAB|16:00"]');await inp.fill('24');await inp.press('Tab');

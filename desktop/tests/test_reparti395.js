@@ -1,0 +1,28 @@
+'use strict';
+// D-395: conversione dei reparti a obbligatorie/preferibili per fascia senza cambiare cosa si chiede a Colab (dati sintetici).
+const a=require('node:assert/strict'),P=require('../app/presidi95.js');
+const st=(rep='hard',cassa='hard')=>({scheduler_cfg:{rules_v61:{vincoli:{presidio_min_reparto:rep,cassa_min:cassa}}}});
+const grp=(nome,modalita,extra={})=>{const g={nome,presidio_v95:{...P.blank(),versione:1,modalita,fasce:{FERIALI:[{dal:'09:00',al:'13:00',min:2,des:3},{dal:'13:00',al:'',min:1,des:1,ind:true}],SAB:[],DOM:[],FESTIVI:'DOM'},...extra}};g.presidio_v95.legacy_sig=P.legacySig(g);return g;};
+const obl=g=>g.presidio_v95.fasce.FERIALI.map(f=>f.obl);
+let g=grp('VENDITA','hard');P.migrate395(g,st());a.deepEqual(obl(g),[2,1]);a.equal(g.presidio_v95.modalita,'');a.equal(g.presidio_v95.versione,2);
+a.ok(!g.presidio_v95.fasce.FERIALI.some(f=>'ind' in f),'«sempre 100%» assorbito nelle obbligatorie');
+g=grp('VENDITA','soft');P.migrate395(g,st());a.deepEqual(obl(g),[0,0],'preferibile → nessuna obbligatoria');
+g=grp('VENDITA','');P.migrate395(g,st('soft'));a.deepEqual(obl(g),[0,0],'come la regola generale (preferibile)');
+g=grp('VENDITA','hard',{copertura_pct:80});P.migrate395(g,st());a.deepEqual(obl(g),[0,1],'copertura ridotta: obbligatorie solo nelle fasce «sempre 100%»');a.equal(P.pctOf(g),80);
+g=grp('VENDITA','soft',{copertura_pct:80});P.migrate395(g,st());a.equal(P.pctOf(g),100,'copertura ridotta che prima non valeva (minimo preferibile) resta spenta');
+g=grp('VENDITA','off');P.migrate395(g,st());a.equal(g.presidio_v95.modalita,'off');a.equal(P.modeOf(g,'hard'),'off');
+g=grp('CASSA','');P.migrate395(g,st('soft','hard'));a.deepEqual(obl(g),[2,1],'la cassa segue la regola della cassa');
+a.equal(P.migrate395(g,st()),false,'una sola volta');
+console.log('PASS conversione: obbligatorio → obbligatorie = minimo, preferibile → 0, copertura ridotta → solo «sempre 100%», spento resta spento');
+g=grp('VENDITA','hard');P.migrate395(g,st());
+a.equal(P.modeOf(g,'hard'),'soft');a.equal(P.modeOf(g,'off'),'off','regola generale spenta = reparto spento');
+a.deepEqual(P.reqAt(g,'LUN',600,[540,1200],'2026-12-07',()=>null),{min:2,des:3,obl:2,v2:true});
+const pg={nome:'VENDITA'};P.compileGroup(pg,g,'2026-12-07',()=>null,st());
+a.equal(pg.v395,true);a.equal(pg.modalita_v95,'soft');a.deepEqual(pg.fasce_v95.LUN,[{dal:'09:00',al:'13:00',min:2,des:3,obl:2},{dal:'13:00',al:'',min:1,des:1,obl:1}]);
+const pg2={nome:'VENDITA'};P.compileGroup(pg2,g,'2026-12-07',()=>null,st('off'));a.equal(pg2.modalita_v95,'off');
+a.deepEqual(P.reqAt(pg,'LUN',600,[540,1200]),{min:2,des:3,obl:2,v2:true},'stessa lettura dal file per Colab');
+P.overrideHour(pg,'LUN','10:00',1,[540,1200]);a.deepEqual(pg.fasce_v95.LUN.find(f=>f.dal==='10:00'),{dal:'10:00',al:'11:00',min:1,des:3,obl:1},'minimo cambiato per un\'ora: obbligatorie non oltre');
+g.presidio_v95.copertura_pct=70;a.equal(P.reducedPct(g,'hard'),70,'quota delle preferibili anche senza «obbligatorio»');
+console.log('PASS lettura: reparto preferibile con obbligatorie per fascia, spento dalla regola generale, file per Colab e quota delle preferibili');
+a.match(P.validate([{dal:'09:00',al:'10:00',min:1,des:1,obl:2}])[0],/obbligatorie non possono essere più delle preferibili/);
+console.log('PASS controllo: obbligatorie ≤ preferibili');

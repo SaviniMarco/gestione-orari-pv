@@ -77,7 +77,7 @@ print(f"PASS cassa insufficiente: programma «{cash[0]['perche'][:70]}...» = mo
 data = gen.build(10, 'blocco_incoerente')
 res = check(data); probs = res['analisi']['problemi']
 hrs = [p for p in probs if p['tipo'] == 'Ore di contratto non pianificabili']
-assert hrs and '32,5 h' in hrs[0]['perche'] and '32 h' in hrs[0]['perche'] and 'Pianificazione turni' in hrs[0]['dove_correggere'], show(res)
+assert hrs and '32:30 h' in hrs[0]['perche'] and '32 h' in hrs[0]['perche'] and 'Pianificazione turni' in hrs[0]['dove_correggere'], show(res)
 _, why = engine(data)
 assert '32.5' in why and '32.0' in why, why
 print(f"PASS turni bloccati incoerenti: {hrs[0]['dove']}: {hrs[0]['perche'][:80]}... (motore: stessi numeri)")

@@ -79,6 +79,12 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  a.match(await p.locator('body').innerText(),/Esportazione Zucchetti bloccata: la settimana è modificata dopo la validazione/,'avviso visibile a schermo');
  console.log('PASS in bozza e modificata: CSV Zucchetti bloccato con spiegazione, anche forzando; CSV di controllo disponibile');
  await p.evaluate(()=>{D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
+ // RS-01: lo stato «validata» scritto a mano non basta: lo scenario ha violazioni bloccanti ADESSO, quindi niente CSV finale
+ await p.evaluate(()=>esportaZucchetti(true));await delay(800);a.equal(find(root).length,0,'RS-01: validata ma non valida adesso = nessun CSV');
+ m=await msgs();a.match(m[m.length-1],/bloccata: la settimana è validata ma va ricontrollata[\s\S]*violazion/);
+ console.log('PASS RS-01: settimana «validata» con violazioni bloccanti attuali = CSV Zucchetti bloccato («da ricontrollare»)');
+ // per provare il formato del file si simula un controllo attuale senza violazioni (lo scenario di prova ne ha di proposito)
+ await p.evaluate(()=>{const A=window.GOPVWeekAudit;window.__rsAudit=A;window.GOPVWeekAudit={...A,forState:s=>{const f=A.forState(s);return {...f,auditSchedule:()=>({...f.auditSchedule(),ok:true,errors:[]})};}};});
  await p.evaluate(()=>esportaZucchetti(true));
  let file;for(let i=0;i<100&&!file;i++){await delay(100);file=find(root)[0];}a.ok(file,'CSV Zucchetti scritto');a.match(file,/Export[\\/]Zucchetti/);
  const csv=fs.readFileSync(file,'utf8').split('\r\n');
@@ -95,7 +101,8 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  await p.evaluate(()=>{delete D.turni_db['ROSSI ANNA'].matricola;setMod();});
  z=await zcard();a.equal(z.key,'bad');a.match(z.text,/Non esportabile: \d+ errori? bloccant/);
  await p.evaluate(()=>{D.turni_db['ROSSI ANNA'].matricola='S000';D.week_status_by_week[D.week_start]='validata';D.week_status='validata';setMod();D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
- const rd=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rd.key,'readywarn',rd.text);a.equal(rd.ready,true);a.match(rd.text,/Pronta per l’esportazione: \d+ righe, data GG\/MM\/AAAA\. Profilo Zucchetti non ancora verificato/);
+ const rd=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rd.key,'readywarn',rd.text);
+ await p.evaluate(()=>{window.GOPVWeekAudit=window.__rsAudit;});const rr=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rr.key,'review',rr.text);a.match(rr.text,/da ricontrollare/);a.equal(rd.ready,true);a.match(rd.text,/Pronta per l’esportazione: \d+ righe, data GG\/MM\/AAAA\. Profilo Zucchetti non ancora verificato/);
  await p.evaluate(()=>{D.week_status_by_week[D.week_start]='bozza';D.week_status='bozza';const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];days.forEach(g=>D.entries[g]=[]);setMod();});
  z=await zcard();a.equal(z.key,'empty',z.text);a.match(z.text,/Niente da esportare: la settimana non ha ancora turni né assenze/);
  a.doesNotMatch(await p.locator('#p-controls .ui90').innerText(),/senza errori/,'settimana vuota: nessun «Controllo formale senza errori»');

@@ -22,7 +22,7 @@ a.deepEqual(g.presidio_v95.fasce.SAB,[F_('15:00','19:00',3)],'modifiche conserva
 g.min_persone=4;P.ensure(g);a.deepEqual(g.presidio_v95.fasce.SAB,[F_('','',4)],'cambio dalla vista classica: vale l’ultima modifica');
 console.log('PASS conservazione: le modifiche nuove restano; un cambio reale nella vista classica viene ripreso');
 // festivi e risoluzione della settimana
-const p={...P.blank(),fasce:{FERIALI:[F_('09:00','13:00',1)],SAB:[F_('09:00','20:00',2,3)],DOM:[F_('10:00','19:00',1)],FESTIVI:'DOM'},giorni:{VEN:[F_('16:00','20:00',2)]}};
+const p={...P.blank(),versione:1,fasce:{FERIALI:[F_('09:00','13:00',1)],SAB:[F_('09:00','20:00',2,3)],DOM:[F_('10:00','19:00',1)],FESTIVI:'DOM'},giorni:{VEN:[F_('16:00','20:00',2)]}};
 let w=P.weekFasce(p,'2026-12-07',ds=>F.nome(ds));a.deepEqual(w.festivi,['MAR']);a.deepEqual(w.fasce.MAR,p.fasce.DOM);a.deepEqual(w.fasce.VEN,p.giorni.VEN);a.deepEqual(w.fasce.LUN,p.fasce.FERIALI);
 p.fasce.FESTIVI='GIORNO';a.deepEqual(P.weekFasce(p,'2026-12-07',ds=>F.nome(ds)).fasce.MAR,p.fasce.FERIALI);
 p.fasce.FESTIVI='chiuso';a.deepEqual(P.weekFasce(p,'2026-12-07',ds=>F.nome(ds)).fasce.MAR,[]);
@@ -32,5 +32,5 @@ const pg={nome:'X',vincolo_min_attivo:true,fasce_v95:{LUN:[F_('','13:00',1,2),F_
 a.deepEqual(P.reqAt(pg,'LUN',9*60,[540,1200]),{min:1,des:2});a.deepEqual(P.reqAt(pg,'LUN',19*60+45,[540,1200]),{min:2,des:2});a.equal(P.reqAt({nome:'S',min:1},'LUN',600,[540,1200]),null);
 P.overrideHour(pg,'LUN','12:00',3,[540,1200]);a.deepEqual(pg.fasce_v95.LUN,[F_('09:00','12:00',1,2),F_('12:00','13:00',3,3),F_('13:00','',2)]);
 a.equal(P.modeOf({modalita_v95:'soft'},'hard'),'soft');a.equal(P.modeOf({modalita_v95:''},'hard'),'hard');
-a.deepEqual(P.validate([F_('09:00','12:00',1),F_('11:00','',1)]).length,1);a.match(P.validate([F_('12:00','10:00',1)])[0],/dopo/);a.match(P.validate([F_('09:00','10:00',2,1)])[0],/desiderato/);
+a.deepEqual(P.validate([F_('09:00','12:00',1),F_('11:00','',1)]).length,1);a.match(P.validate([F_('12:00','10:00',1)])[0],/dopo/);a.match(P.validate([F_('09:00','10:00',2,1)])[0],/Se avanzano ore/);
 console.log('PASS controlli: minimo e desiderato per fascia, minimo di una sola ora cambiato, modalità per reparto, errori spiegati');

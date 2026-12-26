@@ -41,7 +41,7 @@ function parse(text,opt={}){
 
 /** Testo breve di una riga: "9–13 15–20", la causale, oppure "" (riposo). */
 const short=t=>{const [h,m]=String(t).split(':');return m==='00'?String(+h):(+h)+':'+m;};
-function text(row,sep='–'){if(!row)return '';const c=String(row.causale||'').trim();
+function text(row,sep='–'){if(!row)return '';const c=row.causale_sotto==='MATERNITA'&&/CONGEDO/i.test(row.causale||'')?'MATERNITÀ':String(row.causale||'').trim();// D-391
  const segs=H().segments(row);if(segs.length)return segs.map(s=>short(clockOf(s.from))+sep+short(clockOf(s.to))).join(' ')+(c&&!ABS.test(c)?'':c?' · '+c:'');
  if(c)return c;const t=String(row.turno||'').trim();return t&&ABS.test(t)?t:'';}
 const clockOf=m=>pad(Math.floor(m/60))+':'+pad(m%60);
@@ -65,7 +65,7 @@ function writeCell(D,name,g,parsed){
   if(row)row.dipendente=name;
   else{const slot=list.filter(r=>r._grp===grp).length;row={_grp:grp,_slot:slot,dipendente:name,turno:'',dept:grp,note:'',pda:'',causale:'',solver_mode:'auto',e1:'',u1:'',e2:'',u2:'',e3:'',u3:'',e4:'',u4:''};list.push(row);}}
  for(const i of [1,2,3,4]){row['e'+i]='';row['u'+i]='';}
- if(parsed.kind==='shift'){parsed.segs.forEach(([e,u],i)=>{row['e'+(i+1)]=e;row['u'+(i+1)]=u;});if(ABS.test(String(row.causale||'')))row.causale='';row.turno=parsed.code||'';}
+ if(parsed.kind==='shift'){parsed.segs.forEach(([e,u],i)=>{row['e'+(i+1)]=e;row['u'+(i+1)]=u;});row.generated_by_solver=false;row.manuale_v97=true;if(ABS.test(String(row.causale||'')))row.causale='';row.turno=parsed.code||'';}
  else if(parsed.kind==='abs'){row.causale=parsed.causale;row.turno='';}
  else if(parsed.kind==='rest'){row.causale='';row.turno='';row.solver_mode='locked';row.riposo_esplicito=true;}
  else{row.causale='';row.turno='';row.solver_mode='auto';}
@@ -83,15 +83,20 @@ function model(D){
  const people=names.map(n=>{const db=D.turni_db[n]||{};let planned=0,absDays=0,workDays=0;const days={};
   DAYS.forEach(g=>{const row=rowFor(D,g,n),h=row?H().rowHours(row):0,k=kindOf(row);planned+=h;if(h>0)workDays++;if(k==='abs'||k==='mix')absDays++;days[g]={row,hours:h,kind:k,text:text(row)};});
   const contract=Number(root.GOPV86?.contractHours?root.GOPV86.contractHours(db):db.fte)||0;
-  const due=audit.due?.[n]?.target??contract;
-  return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
+  // revisione 22/12: chi NON riceve un orario da Colab (escluso dalla pianificazione, gruppo REGIA, «temporaneamente non
+  // disponibile»: stessa regola di equita96 «Chi la pianifica») non ha ore dovute. Chi è solo «escluso dal presidio» (es. il
+  // direttore) riceve l'orario: le sue ore restano dovute (contratto), anche se il controllo finale non le verifica.
+  const gn=String(db.gruppo_presidio||'').trim().toUpperCase();
+  const excl=!!db.escluso_pianificazione||gn==='REGIA'||db.pianificazione==='non_disponibile';
+  const due=H().dueOf(db,audit.due?.[n],planned);
+  return {name:n,group:groupOf(D,n),matricola:db.matricola||'',contract,due,excl,planned,delta:planned-due,workDays,absDays,days,issues:byPerson[n]||[]};});
  const groups=[...new Set(people.map(p=>p.group))];
  const cfg=root.GOPVWeekAudit?.effectiveConfig?root.GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{});
  const dayTotals=DAYS.map(g=>{let hours=0,ppl=0,abs=0;for(const p of people){hours+=p.days[g].hours;if(p.days[g].hours>0)ppl++;if(p.days[g].kind==='abs')abs++;}
   const issues=[...audit.errors,...audit.warnings].filter(x=>x.day===g||String(x.key||'').includes('|'+g)||String(x.key||'').startsWith(String(x.code)+'|'+g+'|'));
   return {g,hours,people:ppl,abs,closed:!!cfg.chiuso_gg?.[g],open:cfg.apertura_gg?.[g]||cfg.apertura||'09:00',close:cfg.chiusura_gg?.[g]||cfg.chiusura||'21:00',
-   presidio:issues.filter(x=>x.code==='PRESIDIO_MINIMO').length,presidioH:presHours(grouped,g),blocking:audit.errors.filter(x=>issues.includes(x)).length};});
- return {people,groups,dayTotals,audit,issues:grouped,presidioH:dayTotals.reduce((a,t)=>a+t.presidioH,0),planned:people.reduce((a,p)=>a+p.planned,0),due:people.reduce((a,p)=>a+p.due,0)};}
+   presidio:issues.filter(x=>x.code==='PRESIDIO_MINIMO').length,presidioH:presHours(grouped,g),cover:root.GOPVHome?.cover?root.GOPVHome.cover(grouped||issues,g):null,blocking:audit.errors.filter(x=>issues.includes(x)).length};});
+ return {people,groups,dayTotals,audit,issues:grouped,cover:root.GOPVHome?.cover?root.GOPVHome.cover(grouped||[...audit.errors.map(x=>({...x,sev:'blocca'})),...audit.warnings.map(x=>({...x,sev:'avviso'}))]):null,presidioH:dayTotals.reduce((a,t)=>a+t.presidioH,0),planned:people.reduce((a,p)=>a+p.planned,0),due:people.reduce((a,p)=>a+p.due,0)};}
 
 const mins=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):0;};
 /** Ore sotto il presidio minimo in un giorno, dagli intervalli raggruppati della Home (stessa misura del KPI Home). */

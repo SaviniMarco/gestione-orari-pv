@@ -1,12 +1,68 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-08 · **Versione in sviluppo:** 95.0.0 (`desktop/app/version.js`, versione unica di collaudo PR #18) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-26 · **Versione in sviluppo:** 99.2.0 (`desktop/app/version.js`, motore v99.2, notebook NB-99.2) · **Linea attiva:** `desktop/`
+
+**Suite completa 99.2.0 (26/12, container 4 CPU, in più riprese per un riavvio del container):** 232 file, tutti verdi all'ultimo giro. Rossi al primo giro: quasi tutti per attese da aggiornare (ore in h:mm, numero di versione, regola nuova nella matrice, tempo massimo dello script); un difetto vero corretto in Pianificazione (indicatori su due righe). Cambi di reparto, prove sintetiche con massimo 1: 33 persone 168 → 5, 25 persone 174 → 4, 10 persone 11 → 3; reparti coperti 100%, curva invariata.
+
+**Suite completa 99.1.0 (24/12, due metà, container 4 CPU):** 230 test, 227 verdi al primo giro. `test_giro2412_motore` (nuovo) misurava male il Money Time: ora legge i valori finali dal motore, verde. `test_spezzati344` verde ripetuto (D-323, intermittente). `test_equita96` rosso sulle preferenze di riposo, rosso anche col motore v99.0 in 2 prove su 2 (una sulla stessa verifica, una sulla domenica di chi ne ha già lavorate 10): non è una regressione, ma il motore non garantisce quelle due preferenze a tempo breve; da guardare a parte. Dopo il giro è cambiato solo il rapporto del motore (valori D-419): ripetuti 8 test del motore, tutti verdi.
+
+**Suite completa 99.0.0 (23/12, a gruppi, container 4 CPU):** 228 test eseguiti. 6 rossi iniziali per aspettative o dati di prova superati dal nuovo comportamento, adeguati e rieseguiti verdi (nessuna soglia cambiata); `test_cr_import_attivita_motore_ui` rosso nel gruppo e verde da solo (tempo di calcolo); `test_spezzati344` intermittente (equità degli spezzati: 2 verdi e 2 rossi sul motore v99.0, 1 e 1 sul v98.9), già tra le prove di prestazione (D-323).
+
+## Revisione UX/UI — consegna A+B (15/12/2026, PR #26, in revisione)
+Anomalie 3.1–3.4 e UX-A corrette con test (falliscono su 265d933), 3.5 riverificata; menu per aree, 4 fasi, stati senza
+lettere, Home «scrivania», Pianificazione compatta; prova grafica 80/80. Report `docs/AUDIT_UX_UI.md`, mappa
+`docs/MAPPA_FUNZIONALITA.md`. STOP: Marco valuta le anteprime prima dei blocchi C–F. Nessun merge, run-ci o installer.
+
+## 98.6.0 — audit «coerenza simultanea» (14/12/2026, branch `claude/coerenza-simultanea`, PR senza merge)
+Una persona conta per una sola richiesta per quarto d'ora (presidio, reparti, cassa, attività, chiavi) nella simulazione
+ferie, in Prepara la settimana e nelle sostituzioni (CS-01…CS-05); copertura del direttore con assenza successiva (CS-06) e
+importazione che perdeva la copertura forzata (CS-07). Motore e notebook invariati. Report: `docs/AUDIT_COERENZA_SIMULTANEA.md`.
+PR #27 unita nel branch della PR #26 (14/12, avanzamento rapido, stesso commit 4bde1cc); run-ci 4bde1cc VERDE (test-1/2/3, prestazioni, windows-installer). D-320 confermata. Da riprendere: collaudo; nessun merge su main.
+
+## 98.5.0 — audit coerenza delle risorse del 14/12 (14/12/2026, PR #26)
+Corrette le 5 anomalie dell'audit (CR-01…CR-05) e 9 trovate durante il lavoro (CR-06…CR-14, tre dal percorso Store Manager
+in 23 passi). Un solo modello della disponibilità (`desktop/app/disponibilita100.js`) per simulazione ferie, controllo finale,
+controllo preventivo, bilancio e sostituti. Motore e notebook invariati. Report e differenze residue:
+`docs/AUDIT_COERENZA_RISORSE.md`. Da riprendere: run-ci (Marco) per l'installer, collaudo su Windows e Colab reale.
+
+## 98.4.0 — audit indipendente del 13/12 (13/12/2026, PR #26)
+Corrette le 5 anomalie dell'audit (AU-01…AU-05) e 4 trovate durante la verifica (AU-06…AU-09); scenari A–U e presidio
+commerciale verificati con conti indipendenti. Report: `docs/AUDIT_1312.md`. Da riprendere: conferma di D-307 (ore dovute di
+chi entra/esce a metà settimana), run-ci (Marco) per l'installer, collaudo.
+
+## 98.3.0 — blocchi D–H del piano evoluzione (12/12/2026, PR #26)
+EV-18…EV-21, EV-23…EV-32 (`docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`, guida `docs/GUIDA_DIRETTORE.md`). Motore e notebook invariati.
+Suite locale 137/137 PASS. Resoconto in 16 punti `docs/CONSEGNA_98.md`. CircleCI: suite bloccante in tre job paralleli (limite 1 ora del piano gratuito).
+Da riprendere: run-ci (Marco) per l'installer, collaudo su Windows e Colab reale.
+
+## 98.2.0 — matrice temporale delle attività (12/12/2026, PR #26, blocco B2)
+EV-33…EV-40 del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md`: matrice per fasce, editor stile Excel, fasce fuori orario e continuità nel
+motore Colab, esito parziale con attività obbligatoria scoperta, attività abilitate nella scheda dipendente, Excel «Attività fasce».
+Da riprendere: log del run-ci 98.1.0 fallito (Marco), nuovo run-ci, collaudo; poi blocchi D–H.
+
+## 98.1.0 — attività operative e controllo preventivo (12/12/2026, PR #26, installer intermedio)
+Blocchi A–C del piano `docs/PIANO_EVOLUZIONE_INTELLIGENTE.md` (EV-01…EV-17, EV-22). Da riprendere: run-ci (Marco) per
+l'installer intermedio, collaudo su Windows e Colab reale; poi blocchi D–H e installer finale.
+
+## 98.0.0 — consolidamento release candidate (12/12/2026, branch `claude/consolidamento-rc`, PR verso `claude/project-thread-z54xd1`)
+Nessuna funzione nuova. Corrette le 5 anomalie dell'audit (RC-01…RC-05) e quelle trovate durante il lavoro (RC-06…RC-09,
+M-03…M-08); matrice delle regole; ciclo completo con motore reale. Report: `docs/CONSOLIDAMENTO_RC.md`. Da riprendere:
+run-ci (Marco) per l'installer, collaudo su Windows con copia del DB e su Colab reale; M-09/M-10 (T-284) da decidere.
+
+## 97.0.0 — revisione interfaccia UX-01…UX-21 (10/12/2026, branch `claude/project-thread-z54xd1`, PR #26)
+Tutte le 21 proposte approvate da Marco sono fatte (commit 5efdd61…f185917 e successivi). Suite completa in sandbox con i soli test di prestazione esclusi (step non bloccante in CircleCI). Da riprendere: un solo run-ci (Marco) per l'installer, collaudo di Marco su Windows con copia del DB. Non provato su Windows/Edge né su Colab reale.
+
 
 ## Catena di branch (PR impilate, nessuna unita)
 `main` ← PR #1 `desktop/windows-setup-layout-88` (88.1) ← PR #3 `claude/fase1-consolidamento` ← PR #4 `claude/fase2-calcoli-dati`
 ← PR #5 `claude/concept-ui` ← PR #6 `claude/nuova-interfaccia` ← PR #7 `claude/fase6-revisione-completa` (90.0.0)
 ← PR Fase 7 `claude/fase7-completamento` (91.0.0).
 Il branch più avanzato contiene tutto il lavoro precedente.
+
+## Copertura per reparto in Pianificazione turni (T-280, branch `claude/project-thread-lexp78`, PR verso il branch della PR #18)
+Secondo collaudo Ravenna, punti 2–6: presidio generale/per reparto, matrice giorno a 15 min, dettaglio reparto, spostamento per fascia, matrice settimanale, filtri, reparto effettivo per fascia (D-280, D-281, BUG-280, BUG-281). Verificato con dati sintetici (`test_reparti280.js`, `test_reparti280_ui.js`). Da riprendere: collaudo di Marco su copia DB (T-281), riallineamento con la PR #24 se unita prima (conflitto atteso solo nelle righe `<script>` di `index.html`). Non provato su Windows né sul risultato Colab reale.
+## Colab senza cercare i file (T-200, branch `claude/project-thread-acxycu`, PR verso il branch della PR #18)
+Cartella unica Colab (notebook + file della settimana), percorsi copiabili, «Mostra il file», ultimo ZIP dei Download importabile con un clic, area di trascinamento nel programma e nel notebook NB-96.2 (include anche il motore v96.1) (D-200…D-203). Da riprendere: prova di Marco su Windows/Edge e Colab reale (il riquadro del notebook è provato solo in Chromium e con Colab simulato).
 
 ## Copertura dei reparti e menu (T-180, T-182, branch `claude/project-thread-xropop`, unito nella PR #18)
 Elimina reparto con persone (BUG-180, D-181), «Le ore bastano per i minimi?» e copertura ridotta accettata per reparto (D-180, motore v96.1, notebook NB-96.1), menu ripulito e inventario `docs/MENU_E_SCHERMATE_VECCHIE.md`. Verificato con dati sintetici (`test_copertura180.py`, `test_reparti180_ui.js`). Da riprendere: collaudo di Marco (T-181) e decisioni sui punti A–H dell'inventario. Non provato su Colab reale né Windows.

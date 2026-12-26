@@ -126,8 +126,10 @@ function exportMessages(D){
 
 /** Correggi: apre la scheda del dipendente sui turni A/B/C ed evidenzia il campo. */
 function openFix(nome,turno,giorno,field){
+ // D-390: si corregge nella scheda dipendente (sezione Turni standard), non più nella vecchia finestra.
+ if(typeof root.gopvOpenPerson==='function'){root.gopvOpenPerson(nome,{turno:turno||'A',giorno:giorno||'LUN'});return true;}
  const open=root.openDip||(typeof openDip==='function'?openDip:null);
- if(typeof open!=='function'){root.gopvOpenPerson?.(nome);return false;}
+ if(typeof open!=='function')return false;
  open(nome);
  const id=turno&&giorno?'t'+turno.toLowerCase()+'-'+giorno.toLowerCase()+'-'+(field||'e1'):'ta-lun-e1';
  setTimeout(()=>{const el=document.getElementById(id);if(!el)return;el.classList.add('t95-fix');el.style.outline='3px solid #c62828';el.style.background='#fdecea';

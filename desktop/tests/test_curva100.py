@@ -8,7 +8,7 @@ equivalente al collaudo di Ravenna (tests/fixtures/curva100_seed.js: 33 persone 
 3) calcolo breve: orario importabile, copertura dell'obiettivo e del Money Time misurate.
 Eseguito dalla cartella desktop: python tests/test_curva100.py
 """
-import copy, importlib.util, json, pathlib
+import copy, os, importlib.util, json, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 p = next((ROOT / 'solver').glob('*.py'))
@@ -49,11 +49,22 @@ assert r['pct_ccnl'] == 50.0, r
 print('PASS indicatori: curva «non disponibile» con obiettivo = minimo; pct_ccnl solo violazioni individuali (69 fasce di reparto scoperte -> 100%, non 0%); nessuna compensazione tra fasce')
 
 # 3) calcolo breve (dati sintetici): orario importabile e indicatori calcolati sugli obiettivi del programma
-d = copy.deepcopy(BASE); d['config'].update(tempo_max_a_s=60, n_workers=4)
+# Tempo scalato come negli altri test del motore (CI: GOPV_TEST_TIME_SCALE=2 su 2 CPU). Misurato: con 60 s su 2 CPU questo
+# negozio da 33 persone e' al limite (minimi tra 0% e 91% da un'esecuzione all'altra, anche con il motore precedente);
+# con 120 s 88-93%.
+_SCALE = float(os.environ.get('GOPV_TEST_TIME_SCALE', '1') or 1)
+d = copy.deepcopy(BASE); d['config'].update(tempo_max_a_s=int(60 * _SCALE), n_workers=4)
+d.pop('solver_engine_expected', None)  # fixture creata prima del protocollo T-260: la si tratta come file attuale
 out = E.run_scheduler(d)
 assert out['esito_v93']['importabile'], out['esito_v93']
 iv = out['indicatori_v100']
 assert iv['obiettivo_commerciale_significativo'] and iv['pct_curva'] is not None and iv['pct_mt'] is not None, iv
 assert 'peso_giorno_v100' not in (out.get('ottimizzazione_v91') or {}).get('regole_applicate', {})  # opzione spenta (D-106)
-assert out['solver_engine_build'] == 'v96.1'
-print(f"PASS calcolo 60 s: {out['esito_v93']['codice']}, copertura obiettivo {iv['pct_curva']}%, Money Time {iv['pct_mt']}%, minimi {iv['pct_min_reale']}%")
+assert out['solver_engine_build'] == 'v99.2'
+# BUG-351: mai piu' thread CP-SAT delle CPU disponibili (CircleCI 2 CPU con n_workers=4: minimi 0%, primo orario completo
+# mai trovato in 120 s; con 2 thread trovato in ~45 s)
+th = out['thread_cpu_v97']
+assert th['richiesti'] == 4 and 1 <= th['usati'] <= th['cpu_disponibili'] and th['usati'] == min(4, th['cpu_disponibili']), th
+# Guardia prestazioni (collaudo 340): con il turno con pausa generalizzato i minimi erano scesi allo 0% in 60 s
+assert iv['pct_min_reale'] is not None and iv['pct_min_reale'] >= 50, (iv['pct_min_reale'], th, out['esito_v93'].get('codice'), out['esito_v93'].get('primo_orario_completo_s'))
+print(f"PASS calcolo {int(60 * _SCALE)} s, thread {th['usati']}/{th['richiesti']} su {th['cpu_disponibili']} CPU: {out['esito_v93']['codice']}, copertura obiettivo {iv['pct_curva']}%, Money Time {iv['pct_mt']}%, minimi {iv['pct_min_reale']}%")

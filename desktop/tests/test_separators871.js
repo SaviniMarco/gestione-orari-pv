@@ -1,12 +1,10 @@
-const a=require('node:assert/strict'),P=require('../app/productivity86'),vm=require('node:vm'),fs=require('fs');
+const a=require('node:assert/strict'),P=require('../app/productivity86');
 for(const [v,x] of [['1.420',1420],['1.200',1200],['1.234.567',1234567],['1.420,25',1420.25],['1,420',1.420],['0.125',.125],['80.5',80.5],[1.420,1.420],['',null]])for(const k of ['traffic','itMoney'])a.equal(P.numeric(v,k),x);
 a.equal(P.numeric('9.750','decimal'),9.75);a.equal(P.numeric('1.420','traffic','en'),1.42);
 const mod=[['GOPV86-PROD-1'],['Anno',2026],['Negozio','X']],doc={Modello:mod,Ingressi:[P.extraHeaders.Ingressi,[1,'10:00','1.420',1.42]]};
 const rows=P.changeSet(doc,P.book({}),2026,'X',()=>[540,1260]);a.deepEqual(rows.map(x=>x.value.value),[1420,1.42]);
-const html=fs.readFileSync('app/index.html','utf8'),code=html.match(/function _schHandlePaste\(ev\)\{[\s\S]*?\n\}/)[0],cfg={};let input='2\t3',alerts=0;
-const ctx={GOPV86:P,document:{activeElement:{dataset:{g:'LUN',k:'10:00'},classList:{contains:()=>true},closest:()=>({querySelector:()=>true})}},_schCfg:()=>cfg,setMod(){},_schBuildCassaGrid(){},alert(){alerts++},event:{preventDefault(){},clipboardData:{getData:()=>input}}};
-vm.runInNewContext(code,ctx);const run=()=>vm.runInNewContext('_schHandlePaste(event)',ctx);run();a.equal(cfg.cassa_bdg.MAR['10:00'],3);a.equal(cfg.presidio_bdg,undefined);input='5\t1.420';run();a.equal(alerts,1);a.equal(cfg.cassa_bdg.LUN['10:00'],2);input='2,5';run();a.equal(alerts,2);
-console.log('PASS separatori per tipo, archivio XLSX testo/numero, presidio cassa separato e rifiuto atomico');
+// D-427: la prova dell'incolla nella vecchia griglia Scheduler (_schHandlePaste) è uscita con la griglia, irraggiungibile dal menu.
+console.log('PASS separatori per tipo, archivio XLSX testo/numero');
 const totals=[
 ['616 640 534 368 494 826 46',3524],
 ['954 942 752 484 674 1.420 1.518',6744],

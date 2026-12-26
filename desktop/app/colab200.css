@@ -1,0 +1,11 @@
+/* T-200: percorsi dei file per Colab e area di trascinamento dello ZIP (stile DESIGN_SYSTEM: token ds-*). */
+.c200-box{display:flex;flex-direction:column;gap:8px}
+.c200-file{border:1px solid var(--ds-line);border-radius:var(--ds-radius);background:var(--ds-surface);padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.c200-l{font-size:var(--ds-fs-xs);font-weight:700;color:var(--ds-muted)}
+.c200-p{font:var(--ds-fs-sm) ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.c200-b{display:flex;gap:6px;flex-wrap:wrap}
+.c200-h{font-size:var(--ds-fs-xs);color:var(--ds-muted)}
+.c200-drop{border:2px dashed var(--ds-line);border-radius:var(--ds-radius);padding:18px 12px;text-align:center;display:flex;flex-direction:column;gap:2px;cursor:pointer;color:var(--ds-muted)}
+.c200-drop b{color:var(--ds-text,inherit)}
+.c200-drop:hover,.c200-drop:focus-visible,.c200-drop.on{border-color:var(--ds-acc);background:var(--ds-ok-bg);outline:none}
+.c200-last{margin-top:8px}

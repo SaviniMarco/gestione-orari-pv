@@ -14,7 +14,7 @@ a.equal(get().atApproval,'rest');
 const payload=()=>({week_start:W,config:{},dipendenti:[{nome:n}]});
 a.equal(eq.applyToPayload(payload()).dipendenti[0].domenica_lavoro_per_limite,true);
 a.ok(audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));
-D.entries.DOM=[rest];a.throws(()=>eq.applyToPayload(payload()),/terza domenica/);
+D.entries.DOM=[rest];a.throws(()=>eq.applyToPayload(payload()),/oltre il massimo di 2 nel mese/);
 D.entries.DOM=[{dipendente:n,causale:'FERIE'}];a.equal(eq.applyToPayload(payload()).dipendenti[0].domenica_lavoro_per_limite,false);
 a.ok(!audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));
 D.entries.DOM=[work];a.ok(!audit.forState(D).auditSchedule().errors.some(x=>x.code==='DOMENICHE_RIPOSO_MESE'));
@@ -33,6 +33,13 @@ const sunday={week_start:W,config:{apertura_min:540,chiusura_min:780,presidio_mi
  presidio:{DOM:{'09:00':8,'10:00':8,'11:00':8,'12:00':8}}};
 a.deepEqual(eq.proposals(sunday,{days:['DOM']}).map(x=>x.nome),['Collega']);
 console.log('PASS domenica proposta solo al collega, senza lasciare scoperta la chiusura');
+// EV-18 (D-73 invariata): indice di precedenza solo informativo, ordinato per debito di domeniche; nessuna scrittura.
+{const before=JSON.stringify(global.D);
+ const pr=eq.priority({week_start:W,config:{apertura_min:540,chiusura_min:780,presidio_min_default:1},dipendenti:['Chiavi','Collega','Terzo','Quarto'].map(nome=>({nome,fte:24})),presidio:{}},'DOM');
+ a.deepEqual(pr.map(x=>x.nome),['Collega','Terzo','Chiavi','Quarto'],'prima chi ha lavorato più domeniche');
+ a.deepEqual(pr.map(x=>x.pos),[1,2,3,4]);a.equal(pr[0].motivo,true);a.equal(pr[2].motivo,false);a.match(pr[0].spiegazione,/0\/2 domeniche di riposo nel mese.*ha lavorato 1 domeniche su 1/);
+ a.equal(JSON.stringify(global.D),before,'nessuna modifica ai dati');
+ console.log('PASS EV-18 precedenza domenica libera: ordine per debito, spiegazione, nessuna scrittura');}
 
 // Una mancanza della domenica già presente e non aggravata (nessuno ha le chiavi di apertura) non blocca la
 // domenica libera di chi non c'entra; un riposo che la aggrava resta escluso.

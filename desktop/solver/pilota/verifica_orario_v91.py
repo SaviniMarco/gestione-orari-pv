@@ -1,3 +1,4 @@
+#@title ③ Verificatore indipendente degli orari (codice nascosto)
 """Verificatore indipendente degli orari (Fase 8) e confronto pilota con l'orario manuale (v91.1).
 
 Fonte unica usata:
@@ -93,6 +94,15 @@ def group_min(gd, d, sl):
         return 0
 
 
+def group_off(modes, gname, gd):
+    """D-415: minimo del reparto spento nelle Regole (generale «reparti» o «cassa»), salvo scelta propria del reparto."""
+    norm = lambda v: str(v or '').strip().lower()
+    own = norm(gd.get('modalita_v95'))
+    if own in ('hard', 'soft', 'off'):
+        return own == 'off'
+    return norm(modes.get('cassa_min' if gd.get('solo_cassa') or gname == 'CASSA' else 'presidio_min_reparto')) == 'off'
+
+
 def evaluate(inp, out, previous=None, dettaglio=None):
     """dettaglio: lista facoltativa; se passata riceve una riga per giorno/fascia (minimo, presenti, obiettivo,
     Money Time, reparti {nome: [presenti, minimo]})."""
@@ -117,11 +127,35 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     min_part = int(round(float(lim.get('min_parte_spezzato_h', 3)) * 60))
     min_pause = max(int(lim.get('pausa_ccnl_min', 30)), int(round(float(lim.get('min_pausa_spezzato_h', .5)) * 60)))
     max_pause = int(round(float(lim.get('max_pausa_spezzato_h', 3)) * 60))
-    rest_min = 660
+    # D-408: riposo tra turni, ore di fila e ore minime per spezzare sono valori di Regole (predefiniti 11 h, 6 h, 6 h);
+    # con regola preferibile o spenta non sono violazioni.
+    def _ore(k, d):
+        try:
+            x = float(lim.get(k, d))
+        except (TypeError, ValueError):
+            x = d
+        return int(round((x if x > 0 else d) * 60))
+    rest_min = _ore('riposo_tra_turni_h', 11) if (str(modes.get('riposo_11h', 'hard')).lower() == 'hard' or not (rules.get('meta') or {}).get('v408')) else 0
+    max_cont = _ore('max_ore_continue_h', 6) if str(modes.get('max_ore_continue', 'hard')).lower() == 'hard' else 1440
+    split_from = _ore('spezzato_min_ore_giorno', 6)
+    no6_hard = str(modes.get('no_spezzato_sotto_6h', 'hard')).lower() == 'hard'
+    # v97 (P1-2): «turno con pausa» (pausa fino a pausa_breve_max_min, 60' predefiniti) non e' uno spezzato.
+    pausa_breve = 0 if str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'off' else int(lim.get('pausa_breve_max_min', cfg.get('pausa_breve_max_min', 60)) or 0)
+    parti_pausa_hard = str(modes.get('parti_turno_con_pausa', 'soft')).lower() == 'hard'
     split_thr = int(cfg.get('soglia_conteggio_spezzato_min', 120) or 120)
     locked = {(d, r['nome']): r for d, rs in (inp.get('turni_manual_locked') or {}).items() for r in rs or []}
+    # v98.1 (EV-22): attività operative. Chi è in un'attività non «vendita» non conta nel presidio né nei reparti.
+    acts = inp.get('attivita_v100') or []
+    act_sale = {str(a.get('id')): bool(a.get('vendita')) for a in acts}
 
-    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
+    def act_at(row, sl):
+        for a in (row or {}).get('attivita') or []:
+            x, y = tm(a.get('da')), tm(a.get('a'))
+            if x is not None and y is not None and x <= sl < y:
+                return str(a.get('id'))
+        return None
+
+    per = {n: {'h': 0.0, 'days': [], 'span': {}, 'splits': 0, 'splits_tutti': 0, 'split_any': 0, 'weekend': 0, 'close': 0, 'open': 0, 'dept_changes': 0} for n in emps}
     for d in DAYS:
         op = opening(inp, d)
         for n, r in rows[d].items():
@@ -154,7 +188,16 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             if not op:
                 v('TURNO_GIORNO_CHIUSO', f'{d} {n}')
             elif segs[0][0] < op[0] or segs[-1][1] > op[1]:
-                v('FUORI_APERTURA', f'{d} {n}')
+                # v98.2 (EV-36): fuori orario ammesso solo se in quei minuti la persona fa un'attività operativa
+                acts98 = [(tm(z.get('da')), tm(z.get('a'))) for z in (r.get('attivita') or []) if isinstance(z, dict)]
+                acts98 = [(x, y) for x, y in acts98 if x is not None and y is not None and y > x]
+                outside = [(s1, min(s2, op[0])) for s1, s2 in segs if s1 < op[0]] + [(max(s1, op[1]), s2) for s1, s2 in segs if s2 > op[1]]
+                # D-392: pre-apertura / post-chiusura della regola, per chi è tra gli «ammessi»
+                f392 = [(int(t), int(t) + 15) for w in ((inp.get('fuori_orario_v392') or {}).get(d) or []) if n in (w.get('ammessi') or [])
+                        for t0 in (w.get('slots') or []) for t in range(int(t0), int(t0) + int((inp.get('config') or {}).get('gran_slot', 15) or 15), 15)]
+                acts98 = acts98 + f392
+                if not all(all(any(x <= t < y for x, y in acts98) for t in range(o1, o2)) for o1, o2 in outside if o2 > o1):
+                    v('FUORI_APERTURA', f'{d} {n}')
             if (d, n) in locked:
                 if segments(locked[(d, n)]) != segs:
                     v('TURNO_BLOCCATO_MODIFICATO', f'{d} {n}')
@@ -163,9 +206,9 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 v('TURNO_TROPPO_CORTO', f'{d} {n} {tot}m')
             if tot > max_shift:
                 v('TURNO_TROPPO_LUNGO', f'{d} {n} {tot}m')
-            if any(b - a > 360 for a, b in segs):
+            if any(b - a > max_cont for a, b in segs):
                 v('SEGMENTO_OLTRE_6H', f'{d} {n}')
-            if tot > 360 and len(segs) < 2:
+            if tot > max_cont and len(segs) < 2:
                 v('PAUSA_MANCANTE', f'{d} {n}')
             if len(segs) > 2:
                 v('PIU_DI_DUE_PARTI', f'{d} {n}')
@@ -174,9 +217,11 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                 p['split_any'] += 1
                 if max(gaps) >= split_thr:
                     p['splits'] += 1
-                if tot <= 360:
+                con_pausa = max(gaps) <= pausa_breve
+                p['splits_tutti'] += int(not con_pausa)  # D-409: il massimo a settimana li conta tutti
+                if no6_hard and tot <= split_from and not con_pausa:
                     v('SPEZZATO_SOTTO_6H', f'{d} {n}')
-                if any(b - a < min_part for a, b in segs):
+                if any(b - a < (min_part if (parti_pausa_hard or not con_pausa) else min(min_part, 120)) for a, b in segs):
                     v('PARTE_SPEZZATO_CORTA', f'{d} {n}')
                 if min(gaps) < min_pause:
                     v('PAUSA_CORTA', f'{d} {n}')
@@ -209,8 +254,14 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             run = best = 0
             for d in DAYS:
                 run = run + 1 if d in p['span'] else 0; best = max(best, run)
-            if best > int(lim.get('max_giorni_consecutivi', 6)):
+            if best > int(lim.get('max_giorni_consecutivi', 5)):
                 v('GIORNI_CONSECUTIVI', n)
+        # RC-2 (matrice regole): il limite spezzati obbligatorio era controllato
+        # dal programma e dal motore ma non dal verificatore.
+        if str(modes.get('max_spezzati_sett', 'soft')).lower() == 'hard':
+            _ms = int(lim.get('max_spezzati_sett', cfg.get('max_spezzati_lunghi_sett', 3)) or 0)
+            if p['splits_tutti'] > _ms:
+                v('TROPPI_SPEZZATI', f'{n} {p["splits_tutti"]} spezzati, massimo {_ms}')
 
     # coperture
     cov_min_tot = cov_min_gap = 0
@@ -222,7 +273,14 @@ def evaluate(inp, out, previous=None, dettaglio=None):
     hour = lambda sl: f'{sl // 60:02d}:00'
     pmin = cfg.get('presidio_min_fasce') or inp.get('presidio_min') or {}
     keys_gap = []
-    keys_conf = any(e.get('chiavi_apertura') or e.get('chiavi_chiusura') for e in emps.values())
+    # RC-01: le chiavi si verificano sempre secondo la regola (prima solo se qualcuno aveva un flag chiavi).
+    def _kmin(k):
+        v_ = inp.get(k, cfg.get(k, lim.get(k, 1)))
+        try:
+            return max(0, int(round(float(1 if v_ is None or v_ == '' else v_))))
+        except (TypeError, ValueError):
+            return 1
+    keys_conf = True
     for d in DAYS:
         op = opening(inp, d)
         if not op:
@@ -237,6 +295,9 @@ def evaluate(inp, out, previous=None, dettaglio=None):
             gcount = {}
             for n, r in present:
                 e = emps[n]
+                aid = act_at(r, sl)
+                if aid is not None and not act_sale.get(aid, False):
+                    continue
                 fg = forced_at(r, sl)
                 if fg:  # copertura assegnata dal direttore: conta anche se fuori presidio o non abilitato
                     gcount[fg] = gcount.get(fg, 0) + 1
@@ -267,7 +328,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                            'obiettivo': tgt, 'money_time': bool((money.get(d) or {}).get(hour(sl))), 'reparti': {}}
                 dettaglio.append(row_det)
             for gname, gd in gdefs.items():
-                if gd.get('vincolo_min_attivo') is False:
+                if gd.get('vincolo_min_attivo') is False or group_off(modes, gname, gd):
                     continue
                 if isinstance(gd.get('fasce_v95'), dict):
                     r_req = group_min_v95(gd, d, sl, op)
@@ -287,11 +348,32 @@ def evaluate(inp, out, previous=None, dettaglio=None):
                     rep_gap += 1; x[1] += 1
                     rep_pers[gname] = rep_pers.get(gname, 0) + (r_req - have)
         if keys_conf:
-            first, last = op[0], op[1] - gran
-            for flag, sl, lab in (('chiavi_apertura', first, 'CHIAVI_APERTURA'), ('chiavi_chiusura', last, 'CHIAVI_CHIUSURA')):
-                have = sum(1 for n, r, segs in working if emps[n].get(flag) and any(a <= sl < b for a, b in segs))
-                if have < int(inp.get('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi', 1) or 1):
-                    keys_gap.append(f'{lab} {d}')
+            # AU-01 (audit 13/12): chiavi al primo ingresso e all'ultima uscita di ogni blocco continuo di presenza
+            # (attività prima dell'apertura / dopo la chiusura comprese), non solo sullo slot commerciale.
+            no_key = {str(b.get('id')) for b in (inp.get('attivita_v100') or []) if b.get('apertura') is False}
+            iv = sorted(sg for _, _, segs in working for sg in segs)
+            blocks = []
+            for a, b in iv:
+                if blocks and a <= blocks[-1][1]:
+                    blocks[-1][1] = max(blocks[-1][1], b)
+                else:
+                    blocks.append([a, b])
+            if not blocks:
+                blocks = [[op[0], op[1]]]
+
+            def _busy(r, at):
+                for z in r.get('attivita') or []:
+                    if isinstance(z, dict) and str(z.get('id')) in no_key and (tm(z.get('da')) or 0) <= at < (tm(z.get('a')) or 0):
+                        return True
+                return False
+            for flag, lab, first in (('chiavi_apertura', 'CHIAVI_APERTURA', True), ('chiavi_chiusura', 'CHIAVI_CHIUSURA', False)):
+                if str(modes.get(flag, 'hard')).lower() == 'off':
+                    continue
+                for a, b in blocks:
+                    at = a if first else b - 1
+                    have = sum(1 for n, r, segs in working if emps[n].get(flag) and any(x <= at < y for x, y in segs) and not _busy(r, at))
+                    if have < _kmin('apertura_min_chiavi' if flag == 'chiavi_apertura' else 'chiusura_min_chiavi'):
+                        keys_gap.append(f'{lab} {d}')
 
     # ore contrattuali (target netto del motore: stessa regola nelle due versioni)
     audit = {x.get('dipendente'): x for x in ((out.get('diagnostics') or {}).get('employee_audit') or {}).get('employees') or []}
@@ -359,6 +441,47 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         rest = [i for i, d in enumerate(DAYS) if d not in per[n]['span'] and d not in absent and opening(inp, d)]
         if len(rest) >= 2 and any(rest[i + 1] - rest[i] > 1 for i in range(len(rest) - 1)):
             nonconsec += 1
+    # v98.1 (EV-22): requisiti delle attività operative (al netto dei turni bloccati, come nel blocco del programma).
+    act_short_slots = 0
+    act_short_slots_hard = 0
+    if acts:
+        def act_people(d, aid, sl, src):
+            return [n for n, r in src.items() if str(r.get('causale') or '').strip().upper() not in ABS
+                    and any(str(a.get('id')) == aid and tm(a.get('da')) is not None and tm(a.get('da')) <= sl < (tm(a.get('a')) or 0)
+                            for a in r.get('attivita') or [])]
+        lk_rows = {d: {r.get('nome'): r for r in (inp.get('turni_manual_locked') or {}).get(d) or [] if r.get('nome')} for d in DAYS}
+        for a in acts:
+            aid, nome = str(a.get('id')), a.get('nome') or a.get('id')
+            hard = bool(a.get('obbligatoria'))
+            ab = set(a.get('abilitati') or [])
+            for d in DAYS:
+                for n, r in rows[d].items():
+                    if (d, n) in locked:
+                        continue
+                    if any(str(x.get('id')) == aid for x in r.get('attivita') or []) and n not in ab:
+                        v('ATTIVITA_NON_ABILITATO', f'{n} {d}: assegnato a «{nome}» senza abilitazione')
+            for d, sl, mn, mx in a.get('slot_min') or []:
+                if d not in DAYS:
+                    continue
+                net = len(act_people(d, aid, sl, rows[d])) - len(act_people(d, aid, sl, lk_rows[d]))
+                if net < int(mn or 0):
+                    act_short_slots += 1
+                    if hard:
+                        act_short_slots_hard += 1
+                if net > int(mx or 0) >= 0 and int(mx or 0) > 0:
+                    v('ATTIVITA_PERSONE_ECCEDENTI', f'«{nome}» {d} {sl // 60:02d}:{sl % 60:02d}: {net} persone oltre il massimo {mx}')
+            for t in a.get('totali') or []:
+                got = 0
+                for d, sl in t.get('slots') or []:
+                    if d in DAYS:
+                        got += len(act_people(d, aid, int(sl), rows[d])) - len(act_people(d, aid, int(sl), lk_rows[d]))
+                if got < int(t.get('need') or 0):
+                    act_short_slots += int(t.get('need') or 0) - got
+                    if hard:
+                        v('ATTIVITA_ORE_MANCANTI', f'«{nome}»: {round((int(t.get("need") or 0) - got) * gran / 60.0, 2)} ore-persona mancanti')
+            if hard and act_short_slots_hard:
+                v('ATTIVITA_SCOPERTA', f'«{nome}»: {act_short_slots_hard} fasce sotto il minimo di persone')
+                act_short_slots_hard = 0
     worked = [n for n in emps if per[n]['days']]
     op_rate = [per[n]['open'] / len(per[n]['days']) for n in worked]
     cl_rate = [per[n]['close'] / len(per[n]['days']) for n in worked]
@@ -394,7 +517,17 @@ def evaluate(inp, out, previous=None, dettaglio=None):
         'aperture_quota_dev_std': sd(op_rate), 'chiusure_quota_dev_std': sd(cl_rate),
         'violazioni': len(viol), 'violazioni_dettaglio': viol[:40],
         'turni_cambiati_vs_piano_precedente': changed,
+        'attivita_fasce_persona_mancanti': act_short_slots,
     }
+    # P2-6 (D-340): indicatore distinto, non un voto: persone senza violazioni di regole obbligatorie.
+    import re as _re
+    _pv = set()
+    for it in viol:
+        for n in emps:
+            if _re.search(r'(^|\s)' + _re.escape(str(n)) + r'(\s|$|\()', str(it.get('dettaglio', ''))):
+                _pv.add(n)
+    m['persone_con_violazioni'] = len(_pv)
+    m['persone_senza_violazioni_obbligatorie_pct'] = pct(len(worked) - len(_pv & set(worked)), len(worked))
     # Indice di qualita' (0-100, trasparente): minimi 35%, reparti 15%, fabbisogno 20%, Money Time 10%,
     # ore esatte 10%, assenza violazioni 10% (ogni violazione -2 punti fino a 0).
     m['indice_qualita'] = round(.35 * m['copertura_minima_pct'] + .15 * m['copertura_reparti_pct'] + .20 * m['copertura_fabbisogno_pct']
@@ -408,7 +541,7 @@ def evaluate(inp, out, previous=None, dettaglio=None):
 # Nomi delle pagine e dei campi come appaiono nel programma (menu a sinistra e schede).
 P_PERSONE = 'Dipendenti e contratti'
 P_REGOLE = 'Regole e presidi'
-P_FERIE = 'Ferie e calendario'
+P_FERIE = 'Ferie e assenze'
 P_GRIGLIA = 'Pianificazione turni'
 
 VIOLAZIONI = {  # codice -> (perche', dove correggere)
@@ -759,7 +892,7 @@ VOCI = [('copertura_minima_pct', 'Minimo negozio rispettato (% fasce)'), ('minim
         ('dipendenti_ore_esatte_pct', 'Persone con ore esatte (%)'), ('spezzati_conteggiati', 'Spezzati (pausa >= 2 h)'),
         ('giorni_in_due_parti', 'Giornate in due parti'), ('cambi_reparto_nel_turno', 'Cambi reparto nel turno'),
         ('riposi_non_consecutivi_persone', 'Persone con riposi non affiancati'), ('chiavi_mancanti', 'Aperture/chiusure senza chiavi'),
-        ('violazioni', 'Regole violate')]
+        ('violazioni', 'Regole violate'), ('persone_senza_violazioni_obbligatorie_pct', 'Persone senza violazioni di regole obbligatorie (%)')]
 
 
 def _fmt(v):

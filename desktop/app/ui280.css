@@ -1,0 +1,72 @@
+/* T-280 — Presidio per reparto (Pianificazione turni). Token di design89.css. */
+.ui90 .r280-tr{height:24px}
+.ui90 .r280-s{position:absolute;top:2px;bottom:2px;border:0;border-right:1px solid #fff;padding:0;margin:0;font:700 11.5px/20px var(--ds-font);text-align:center;color:#13301f;cursor:pointer;overflow:hidden;font-variant-numeric:tabular-nums}
+.ui90 .r280-s.ok{background:#9fd3b4}
+.ui90 .r280-s.warn{background:#f3c27a;color:#4a2c00}
+.ui90 .r280-s.pref{background:repeating-linear-gradient(135deg,#f3c27a 0 4px,#e39a2f 4px 7px);color:#3a2200}
+.ui90 .r280-s.bad{background:#e06c62;color:#fff}
+.ui90 .r280-s.off,.ui90 .r280-s.na,.ui90 .r280-s.escluso{background:#e4e8ed;color:#5d6b7a;font-weight:600}
+.ui90 .r280-s.over{box-shadow:inset 0 3px 0 #1f5fbf}
+.ui90 .r280-s.on,.ui90 .r280-s:focus-visible{outline:2px solid var(--ds-acc);outline-offset:-2px;z-index:2}
+.ui90 .r280-row.sel .nm{background:var(--ds-acc-bg)}
+.ui90 .r280-row .nm small b{font-weight:700}
+.ui90 .r280-hdr .r280-note{display:flex;align-items:center;height:auto;min-height:24px}
+.ui90 .r280-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--ds-fs-xs);color:var(--ds-muted);margin:6px 0}
+.ui90 .r280-leg span{display:inline-flex;align-items:center;gap:4px}
+.ui90 .r280-c{display:inline-block;width:14px;height:11px;border-radius:2px}
+.ui90 .r280-c.ok{background:#9fd3b4}.ui90 .r280-c.warn{background:#f3c27a}.ui90 .r280-c.bad{background:#e06c62}.ui90 .r280-c.off{background:#e4e8ed;border:1px solid #cfd6de}
+.ui90 .r280-c.pref{background:repeating-linear-gradient(135deg,#f3c27a 0 3px,#e39a2f 3px 5px)}
+.ui90 .r280-c.over{box-shadow:inset 0 3px 0 #1f5fbf}
+.ui90 .r280-leg .ln{display:inline-block;width:16px;height:0;border-top:2px solid}
+.ui90 .r280-leg .ln.pl{border-color:#1f5fbf}.ui90 .r280-leg .ln.mn{border-color:var(--ds-bad)}.ui90 .r280-leg .ln.ds{border-color:#c77700;border-top-style:dashed}
+.ui90 .r280-curve{width:100%;height:96px;display:block}
+.ui90 .r280-curve polyline{fill:none;vector-effect:non-scaling-stroke;stroke-width:2}
+.ui90 .r280-curve .pl{stroke:#1f5fbf}.ui90 .r280-curve .mn{stroke:var(--ds-bad)}.ui90 .r280-curve .ds{stroke:#c77700;stroke-dasharray:5 3}
+.ui90 .r280-curve .dis{stroke:#9aa5b1}
+.ui90 .r280-curve rect.bad{fill:#e06c6233}.ui90 .r280-curve rect.warn,.ui90 .r280-curve rect.pref{fill:#f3c27a44}
+.ui90 .r280-cv{position:relative;margin:4px 0 16px}
+.ui90 .r280-max{position:absolute;right:0;top:-2px;font-size:var(--ds-fs-xs);color:var(--ds-muted)}
+.ui90 .r280-hx{position:relative;height:14px}.ui90 .r280-hx span{position:absolute;font-size:var(--ds-fs-xs);color:var(--ds-muted);transform:translateX(-2px)}
+.ui90 .r280-slot{border-top:1px solid var(--ds-line);margin-top:8px;padding-top:6px}
+.ui90 .r280-slot h3,.ui90 [data-key="r280-det"] h3{font-size:var(--ds-fs);margin:10px 0 4px}
+.ui90 .r280-ci{border:1px solid var(--ds-line);border-radius:var(--ds-radius);padding:6px 8px;margin:4px 0;font-size:var(--ds-fs-sm);display:grid;gap:3px}
+.ui90 .r280-ci.bad{background:var(--ds-bad-bg)}
+.ui90 .r280-ppl>div{padding:2px 0;font-size:var(--ds-fs-sm)}
+.ui90 .r280-filt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:var(--ds-fs-sm)}
+.ui90 .r280-filt select{margin-left:4px}
+.ui90 .r280-fl .nm{min-height:0}
+.ui90 .r280-mv{display:block;font-size:var(--ds-fs-xs);line-height:1.25;color:var(--ds-warn);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ui90 .u-grid td.c.mvd{box-shadow:inset 3px 0 0 #e39a2f}
+.ui90 .u-bar.r280-mvbar{background:repeating-linear-gradient(135deg,#f3c27a 0 5px,#ffe3b8 5px 10px);color:#4a2c00;border:1px solid #c77700;font-weight:700}
+/* UX ciclo 2 (16/12): nella vista giorno il reparto diverso è una fascia sotto la barra (non copre più l'orario); nome del reparto nel suggerimento */
+.ui90 .u-bar.r280-mvbar{top:21px;height:6px;padding:0;border:0;border-radius:0 0 4px 4px;background:repeating-linear-gradient(135deg,#e39a2f 0 4px,#f3c27a 4px 7px)}
+.ui90 .r280-week{margin-bottom:10px}
+.ui90 .r280-wt th small{display:block;font-weight:400;color:var(--ds-muted);font-size:var(--ds-fs-xs)}
+.ui90 .r280-wt td.r280-w{text-align:center;padding:2px}
+.ui90 .r280-w button{width:100%;border:0;border-radius:4px;padding:3px 4px;cursor:pointer;font:600 var(--ds-fs-sm)/1.25 var(--ds-font);background:none;color:inherit}
+.ui90 .r280-w small{display:block;font-size:var(--ds-fs-xs);font-weight:600}
+.ui90 .r280-w.ok button,.ui90 td.r280-w.ok{background:#dff1e6;color:#0f5132}
+.ui90 .r280-w.warn button,.ui90 td.r280-w.warn{background:#fdebd0;color:#6b3f00}
+.ui90 .r280-w.pref button,.ui90 td.r280-w.pref{background:repeating-linear-gradient(135deg,#fdebd0 0 6px,#f8d6a3 6px 10px);color:#6b3f00}
+.ui90 .r280-w.bad button,.ui90 td.r280-w.bad{background:#f9d7d3;color:#8a1a10}
+.ui90 .r280-w.off button,.ui90 .r280-w.na button,.ui90 .r280-w.escluso button,.ui90 td.r280-w.na{background:#eef1f4;color:#5d6b7a}
+.ui90 .r280-w button:focus-visible{box-shadow:var(--ds-focus);outline:none}
+
+/* Collaudo 11/12 (Marco): griglia del presidio per reparto più grande e leggibile. Con «Presidio per reparto» la colonna
+ * dei riquadri va sotto la giornata (che usa tutta la larghezza) e le caselle sono più alte con numeri più grandi. */
+.ui90 .u-day.r280-big{grid-template-columns:minmax(0,1fr)}
+.ui90 .u-day.r280-big>.u-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;align-items:start}
+.ui90 .u-day.r280-big>.u-side>.u-card{margin:0}
+.ui90 .r280-hdr{padding:6px 12px 2px;border-bottom:1px solid #eef1f5}
+.ui90 .r280-ttl{font-size:var(--ds-fs)}.ui90 .r280-ttl small{color:var(--ds-muted);font-size:var(--ds-fs-xs);white-space:normal}
+.ui90 .u-day.r280-big .r280-row{min-height:40px}
+.ui90 .u-day.r280-big .r280-tr{height:36px}
+.ui90 .u-day.r280-big .r280-s{font-size:15px;line-height:32px;border-right:1px solid rgba(255,255,255,.9)}
+.ui90 .u-day.r280-big .r280-row .nm b,.ui90 .u-day.r280-big .r280-row .u-name{font-size:15px}
+.ui90 .r280-row .nm{flex-direction:column;align-items:flex-start;gap:1px}
+
+.ui90 .r280-tot{border-top:2px solid #5d6b7a}
+.ui90 .r280-tot .nm{flex-direction:column;align-items:flex-start;gap:1px}
+.ui90 .u-day.r280-big .r280-tot{min-height:40px}
+.ui90 .u-day.r280-big .r280-tot .nm b{font-size:15px}
+.ui90 .r280-s.tot{background:#dde5ef;color:#1d2b3a;cursor:default;font-weight:800}

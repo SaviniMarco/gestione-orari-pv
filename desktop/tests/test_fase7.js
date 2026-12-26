@@ -43,7 +43,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  await nav('prod');const fte=p.locator('#p-prod .ui90 input[data-prod-field="fte_cons"]');await fte.fill('9');await fte.press('Tab');
  await until(p,()=>D.produttivita._fteConsMode85==='manual'&&D.produttivita.fte_cons===9,null,'FTE manuale');
  const est=await p.evaluate(()=>({h:calcOreDispoConsuntivo(),shown:document.getElementById('u-prod-esth')?.textContent,auto:document.querySelector('#u-prod-est [data-u="fteauto"]').disabled}));
- a.equal(est.shown,est.h.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h');a.equal(est.auto,false,'«Da contratti» disponibile con valore manuale');
+ a.equal(est.shown,require('../app/hours.js').ore(est.h)+' h');a.equal(est.auto,false,'«Da contratti» disponibile con valore manuale');
  await p.locator('#u-prod-est [data-u="fteauto"]').click();
  await until(p,()=>D.produttivita._fteConsMode85==='db'&&Math.abs(D.produttivita.fte_cons-_fteConsPresidioAttivo())<1e-9,null,'FTE da contratti');
  const kpi=await p.evaluate(()=>{const g=D.produttivita.giorni,w=GOPVWeek.model(D),days=g.map((x,i)=>i).filter(i=>Number(g[i].ricavi_cons)>0);
@@ -77,7 +77,8 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  await p.locator('#p-prod .ui90 [data-u="tab"][data-k="targets"]').click();
  const promo=p.locator('#u-targets input[data-v69="SAB"][data-k="promo_pct"]');await promo.fill('20');await promo.press('Tab');
  await until(p,()=>D.wfm_v69.daily.SAB.promo_pct===20,null,'promo SAB');
- await p.locator('#u-targets [data-u="apply"][data-k="SAB"]').click();
+ // D-387: il pulsante «Applica» non c'è più; obiettivi manuali per fascia (stessa scrittura interna) per la prova di coerenza
+ await p.evaluate(()=>v69ApplyTarget('SAB'));
  const applied=await p.evaluate(()=>{const x=v69Calc().SAB,rows=GOPV86UI.slotTable('SAB'),hours=rows.reduce((s,r)=>s+r.goal*((GOPV86.time(r.to)-GOPV86.time(r.from))/60),0);return {rec:x.recommended,hours,src:[...new Set(rows.map(r=>r.goalSource))],slots:rows.length};});
  a.deepEqual(applied.src,['obiettivo']);a.ok(Math.abs(applied.hours-applied.rec)<=applied.slots*0.5+1e-6,'ore applicate = ore raccomandate (promo compresa), a meno dell’arrotondamento a persone');
  const r2=await coherence('dopo Applica SAB');a.ok(r2.src.includes('obiettivo'));

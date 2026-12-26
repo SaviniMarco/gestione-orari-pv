@@ -5,6 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const zlib = require('zlib');
+// RS-12 (revisione 17/12): la cronologia interna «snapshots» (30 copie intere dello stato) faceva crescere il database di
+// ~2,6 MB a settimana (138 MB dopo un anno con 10 persone) e con lui ogni punto di ripristino. Ora ogni copia è compressa
+// (gzip, testo «gz1:» + base64, circa 10 volte più piccola). Stessa tabella e stesse colonne: compatibile all'indietro.
+const SNAP_GZ='gz1:';
+function packSnapshot(text){return SNAP_GZ+zlib.gzipSync(Buffer.from(String(text),'utf8'),{level:6}).toString('base64');}
+function unpackSnapshot(text){const s=String(text||'');return s.startsWith(SNAP_GZ)?zlib.gunzipSync(Buffer.from(s.slice(SNAP_GZ.length),'base64')).toString('utf8'):s;}
 const { spawn, execFileSync } = require('child_process');
 const { DatabaseSync } = require('node:sqlite');
 
@@ -25,6 +32,8 @@ const DEFAULT_PORT = 43178;
 const STARTED_AT = nowIso();
 let db;
 let lastHeartbeat = Date.now();
+// Limiti del server locale (P0-1): corpo massimo di una richiesta e chiusura per inattività (finestra chiusa).
+const MAX_BODY=256*1024*1024, IDLE_MS=Number(process.env.GOPV_IDLE_MS)||8*60*60*1000;
 let paths;
 let ownsLock=false,activeDialogs=0;
 
@@ -43,7 +52,7 @@ function docsPath(){
 function initPaths(){
   const root=ensureDir(path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'.local','share'),'GestioneOrariPV'));
   const docs=ensureDir(path.join(docsPath(),'Gestione Orari PV'));
-  paths={root,data:ensureDir(path.join(root,'data')),logs:ensureDir(path.join(root,'logs')),db:path.join(root,'data','gestione_orari.db'),log:path.join(root,'logs','server.log'),documents:docs,localBackups:ensureDir(path.join(root,'backups')),conflicts:path.join(root,'recovery'),legacyBackups:path.join(docs,'Backup','Locale'),exports:ensureDir(path.join(docs,'Export')),zucchetti:ensureDir(path.join(docs,'Export','Zucchetti')),solver:path.join(docs,'Solver','v80'),solverInput:ensureDir(path.join(docs,'Solver','Calcoli')),solverOutput:ensureDir(path.join(docs,'Solver','Calcoli')),portFile:path.join(root,'server.json')};
+  paths={root,data:ensureDir(path.join(root,'data')),logs:ensureDir(path.join(root,'logs')),db:path.join(root,'data','gestione_orari.db'),log:path.join(root,'logs','server.log'),documents:docs,localBackups:ensureDir(path.join(root,'backups')),conflicts:path.join(root,'recovery'),legacyBackups:path.join(docs,'Backup','Locale'),exports:ensureDir(path.join(docs,'Export')),zucchetti:ensureDir(path.join(docs,'Export','Zucchetti')),solver:path.join(docs,'Solver','v80'),solverInput:ensureDir(path.join(docs,'Solver','Calcoli')),solverOutput:ensureDir(path.join(docs,'Solver','Calcoli')),colab:ensureDir(path.join(docs,'Colab')),portFile:path.join(root,'server.json')};
   const migrated=path.join(root,'backup_migration_v77.done');if(!fs.existsSync(migrated)){if(fs.existsSync(paths.legacyBackups))for(const name of fs.readdirSync(paths.legacyBackups)){if(name.endsWith('.db')){const src=path.join(paths.legacyBackups,name),dst=path.join(paths.localBackups,name);if(fs.statSync(src).isFile()&&!fs.existsSync(dst))fs.copyFileSync(src,dst);}}fs.writeFileSync(migrated,nowIso());}
   const bundledSolver=path.join(APP_DIR,'..','solver');
   if(fs.existsSync(bundledSolver)){
@@ -55,6 +64,8 @@ function initPaths(){
       const dst=path.join(paths.solver,name);
       if(!fs.existsSync(dst)||!fs.readFileSync(dst).equals(bytes))fs.writeFileSync(dst,bytes);
     }
+    // T-200: il notebook anche nella cartella Colab, accanto ai file da caricare (sempre la versione del programma installato).
+    for(const [name,bytes] of kit)if(name==='1_APRI_QUESTO_SU_COLAB.ipynb'){const dst=path.join(paths.colab,name);try{if(!fs.existsSync(dst)||!fs.readFileSync(dst).equals(bytes))fs.writeFileSync(dst,bytes);}catch(e){log('Notebook Colab',e.message);}}
   }
 }
 function openDb(){
@@ -73,6 +84,19 @@ function openDb(){
   CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,event_type TEXT NOT NULL,week_start TEXT,payload TEXT,created_at TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS idx_cal_date ON calendar_events(event_date);CREATE INDEX IF NOT EXISTS idx_snap_date ON snapshots(created_at);`);
   db.prepare(`INSERT INTO meta(key,value,updated_at) VALUES('app_version',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).run(VERSION,nowIso());
+  compactSnapshots();
+}
+// RS-12: database di versioni precedenti: comprime una volta le copie non compresse e recupera lo spazio (VACUUM).
+// Se qualcosa va storto il database resta com'era (transazione) e il programma parte comunque.
+function compactSnapshots(){
+  try{
+    const rows=db.prepare(`SELECT id,payload FROM snapshots WHERE substr(payload,1,4)<>'${SNAP_GZ}'`).all();
+    if(!rows.length)return 0;
+    const up=db.prepare('UPDATE snapshots SET payload=? WHERE id=?');
+    db.exec('BEGIN');try{for(const r of rows)up.run(packSnapshot(r.payload),r.id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+    try{db.exec('PRAGMA wal_checkpoint(TRUNCATE)');db.exec('VACUUM');}catch(e){log('VACUUM non eseguito',e.message);}
+    log('Cronologia compressa',rows.length+' copie');return rows.length;
+  }catch(e){log('Compressione cronologia non eseguita',e.message);return 0;}
 }
 function setting(k,f=null){const r=db.prepare('SELECT value FROM settings WHERE key=?').get(k);return r?jsonParse(r.value,r.value):f;}
 function setSetting(k,v){if(JSON.stringify(setting(k))===JSON.stringify(v))return;db.prepare(`INSERT INTO settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at`).run(k,JSON.stringify(v),nowIso());}
@@ -109,15 +133,17 @@ function saveState(payload,reason='autosave',expectedRevision){
    return{conflict:true,error:error+' Copia locale di recupero: '+draft+'. Riapri la finestra per vedere i dati più recenti.'};
   }catch(e){log('Bozza in conflitto non salvata',e.message);return{conflict:true,error:error+' Impossibile salvare la copia di recupero. Mantieni aperta questa finestra per copiare le modifiche.'};}
  }
+ const hv0=JSON.stringify(st.hard_validation_v70??null);
  const denied=validateApproval(st,previous?JSON.parse(previous.payload):null,reason);
  if(denied)return denied;
- if(['validata','pubblicata'].includes(reason))payload=JSON.stringify(st);
+ // anomalia 01: anche il ricontrollo del server (certificazione aggiornata) va salvato
+ if(['validata','pubblicata'].includes(reason)||JSON.stringify(st.hard_validation_v70??null)!==hv0)payload=JSON.stringify(st);
  const revision=crypto.randomUUID();
  let warning=null;const ids=new Set(),matricole=new Set();for(const x of Object.values(st.turni_db)){const id=x?.employee_id||x?.matricola;if(id&&ids.has(String(id)))warning='Dati salvati. Sono presenti identificativi dipendente duplicati: correggi le matricole in anagrafica.';if(id)ids.add(String(id));if(x?.matricola){if(matricole.has(String(x.matricola)))warning='Dati salvati. Sono presenti matricole duplicate: correggile in anagrafica.';matricole.add(String(x.matricola));}}
  tx(()=>{
  db.prepare(`INSERT INTO app_state VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,app_version=excluded.app_version,schema_version=excluded.schema_version,updated_at=excluded.updated_at`).run(payload,VERSION,schema,at);
  if(reason!=='autosave')db.prepare('INSERT INTO audit_log(event_type,week_start,payload,created_at) VALUES(?,?,?,?)').run(reason,st.week_start||'',JSON.stringify({status:st.week_status_by_week?.[st.week_start]||st.week_status||'',...(['validata','pubblicata'].includes(reason)?{validation:st.hard_validation_v70}:{})}),at);
- if(['manual','validata','pubblicata','import_solver','import_dipendenti_excel','before_restore'].includes(reason)&&previous?.payload!==payload)db.prepare('INSERT INTO snapshots(kind,week_start,status,payload,created_at) VALUES(?,?,?,?,?)').run(reason,st.week_start||'',st.week_status_by_week?.[st.week_start]||st.week_status||'bozza',payload,at);
+ if(['manual','validata','pubblicata','import_solver','import_dipendenti_excel','before_restore','import_archivio'].includes(reason)&&previous?.payload!==payload)db.prepare('INSERT INTO snapshots(kind,week_start,status,payload,created_at) VALUES(?,?,?,?,?)').run(reason,st.week_start||'',st.week_status_by_week?.[st.week_start]||st.week_status||'bozza',packSnapshot(payload),at);
  db.exec('SAVEPOINT derived');try{syncState(st);db.exec('RELEASE derived');}catch(e){db.exec('ROLLBACK TO derived;RELEASE derived');warning='Dati salvati; riepiloghi non aggiornati: '+e.message;log('Indici non aggiornati',e.message);}
  setSetting('index_warning',warning);
  db.prepare("INSERT INTO meta(key,value,updated_at) VALUES('state_revision',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").run(revision,at);
@@ -134,15 +160,22 @@ function prune(dir,prefix,max){
  const dates=new Set(), months=new Set(), keep=new Set();let bytes=0;
  for(const [i,x] of files.entries()){
   const d=new Date(x.t).toISOString().slice(0,10),m=d.slice(0,7), age=(now-x.t)/86400000;
-  if((i<recent||age<=30&&!dates.has(d)||age<=366&&!months.has(m))&&(i===0||bytes+x.bytes<=budget)){
+  // UX-21 (decisione Marco 10/12): ultimi N punti di ripristino + il più recente di ogni mese per 12 mesi.
+  if((i<recent||age<=366&&!months.has(m))&&(i===0||bytes+x.bytes<=budget)){
    keep.add(x.p);bytes+=x.bytes;dates.add(d);months.add(m);
   }
  }
- for(const x of files)if(!keep.has(x.p))try{fs.unlinkSync(x.p);}catch{}
+ for(const x of files)if(!keep.has(x.p))try{fs.unlinkSync(x.p);try{fs.unlinkSync(x.p.replace(/\.db$/,'.json'));}catch{}}catch{}
 }
 function backupBytes(){let total=0;try{for(const x of fs.readdirSync(paths.localBackups,{withFileTypes:true}))if(x.isFile()&&x.name.endsWith('.db'))total+=fs.statSync(path.join(paths.localBackups,x.name)).size;}catch{}return total;}
 
-function backup(reason='manuale',drive=true){db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const code=String(setting('pv_code','PV')).replace(/[^\w-]/g,'_'),name=`GestioneOrariPV_${code}_${stamp()}.db`,local=path.join(paths.localBackups,name);if(fs.existsSync(local))fs.unlinkSync(local);db.exec(`VACUUM INTO '${quote(local)}'`);const keep=Number(setting('backup_retention',30))||30;prune(paths.localBackups,`GestioneOrariPV_${code}_`,keep);let driveTarget=null,driveError=null;const dp=setting('drive_backup_path','');if(drive&&setting('drive_backup_enabled',false)&&dp){try{ensureDir(dp);driveTarget=path.join(dp,name);fs.copyFileSync(local,driveTarget);prune(dp,`GestioneOrariPV_${code}_`,keep);}catch(e){driveError=e.message;}}const r={at:nowIso(),reason,localTarget:local,driveTarget,driveError};setSetting('last_backup',r);return r;}
+// UX-21: ogni punto di ripristino ha accanto un file .json con data, motivo e contenuto (persone, settimane, assenze).
+function pointSummary(payload){try{const st=JSON.parse(payload||'null');if(!st)return null;const weeks=new Set(Object.keys(st.week_archive||{}));if(st.week_start)weeks.add(st.week_start);
+ let assenze=0;for(const people of Object.values(st.ferie_annuali||{}))for(const days of Object.values(people||{}))assenze+=Object.keys(days||{}).length;
+ const fin=[...weeks].filter(w=>['validata','pubblicata'].includes(st.week_status_by_week?.[w]||st.week_archive?.[w]?.status)).length;
+ return {persone:Object.keys(st.turni_db||{}).length,settimane:weeks.size,settimane_validate:fin,assenze,settimana_aperta:st.week_start||'',negozio:st.nome_pv||''};}catch{return null;}}
+function writeSidecar(file,reason,payload,at){try{fs.writeFileSync(file.replace(/\.db$/,'.json'),JSON.stringify({at:at||nowIso(),reason,summary:pointSummary(payload)}));}catch(e){log('Descrizione punto di ripristino non scritta',e.message);}}
+function backup(reason='manuale',drive=true){db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const code=String(setting('pv_code','PV')).replace(/[^\w-]/g,'_'),name=`GestioneOrariPV_${code}_${stamp()}.db`,local=path.join(paths.localBackups,name);if(fs.existsSync(local))fs.unlinkSync(local);db.exec(`VACUUM INTO '${quote(local)}'`);writeSidecar(local,reason,db.prepare('SELECT payload FROM app_state WHERE id=1').get()?.payload);const keep=Number(setting('backup_retention',30))||30;prune(paths.localBackups,`GestioneOrariPV_${code}_`,keep);let driveTarget=null,driveError=null;const dp=setting('drive_backup_path','');if(drive&&setting('drive_backup_enabled',false)&&dp){try{ensureDir(dp);driveTarget=path.join(dp,name);fs.copyFileSync(local,driveTarget);try{fs.copyFileSync(local.replace(/\.db$/,'.json'),driveTarget.replace(/\.db$/,'.json'));}catch{}prune(dp,`GestioneOrariPV_${code}_`,keep);}catch(e){driveError=e.message;}}const r={at:nowIso(),reason,localTarget:local,driveTarget,driveError};setSetting('last_backup',r);return r;}
 function status(){const s=db.prepare('SELECT updated_at,length(payload) bytes FROM app_state WHERE id=1').get();return{appVersion:VERSION,dbPath:paths.db,dbBytes:fs.existsSync(paths.db)?fs.statSync(paths.db).size:0,lastStateSave:s?.updated_at||null,stateBytes:s?.bytes||0,employeeCount:db.prepare('SELECT count(*) n FROM employees').get().n,weekCount:db.prepare('SELECT count(*) n FROM weeks').get().n,calendarCount:db.prepare('SELECT count(*) n FROM calendar_events').get().n,driveEnabled:!!setting('drive_backup_enabled',false),drivePath:setting('drive_backup_path',''),retention:Number(setting('backup_retention',30))||30,backupBytes:backupBytes(),migrationBackup:setting('last_upgrade_backup',null)||setting('backup_pre_v86',null),lastBackup:setting('last_backup',null),indexWarning:setting('index_warning',null),paths};}
 async function psDialog(kind){if(process.platform!=='win32')return null;activeDialogs++;try{let script='';if(kind==='folder')script="Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description='Seleziona cartella Google Drive per backup';if($d.ShowDialog() -eq 'OK'){$d.SelectedPath}";else if(kind==='backup')script=`Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.OpenFileDialog;$d.Title='Seleziona backup';$d.Filter='Backup SQLite (*.db)|*.db';$d.InitialDirectory='${paths.localBackups.replace(/'/g,"''")}';if($d.ShowDialog() -eq 'OK'){$d.FileName}`;else script=`Add-Type -AssemblyName System.Windows.Forms;$d=New-Object System.Windows.Forms.OpenFileDialog;$d.Title='Seleziona risultato solver';$d.Filter='File JSON (*.json)|*.json';$d.InitialDirectory='${paths.solverOutput.replace(/'/g,"''")}';if($d.ShowDialog() -eq 'OK'){$d.FileName}`;return await new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-Sta','-Command',script],{windowsHide:true});let out='',err='';child.stdout.setEncoding('utf8');child.stdout.on('data',c=>out+=c);child.stderr.on('data',c=>err+=c);child.on('error',reject);child.on('close',code=>code===0?resolve(out.trim()||null):reject(new Error(err||'Scelta file non riuscita')));});}finally{activeDialogs--;lastHeartbeat=Date.now();}}
 
@@ -154,7 +187,7 @@ function restore(file){
  try{for(const x of ['-wal','-shm'])if(fs.existsSync(paths.db+x))fs.unlinkSync(paths.db+x);fs.renameSync(stage,paths.db);}finally{openDb();}
  TOKEN=crypto.randomBytes(24).toString('hex');return true;
 }
-function openPath(key){if(!['root','data','logs','documents','localBackups','exports','zucchetti','solver','solverInput','solverOutput'].includes(key))return false;const p=paths[key];if(!p)return false;ensureDir(p);if(process.platform==='win32')spawn('explorer.exe',[p],{detached:true,stdio:'ignore'}).unref();return true;}
+function openPath(key){if(!['root','data','logs','documents','localBackups','exports','zucchetti','solver','solverInput','solverOutput','colab'].includes(key))return false;const p=paths[key];if(!p)return false;ensureDir(p);if(process.platform==='win32')spawn('explorer.exe',[p],{detached:true,stdio:'ignore'}).unref();return true;}
 // D-121: rilegge l'input di un calcolo registrato (solo cartella Calcoli/<settimana>/<id>/input.json, nomi validati).
 function readSolverInput(week,id){
  week=String(week||'');id=String(id||'');
@@ -163,6 +196,51 @@ function readSolverInput(week,id){
  if(!fs.existsSync(f))return {missing:true};
  if(fs.statSync(f).size>64*1024*1024)throw new Error('File di input troppo grande.');
  return {path:f,text:fs.readFileSync(f,'utf8')};
+}
+// T-200 / D-200: cartella unica «Documenti\Gestione Orari PV\Colab» con il notebook e il file della settimana da caricare.
+// Il file resta anche nell'archivio Calcoli/<settimana>/<id>/input.json (fonte del registro calcoli); qui c'è solo una copia.
+const COLAB_NB='1_APRI_QUESTO_SU_COLAB.ipynb';
+function colabStage(week,id){
+ week=String(week||'');id=String(id||'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(week)||!/^solver-[a-z0-9-]+$/i.test(id)||id.length>120)throw new Error('Calcolo non valido.');
+ const src=path.join(paths.documents,'Solver','Calcoli',week,id,'input.json');
+ if(!fs.existsSync(src))throw new Error('File del calcolo non trovato: crealo di nuovo.');
+ const dir=ensureDir(paths.colab),input=path.join(dir,`scheduler_input_${week}.json`);
+ fs.copyFileSync(src,input);
+ const nbSrc=path.join(paths.solver||'',COLAB_NB),notebook=path.join(dir,COLAB_NB);
+ if(paths.solver&&fs.existsSync(nbSrc)&&(!fs.existsSync(notebook)||!fs.readFileSync(notebook).equals(fs.readFileSync(nbSrc))))fs.copyFileSync(nbSrc,notebook);
+ return {folder:dir,input,notebook:fs.existsSync(notebook)?notebook:null,week,id};
+}
+// Mostra un file in Esplora risorse già selezionato (così si trascina subito su Colab). Solo file della cartella Colab o dei Download.
+function colabReveal(file){
+ const f=path.resolve(String(file||'')),ok=[paths.colab,downloadsDir()].some(d=>d&&path.dirname(f)===path.resolve(d));
+ if(!ok||!fs.existsSync(f))throw new Error('File non trovato.');
+ if(process.platform==='win32')spawn('explorer.exe',['/select,',f],{detached:true,stdio:'ignore'}).unref();
+ return true;
+}
+let _downloads=null;
+function downloadsDir(){
+ if(_downloads!==null)return _downloads;
+ let p='';
+ if(process.platform==='win32'){try{p=execFileSync('powershell.exe',['-NoProfile','-Command',"(New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path"],{encoding:'utf8',windowsHide:true,timeout:10000}).trim();}catch(e){log('Cartella Download',e.message);}}
+ if(!p||!fs.existsSync(p))p=path.join(os.homedir(),'Downloads');
+ _downloads=fs.existsSync(p)?p:'';return _downloads;
+}
+// Ultimi ZIP «risultato_….zip» scaricati da Colab (le prove pilota non sono importabili e non compaiono).
+const RESULT_ZIP=/^risultato_[\w\-. ()]{1,150}\.zip$/i;
+function colabResults(){
+ const out=[];
+ for(const dir of [downloadsDir(),paths.colab]){if(!dir||!fs.existsSync(dir))continue;
+  for(const name of fs.readdirSync(dir)){if(!RESULT_ZIP.test(name))continue;const f=path.join(dir,name);let st;try{st=fs.statSync(f);}catch{continue;}
+   // Nome scritto dal notebook: risultato_<settimana>_<ultimi 12 caratteri dell'identificativo del calcolo>.zip (Edge può aggiungere « (1)»).
+   const m=name.match(/^risultato_(\d{4}-\d{2}-\d{2})_([A-Za-z0-9-]{4,12})(?: ?\(\d+\))?\.zip$/i);
+   if(st.isFile()&&st.size>0&&st.size<=64*1024*1024)out.push({name,path:f,size:st.size,mtime:st.mtime.toISOString(),week:m?m[1]:null,id_tail:m?m[2]:null});}}
+ return {downloads:downloadsDir()||null,files:out.sort((a,b)=>b.mtime.localeCompare(a.mtime)).slice(0,60)};
+}
+function colabResultRead(file){
+ const f=path.resolve(String(file||''));
+ if(!colabResults().files.some(x=>path.resolve(x.path)===f))throw new Error('File non trovato tra i risultati scaricati.');
+ return {name:path.basename(f),base64:fs.readFileSync(f).toString('base64')};
 }
 function saveText(name,text,category){
  let dir=category==='zucchetti'?paths.zucchetti:paths.exports;
@@ -181,11 +259,20 @@ function saveText(name,text,category){
  while(fs.existsSync(p))p=path.join(dir,`${q.name}_${i++}${q.ext}`);
  fs.writeFileSync(p,String(text),'utf8');return p;
 }
+// UX-21: elenco, lettura (per il ripristino selettivo) e ripristino completo di un punto; copia completa su file.
+function pointFile(name){const n=String(name||'');if(!/^[\w.-]+\.db$/.test(n)||n!==path.basename(n))throw new Error('Punto di ripristino non valido');const f=path.join(paths.localBackups,n);if(!fs.existsSync(f))throw new Error('Punto di ripristino non trovato: '+n);return f;}
+function readPoint(file){const t=new DatabaseSync(file,{readOnly:true});try{return t.prepare('SELECT payload,updated_at FROM app_state WHERE id=1').get()||null;}finally{t.close();}}
+function listPoints(){const out=[];for(const x of fs.readdirSync(paths.localBackups,{withFileTypes:true})){if(!x.isFile()||!x.name.endsWith('.db'))continue;const f=path.join(paths.localBackups,x.name),st=fs.statSync(f);
+ let meta=jsonParse((()=>{try{return fs.readFileSync(f.replace(/\.db$/,'.json'),'utf8');}catch{return 'null';}})());
+ if(!meta){let row=null;try{row=readPoint(f);}catch{}meta={at:new Date(st.mtimeMs).toISOString(),reason:/^PROTETTO_|pre_/i.test(x.name)?'aggiornamento':'precedente',summary:pointSummary(row?.payload)};try{fs.writeFileSync(f.replace(/\.db$/,'.json'),JSON.stringify(meta));}catch{}}
+ out.push({name:x.name,bytes:st.size,at:meta.at||new Date(st.mtimeMs).toISOString(),reason:meta.reason||'',summary:meta.summary||null,protected:/^PROTETTO_/.test(x.name)});}
+ return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)));}
+function exportCopy(){db.exec('PRAGMA wal_checkpoint(TRUNCATE)');const code=String(setting('pv_code','PV')).replace(/[^\w-]/g,'_'),f=path.join(paths.exports,`GestioneOrariPV_${code}_copia_completa_${stamp()}.db`);db.exec(`VACUUM INTO '${quote(f)}'`);return f;}
 function api(req,res,url){
  const send=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));};
  if(req.headers['x-gopv-token']!==TOKEN)return send(403,{error:'Token non valido'});
- lastHeartbeat=Date.now();req.setEncoding('utf8');let raw='';req.on('data',c=>{raw+=c;if(raw.length>30*1024*1024)req.destroy();});req.on('end',async()=>{try{const body=raw?JSON.parse(raw):{};const p=url.pathname;
-  if(p==='/api/uninstall'){if(process.platform!=='win32')throw new Error('Disinstallazione disponibile su Windows');const native=path.resolve(APP_DIR,'..','unins000.exe');if(!fs.existsSync(native))throw new Error('Disinstallazione non trovata: usa Impostazioni di Windows › App › Gestione Orari PV.');spawn(native,[],{cwd:os.tmpdir(),detached:true,stdio:'ignore'}).unref();return send(200,{ok:true});}if(p==='/api/heartbeat')return send(200,{ok:true});if(p==='/api/state/load')return send(200,loadState());if(p==='/api/state/save'){if(body.expectedRevision!==null&&typeof body.expectedRevision!=='string')return send(400,{error:'Ricarica il programma prima di salvare: revisione mancante.'});const result=saveState(body.payload,body.reason,body.expectedRevision);return send(result.conflict?409:result.approvalRejected?422:200,result);}if(p==='/api/status')return send(200,status());if(p==='/api/settings/get'){if(!SETTINGS_READ.has(body.key))return send(400,{error:'Impostazione non disponibile'});return send(200,{value:setting(body.key,body.fallback)});}if(p==='/api/settings/set'){const check=SETTINGS_WRITE[body.key];if(!check)return send(400,{error:'Impostazione non modificabile'});const v=check(body.value);if(v===undefined)return send(400,{error:'Valore non valido'});setSetting(body.key,v);return send(200,{ok:true});}if(p==='/api/shutdown'){send(200,{ok:true});setTimeout(()=>server.close(()=>{cleanup();process.exit(0);}),50);return;}if(p==='/api/path/open')return send(200,{ok:openPath(body.key)});if(p==='/api/backup/create')return send(200,backup(body.reason,body.includeDrive!==false));if(p==='/api/backup/configure-drive'){const f=await psDialog('folder');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(f){const test=path.join(f,'.gopv_test');fs.writeFileSync(test,'ok');fs.unlinkSync(test);setSetting('drive_backup_path',f);setSetting('drive_backup_enabled',true);}return send(200,{path:f});}if(p==='/api/backup/disable-drive'){setSetting('drive_backup_enabled',false);return send(200,{ok:true});}if(p==='/api/backup/restore'){const f=await psDialog('backup');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(!f||res.destroyed)return res.destroyed?undefined:send(200,{path:null});restore(f);return send(200,{path:f});}if(p==='/api/solver/output'){const f=await psDialog('solver');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});return send(200,f?{path:f,text:fs.readFileSync(f,'utf8')}:null);}if(p==='/api/export/save')return send(200,{path:saveText(body.fileName,body.text,body.category)});if(p==='/api/solver/input/read')return send(200,readSolverInput(body.week,body.id));return send(404,{error:'API non trovata'});
+ lastHeartbeat=Date.now();req.setEncoding('utf8');let raw='';let tooBig=false;req.on('data',c=>{if(tooBig)return;raw+=c;if(raw.length>MAX_BODY){tooBig=true;raw='';}});req.on('end',async()=>{if(tooBig){log('Richiesta troppo grande',url.pathname);return send(413,{error:'Dati troppo grandi per un solo salvataggio (oltre '+Math.round(MAX_BODY/1048576)+' MB). Niente è stato scritto: fai un backup e contatta l’assistenza.'});}try{const body=raw?JSON.parse(raw):{};const p=url.pathname;
+  if(p==='/api/uninstall'){if(process.platform!=='win32')throw new Error('Disinstallazione disponibile su Windows');const native=path.resolve(APP_DIR,'..','unins000.exe');if(!fs.existsSync(native))throw new Error('Disinstallazione non trovata: usa Impostazioni di Windows › App › Gestione Orari PV.');spawn(native,[],{cwd:os.tmpdir(),detached:true,stdio:'ignore'}).unref();return send(200,{ok:true});}if(p==='/api/heartbeat')return send(200,{ok:true});if(p==='/api/state/load')return send(200,loadState());if(p==='/api/state/save'){if(body.expectedRevision!==null&&typeof body.expectedRevision!=='string')return send(400,{error:'Ricarica il programma prima di salvare: revisione mancante.'});const result=saveState(body.payload,body.reason,body.expectedRevision);return send(result.conflict?409:result.approvalRejected?422:200,result);}if(p==='/api/status')return send(200,status());if(p==='/api/settings/get'){if(!SETTINGS_READ.has(body.key))return send(400,{error:'Impostazione non disponibile'});return send(200,{value:setting(body.key,body.fallback)});}if(p==='/api/settings/set'){const check=SETTINGS_WRITE[body.key];if(!check)return send(400,{error:'Impostazione non modificabile'});const v=check(body.value);if(v===undefined)return send(400,{error:'Valore non valido'});setSetting(body.key,v);return send(200,{ok:true});}if(p==='/api/shutdown'){send(200,{ok:true});setTimeout(()=>server.close(()=>{cleanup();process.exit(0);}),50);return;}if(p==='/api/path/open')return send(200,{ok:openPath(body.key)});if(p==='/api/backup/create')return send(200,backup(body.reason,body.includeDrive!==false));if(p==='/api/backup/configure-drive'){const f=await psDialog('folder');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(f){const test=path.join(f,'.gopv_test');fs.writeFileSync(test,'ok');fs.unlinkSync(test);setSetting('drive_backup_path',f);setSetting('drive_backup_enabled',true);}return send(200,{path:f});}if(p==='/api/restore-points/list')return send(200,{points:listPoints()});if(p==='/api/restore-points/read'){const row=readPoint(pointFile(body.name));return send(200,{payload:row?.payload||null,updatedAt:row?.updated_at||null});}if(p==='/api/restore-points/restore'){restore(pointFile(body.name));return send(200,{ok:true});}if(p==='/api/backup/export-copy')return send(200,{path:exportCopy()});if(p==='/api/backup/disable-drive'){setSetting('drive_backup_enabled',false);return send(200,{ok:true});}if(p==='/api/backup/restore'){const f=await psDialog('backup');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});if(!f||res.destroyed)return res.destroyed?undefined:send(200,{path:null});restore(f);return send(200,{path:f});}if(p==='/api/solver/output'){const f=await psDialog('solver');if(req.headers['x-gopv-token']!==TOKEN)return send(409,{error:'Database ripristinato in un’altra finestra. Ricarica il programma.'});return send(200,f?{path:f,text:fs.readFileSync(f,'utf8')}:null);}if(p==='/api/export/save')return send(200,{path:saveText(body.fileName,body.text,body.category)});if(p==='/api/solver/input/read')return send(200,readSolverInput(body.week,body.id));if(p==='/api/colab/stage')return send(200,colabStage(body.week,body.id));if(p==='/api/colab/reveal')return send(200,{ok:colabReveal(body.path)});if(p==='/api/colab/results')return send(200,colabResults());if(p==='/api/colab/result/read')return send(200,colabResultRead(body.path));return send(404,{error:'API non trovata'});
  }catch(e){log('API error',e.stack||e.message);send(500,{error:e.message});}});
 }
 function serve(req,res){
@@ -231,7 +318,7 @@ function openApp(port){
   const profile=ensureDir(path.join(paths.root,'edge-profile'));
   const url=`http://${HOST}:${port}/`;
   try{
-    const child=spawn(edgePath(),[`--app=${url}`,`--user-data-dir=${profile}`,'--no-first-run'],{detached:true,stdio:'ignore'});
+    const child=spawn(edgePath(),[`--app=${url}`,`--user-data-dir=${profile}`,'--no-first-run','--lang=it-IT','--accept-lang=it-IT,it'],{detached:true,stdio:'ignore'});
     child.on('error',e=>{
       log('Edge open error',e.message);
       try{spawn('cmd.exe',['/d','/s','/c','start','',url],{detached:true,stdio:'ignore',windowsHide:true}).unref();}catch(e2){log('Browser fallback error',e2.message);}
@@ -306,7 +393,24 @@ async function start(){
 fs.writeFileSync(paths.portFile,JSON.stringify({port,token:TOKEN,pid:process.pid,version:VERSION,startedAt:STARTED_AT}));fs.writeFileSync(lockFile,JSON.stringify({pid:process.pid,startedAt:STARTED_AT,phase:'ready'}));daily();if(process.argv.includes('--open'))openApp(port);log('Server avviato',String(port));});server.listen(DEFAULT_PORT,HOST);
 }
 const server=http.createServer(serve);server.on('error',e=>{if(e.code==='EADDRINUSE'&&!server.listening){server.listen(0,HOST);return;}log('Server error',e.stack||e.message);cleanup();process.exit(1);});
-start().catch(e=>{console.error(e.message);process.exit(1);});
+// P0-1: su Windows l'icona avvia node in una finestra nera «node»: chiuderla spegneva il programma in background
+// mentre la finestra del programma restava aperta («Failed to fetch»). Ora l'avvio dall'icona lancia il server
+// in background senza finestra e la console si chiude da sola appena il server è pronto.
+function launchInBackground(){
+ const child=spawn(process.execPath,[...process.execArgv,__filename,...process.argv.slice(2),'--background'],{detached:true,stdio:'ignore',windowsHide:true,cwd:process.cwd(),env:process.env});
+ child.unref();let done=false;const finish=(code,msg)=>{if(done)return;done=true;if(msg)console.error(msg);setTimeout(()=>process.exit(code),msg?30000:0);};
+ child.on('exit',code=>finish(code?1:0,code?'Gestione Orari PV non si è avviato (codice '+code+'). Dettagli in %LOCALAPPDATA%\\GestioneOrariPV\\logs\\server.log':null));
+ child.on('error',e=>finish(1,'Avvio in background non riuscito: '+e.message));
+ setTimeout(()=>finish(0),20000).unref?.();
+ const portFile=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'.local','share'),'GestioneOrariPV','server.json');
+ const t=setInterval(()=>{try{const info=JSON.parse(fs.readFileSync(portFile,'utf8'));if(info.pid===child.pid){clearInterval(t);finish(0);}}catch{}},250);
+}
+if(process.platform==='win32'&&process.argv.includes('--open')&&!process.argv.includes('--background')&&process.env.GOPV_NO_BACKGROUND!=='1')launchInBackground();
+else start().catch(e=>{console.error(e.message);log('Avvio non riuscito',e.message);process.exit(1);});
 function cleanup(){if(ownsLock){try{const f=path.join(paths.root,'server.lock');if(jsonParse(fs.readFileSync(f,'utf8'))?.pid===process.pid)fs.unlinkSync(f);}catch{}}try{const info=JSON.parse(fs.readFileSync(paths.portFile,'utf8'));if(Number(info.pid)===process.pid)fs.unlinkSync(paths.portFile);}catch{}try{db?.exec('PRAGMA wal_checkpoint(TRUNCATE)');db?.close();}catch{}}
-setInterval(()=>{daily();if(!activeDialogs&&Date.now()-lastHeartbeat>5*60*1000){log('Chiusura per inattività');server.close(()=>{cleanup();process.exit(0);});}},60000);
-process.on('SIGINT',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('SIGTERM',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('exit',cleanup);process.on('uncaughtException',e=>{log('Uncaught',e.stack||e.message);cleanup();process.exit(1);});
+// P0-1 (Failed to fetch): prima il server si chiudeva dopo 5 minuti senza segnali dalla finestra, cosa che succede
+// con il PC in standby o con la scheda sospesa da Edge, e da lì nessun salvataggio arrivava più al database.
+// Ora: un salto dell'orologio (standby/ibernazione) azzera l'attesa e la chiusura per inattività scatta solo dopo IDLE_MS.
+let lastTick=Date.now();
+setInterval(()=>{const now=Date.now();if(now-lastTick>3*60*1000){log('Ripresa dopo sospensione',String(Math.round((now-lastTick)/1000))+' s');lastHeartbeat=now;}lastTick=now;daily();if(!activeDialogs&&now-lastHeartbeat>IDLE_MS){log('Chiusura per inattività');server.close(()=>{cleanup();process.exit(0);});}},60000);
+process.on('SIGINT',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('SIGTERM',()=>server.close(()=>{cleanup();process.exit(0);}));process.on('exit',cleanup);process.on('uncaughtException',e=>{log('Uncaught',e.stack||e.message);cleanup();process.exit(1);});process.on('unhandledRejection',e=>log('Promessa non gestita',e?.stack||String(e)));

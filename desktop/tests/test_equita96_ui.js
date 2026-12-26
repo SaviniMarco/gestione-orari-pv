@@ -27,7 +27,7 @@ const ok=m=>console.log('PASS',m);
  await p.evaluate(()=>gopvOpenPerson('MAGAZZINO UNO'));const sel=p.locator('select[data-f="pianificazione"]');await sel.waitFor();
  a.equal(await sel.inputValue(),'auto');a.ok(await p.locator('input[data-f="escluso_presidio"]').isChecked());
  await sel.selectOption('manuale');await p.waitForFunction(()=>D.turni_db['MAGAZZINO UNO'].pianificazione==='manuale');
- await p.locator('.u-card h3:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
+ await p.locator('.u-card summary:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
  await p.locator('select[data-f="pianificazione"]').evaluate(e=>e.closest('.u-card').scrollIntoView());await p.screenshot({path:path.join(out,'equita96_scheda.png')});
  ok('scheda: «Chi pianifica i turni» separato da «Non conta nel presidio», salvato');
  // 3. file per Colab: pianificazione esportata
@@ -36,7 +36,7 @@ const ok=m=>console.log('PASS',m);
  // 4. report equità
  await p.evaluate(()=>{D.week_start='2027-03-01';v68ShowFinal('report');});const rep=p.locator('[data-eq96-report]');await rep.waitFor();
  a.match(await rep.innerText(),/Equità e rotazioni/);a.equal(await rep.locator('[data-eq96-row]').count(),5);
- await rep.locator('[data-eq96-p]').selectOption('tutto');await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
+ await p.locator('[data-eq96-p]').selectOption('tutto');/* UX-19: filtro unico della schermata (equità e storico) */await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
  await rep.screenshot({path:path.join(out,'equita96_report.png')});ok('Report e storico: tabella comparativa con periodo selezionabile (anno → storico pluriennale)');
  // 5. storico arricchito alla validazione
  const rot=await p.evaluate(()=>{D.week_start='2026-12-07';return window._v62UpdateRotazioniHistory(true);});

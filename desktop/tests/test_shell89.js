@@ -27,20 +27,20 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  await p.locator('.gopv-home').waitFor();
 
  // Navigazione per aree a 4 risoluzioni: ogni voce apre il suo pannello, il menu non copre il contenuto.
- const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length).map(x=>({id:x.id,panels:x.panels})));
- a.equal(items.length,9);// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
+ const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length&&x.menu).map(x=>({id:x.id,panels:x.panels})));
+ a.equal(items.length,16);// D-393: + «Reparti e regole di reparto» (menu Persone);// D-387: + «Prepara la settimana» e «Lavori della settimana» (menu «La settimana»);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
   for(const it of items){await p.locator(`#gopv-nav [data-nav="${it.id}"]`).click();
    await until(p,({id,panels})=>{const on=document.querySelector('#panels>.panel.on')?.id?.slice(2);return panels.includes(on)&&document.querySelector(`#gopv-nav [data-nav="${id}"]`).classList.contains('on');},it);
    const geo=await p.evaluate(()=>({nav:document.getElementById('gopv-nav').getBoundingClientRect().right,panel:document.querySelector('#panels>.panel.on').getBoundingClientRect().left}));
    a.ok(geo.panel>=geo.nav-1,`${w}×${h} ${it.id}: il menu copre il pannello (${geo.nav} > ${geo.panel})`);}
-  console.log(`PASS menu per aree ${w}×${h}: 9 voci aprono il pannello giusto, voce attiva evidenziata, nessuna sovrapposizione`);}
+  console.log(`PASS menu per aree ${w}×${h}: 10 voci aprono il pannello giusto, voce attiva evidenziata, nessuna sovrapposizione`);}
  await p.setViewportSize({width:1366,height:768});await p.locator('#gopv-nav [data-nav="home"]').click();await p.locator('.gopv-home').waitFor();
 
  // Numeri della Home = fonti uniche.
  const ref=await p.evaluate(()=>{let h=0;for(const g of Object.keys(D.entries))for(const r of D.entries[g])h+=GOPVHours.rowHours(r);return {h};});
  const kpi=await p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.gopv-home .kpi')].map(k=>[k.querySelector('.l').textContent,k.querySelector('.v').textContent.trim()])));
- a.equal(kpi['Ore pianificate'],ref.h.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h');
+ a.equal(kpi['Ore pianificate'],require('../app/hours.js').ore(ref.h)+' h');
  a.equal(kpi['Ricavi budget'],'29.400 €','B5: "4.200" deve valere 4200 €');
  a.equal(kpi['Produttività pianificata'],(29400/ref.h).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' €/h');
  a.equal(kpi['Ferie e assenze'],'1 gg');a.equal(kpi['Persone in turno'],'6 / 6');
@@ -65,12 +65,14 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  // Tempo reale: una modifica ai turni aggiorna la Home senza ricaricare.
  await p.locator('#gopv-nav [data-nav="home"]').click();await p.locator('.gopv-home').waitFor();
  await p.evaluate(()=>{D.entries.LUN[0].u2='19:00';setMod();document.body.dispatchEvent(new Event('change',{bubbles:true}));});
- const expected=(ref.h+1).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h';
+ const expected=require('../app/hours.js').ore(ref.h+1)+' h';
  await until(p,e=>[...document.querySelectorAll('.gopv-home .kpi')].find(k=>k.querySelector('.l').textContent==='Ore pianificate')?.querySelector('.v').textContent===e,expected,3000);
  console.log('PASS tempo reale: +1 h su un turno → Home aggiornata a '+expected+' senza ricaricare');
 
  // Impostazioni: tempo pieno; focus conservato durante aggiornamenti; valore non valido rifiutato.
- await p.locator('#gopv-nav [data-nav="settings"]').click();await p.locator('#p-rules #u-ft-rule').waitFor();
+ a.equal(await p.locator('#gopv-nav [data-nav="settings"]').count(),0,'nessuna voce doppia «Impostazioni del negozio»');
+ a.ok(!/[A-E] · /.test(await p.locator('#gopv-nav').innerText()),'sezioni del menu senza lettere A–E');
+ await p.evaluate(()=>gopvOpenStore());await p.locator('#p-rules #u-ft-rule').waitFor();
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/FTE.*Produttività/s,'spiegazione di a cosa serve');
  await p.locator('#p-rules #u-ft-rule [data-u="ft"]').click();const ft=p.locator('#gopv-ft');await ft.fill('7');
  await p.evaluate(()=>{D.entries.LUN[0].u2='18:00';setMod();document.body.dispatchEvent(new Event('change',{bubbles:true}));});await delay(1800);

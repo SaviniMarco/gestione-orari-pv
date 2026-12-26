@@ -80,11 +80,25 @@ function chartCard(D,c){const s=st(c),m=C().compute(D),day=c.day&&c.day!=='*'?c.
  const share=`<table class="u-tab u-c100-share"><thead><tr><th></th>${DAYS.map(g=>`<th class="n">${g}</th>`).join('')}<th class="n">Weekend</th></tr></thead><tbody>
   <tr><td>Quota ingressi</td>${DAYS.map(g=>`<td class="n">${tot[g].aperto&&inT?fmt(tot[g].ingressi/inT*100,1)+'%':'—'}</td>`).join('')}<td class="n"><b>${inT?fmt((tot.SAB.ingressi+tot.DOM.ingressi)/inT*100,1)+'%':'—'}</b></td></tr>
   <tr><td>Quota ore obiettivo</td>${DAYS.map(g=>`<td class="n">${tot[g].aperto&&hT?fmt(tot[g].obiettivo/hT*100,1)+'%':'—'}</td>`).join('')}<td class="n"><b>${hT?fmt((tot.SAB.obiettivo+tot.DOM.obiettivo)/hT*100,1)+'%':'—'}</b></td></tr>
-  <tr><td>Ore obiettivo</td>${DAYS.map(g=>`<td class="n">${tot[g].aperto?fmt(tot[g].obiettivo,1):'chiuso'}</td>`).join('')}<td class="n">${fmt(tot.SAB.obiettivo+tot.DOM.obiettivo,1)}</td></tr></tbody></table>`;
+  <tr><td>Ore obiettivo</td>${DAYS.map(g=>`<td class="n">${tot[g].aperto?fmt(tot[g].obiettivo,1):'chiuso'}</td>`).join('')}<td class="n">${fmt(tot.SAB.obiettivo+tot.DOM.obiettivo,1)}</td></tr>
+  <tr data-c100max title="Persone presenti in ogni fascia e ore massime al giorno di ciascuno: oltre questo valore l’obiettivo non è ottenibile (riposi e preferenze esclusi)"><td>Ore massime ottenibili</td>${DAYS.map(g=>`<td class="n ${tot[g].aperto&&tot[g].obiettivo>(tot[g].ottenibili??Infinity)+0.5?'warn':''}">${tot[g].aperto&&tot[g].ottenibili!=null?fmt(tot[g].ottenibili,1):'—'}</td>`).join('')}<td class="n">${fmt((tot.SAB.ottenibili||0)+(tot.DOM.ottenibili||0),1)}</td></tr></tbody></table>${decTable(m.summary.scostamento)}`;
  return `<div class="u-card u-c100" id="u-c100-chart"><h2>Curva degli ingressi e dei presidi ${c.day&&c.day!=='*'?`<small class="u-muted">${esc(DAY_LONG[DAYS.indexOf(day)])}</small>`:`<span class="u-actions">${U().seg(MODES,mode,'data-u="c100mode"')}</span>`}</h2>
   ${mode==='giorno'&&!(c.day&&c.day!=='*')?`<div class="u-card-tools">${U().seg(DAYS.map(g=>[g,g]),day,'data-u="c100day"')}</div>`:''}
   ${body}${mode==='confronto'?'':share}
   ${mode==='confronto'?'':`<p class="u-note">Barre: ingressi (scala a destra; «?» = ingressi non inseriti). Linee: persone presenti (scala a sinistra). Fondo giallo: Money Time. L’obiettivo inviato a Colab segue gli ingressi entro le ore realmente disponibili e le persone presenti in ogni fascia; non scende mai sotto il minimo.</p>`}</div>`+compareCard(D,c);}
+
+/** P2-1 (D-346): perché le ore non seguono gli ingressi — scomposizione per causa, in punti percentuali di quota. */
+function decTable(sc){if(!sc)return '';const gs=DAYS.filter(g=>sc[g]);if(!gs.length)return '';
+ const pp=v=>v==null?'—':(Math.abs(v)<0.05?'0':(v>0?'+':'')+fmt(v,1)),cls=v=>v!=null&&Math.abs(v)>=3?'warn':'';
+ const row=(k,l,t)=>`<tr data-c100dec="${k}"><td title="${esc(t)}">${l}</td>${gs.map(g=>`<td class="n ${k==='obiettivo'||k==='finale'?cls(sc[g][k]):''}">${pp(sc[g][k])}</td>`).join('')}</tr>`;
+ return `<details class="u-c100-dec" open><summary>Perché le ore non seguono gli ingressi (punti di quota per causa)</summary><table class="u-tab"><thead><tr><th></th>${gs.map(g=>`<th class="n">${g}</th>`).join('')}</tr></thead><tbody>
+  ${row('minimi','Minimi di presidio','Ore in più (o in meno) per rispettare i minimi rispetto alla sola curva')}
+  ${row('persone','Persone e ore disponibili','Persone presenti, ore di contratto e massimo ore al giorno')}
+  ${row('manuali','Obiettivi a mano e arrotondamento','Valori scritti a mano, presidio desiderato del calendario, arrotondamento a persone')}
+  ${row('obiettivo','= Scostamento dell’obiettivo','Quota ore obiettivo − quota ingressi')}
+  ${row('calcolo','Calcolo Colab / turni','Quota ore pianificate − quota ore obiettivo')}
+  ${row('finale','= Scostamento dell’orario','Quota ore pianificate − quota ingressi')}</tbody></table>
+  <p class="u-note">Esempio: SAB −4 nei minimi significa che, per coprire i minimi negli altri giorni, il sabato riceve 4 punti di quota in meno di quanto direbbero gli ingressi (1 punto ≈ ${fmt(sc[gs[0]].ore_per_punto,1)} h).</p></details>`;}
 
 /** Confronto prima/dopo la generazione (fotografia del calcolo). */
 function compareCard(D,c){const s=st(c),snaps=Object.values(D.curve_snapshots_v100||{}).filter(x=>x.week===D.week_start).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
@@ -93,7 +107,7 @@ function compareCard(D,c){const s=st(c),snaps=Object.values(D.curve_snapshots_v1
  const mode=c.day&&c.day!=='*'?'giorno':(s.mode==='confronto'?'settimana':s.mode),day=c.day&&c.day!=='*'?c.day:(s.day||'SAB');
  const rows=cmp.rows.map(r=>({...r,moneyTime:r.mt,hour:r.from.slice(0,3)+'00'}));
  const pts=points(rows,mode,day,['minimum','target','estimate','generated','current']);
- const ind=x=>x?`<td class="n">${pctS(x.copertura_obiettivo)}</td><td class="n">${pctS(x.copertura_mt)}</td><td class="n">${x.sotto_minimo}</td><td class="n">${x.sotto_obiettivo}</td><td class="n">${fmt(x.mancanti,1)} h</td><td class="n">${fmt(x.eccedenti,1)} h</td><td class="n">${fmt(x.scarto_stimato,1)} h</td>`:'<td class="n" colspan="7"><span class="u-muted">non ancora importato</span></td>';
+ const ind=x=>x?`<td class="n">${pctS(x.copertura_obiettivo)}</td><td class="n">${pctS(x.copertura_mt)}</td><td class="n">${x.sotto_minimo}</td><td class="n">${x.sotto_obiettivo}</td><td class="n">${root.GOPVHours.ore(x.mancanti)} h${x.non_soddisfabili!=null?`<div class="u-muted" style="font-size:11px">migliorabili ${root.GOPVHours.ore(x.migliorabili)} h · non ottenibili ${root.GOPVHours.ore(x.non_soddisfabili)} h</div>`:''}</td><td class="n">${root.GOPVHours.ore(x.eccedenti)} h</td><td class="n">${root.GOPVHours.ore(x.scarto_stimato)} h</td>`:'<td class="n" colspan="7"><span class="u-muted">non ancora importato</span></td>';
  const g=cmp.generated,cur=cmp.current;
  const days=DAYS.filter(d=>cur.byDay[d]).map(d=>{const a=cur.byDay[d],b=g?.byDay[d];return `<tr><td>${d}</td><td class="n">${a.quota_ingressi==null?'—':fmt(a.quota_ingressi,1)+'%'}</td><td class="n">${b?.quota_ore==null?'—':fmt(b.quota_ore,1)+'%'}</td><td class="n">${a.quota_ore==null?'—':fmt(a.quota_ore,1)+'%'}</td><td class="n ${Math.abs(a.scarto_pp||0)>3?'warn':''}">${a.scarto_pp==null?'—':(a.scarto_pp>0?'+':'')+fmt(a.scarto_pp,1)}</td><td class="n">${pctS(a.copertura)}</td><td class="n">${fmt(a.mancanti,1)}</td><td class="n">${fmt(a.eccedenti,1)}</td></tr>`;}).join('');
  return `<div class="u-card u-c100" id="u-c100-compare"><h2>Prima e dopo il calcolo <span class="u-actions">${snaps.length>1?`<select data-c100snap aria-label="Calcolo da confrontare">${snaps.map(x=>`<option value="${esc(x.id)}" ${x.id===snap.id?'selected':''}>File del ${esc(new Date(x.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}${x.generated?' · importato':''}</option>`).join('')}</select>`:''}</span></h2>

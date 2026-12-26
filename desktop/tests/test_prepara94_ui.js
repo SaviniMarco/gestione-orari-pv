@@ -31,8 +31,9 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  await saved(d=>d.turni_db?.['DIRETTORE DEMO']&&d.week_start===W,'scenario');
 
  // 1. dalla Home
- const card=p.locator('#p94-home');await card.waitFor();a.match(await card.innerText(),/Prepara la settimana · Mancanza certa · 1 mancanza da decidere/);
- await card.locator('[data-p94-open]').click();
+ // D-401: in Home un solo avviso (elenco «Cosa manca») con lo stesso esito di Genera orario
+ const row=p.locator('.gopv-home [data-todo="prepara"]');await row.waitFor();a.match(await row.innerText(),/1 mancanza certa/);a.equal(await p.locator('#p94-home').count(),0);
+ await row.getByRole('button').click();
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  a.equal(await pan.locator('.p94-state').getAttribute('data-stato'),'Mancanza certa');
  const rows=pan.locator('.p94-row:not(.obiettivo)');a.equal(await rows.count(),1,'una sola riga: fasce consecutive unite');
@@ -131,6 +132,9 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  const eq=pan.locator('#p94-equity');await eq.locator('summary.p94-h').waitFor();
  a.equal(await eq.locator('[data-pref],[data-lock]').count(),0,'nessuna scelta richiesta');
  a.match(await eq.locator('[data-eq-stima]').textContent(),/servono almeno \d+ persone.*(le assegna Colab da solo|non permette domeniche libere)/);
+ {const st=await eq.locator('[data-eq-stima]').textContent();
+  if(/le assegna Colab da solo/.test(st)){a.ok(await eq.locator('[data-eq-prio] li').count()>0,'EV-18: precedenza mostrata');a.match(await eq.locator('[data-eq-prio]').textContent(),/solo informazione: decide Colab/);a.equal(await eq.locator('[data-eq-prio] li').first().getAttribute('data-prio'),'CASSA UNO');}
+  else a.equal(await eq.locator('[data-eq-prio]').count(),0);}
  a.equal(await p.evaluate(()=>GOPV94Equity.confirm('CASSA UNO','DOM','prova')),false,'unico con chiavi: nessun riposo');
  console.log('PASS domenica: nessuna proposta da scegliere, solo la stima del presidio; nessun riposo per l’unico con le chiavi');
  await p.evaluate(()=>{GOPVWeek.writeCell(D,'CASSA TRE','DOM',GOPVWeek.parse('R'));setMod();GOPV94Prepare.render(true);});

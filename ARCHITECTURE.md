@@ -45,6 +45,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Ore dovute per persona | `week-audit83.js` `auditSchedule(...).due` | griglia, anagrafica e Home |
 | Blocchi prima del calcolo Colab | `GOPVColab.blockers` (`ui90-colab.js`) | usata anche da `renderColab` della vista classica |
 | Orari di apertura (standard e migrazione) | `app/opening90.js` (`GOPVOpening.base/effective/set/migrate`) | standard in `scheduler_cfg.apertura_gg/chiusura_gg/chiuso_gg`, eccezioni per data negli eventi del libro annuale; `produttivita.orari_apertura_gg` non è più letto (archiviato in `_orari_apertura_gg_v89`) |
+| Copertura pianificata per reparto e fascia (persone assegnate, esito, ore-persona), spostamento di reparto per una fascia, filtri della griglia | `week-audit83.js` `forState(D).deptCoverage(g)` + `app/reparti280.js` (`GOPVReparti`) | interfaccia `app/ui280-copertura.js`; non confondere con `GOPV92Feasibility.groupCoverage` (massimo ottenibile prima di Colab) |
 | Minimo e desiderato di reparto per fascia | `GOPV95Presidi` (`presidi95.js`): `weekFasce`, `reqAt`, `modeOf` | motore: `_group_min_for_slot` / `_group_target_for_slot` sulle `fasce_v95` già risolte |
 | Festività | `GOPVFestivi` (`festivi95.js`) | calendario, fasce «Festivi», controllo sul server |
 | Presidio minimo | `_prod85Min()` = `scheduler_cfg.presidio_min_default` | anche base della distribuzione delle ore budget (D-21) |
@@ -55,6 +56,7 @@ Edge (modalità app) ──HTTP 127.0.0.1 + token──▶ desktop/app/server.js
 | Barra superiore | `app/topbar91.js` (`GOPVTop`) | chiama le funzioni esistenti; testata storica e `#v75-tools` nascoste ma presenti |
 | Formato data, controlli fissi e stato «pronto» dell’esportazione Zucchetti | `app/zucchetti95.js` (`GOPV95Zuc`) | formato in `scheduler_cfg.zucchetti_profile.date_format` (letto da `analyzeZ63`); `rules_v61.zucchetti.data_format` è solo una copia; matricola/causale/orari e regole delle assenze sempre obbligatorie (D-66) |
 | Registro dei calcoli Colab, impronta dei dati, controllo di identità di un risultato, mappa dei nomi del calcolo, stati dello storico, ZIP, import atomico, versioni e durata del calcolo | `app/calcoli96.js` (`GOPV96Runs`) | `v72ValidateSolverIdentity` delega a `GOPV96Runs.validate`; motore: monitoraggio e arresto in `_V96` (D-124/D-125) |
+| Cartella Colab (notebook + file della settimana), percorsi copiabili, ultimo ZIP scaricato, area di trascinamento | `app/colab200.js` (`GOPVColabFiles`), server `colabStage`/`colabReveal`/`colabResults` | pagina Genera con Colab; import sempre tramite `gopvImportSolverFile` |
 | Classificazione dei turni (mattina, pomeriggio, intermedio, spezzato, apertura, chiusura) | `app/rotation93.js` (`GOPV93Rotation.classify`) | identica nel motore (`_v96_shift_type`, `_v93_shift_flags`); casi in `tests/fixtures/classificazione96.json` (D-142) |
 | Equità: misure nello storico, persone da pianificare, report comparativo | `app/equita96.js` (`GOPV96Equita`) | stesso algoritmo del motore (`_v96_history_stats`, `_v96_equity_targets`); verificato da `test_equita96.py` (D-140…D-147) |
 

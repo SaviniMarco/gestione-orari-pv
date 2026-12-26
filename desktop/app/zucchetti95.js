@@ -16,7 +16,7 @@ const FIXED={
  zucchetti_matricola:['Matricola del dipendente','Zucchetti riconosce la persona solo dalla matricola: una riga senza matricola verrebbe scartata o attribuita alla persona sbagliata. Se manca, l’esportazione si blocca e indica chi correggere in Persone.'],
  zucchetti_causale:['Codice delle causali','Senza codice Zucchetti non sa quale assenza registrare (ferie, permesso, malattia) e la giornata risulterebbe scoperta. Il codice si imposta in «Codici causali e profilo Zucchetti».'],
  zucchetti_orari:['Orari validi','Fasce incomplete, sovrapposte o con l’uscita prima dell’entrata vengono rifiutate dall’importazione o generano ore sbagliate in busta paga.'],
- indisponibilita:['Indisponibilità','Una persona indicata come non disponibile non può ricevere turni in quella giornata o fascia.'],
+ indisponibilita:['Indisponibilità tassative','Una persona indicata come non disponibile non può ricevere turni in quella giornata o fascia. Se per una persona è solo una preferenza, scegli «Da evitare se possibile» nella sua scheda (Disponibilità) o in Ferie e assenze.'],
  ferie_malattia_permessi:['Ferie, malattia e permessi','Un’assenza approvata non può essere coperta con un turno: la persona non è in negozio.'],
  formazione_fuori_pv:['Formazione fuori negozio','Le ore di formazione contano nel contratto ma la persona non è in negozio, quindi non copre il presidio.']};
 const ZUC_KEYS=['zucchetti_matricola','zucchetti_causale','zucchetti_orari'];
@@ -24,7 +24,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const state=()=>typeof D!=='undefined'?D:root.D;
 const weekStatus=D=>D.week_status_by_week?.[D.week_start]||D.week_status||'bozza';
 const STATUS_TXT={bozza:'in bozza',modificata:'modificata dopo la validazione'};
-function exportBlock(D){const st=weekStatus(D);return st==='validata'||st==='pubblicata'?null:`Esportazione Zucchetti bloccata: la settimana è ${STATUS_TXT[st]||st}. Zucchetti deve ricevere solo l’orario definitivo: in «Verifica e pubblica» valida la settimana, poi scarica il CSV. Per un controllo senza importare usa «Scarica CSV controllo» nell’anteprima.`;}
+// RS-01: lo stato «validata/pubblicata» non basta. Se dopo la validazione sono cambiati i dati da cui dipende il controllo
+// (es. ripristino di persone e contratti senza chiavi), il controllo di ADESSO ha violazioni bloccanti: la settimana è
+// «da ricontrollare» e l'esportazione finale resta bloccata. Il documento pubblicato resta conservato com'era.
+function reviewIssues(D){try{const A=root.GOPVWeekAudit;if(!A?.forState)return null;const r=A.forState(D).auditSchedule();return r.ok?null:r.errors;}catch(e){return [{message:'controllo non eseguibile: '+e.message}];}}
+function exportBlock(D){const st=weekStatus(D);
+ if(st!=='validata'&&st!=='pubblicata')return `Esportazione Zucchetti bloccata: la settimana è ${STATUS_TXT[st]||st}. Zucchetti deve ricevere solo l’orario definitivo: in «Verifica e pubblica» valida la settimana, poi scarica il CSV. Per un controllo senza importare usa «Scarica CSV controllo» nell’anteprima.`;
+ const bad=reviewIssues(D);if(!bad)return null;
+ return `Esportazione Zucchetti bloccata: la settimana è ${st} ma va ricontrollata. Dopo la ${st==='pubblicata'?'pubblicazione':'validazione'} sono cambiati dati da cui dipende il controllo e ora ci sono ${bad.length} ${bad.length===1?'violazione bloccante':'violazioni bloccanti'} (${String(bad[0]?.message||'').slice(0,160)}). La versione pubblicata resta conservata; correggi i dati o riapri la settimana, poi valida di nuovo.`;}
 
 function profile(D){D.scheduler_cfg=D.scheduler_cfg||{};const c=D.scheduler_cfg;if(!c.zucchetti_profile)c.zucchetti_profile={...PROFILE0,causali_map:{}};return c.zucchetti_profile;}
 function dateFormat(D){const f=D?.scheduler_cfg?.zucchetti_profile?.date_format;return FORMATS.some(x=>x[0]===f)?f:'DD/MM/YYYY';}
@@ -45,8 +52,9 @@ function readiness(D){D=D||state();let a=null;try{a=root.v63AnalyzeZucchetti?.()
  const rows=a.rows.length,bad=a.issues.filter(x=>x.level==='bad'),warn=a.issues.filter(x=>x.level==='warn');
  if(!D.week_start)return {key:'noweek',cls:'bad',text:'Settimana non selezionata: niente da esportare.',ready:false,rows,bad:bad.length,warn:warn.length};
  if(!rows)return {key:'empty',cls:'u-muted',text:'Niente da esportare: la settimana non ha ancora turni né assenze. Il controllo del tracciato partirà quando l’orario sarà compilato.',ready:false,rows,bad:0,warn:warn.length};
- if(bad.length)return {key:'bad',cls:'bad',text:`Non esportabile: ${bad.length} ${bad.length===1?'errore bloccante':'errori bloccanti'} nel tracciato. Apri l’anteprima per vedere chi correggere.`,ready:false,rows,bad:bad.length,warn:warn.length};
+ if(bad.length)return {key:'bad',cls:'bad',text:`Non esportabile: ${bad.length} ${bad.length===1?'errore bloccante':'errori bloccanti'} nel tracciato (es. ${String(bad[0]?.msg||'').replace(/\.$/,'')}). Apri l’anteprima per vedere chi correggere.`,ready:false,rows,bad:bad.length,warn:warn.length};
  const prof=warn.length?' Profilo Zucchetti non ancora verificato sul tracciato aziendale.':'';
+ if((st==='validata'||st==='pubblicata')&&reviewIssues(D))return {key:'review',cls:'bad',text:'Settimana da ricontrollare: dopo la validazione sono cambiati dati da cui dipende il controllo. Esportazione bloccata finché non è di nuovo valida.',ready:false,rows,bad:0,warn:warn.length};
  if(st!=='validata'&&st!=='pubblicata')return {key:'notvalid',cls:'warn',text:`Tracciato corretto (${rows} righe). L’esportazione si sblocca quando la settimana è validata.${prof}`,ready:false,rows,bad:0,warn:warn.length};
  return {key:warn.length?'readywarn':'ready',cls:warn.length?'warn':'ok',text:`Pronta per l’esportazione: ${rows} righe, data ${formatLabel(dateFormat(D))}.${prof}`,ready:true,rows,bad:0,warn:warn.length};}
 
@@ -66,6 +74,6 @@ function installExport(){const old=root.esportaZucchetti;if(typeof old!=='functi
 // Altri moduli possono ridefinire esportaZucchetti dopo l'avvio: il controllo si reinstalla finché la pagina è aperta.
 let tries=0;const tick=setInterval(()=>{const a=install(),b=installExport();if((a&&b&&++tries>100))clearInterval(tick);},100);install();installExport();
 
-root.GOPV95Zuc={exportBlock,FORMATS,FIXED,ZUC_KEYS,dateFormat,formatLabel,setDateFormat,mirror,isFixed,fixedRow,readiness,classicHtml,setFromUi};
+root.GOPV95Zuc={reviewIssues,exportBlock,FORMATS,FIXED,ZUC_KEYS,dateFormat,formatLabel,setDateFormat,mirror,isFixed,fixedRow,readiness,classicHtml,setFromUi};
 if(typeof module==='object'&&module.exports)module.exports=root.GOPV95Zuc;
 })(typeof window!=='undefined'?window:globalThis);

@@ -44,3 +44,4 @@
 .w95-wait{border:1px dashed var(--ds-line);border-radius:var(--ds-radius);padding:6px 10px;margin:6px 0;color:var(--ds-muted)}.w95-wait summary{cursor:pointer}
 .w95-propose{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--ds-acc-bg);border-radius:var(--ds-radius);padding:6px 12px;margin:0 0 10px}
 #gopv-top .st[data-phase]{text-transform:none}
+.w95-todo .w95-now{font-size:12px;font-weight:600;color:var(--ds-acc);padding:0 10px}

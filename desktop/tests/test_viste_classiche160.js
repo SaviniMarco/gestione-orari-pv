@@ -40,7 +40,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(await p.locator(`#p-LUN .u-tl[data-key="tl|${who}"] .nm`).innerText(),new RegExp(other));
  console.log(`PASS vista giorno: + Vincolo e Stampa giorno, nota e reparto del giorno salvati sulla riga (${who} → ${other} solo lunedì)`);
 
- // 3. Ferie e calendario: strumenti del calendario e ore di assenza mese/anno (prima solo «Vista dipendente» classica).
+ // 3. Ferie e assenze: strumenti del calendario e ore di assenza mese/anno (prima solo «Vista dipendente» classica).
  await p.evaluate(()=>{const y=(D.ferie_annuali=D.ferie_annuali||{})['2026']=D.ferie_annuali['2026']||{};y['VERDI SARA']={...(y['VERDI SARA']||{}),'2026-12-09':{tipo:'ferie',stato:'approvato'}};delete y['VERDI SARA']['2026-12-09'].ore;setMod();});
  await nav('ferie');
  const tools=await p.evaluate(()=>[...document.querySelectorAll('#p-ferie .u-tools-m [data-u="go"]')].map(x=>JSON.parse(x.dataset.args)[0]).filter(f=>f.startsWith('_v62')));
@@ -48,12 +48,12 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.evaluate(t=>t.every(f=>typeof window[f]==='function'),tools),true);
  const ore=await p.evaluate(()=>{const tr=[...document.querySelectorAll('#u-cal tbody tr')].find(r=>r.querySelector('th').textContent==='VERDI SARA');const c=[...tr.querySelectorAll('td.n')];return c.map(x=>x.textContent);});
  const days=await p.evaluate(()=>Object.values(D.ferie_annuali['2026']['VERDI SARA']).filter(e=>e&&e.stato!=='respinto').length);
- const exp=(days*40/7).toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1});
+ const exp=require('../app/hours.js').ore(days*40/7);
  a.equal(ore[1],exp,`${days} giorni di ferie con contratto 40 h = ${exp} h`);a.equal(ore[2],exp);
  console.log('PASS ferie e calendario: 4 strumenti del calendario collegati, ore di assenza mese/anno (40 h ÷ 7 per giorno)');
 
  // 4. Regole › Negozio (punto 30): dati negozio e tempo pieno con spiegazione; Impostazioni apre questa scheda.
- await p.locator('#gopv-nav [data-nav="settings"]').click();await p.locator('#p-rules #u-ft-rule').waitFor();
+ await p.evaluate(()=>gopvOpenStore());/* P1-7: voce di menu tolta, stessa schermata */await p.locator('#p-rules #u-ft-rule').waitFor();
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/FTE = ore di contratto ÷ ore di un tempo pieno/);
  a.match(await p.locator('#p-rules #u-ft-rule').innerText(),/settimane passate non vengono ricalcolate/);
  await p.locator('#p-rules [data-store="nome_pv"]').fill('');await p.locator('#p-rules [data-store="nome_pv"]').press('Tab');
@@ -73,14 +73,14 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log(`PASS causali: ${cau.n} giornaliere e ${cau.nw} settimanali con modifica ed eliminazione`);
 
  // 6. Reparti: opzioni avanzate (continuità, prestiti, priorità) prima solo nella tabella classica.
- await p.locator('#p-rules [data-u="topic"][data-k="reparti"]').click();await p.locator('#p-rules .r95-adv summary').click();
- await p.locator('#p-rules [data-r95advn^="0|priorita|"]').fill('7');await p.locator('#p-rules [data-r95advn^="0|priorita|"]').press('Tab');
- await p.locator('#p-rules [data-r95advn^="0|min_blocco_reparto_min|"]').fill('4,5');await p.locator('#p-rules [data-r95advn^="0|min_blocco_reparto_min|"]').press('Tab');
- await p.locator('#p-rules [data-r95advn^="0|max_persone_tollerate_giorno|"]').fill('99');await p.locator('#p-rules [data-r95advn^="0|max_persone_tollerate_giorno|"]').press('Tab');
- await p.locator('#p-rules [data-r95adv="0|consenti_fallback_reparti"]').uncheck();await delay(200);
+ await p.evaluate(()=>gopvShowReparti());await p.locator('#p-rep393 .r393-colab summary').click();/* D-393 */
+ await p.locator('#p-rep393 [data-r95advn^="0|priorita|"]').fill('7');await p.locator('#p-rep393 [data-r95advn^="0|priorita|"]').press('Tab');
+ await p.locator('#p-rep393 [data-r95advn^="0|min_blocco_reparto_min|"]').fill('4,5');await p.locator('#p-rep393 [data-r95advn^="0|min_blocco_reparto_min|"]').press('Tab');
+ await p.locator('#p-rep393 [data-r95advn^="0|max_persone_tollerate_giorno|"]').fill('99');await p.locator('#p-rep393 [data-r95advn^="0|max_persone_tollerate_giorno|"]').press('Tab');
+ await p.locator('#p-rep393 [data-r95adv="0|consenti_fallback_reparti"]').uncheck();await delay(200);
  const g0=await p.evaluate(()=>{const g=D.gruppi_presidio[0];return [g.priorita,g.min_blocco_reparto_min,g.max_persone_tollerate_giorno??3,g.consenti_fallback_reparti];});
  a.deepEqual(g0,[7,270,3,false],'priorità 7, blocco 4,5 h = 270 min, 99 rifiutato, prestiti spenti');
- a.equal(await p.locator('#p-rules .r95-adv').evaluate(x=>x.open),true,'il pannello resta aperto dopo il salvataggio');
+ a.equal(await p.locator('#p-rep393 .r393-colab').evaluate(x=>x.open),true,'il pannello resta aperto dopo il salvataggio');
  console.log('PASS reparti: opzioni avanzate salvate (priorità, blocco minimo, prestiti), valore fuori scala rifiutato');
 
  a.deepEqual(errors,[],errors.join(' / '));console.log('PASS nessun errore JavaScript');

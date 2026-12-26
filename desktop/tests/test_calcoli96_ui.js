@@ -15,7 +15,7 @@ function backups(){return fs.readdirSync(root,{recursive:true}).filter(f=>/Gesti
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 function solution(input,extra={}){
  const turni=Object.fromEntries(DAYS.map((d,i)=>[d,input.dipendenti.map((e,k)=>(k+i)%7<5?{nome:e.nome,e1:'09:00',u1:'13:00',e2:'14:00',u2:'18:00',gruppo:e.gruppo_presidio||''}:{nome:e.nome,tipo:'riposo'})]));
- return {week_start:input.week_start,solver_input_id:input.solver_input_id,solver_engine_version:'v80_COPERTURA_REPARTI',solver_engine_build:'v96.1',solver_status:'FEASIBLE',solver_solution_mode:'A_COMPLETA',
+ return {week_start:input.week_start,solver_input_id:input.solver_input_id,solver_engine_version:'v80_COPERTURA_REPARTI',solver_engine_build:'v99.2',solver_status:'FEASIBLE',solver_solution_mode:'A_COMPLETA',
   esito_v93:{codice:'COMPLETO',importabile:true,messaggio:'Orario completo.',persone_con_turno:input.dipendenti.length,ore_assegnate:400,scoperture:{fasce_sotto_minimo_negozio:0},primo_orario_completo_s:28.2,tempo_totale_s:300},
   monitoraggio_v96:{modalita:'bilanciata',arresto:{motivo:'nessun miglioramento significativo da 180 s',t:300},prima_soluzione_completa:{t:28.2,indicatori:{fabbisogno_pct:71}},finale:{t:300,indicatori:{fabbisogno_pct:78}},miglioramenti:12},
   turni,...extra};
@@ -41,7 +41,7 @@ const unified=(input,sols)=>({schema:'v74_pianificazione_unificata',week_start:i
  a.match(dialogs.join('|'),/stessi dati/,'doppione segnalato prima di creare il secondo file');
  const in1=JSON.parse(fs.readFileSync(e1.path,'utf8')),in2=JSON.parse(fs.readFileSync(e2.path,'utf8'));
  a.notEqual(in1.solver_input_id,in2.solver_input_id);a.equal(in1.app_version,await p.evaluate(()=>GOPVVersion.version),'versione reale del programma nel file (non più v74)');
- a.equal(in1.config.arresto_v96.modalita,'bilanciata');a.equal(in1.versioni_v96.motore_atteso,'v96.1');
+ a.equal(in1.config.arresto_v96.modalita,'bilanciata');a.equal(in1.versioni_v96.motore_atteso,'v99.2');
  const runs=await p.evaluate(()=>Object.keys(D.ui_v66.solver_runs96));a.deepEqual(runs.sort(),[in1.solver_input_id,in2.solver_input_id].sort());
  await until(()=>Object.keys(stored().ui_v66?.solver_runs96||{}).length===2,'registro salvato in SQLite');
  console.log('PASS due file della stessa settimana: entrambi registrati con mappa e impronta, doppione segnalato, versioni reali nel file');
@@ -87,7 +87,7 @@ const unified=(input,sols)=>({schema:'v74_pianificazione_unificata',week_start:i
  await p.evaluate(()=>v66ShowColab?.()||switchTab('colab'));await p.waitForTimeout(800);
  const hist=await p.locator('[data-v96="storico"]').innerText();
  a.match(hist,/Importato \(soluzione B\)/);a.match(hist,/Dati cambiati dopo il calcolo/);// la griglia ora contiene il risultato importatoa.doesNotMatch(hist,/In attesa|in esecuzione/i);
- a.match(await p.locator('[data-v96="versioni"]').innerText(),/motore v96\.1/);
+ a.match(await p.locator('[data-v96="versioni"]').innerText(),/motore v99\.2/);
  await p.locator(`tr[data-run="${in1.solver_input_id}"] button`).click();const det=await p.locator('dialog.gopv96-dlg').innerText();
  a.match(det,/Mappa dei nomi\s+conservata/);a.match(det,/fabbisogno 71% → 78%/);a.match(det,/Bilanciata/);await p.locator('dialog.gopv96-dlg [data-close]').click();
  console.log('PASS storico: importato / dati cambiati dopo il calcolo, nessun «in attesa»; dettaglio con versioni, mappa e miglioramento');

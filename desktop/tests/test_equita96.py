@@ -138,7 +138,7 @@ ok(ft1 == [('LUN', '09:00')], f'pianificato a mano: solo il turno scritto dal di
 
 # 4c. storico: chi ha lavorato tutte le domeniche riposa (proporzionale, livello equita')
 d = settimana.hist_mario_dom(settimana.base())
-out = solve(d, 40)
+out = solve(d, 60)  # P3-2 (09/12): con 40 s il livello fabbisogno a volte non si chiude e l'equita' non entra
 c = counts(d, out)
 ok(c['MARIO SINTETICO']['domenica'] == 0, f"MARIO (10 domeniche su 10) non lavora la domenica; domeniche: {[c[n]['domenica'] for n in c]}")
 

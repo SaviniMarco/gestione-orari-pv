@@ -15,7 +15,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  a.ok(info);
  browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
  const ctx=await browser.newContext({acceptDownloads:true,viewport:{width:1024,height:740}}),page=await ctx.newPage(),errors=[];
- page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.setDefaultTimeout(20000);
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.setDefaultTimeout(60000);  // CircleCI (2 vCPU condivise): l'import annuale ha superato 20 s una volta
  await page.goto('http://127.0.0.1:'+info.port);await page.waitForFunction(()=>window.__V64_HOOKS__);await page.waitForTimeout(4300);
  await page.evaluate(w=>{
   D.codice_negozio='075';D.nome_pv='Fixture v86';D.week_start=w;D.week_status='bozza';D.week_status_by_week={[w]:'bozza'};
@@ -47,7 +47,7 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  a.equal(await page.evaluate(()=>_maxTestePresidioDisponibili(0,9)),9);
  console.log('PASS browser: FTE ufficiale 0 scritto in SQLite; 10 persone con un contratto zero, 9 dopo ferie');
  await go('archive');
- const dl=page.waitForEvent('download').catch(()=>null);await page.getByRole('button',{name:'Scarica modello Excel'}).click();await page.waitForTimeout(300);const download=await dl;a.ok(download,await page.locator('#p86-msg').textContent());
+ const dl=page.waitForEvent('download').catch(()=>null);await page.getByRole('button',{name:'Modello solo produttività'}).click();await page.waitForTimeout(300);const download=await dl;a.ok(download,await page.locator('#p86-msg').textContent());
  const xlsx=await download.path();a.ok(xlsx);const zip=await Zip.loadAsync(fs.readFileSync(xlsx));
  a.match(await zip.file('xl/worksheets/sheet3.xml').async('string'),/2026-12-28/);
  if(process.env.GOPV_TEST_PYTHON){
@@ -65,8 +65,13 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  const payload=await X.write(plain,Zip,'nodebuffer'),upload=page.getByLabel('Importa Excel annuale');
  await upload.setInputFiles({name:'Annuale.xlsx',buffer:payload,mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
  await page.getByRole('heading',{name:'Anteprima Excel · 2026'}).waitFor();
+ // run-ci 98.6.0: su CPU lenta il backup cadeva mentre i livelli storici riscrivono la marca di versione (branding74, 7,2 s
+ // dopo l'avvio) e l'import si fermava su «dati cambiati». Qui la riscrittura avviene sempre durante il backup.
+ await page.route('**/api/backup/create',async r=>{await page.evaluate(()=>{D._app_version='marca riscritta durante il backup';});await r.continue();});
  await page.getByRole('button',{name:'Conferma importazione'}).click();
- await page.waitForFunction(()=>document.getElementById('p86-msg')?.textContent.includes('Importate'));
+ await page.waitForFunction(()=>/Importate|cambiati/.test(document.getElementById('p86-msg')?.textContent||''));
+ a.match(await page.evaluate(()=>document.getElementById('p86-msg').textContent),/Importate/,'una marca di versione riscritta durante il backup non blocca l\'import');
+ await page.unroute('**/api/backup/create');
  const now=await page.evaluate(()=>({b:calcOreDispo(),c:calcOreDispoConsuntivo(),traffic:D.produttivita.curva_ingressi.LUN['09:00'],start:GOPVWeekAudit.effectiveConfig(D).apertura_gg.LUN}));
  a.equal(now.b,343.25);a.equal(now.c,0);a.equal(now.traffic,40);a.equal(now.start,'09:30');
  await saved(d=>P.week(d.produttivita.annual86,week).budget.sales===1234.56);
@@ -78,8 +83,9 @@ async function saved(pred){for(let i=0;i<80;i++){try{if(pred(stored()))return;}c
  await saved(d=>!P.week(d.produttivita.annual86,week).budget&&P.week(d.produttivita.annual86,week).actual.fte===0).catch(async e=>{console.error(await page.locator('#p86-msg').textContent(),P.week(stored().produttivita.annual86,week),await page.evaluate(()=>GOPV86.book(D.produttivita).lastImport?.changes));throw e;});
  a.equal(await page.evaluate(()=>GOPV86UI.open('LUN')[0]),540);a.equal(await page.evaluate(()=>D.produttivita.curva_ingressi.LUN?.['09:00']??null),null);
  console.log('PASS browser: reimportazione invariata, annulla ultima importazione senza perdere lo zero preesistente');
- await go('week');await f('budget','fte').fill('8,6');await f('budget','fte').press('Tab');
- await go('traffic');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').blur();
+ // UX-02: budget della settimana nel Calendario annuale (vista Settimana).
+ await page.evaluate(()=>gopvOpenCalendar({view:'settimana',tab:'budget'}));{const c=page.locator('#p-cal330.on [data-week-field="budget.fte"]');await c.fill('8,6');await c.press('Tab');}
+ await page.evaluate(()=>v68ShowDemand('prod'));await page.locator('#p-prod.on .ui90').waitFor();await go('traffic');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').fill('77');await page.locator('#p-prod .ui90 input[data-g="LUN"][data-ora="09:00"]').blur();
  await page.evaluate(to=>{
   D.week_archive[to]={status:'bozza',entries:Object.fromEntries(GG.map(g=>[g,[]]))};
   const b=GOPV86.book(D.produttivita);GOPV86.apply(b,2027,[{path:['weeks',to,'budget','fte'],value:7.25},{path:['weeks',to,'actual','fte'],value:4.25}], 'Fixture');

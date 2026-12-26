@@ -13,7 +13,8 @@ const status=(s,bad=false)=>{msg=s;const el=document.getElementById('p86-msg');i
 const isReady=()=>!window.GOPVDesktop||window.__GOPV_READY__===true;
 function normalOpen(g){
  // Fase 7: orario del negozio da fonte unica (opening90.js); le eccezioni per data sono gli eventi (open()).
- const o=GOPVOpening.base(D,g);if(!o)return null;const a=A.time(o.a),b=A.time(o.b);return a<b?[a,b]:null;
+ // v330: con il calendario annuale l'orario della settimana viene dal periodo/festività (eventi del giorno in open()).
+ const o=window.GOPVCal?GOPVOpening.base({scheduler_cfg:GOPVCal.patchConfig(D,D.scheduler_cfg||{})},g):GOPVOpening.base(D,g);if(!o)return null;const a=A.time(o.a),b=A.time(o.b);return a<b?[a,b]:null;
 }
 function eventFor(g){
  const s=D.week_start;if(!A.validDate(s))return null;
@@ -62,10 +63,18 @@ function projectBudget(){
   const copyKeys=['fte_bdg','ferie_ore_sett','strao_bdg'], prev=(a.overrides[s]??={}).budgetBase??=Object.fromEntries([...copyKeys.map(k=>[k,pr[k]??0]),['ricavi',(pr.giorni||[]).map(g=>g.ricavi_bdg||0)],['salesEntered',!!pr._prod85SalesEntered]]);
   for(const [k,f] of [['fte_bdg','fte'],['ferie_ore_sett','vacation'],['strao_bdg','overtime']])pr[k]=b?.[f]??prev[k];
   if(b?.sales!=null){
-   const weights=A.days.map(g=>open(g)?Object.values(pr.curva_ingressi?.[g]||{}).reduce((n,x)=>n+(Number(x)||0),0):0);
+   // UX-A 3.1 (15/12): precedenza 1) budget del giorno nel calendario (inserito o importato), 2) solo il RESIDUO del budget
+   // della settimana si distribuisce sui giorni senza budget proprio (pesi ingressi, poi ore di apertura). Prima il budget della
+   // settimana veniva ridistribuito su tutti i giorni e cancellava quello del giorno (Excel: 20.822 € → 24.073 €).
+   const dates=A.days.map((_,i)=>A.day(s,i)),own=dates.map(d=>window.GOPVCal?.budgetOf?.(D,d)??null);
+   const fixed=own.reduce((n,x)=>n+(x??0),0),free=A.days.map((g,i)=>own[i]==null&&!!open(g)),rest=b.sales-fixed;
+   const weights=A.days.map((g,i)=>free[i]?Object.values(pr.curva_ingressi?.[g]||{}).reduce((n,x)=>n+(Number(x)||0),0):0);
    let count=weights.reduce((a,x)=>a+x,0);
-   if(!count){A.days.forEach((g,i)=>{const x=open(g);weights[i]=x?x[1]-x[0]:0;});count=weights.reduce((a,x)=>a+x,0);}
-   pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=count?b.sales*weights[i]/count:0;});pr._prod85SalesEntered=true;
+   if(!count){A.days.forEach((g,i)=>{const x=free[i]&&open(g);weights[i]=x?x[1]-x[0]:0;});count=weights.reduce((a,x)=>a+x,0);}
+   pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=own[i]!=null?own[i]:(count&&rest>0?rest*weights[i]/count:0);});pr._prod85SalesEntered=true;
+   // incoerenza segnalata, mai corretta in silenzio: giorni oltre la settimana, oppure tutti i giorni dati e somma diversa
+   const allOwn=own.some(x=>x!=null)&&!free.some(Boolean),diff=Math.round((fixed-b.sales)*100)/100;
+   pr._budget_incoerenza_v101=own.some(x=>x!=null)&&(diff>0.005||(allOwn&&Math.abs(diff)>0.005))?{week:s,settimana:b.sales,giorni:fixed,diff}:null;
   }else if(!b){pr.giorni?.forEach((g,i)=>{g.ricavi_bdg=prev.ricavi[i]??0;});pr._prod85SalesEntered=prev.salesEntered;delete local.budgetBase;}
  }
 }
@@ -79,7 +88,7 @@ function applyWeek({legacyTraffic=false}={}){
  const custom=a.overrides[s]?.ingress||{};
  A.days.forEach((g,i)=>{
   const o=open(g);if(!o)return;
-  const d=A.day(s,i), local=custom[g]||{}, e=eventFor(g), factor=1+(e?.pct??0)/100;
+  const d=A.day(s,i), local=custom[g]||{}, e=eventFor(g), hf=key=>A.hourFactor?A.hourFactor(e,key):1+(e?.pct??0)/100;
   for(let h=Math.floor(o[0]/60);h<Math.ceil(o[1]/60);h++){
    const key=A.clock(h*60), from=Math.max(o[0],h*60), to=Math.min(o[1],(h+1)*60);
    if(Object.hasOwn(local,key))curve[g][key]=local[key];
@@ -87,10 +96,10 @@ function applyWeek({legacyTraffic=false}={}){
     const x=A.profile(a,d,g,from,to);if(x){
      const civil=A.event(a,d), cf=1+(civil?.pct??0)/100;
      if(e===civil)curve[g][key]=x.value;
-     else if(cf!==0)curve[g][key]=x.value/cf*factor;
+     else if(cf!==0)curve[g][key]=x.value/(A.hourFactor?A.hourFactor(civil,key):cf)*hf(key);
      else {
       const t=A.get(a,+d.slice(0,4)).traffic[+d.slice(5,7)+'|'+key+'|'+g];
-      if(t)curve[g][key]=t.value*Math.max(0,Math.min(to,t.to)-Math.max(from,t.from))/(t.to-t.from)*factor;
+      if(t)curve[g][key]=t.value*Math.max(0,Math.min(to,t.to)-Math.max(from,t.from))/(t.to-t.from)*hf(key);
      }
     }
    }
@@ -134,6 +143,15 @@ function manual(el,commit=false){
  A.apply(a,y,[{path,old,value:v}],sect==='actual'?'Manuale · ufficiale':'Manuale');
  projectBudget();setMod();
 }
+// UX-02: budget della settimana (libro annuale) scritto dal Calendario annuale, per qualsiasi settimana. Stesse regole di manual().
+function setWeekBudget(s,key,raw,confirmFn){if(!A.validDate(s))throw new Error('Settimana non valida.');if(!A.fields.budget.includes(key))throw new Error('Campo non valido: '+key);
+ const v=String(raw??'').trim()===''?null:A.numeric(String(raw),key==='sales'?'itMoney':'decimal');
+ const a=B(),y=A.year(s,calendarMode()),path=['weeks',s,'budget',key],old=A.pathVal(A.get(a,y),path);
+ if(v===null)return old??null;// come manual(): campo vuoto = nessuna modifica
+ if(!Number.isFinite(v)||v<0||Math.abs(v)>1e12)throw new Error(`${A.names[key]}: numero non valido. Per i ricavi scrivi per esempio 25.000 o 25000.`);
+ if(old===v)return v;
+ if(A.plausible(key,v,typeof _maxTestePresidioAttive==='function'?_maxTestePresidioAttive():0)&&!(confirmFn||confirm)(`Valore fuori scala (${fmt(v)}). Confermi ${A.names[key]}?`))return old;
+ A.apply(a,y,[{path,old,value:v}],'Manuale · calendario');if(s===D.week_start)projectBudget();return v;}
 function editEvent(g){
  if(!isReady()||!A.validDate(D.week_start))return;
  const s=D.week_start,d=A.day(s,A.days.indexOf(g)),store=B(),y=+d.slice(0,4),path=['events',d],old=A.pathVal(A.get(store,y),path),e=old||{};
@@ -169,9 +187,9 @@ function dataTables(y,filled=true,summaryOnly=false){
   ingress.push([m,key,...inputs.map(x=>x?.value??null),...bounds]);
  }
  const ev=[A.extraHeaders.Eventi];
- if(filled)for(const [d,x] of Object.entries(yr.events).sort())ev.push([d,x.type,x.pct,x.from,x.to,x.note]);
+ if(filled)for(const [d,x] of Object.entries(yr.events).sort())ev.push([d,x.type,x.pct,x.from,x.to,x.note,A.fasceText?A.fasceText(x.fasce):'']);
  for(let i=0;i<12;i++)ev.push(Array(6).fill(null));
- return {Modello:[['GOPV86-PROD-1','Produttività annuale'],['Anno commerciale',y],['Codice PV',pv()],['Denominazione',D.nome_pv||''],['Formato valori testuali','auto'],['Orari del modello',openingSignature()],['Regola anno commerciale',calendarMode()]],Istruzioni:[['Compilazione modello Gestione Orari PV'],['Esempio Budget: FTE 8,60 · ferie 1,25 h · ricavi 12.345,67 € · straordinari 0,50 h.'],['Riempi le celle azzurre e conserva intestazioni, settimane e date. Incolla valori, senza formule.'],['Vuoto = non aggiornare. Zero = valore esplicito. Usa celle numeriche o scrivi 1.234,56 / 1,234.56.'],['In caso di importi ambigui (1.234), imposta Modello!B5 a it o en, oppure usa una cella numerica.'],['Consuntivo contiene solo dati ufficiali. Le ore pianificate non sono ore effettive.'],['Settimana: lunedì–domenica. Regola: '+(calendarMode()==='march'?'primo lunedì di marzo':'ISO')+'. Il mese associato è quello del giovedì.'],['Ingressi ed eventi: mese civile dell’anno '+y+'. Per gennaio/febbraio successivi, usa il modello dell’anno civile successivo. Le colonne nascoste conservano la durata originale.'],['Eventi ammessi: '+A.eventTypes.join(', ')+'. Per nuove righe lascia le date in formato testo.']],Budget:[cols('budget'),...weeks.map(w=>val(w,'budget'))],Consuntivo:[cols('actual'),...weeks.map(w=>val(w,'actual'))],Ingressi:ingress,Eventi:ev,...(filled?{Riepilogo:rows}:{})};
+ return {Modello:[['GOPV86-PROD-1','Produttività annuale'],['Anno commerciale',y],['Codice PV',pv()],['Denominazione',D.nome_pv||''],['Formato valori testuali','auto'],['Orari del modello',openingSignature()],['Regola anno commerciale',calendarMode()]],Istruzioni:[['Compilazione modello Gestione Orari PV'],['Esempio Budget: FTE 8,60 · ferie 1,25 h · ricavi 12.345,67 € · straordinari 0,50 h.'],['Riempi le celle azzurre e conserva intestazioni, settimane e date. Incolla valori, senza formule.'],['Vuoto = non aggiornare. Zero = valore esplicito. Usa celle numeriche o scrivi 1.234,56 / 1,234.56.'],['In caso di importi ambigui (1.234), imposta Modello!B5 a it o en, oppure usa una cella numerica.'],['Consuntivo contiene solo dati ufficiali. Le ore pianificate non sono ore effettive.'],['Settimana: lunedì–domenica. Regola: '+(calendarMode()==='march'?'primo lunedì di marzo':'ISO')+'. Il mese associato è quello del giovedì.'],['Ingressi ed eventi: mese civile dell’anno '+y+'. Per gennaio/febbraio successivi, usa il modello dell’anno civile successivo. Le colonne nascoste conservano la durata originale.'],['Eventi ammessi: '+A.eventTypes.join(', ')+'. Per nuove righe lascia le date in formato testo.'],['Variazione per fascia (facoltativa): «17:00 +50; 18:00 +80» = ingressi in più solo in quelle fasce; nella fascia sostituisce la Variazione % del giorno.']],Budget:[cols('budget'),...weeks.map(w=>val(w,'budget'))],Consuntivo:[cols('actual'),...weeks.map(w=>val(w,'actual'))],Ingressi:ingress,Eventi:ev,...(filled?{Riepilogo:rows}:{})};
 }
 async function download(filled,summary=false){
  const y=selectedYear();if(!pv()){status('Configura il codice del negozio prima di usare Excel.',true);return;}
@@ -197,7 +215,7 @@ async function importFile(el){
   const questionable=changes.filter(c=>typeof c.value==='number'&&A.plausible(c.path.at(-1),c.value,_maxTestePresidioAttive())).length;
   const mismatched=!!tables.Modello?.[5]?.[1]&&tables.Modello[5][1]!==openingSignature();
   const box=document.createElement('dialog');box.className='p86-dialog';
-  const display=x=>x===undefined?'—':typeof x==='number'?fmt(x):typeof x==='object'?x.value!=null?fmt(x.value):[x.type,x.pct!=null?fmt(x.pct)+'%':'',x.from&&x.to?x.from+'–'+x.to:'',x.note].filter(Boolean).join(' · '):x;
+  const display=x=>x===undefined?'—':typeof x==='number'?fmt(x):typeof x==='object'?x.value!=null?fmt(x.value):[x.type,x.pct!=null?fmt(x.pct)+'%':'',x.from&&x.to?x.from+'–'+x.to:'',x.fasce&&A.fasceText?'fasce '+A.fasceText(x.fasce):'',x.note].filter(Boolean).join(' · '):x;
   box.innerHTML=`<form method="dialog"><h3>Anteprima Excel · ${y}</h3><p>${changes.length} variazioni, ${changes.filter(c=>c.old!==undefined).length} sostituzioni. Le celle vuote non cancellano i dati.</p>${mismatched?'<p class="p86-warn">Gli orari del negozio sono cambiati dal download. Le medie manterranno la durata del modello.</p>':''}${manualOver||questionable?`<label class="p86-warn"><input type="checkbox" data-risk> Confermo: ${manualOver} valori manuali da sovrascrivere, ${questionable} valori fuori scala.</label>`:''}<div class="p86-scroll p86-preview"><table><thead><tr><th>Dato</th><th>Prima</th><th>Dopo</th></tr></thead><tbody>${changes.map(c=>`<tr><td>${esc(c.path.join(' · '))}</td><td>${esc(display(c.old))}</td><td>${esc(display(c.value))}</td></tr>`).join('')}</tbody></table></div><div class="p86-actions"><button value="cancel">Annulla</button><button type="button" data-commit>Conferma importazione</button></div><p role="status"></p></form>`;
   box.addEventListener('close',()=>box.remove(),{once:true});document.body.append(box);box.showModal();
   box.querySelector('[data-commit]').onclick=async ev=>{
@@ -206,9 +224,9 @@ async function importFile(el){
    try{
     if(D!==initial||D.week_start!==s||pv()!==code||B()!==store)throw Error('Settimana o negozio cambiati: riapri il file.');
     message.textContent='Salvataggio con backup preventivo…';
-    const current=JSON.stringify(D), desktop=window.GOPVDesktop;
+    const current=JSON.stringify(D), currentSig=dataSig86(D), desktop=window.GOPVDesktop;
     if(desktop){await desktop.saveState(current,'manual');await desktop.createBackup('prima_import_produttivita',false);}
-    if(D!==initial||B()!==store||JSON.stringify(D)!==current)throw Error('I dati sono cambiati durante il backup. Ripeti l’importazione.');
+    if(D!==initial||B()!==store||dataSig86(D)!==currentSig)throw Error('I dati sono cambiati durante il backup. Ripeti l’importazione.');
     const next=clone(store);A.apply(next,y,changes,'Excel · '+file.name,{imported:true});
     const oldCurve=D.produttivita.curva_ingressi, shallow=clone(Object.fromEntries(Object.entries(D.produttivita).filter(([k])=>k!=='annual86')));
     D.produttivita.annual86=next;applyWeek();_prod85Derived();
@@ -219,6 +237,9 @@ async function importFile(el){
   };
  }catch(e){status(e.message,true);if(e.importErrors)reportErrors(e.importErrors);}
 }
+// Confronto dei dati senza le marche di versione (_app_version/_schema_version): i livelli storici le riscrivono da soli
+// nei primi secondi dopo l'avvio (branding74 a 7,2 s) e non sono dati del negozio (run-ci 98.6.0, test_browser86).
+function dataSig86(x){return JSON.stringify(x,(k,v)=>k==='_app_version'||k==='_schema_version'?undefined:v);}
 function reportErrors(errors){
  const groups={};for(const e of errors){const k=e.split(': ').slice(1).join(': ').replace(/:.*/,'')||'Formato';groups[k]=(groups[k]||0)+1;}
  const box=document.createElement('dialog');box.className='p86-dialog';box.innerHTML=`<form method="dialog"><h3>Excel non importato</h3><p>Nessun dato modificato · ${errors.length} errori</p><p>${esc(Object.entries(groups).map(([k,n])=>n+' '+k).join(' · '))}</p><ol class="p86-scroll">${errors.map(e=>'<li>'+esc(e)+'</li>').join('')}</ol><button type="button" data-export>Esporta errori CSV</button><button>Chiudi</button></form>`;
@@ -247,7 +268,7 @@ function softTargets(){return window.GOPV100Curve.softTargets();}
 function riskSummary(){
  const slots=_prod85Slots(), hrs=calcOreDispoConsuntivo(), min=_prod85Min(),
   bdg=_prod85Allocation(calcOreDispo(),min), est=_prod85Allocation(hrs,min,true);
- const cfg=D.scheduler_cfg||{}, minimum=s=>{const raw=cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)];return Math.max(0,raw===''||raw==null?Number(cfg.presidio_min_default??min)||0:parseInt(raw,10)||0);};// stessa regola del file per Colab (_schHardMinForExport)
+ const cfg=window.GOPVWeekAudit?.effectiveConfig?GOPVWeekAudit.effectiveConfig(D):(D.scheduler_cfg||{}), minimum=s=>{const raw=cfg.presidio_min_fasce?.[A.days[s.gi]]?.[s.key.slice(4)];return Math.max(0,raw===''||raw==null?Number(cfg.presidio_min_default??min)||0:parseInt(raw,10)||0);};// stessa regola del file per Colab (_schHardMinForExport)
  const hoursMin=slots.reduce((n,s)=>n+minimum(s)*s.duration,0), scarce=slots.filter(s=>minimum(s)>s.cap);
  const keyRisk=A.days.flatMap((g,i)=>{
   const ss=slots.filter(s=>s.gi===i);if(!ss.length)return [];
@@ -297,8 +318,8 @@ function section(){const container87=document.getElementById('p-prod');if(contai
  const warnings=risk?[
   risk.scarce.length?`${risk.scarce.length} fasce: minimo configurato oltre il tetto preliminare.`:'',
   risk.keyRisk.length?'Avviso chiavi: '+risk.keyRisk.join(', ')+'.':'',
-  risk.hoursMin>risk.hrs+1e-8?`Minimi: ${fmt(risk.hoursMin)} h teoriche contro ${fmt(risk.hrs)} h stimate.`:'',
-  risk.hrs-risk.est.distributed>1e-6?`${fmt(risk.hrs-risk.est.distributed)} h stimate non distribuibili con disponibilità e monte ore individuale.`:''
+  risk.hoursMin>risk.hrs+1e-8?`Minimi: ${window.GOPVHours.ore(risk.hoursMin)} h teoriche contro ${window.GOPVHours.ore(risk.hrs)} h stimate.`:'',
+  risk.hrs-risk.est.distributed>1e-6?`${window.GOPVHours.ore(risk.hrs-risk.est.distributed)} h stimate non distribuibili con disponibilità e monte ore individuale.`:''
  ].filter(Boolean):[];
  const fields=(sect,vals)=>A.fields[sect].map(k=>{
   const p=r.source?.[sect]?.[k], value=vals?.[k];
@@ -306,11 +327,11 @@ function section(){const container87=document.getElementById('p-prod');if(contai
  }).join('');
  const b=r.budget||legacyRow;
  return `<section class="p86" id="p86" data-week="${esc(s)}">
- <header><div><h2>Produttività · ${w?'WK '+w.n+' / '+y:'seleziona una settimana'}</h2><p>${w?esc(w.start+' – '+w.end+' · '+month(w.month)):'Usa il calendario in alto.'} · ${esc(D.nome_pv||pv()||'Punto vendita')}</p></div><div class="p86-actions" data-area87="archive"><label>Anno Excel <select id="p86-year">${yearOpt.map(n=>`<option${n===displayYear?' selected':''}>${n}</option>`).join('')}</select></label><button onclick="GOPV86UI.download(false)">Scarica modello Excel</button><label class="p86-file">Importa Excel<input aria-label="Importa Excel annuale" type="file" accept=".xlsx" onchange="GOPV86UI.importFile(this)"></label><button onclick="GOPV86UI.download(true)">Esporta dati memorizzati</button><button onclick="GOPV86UI.undoExcel()" ${a.lastImport?'':'disabled'}>Annulla ultima importazione</button></div></header>
+ <header><div><h2>Produttività · ${w?'WK '+w.n+' / '+y:'seleziona una settimana'}</h2><p>${w?esc(w.start+' – '+w.end+' · '+month(w.month)):'Usa il calendario in alto.'} · ${esc(D.nome_pv||pv()||'Punto vendita')}</p></div><div class="p86-actions" data-area87="archive"><label>Anno Excel <select id="p86-year">${yearOpt.map(n=>`<option${n===displayYear?' selected':''}>${n}</option>`).join('')}</select></label><button onclick="GOPV86UI.download(false)" title="Vecchio modello della sola produttività: per tutto l’anno usa «Excel dell’anno»">Modello solo produttività</button><label class="p86-file">Importa modello produttività<input aria-label="Importa Excel annuale" type="file" accept=".xlsx" onchange="GOPV86UI.importFile(this)"></label><button onclick="GOPV86UI.download(true)">Esporta dati memorizzati</button><button onclick="GOPV86UI.undoExcel()" ${a.lastImport?'':'disabled'}>Annulla ultima importazione</button></div></header>
  <nav class="pv87-nav" aria-label="Viste produttività">${[['week','Settimana'],['traffic','Ingressi e presidio'],['archive','Archivio ed Excel']].map(([key,title])=>`<button type="button" data-view87="${key}" aria-pressed="${(document.getElementById('p-prod')?.dataset.view87||'week')===key}">${title}</button>`).join('')}</nav><p id="p86-msg" role="status">${esc(msg)}</p>
  <div class="p86-grid" data-area87="week">
  <article><h3>Budget</h3><div class="p86-fields">${fields('budget',b)}</div><p>Ore teoriche <strong>${fmt(b?.fte==null?null:b.fte*A.fullTimeHours())}</strong> · Ore nette <strong>${fmt(A.budgetHours(b))}</strong> · Produttività <strong>${fmt(A.ratio(b?.sales,A.budgetHours(b)))} €/h</strong></p></article>
- <article><h3>Pianificazione e stima</h3><p><strong>${db}</strong> FTE da anagrafica · <strong>${hrs} h</strong> disponibili per presidio${r.actual?.fte!=null?' (FTE ufficiali)': ''}</p><p><strong>${fmt(plan?.hours)} h</strong> pianificate · <strong>${fmt(plan?.vacation)} h</strong> ferie in planning · <strong>${fmt(plan?.overtime)} h</strong> straordinario stimato</p><p>FTE da ore pianificate: <strong>${fmt(plan?.fte)}</strong>. La stima non certifica turni fattibili.</p></article>
+ <article><h3>Pianificazione e stima</h3><p><strong>${db}</strong> FTE da anagrafica · <strong>${hrs} h</strong> disponibili per presidio${r.actual?.fte!=null?' (FTE ufficiali)': ''}</p><p><strong>${window.GOPVHours.ore(plan?.hours)} h</strong> pianificate · <strong>${window.GOPVHours.ore(plan?.vacation)} h</strong> ferie in planning · <strong>${window.GOPVHours.ore(plan?.overtime)} h</strong> straordinario stimato</p><p>FTE da ore pianificate: <strong>${fmt(plan?.fte)}</strong>. La stima non certifica turni fattibili.</p></article>
  <article><h3>Consuntivo ufficiale</h3><div class="p86-fields">${fields('actual',r.actual)}</div><p>Produttività ufficiale <strong>${fmt(A.ratio(r.actual?.sales,r.actual?.hours))} €/h</strong>. Le ore dell’orario non alimentano questo dato.</p></article>
  </div>
  <article data-area87="traffic"><h3>Ingressi ed eventi</h3><p>Profilo per mese civile e giorno. Le modifiche nella griglia si applicano solo a questa settimana.</p><div class="p86-actions"><button ${w?'':'disabled'} onclick="GOPV86UI.restoreProfile()">Ripristina profilo ingressi</button>${w?A.days.map(g=>`<button onclick="GOPV86UI.editEvent('${g}')">${g}${eventFor(g)?' · '+esc(eventFor(g).type||'Evento'):''}</button>`).join(''):''}</div></article>
@@ -367,5 +388,5 @@ function syncOpening(){
 }
 // UI 90: la nuova pagina sceglie la vista (archivio) e la conserva ai ridisegni successivi della sezione.
 function setView(v){activeView87=['week','traffic','archive'].includes(v)?v:'week';const p=document.getElementById('p-prod');if(p&&p.dataset.view87!==activeView87)p.dataset.view87=activeView87;}
-window.GOPV86UI={slotTable,riskSummary,setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned, softTargets, plannedSlot, dataTables};
+window.GOPV86UI={setWeekBudget,slotTable,riskSummary,setView,setCalendar,syncOpening,section,open,openingEvent,controlData,undoExcel,applyWeek,saveTraffic,legacyEdit,projectBudget,restoreProfile,download,importFile,editEvent,planned, softTargets, plannedSlot, dataTables};
 })();

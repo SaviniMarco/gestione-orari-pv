@@ -64,9 +64,21 @@ let ind=C.indicators(ir);
 a.equal(ind.mancanti,4,'4 ore-persona mancanti nel picco');a.equal(ind.eccedenti,4,'4 eccedenti nella fascia debole: non compensano');
 a.equal(Math.round(ind.copertura_obiettivo*10)/10,Math.round((6+4+5)/19*1000)/10);a.equal(ind.copertura_mt,60);a.equal(ind.sotto_obiettivo,1);
 a.ok(Math.abs(ind.byDay.SAB.quota_ingressi-1200/1500*100)<1e-9);
+// P2-2 (D-342): mancanza divisa in migliorabile (persone presenti) e non ottenibile (oltre le persone presenti)
+let ic=C.indicators(ir.map((x,i)=>({...x,cap:i===0?8:10})));
+a.equal(ic.migliorabili,2,'SAB 16: 8 presenti, 6 pianificati -> 2 migliorabili');a.equal(ic.non_soddisfabili,2,'obiettivo 10 con 8 presenti -> 2 non ottenibili');
+a.equal(C.indicators(ir).non_soddisfabili,null,'fotografia senza persone presenti: non calcolabile');
 ind=C.indicators(ir.map(x=>({...x,target:x.minimum})));
 a.equal(ind.copertura_obiettivo,null,'obiettivo = minimo: copertura commerciale non disponibile (non 100%)');a.equal(ind.obiettivo_significativo,false);
 console.log('PASS indicatori: scoperture ed eccedenze separate, copertura Money Time, «non disponibile» quando l’obiettivo coincide con il minimo');
+
+// ── P2-1 (D-346): scostamento quota ore vs quota ingressi scomposto per causa, somma esatta ──
+{const R=[{day:'SAB',duration:1,ingress:600,theory:6,estimate:5,sent:5,planned:4},{day:'LUN',duration:1,ingress:400,theory:4,estimate:5,sent:6,planned:6}];
+ const sc=C.decompose(R),S=sc.SAB;
+ a.ok(Math.abs(S.minimi+S.persone+S.manuali-S.obiettivo)<1e-9&&Math.abs(S.obiettivo+S.calcolo-S.finale)<1e-9,'le cause sommano allo scostamento');
+ a.ok(Math.abs(S.persone-(50-60))<1e-9,'SAB: persone disponibili -10 punti');a.ok(Math.abs(S.finale-(40-60))<1e-9,'SAB: orario 20 punti sotto gli ingressi');
+ a.equal(C.decompose([{day:'LUN',duration:1,ingress:0,theory:1,estimate:1,sent:1,planned:1}]),null,'senza ingressi: non calcolabile');}
+console.log('PASS scostamento dagli ingressi scomposto per causa (minimi, persone, manuali, calcolo)');
 
 // ── Media settimanale del grafico: giorni chiusi e dati mancanti esclusi ──
 const cr=[{day:'LUN',hour:'10:00',from:'10:00',to:'11:00',ingress:100,moneyTime:false,sent:4},{day:'MAR',hour:'10:00',from:'10:00',to:'11:00',ingress:null,moneyTime:false,sent:6},

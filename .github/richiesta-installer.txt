@@ -1,0 +1,2 @@
+Modificare questo file per chiedere a GitHub prove complete e installer.
+2026-12-26 99.2.0

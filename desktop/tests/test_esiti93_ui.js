@@ -66,11 +66,17 @@ async function saved(pred){for(let i=0;i<100;i++){try{if(pred(stored()))return;}
  console.log('PASS «R» nella griglia: nel file per Colab GRIGI MARCO MER è un riposo bloccato (riposo_esplicito)');
 
  // 4. turno manuale non conforme nel controllo prima di Colab
- await p.evaluate(()=>{GOPVWeek.writeCell(D,'BIANCHI LUCA','MAR',GOPVWeek.parse('9-12 14-17'));GOPV92Coverage.openCheck({onContinue:()=>{window.__went93=true;}});});
+ // v97 (D-311): uno spezzato corto scritto a mano è una decisione del direttore: avviso, non blocca il file per Colab.
+ const warn=await p.evaluate(()=>{GOPVWeek.writeCell(D,'BIANCHI LUCA','MAR',GOPVWeek.parse('9-12 14-17'));const pl=GOPV92Coverage.dryRunPayload().payload;const lev=GOPV92Feasibility.analyzeLevels(pl);
+  return {manuali:lev.problemi.filter(x=>x.manuale).length,avvisi:lev.avvisi_manuali.filter(x=>x.persona==='BIANCHI LUCA').map(x=>x.tipo)};});
+ a.equal(warn.manuali,0,'nessun blocco per una regola organizzativa');a.ok(warn.avvisi.includes('SPEZZATO_SOTTO_6H'),'avviso registrato: '+JSON.stringify(warn));
+ console.log('PASS turno a mano 9-12 14-17 (spezzato fino a 6 h): avviso, nessun blocco, Colab distribuisce le altre ore');
+ // Limite di legge: più di 6 h di fila senza pausa resta bloccante, con la regola spiegata.
+ await p.evaluate(()=>{GOPVWeek.writeCell(D,'BIANCHI LUCA','MAR',GOPVWeek.parse('9-16'));GOPV92Coverage.openCheck({onContinue:()=>{window.__went93=true;}});});
  const chk=p.locator('dialog.gopv92-dlg[open]');await chk.waitFor();const ct=await chk.innerText();
- a.match(ct,/Turno inserito a mano non conforme · BIANCHI LUCA · MAR 09:00-12:00 \/ 14:00-17:00/);a.match(ct,/nessuno spezzato fino a 6 h/);
+ a.match(ct,/Turno inserito a mano non conforme · BIANCHI LUCA · MAR 09:00-16:00/);a.match(ct,/oltre 6 h/);
  a.equal(await chk.locator('[data-manual-block]').count(),1);a.equal(await chk.locator('[data-go]').count(),0,'niente «Crea il file comunque»');
- console.log('PASS controllo prima di Colab: BIANCHI LUCA MAR 09:00-12:00 / 14:00-17:00 segnalato con la regola; il file non si crea «comunque»');
+ console.log('PASS controllo prima di Colab: BIANCHI LUCA MAR 09:00-16:00 (oltre 6 h senza pausa, limite di legge) bloccato con la regola');
  a.deepEqual(errors,[],'nessun errore JavaScript');
  await b.close();srv.kill();
 })().catch(async e=>{console.error(e);try{await b?.close();}catch{}srv.kill();process.exit(1);});

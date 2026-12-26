@@ -12,7 +12,7 @@ il nuovo modello (presidio_v95), compilato dalla stessa funzione dell'esportazio
 5) regola spenta: stesso minimo ignorato;
 6) file storici senza fasce_v95: stesso minimo di prima (compatibilita').
 """
-import copy, importlib.util, json, pathlib, shutil, subprocess, sys, tempfile
+import copy, importlib.util, json, os, pathlib, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'bench'))
@@ -61,7 +61,8 @@ def model(**kw):
 
 
 def run(d, t=30):
-    d = copy.deepcopy(d); d['config'].update(tempo_max_a_s=t, n_workers=2)
+    # tempo scalato come negli altri test del motore (CI: GOPV_TEST_TIME_SCALE=2, runner lenti)
+    d = copy.deepcopy(d); d['config'].update(tempo_max_a_s=int(t * float(os.environ.get('GOPV_TEST_TIME_SCALE', '1') or 1)), n_workers=2)
     return E.run_scheduler(d, allow_overtime=False, solution_label='A')
 
 
@@ -72,10 +73,13 @@ def calz(d):
 # 1) file per Colab
 d = compile_with(model())
 g = calz(d)
+# D-395: il reparto «obbligatorio» arriva a Colab come preferibile (v395) con obbligatorie = minimo in ogni fascia
+assert all(f.get('obl') == f['min'] for L in g['fasce_v95'].values() for f in L), g['fasce_v95']
+g = {**g, 'fasce_v95': {k: [{x: y for x, y in f.items() if x != 'obl'} for f in L] for k, L in g['fasce_v95'].items()}}
 assert g['fasce_v95']['LUN'] == [F('10:00', '13:30', 2)] and g['fasce_v95']['MER'] == g['fasce_v95']['LUN'], g['fasce_v95']
 assert g['fasce_v95']['MAR'] == [] and g['festivi_v95'] == ['MAR'], 'martedi 8 dicembre festivo: fasce «Festivi» = nessuna'
 assert g['fasce_v95']['VEN'] == [F('16:00', '19:00', 2)] and g['fasce_v95']['SAB'] == [F('15:00', '19:00', 2, 3)]
-assert g['modalita_v95'] == 'hard' and g['min'] == 0 and g['target'] == 0 and g['presidio_ore'] == {}
+assert g['modalita_v95'] == 'soft' and g.get('v395') is True and g['min'] == 0 and g['target'] == 0 and g['presidio_ore'] == {}
 print('PASS file per Colab: fasce per data (feriali, venerdi proprio, sabato, festivo vuoto), modalita del reparto, campi storici neutri')
 
 # 2) motore: rispetto delle fasce
