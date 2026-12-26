@@ -16,12 +16,12 @@ load('function fmtTime(raw)','// ═══════════');
 load('const shiftFields=','function _apriSlotInput(');
 load('function _salvaSlotInput(', '// Global mouseup');
 load('function currentStatus63(){','const oldAgg63=');
-load('function saveSolverInput81(','// ── IMPORT JSON TURNI DA COLAB');
+load('async function saveSolverInput81(','// ── IMPORT JSON TURNI DA COLAB');
 load('function markSolverApplied81(','function _schShowResult(');
 load('function ensure(){D.ui_v66=','function peopleCount()');
 load('function salvaImpostazioniAvanzate(){','function ripristinaImpostazioniAvanzate');
 load('  window._v61DefaultSolverStrategy=','  window._v61RulesForExport=');
-load('window.v72ValidateSolverIdentity=function(raw){','function installExport72');
+vm.runInContext(fs.readFileSync('app/calcoli96.js','utf8'),ctx);ctx.v72ValidateSolverIdentity=raw=>ctx.GOPV96Runs.validate(raw,D);// D-431: controllo in uso, non più in index.html
 const run=code=>vm.runInContext(code,ctx);
 for(const prefix of ['me','sip']){
  const v=(k,s)=>{element(prefix+'-'+k).value=s;};
@@ -73,7 +73,9 @@ console.log('PASS impostazioni avanzate → configurazione usata dal JSON: A 300
  assert(run('v81SolverProgress().exported'));assert(!run('v81SolverProgress().imported'));
  run('markSolverApplied81(payload)');assert(run('v81SolverProgress().imported'));
  ctx.payload={...payload,solver_input_id:'prova-2'};await run('saveSolverInput81(payload)');
- assert(!run('v81SolverProgress().imported'));assert.equal(run("v72ValidateSolverIdentity({solver_input_id:'prova-1',week_start:D.week_start})"),false);
+ assert(!run('v81SolverProgress().imported'));const id=(k,w)=>{ctx.r={solver_input_id:k,solver_engine_version:'v80_COPERTURA_REPARTI',week_start:w||D.week_start};return run('v72ValidateSolverIdentity(r)');};
+ // T-120: vale il risultato di ogni calcolo creato da qui per questa settimana (anche il precedente); gli altri sono respinti
+ assert.equal(id('prova-1'),true);assert.equal(id('prova-2'),true);assert.equal(id('prova-9'),false);assert.equal(id('prova-2','2026-12-07'),false);
  D.week_start='2026-12-07';assert(!run('v81SolverProgress().exported'));assert(!run('v81SolverProgress().imported'));
  console.log('PASS wizard: errore disco, file confermato, risultato applicato, nuovo calcolo e cambio settimana');
 })().catch(e=>{console.error(e);process.exitCode=1;});
