@@ -39,12 +39,12 @@ function storico(c,D,people){const an=G('_repAnalyze'),st=RS()||{};if(!an)return
  const a=an(dip,r.dal,r.al,ap,ch,pa),s=a.summary||{},rows=a.rows||[],pc=v=>s.giorni?` · ${Math.round(v/s.giorni*100)}%`:'';
  if(a.error)return hidden+`<p class="u-alert bad">${esc(a.error==='Range date non valido'?'Periodo non valido: controlla le date.':a.error)}</p>`;
  return `${hidden}<div id="report-printable" data-ux19="storico"><h2>Storico turni · ${esc(dip)} <small class="u-muted">${esc(it(r.dal))} – ${esc(it(r.al))}</small></h2>
- <div class="u-kpis">${U.kpi('Giorni lavorati',fmt(s.giorni||0),`su ${fmt(s.range_giorni||0)} giorni del periodo`)}${U.kpi('Ore lavorate',fmt(s.ore||0,1)+' h','dai turni salvati')}
+ <div class="u-kpis">${U.kpi('Giorni lavorati',fmt(s.giorni||0),`su ${fmt(s.range_giorni||0)} giorni del periodo`)}${U.kpi('Ore lavorate',U.ore(s.ore||0)+' h','dai turni salvati')}
   ${U.kpi('Aperture',fmt(s.aperture||0),`inizio entro le ${esc(ap)}${pc(s.aperture)}`)}${U.kpi('Chiusure',fmt(s.chiusure||0),`fine dalle ${esc(ch)}${pc(s.chiusure)}`)}
   ${U.kpi('Mattine / pomeriggi',`${fmt(s.mattine||0)} / ${fmt(s.pomeriggi||0)}`,'inizio prima / dopo le 12:00')}${U.kpi('Spezzati lunghi',fmt(s.spezzati2h||0),`pausa di almeno ${esc(String(pa).replace('.',','))} h${pc(s.spezzati2h)}`)}
   ${U.kpi('Weekend',fmt(s.weekend||0),`${fmt(s.sabati||0)} ${(s.sabati||0)===1?'sabato':'sabati'} · ${fmt(s.domeniche||0)} ${(s.domeniche||0)===1?'domenica':'domeniche'}`)}</div>
  <div class="u-scroll" style="max-height:none"><table class="u-tab"><thead><tr><th>Data</th><th>Giorno</th><th>Orario</th><th class="n">Ore</th><th class="n">Pausa più lunga</th><th>Tipo di turno</th></tr></thead><tbody>
- ${rows.length?rows.map(x=>`<tr><td>${esc(it(x.data))}</td><td>${esc(DOW[x.giorno]||x.giorno)}</td><td>${esc(x.orario)}</td><td class="n">${fmt(Number(x.ore),2)}</td><td class="n">${x.maxPausa>0?fmt(x.maxPausa/60,2)+' h':''}</td>
+ ${rows.length?rows.map(x=>`<tr><td>${esc(it(x.data))}</td><td>${esc(DOW[x.giorno]||x.giorno)}</td><td>${esc(x.orario)}</td><td class="n">${U.hm(Number(x.ore))}</td><td class="n">${x.maxPausa>0?U.hm(x.maxPausa/60):''}</td>
   <td>${(x.labels||[]).map(l=>`<span class="u-chip">${esc(LAB[l]||l.toLowerCase().replace('spezzato ≥','spezzato, pausa ≥ ').replace(/(\d)\.(\d)/,'$1,$2'))}</span>`).join(' ')}</td></tr>`).join(''):'<tr><td colspan="6" class="u-empty">Nessun turno lavorato nel periodo.</td></tr>'}</tbody></table></div>
  <p class="u-note">Conta la settimana aperta e lo storico dei turni salvati; le assenze non sono turni lavorati. Lo spezzato conta solo se la pausa più lunga tra due parti del turno raggiunge la soglia.</p></div>`;}
 function render(c,D){const cur=c.panel==='pda'?'report':c.panel,people=Object.keys(D.turni_db||{}).sort((a,b)=>a.localeCompare(b,'it'));const kind=c.eq96p||'anno',st=RS()||{};

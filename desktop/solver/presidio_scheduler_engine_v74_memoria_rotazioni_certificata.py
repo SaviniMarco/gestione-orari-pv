@@ -1528,6 +1528,161 @@ def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days
                     del gm[g]
     return moved_total
 
+def _v424_changes(seq):
+    """Cambi di reparto in una giornata: passaggi da un reparto a un altro tra fasce lavorate, anche a cavallo della pausa.
+    None (attivita' o nessun reparto) non conta come cambio."""
+    n, last = 0, None
+    for g in seq:
+        if g is None:
+            continue
+        n += last is not None and g != last
+        last = g
+    return n
+
+def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_group_cov, blocked_days, frozen_days, gran, curve=None,
+                        cash_limit=None, native_only=False, seconds=6.0, workers=2):
+    """v99.2 (D-424, Marco 25/12): meno cambi di reparto. Turni, ore e attivita' restano quelli trovati: si riassegna solo il
+    reparto. In ordine: 1) persone obbligatorie dei reparti; 2) non oltre il massimo di cambi al giorno per persona
+    ('soft': si supera solo per non lasciare scoperta una fascia obbligatoria; 'hard': mai); 3) minimi dei reparti, dove un
+    cambio deve coprire almeno un'ora scoperta; 4) persone desiderate, peso dei reparti e reparto abituale, che da soli
+    non giustificano un cambio. Le persone fuori dai reparti di vendita non aumentano mai (presidio del negozio invariato)."""
+    mode = modes['cambi']
+    rep = {'modalita': mode, 'massimo_giorno': limit, 'cambi_prima': 0, 'cambi_dopo': 0, 'persone_oltre_prima': 0, 'persone_oltre_dopo': 0,
+           'massimo_prima': 0, 'massimo_dopo': 0}
+    gdefs = {}
+    for g in data.get('gruppi_presidio') or []:
+        nm = (g.get('nome') or '').strip().upper()
+        if nm and not g.get('escludi'):
+            gdefs[nm] = g
+    is_cash = {nm: bool(g.get('solo_cassa')) or nm == 'CASSA' for nm, g in gdefs.items()}
+    gmode = {nm: _group_mode_v95(g, modes['cassa'] if is_cash[nm] else modes['reparti']) for nm, g in gdefs.items()}
+    acts = {str(a.get('gruppo') or '').strip().upper() for a in data.get('attivita_v100') or []}
+    open_ranges = {d: _day_open_range(data, d) for d in DAYS}
+    slot_w = max(1, gran) / 15.0
+    emps = {e['nome']: e for e in counting}
+    ga = solution['group_assignments']
+    cash_used = {n: sum(len(sls) for gm in (ga.get(n) or {}).values() for g, sls in gm.items() if is_cash.get(g)) for n in emps}
+    for d in DAYS:
+        rows, fixed = {}, defaultdict(int)
+        for name, e in emps.items():
+            worked = sorted((solution['active'].get(name) or {}).get(d) or [])
+            if not worked:
+                continue
+            at = {sl: str(g).strip().upper() for g, sls in ((ga.get(name) or {}).get(d) or {}).items() for sl in sls}
+            nat = _employee_native_group(e)
+            if _day_blocked(e, d, blocked_days, frozen_days):
+                for sl, g in at.items():
+                    fixed[(g, sl)] += 1
+                continue
+            now = {sl: (None if at.get(sl) in acts else at.get(sl) or (nat if nat in gdefs else None)) for sl in worked}
+            rows[name] = {'slots': worked, 'at': at, 'now': now, 'nat': nat}
+        if not rows:
+            continue
+        before = {n: _v424_changes(r['now'][sl] for sl in r['slots']) for n, r in rows.items()}
+        rep['cambi_prima'] += sum(before.values())
+        rep['massimo_prima'] = max([rep['massimo_prima']] + list(before.values()))
+        rep['persone_oltre_prima'] += sum(1 for v in before.values() if v > limit)
+        if not any(before.values()):
+            continue
+        m = cp_model.CpModel()
+        cost, y = [], {}
+        for name, r in rows.items():
+            e, prev = emps[name], None
+            opts = {g for g in r['now'].values() if g}
+            if not native_only:
+                opts |= {g for g, gd in gdefs.items() if gmode[g] != 'off' and _eligible_for_group(e, gd)}
+            changes, last = [], None
+            for sl in r['slots']:
+                if r['now'][sl] is None:
+                    continue
+                cur = {}
+                for g in opts:
+                    v = y[(name, sl, g)] = cur[g] = m.NewBoolVar('')
+                    m.AddHint(v, r['now'][sl] == g)
+                    if g != r['nat']:
+                        cost.append(slot_w * v)
+                m.AddExactlyOne(cur.values())
+                if last is not None and len(opts) > 1:
+                    c = m.NewBoolVar('')
+                    m.AddHint(c, r['now'][sl] != r['now'][prev])
+                    for g in opts:
+                        m.Add(c >= cur[g] - last[g])
+                    changes.append(c)
+                last, prev = cur, sl
+            if changes:
+                tot = sum(changes)
+                cost.append(100 * tot)
+                if mode == 'hard':
+                    m.Add(tot <= limit)
+                elif len(changes) > limit:
+                    over = m.NewIntVar(0, len(changes), '')
+                    m.Add(over >= tot - limit)
+                    cost.append(3000 * over)
+            if cash_limit:
+                ys = [y[(name, sl, g)] for sl in r['slots'] for g in opts if is_cash.get(g) and (name, sl, g) in y]
+                today = sum(1 for g in r['now'].values() if is_cash.get(g))
+                if ys:
+                    m.Add(sum(ys) <= max(today, cash_limit(e) - (cash_used[name] - today)))
+        by = defaultdict(list)
+        for (name, sl, g), v in y.items():
+            by[(g, sl)].append(v)
+        outside = {g for g, gd in gdefs.items() if not _group_counts_curve(gd)}
+        for sl in sorted({sl for r in rows.values() for sl in r['slots']}):
+            was = sum(1 for r in rows.values() if r['now'].get(sl) in outside)
+            out_now = [v for g in outside for v in by.get((g, sl), [])]
+            if out_now:
+                m.Add(sum(out_now) <= was)
+            for g, gd in gdefs.items():
+                if gmode[g] == 'off':
+                    continue
+                have0 = fixed[(g, sl)] + int(locked_group_cov.get((g, d, sl), 0) or 0)
+                mn = _group_min_for_slot(gd, d, sl, open_ranges)
+                it = (_v95_fascia_at(gd, d, sl, open_ranges.get(d)) or {}) if isinstance(gd.get('fasce_v95'), dict) and open_ranges.get(d) else {}
+                obl = mn if gmode[g] == 'hard' or it.get('inderogabile') else min(mn, max(0, _to_int(it.get('obl'), 0))) if gd.get('v395') else 0
+                des = _group_target_for_slot(gd, d, sl, open_ranges, mn) if modes['target'] != 'off' else mn
+                if modes['target'] != 'off' and g in pesi and curve:
+                    des = max(des, int(float((curve.get(d) or {}).get(sl, 0) or 0) * pesi[g] / 100.0))
+                pct = _v96_group_pct(gd) is not None
+                vs = by.get((g, sl), [])
+                for need, w in ((obl, 20000), (mn, 200 if pct else 30), (des, 3)):
+                    need -= have0
+                    if need > 0 and vs:
+                        sh = m.NewIntVar(0, need, '')
+                        m.Add(sh >= need - sum(vs))
+                        cost.append(w * slot_w * sh)
+        m.Minimize(sum(cost))
+        s = cp_model.CpSolver()
+        s.parameters.max_time_in_seconds = seconds
+        s.parameters.num_workers = max(1, workers)
+        s.parameters.relative_gap_limit = 0.01
+        s.parameters.random_seed = 1
+        if s.Solve(m) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            for v in before.values():
+                rep['cambi_dopo'] += v
+                rep['massimo_dopo'] = max(rep['massimo_dopo'], v)
+                rep['persone_oltre_dopo'] += v > limit
+            rep.setdefault('giorni_non_risolti', []).append(d)
+            continue
+        for name, r in rows.items():
+            new = dict(r['now'])
+            for sl in r['slots']:
+                for g in gdefs if new[sl] is not None else ():
+                    if (name, sl, g) in y and s.Value(y[(name, sl, g)]):
+                        new[sl] = g
+            gm = defaultdict(list)
+            for sl in r['slots']:
+                old = r['at'].get(sl)
+                g = old if r['now'][sl] is None or new[sl] == r['now'][sl] else new[sl]
+                if g:
+                    gm[g].append(sl)
+            ga.setdefault(name, {})[d] = gm
+            cash_used[name] += sum(1 for sl in r['slots'] if is_cash.get(new[sl])) - sum(1 for sl in r['slots'] if is_cash.get(r['now'][sl]))
+            v = _v424_changes(new[sl] for sl in r['slots'])
+            rep['cambi_dopo'] += v
+            rep['massimo_dopo'] = max(rep['massimo_dopo'], v)
+            rep['persone_oltre_dopo'] += v > limit
+    return rep
+
 def _v396_pesi(data, day_slots, cash_mode, rep_mode):
     """v98.6 (D-396, Marco 21/12): peso % dei reparti sulla curva ingressi, oltre obbligatorie e preferibili.
     Solo con peso_reparti_v396 nel file. peso_v396 del reparto (0-100) se impostato, altrimenti quota delle
@@ -2999,16 +3154,27 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 # Conteggio hard degli spezzati: conta il giorno solo se la pausa tra due segmenti
                 # è pari o superiore alla soglia configurata (es. 30min, 2h, ecc.).
                 split_pairs = []
-                brevi_v409 = []  # spezzati con pausa oltre la pausa breve ma sotto la soglia dell'equita'
+                # v99.2 (D-425): spezzati con pausa oltre la pausa breve ma sotto la soglia dell'equita'. Una sola variabile al
+                # giorno: prima ce n'era una per ogni coppia uscita/rientro (circa 30 mila su 33 persone) e da una griglia
+                # vuota il primo orario completo non sempre arrivava in tempo. Dopo un'uscita c'e' al massimo un rientro, quindi
+                # la somma dei rientri vicini vale 0 o 1. Serve solo in costi e massimi: basta il limite inferiore.
+                breve_v425 = None
+                for eidx, en in enumerate(ends):
+                    vicini = [starts[s] for s in range(eidx + 1, len(starts))
+                              if pausa_breve_v97 < slots[s] - (slots[eidx] + gran) < split_count_min]
+                    if vicini:
+                        if breve_v425 is None:
+                            breve_v425 = model.NewBoolVar(f'splitbreve_{name}_{d}')
+                        model.Add(breve_v425 >= en + sum(vicini) - 1)
                 for eidx, en in enumerate(ends):
                     for sidx in range(eidx + 1, len(starts)):
                         gap_min = slots[sidx] - (slots[eidx] + gran)
-                        if gap_min >= split_count_min or gap_min > pausa_breve_v97:
+                        if gap_min >= split_count_min:
                             sp = model.NewBoolVar(f'splitcnt_{name}_{d}_{eidx}_{sidx}')
                             model.Add(sp <= en)
                             model.Add(sp <= starts[sidx])
                             model.Add(sp >= en + starts[sidx] - 1)
-                            (split_pairs if gap_min >= split_count_min else brevi_v409).append(sp)
+                            split_pairs.append(sp)
                 if split_pairs:
                     split_day = model.NewBoolVar(f'splitday_{name}_{d}')
                     model.AddMaxEquality(split_day, split_pairs)
@@ -3017,8 +3183,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 split_count_terms[name].append(split_day)
                 split_day_by_emp_day[(name, d)] = split_day
                 # al massimo due parti al giorno: una sola coppia uscita/rientro, quindi la somma vale 0 o 1
-                split_cap_terms_v409[name].append(split_day + sum(brevi_v409))
-                split_v417[(name, d)] = (split_day + sum(brevi_v409), is_split_day)
+                vero_v425 = split_day if breve_v425 is None else split_day + breve_v425
+                split_cap_terms_v409[name].append(vero_v425)
+                split_v417[(name, d)] = (vero_v425, is_split_day)
 
     # Riposo minimo tra turni: HARD blocca, SOFT penalizza, OFF disattiva.
     for e in active:
@@ -4514,6 +4681,15 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     if peso_v396:
         moved = _v396_redistribute(solution, data, counting, peso_v396, blocked_days, frozen_days, gran)
         v91_rules_used['peso_reparti_v396_spostate_fasce'] = moved
+    # v99.2 (D-424): massimo di cambi di reparto al giorno; senza il valore nel file resta tutto come prima.
+    _cambi_max = ((cfg.get('rules_v61') or {}).get('limiti') or {}).get('max_cambi_reparto_giorno')
+    _cambi_mode = _mode_v63('cambi_reparto', 'soft')
+    if _cambi_max is not None and _cambi_mode != 'off':
+        v91_rules_used['cambi_reparto_v424'] = _v424_fewer_changes(
+            solution, data, counting, {'cambi': _cambi_mode, 'cassa': cassa_min_mode_v63, 'reparti': presidio_rep_mode_v63, 'target': presidio_target_rep_mode_v63},
+            max(0, _to_int(_cambi_max, 1)), peso_v396, locked_group_cov, blocked_days, frozen_days, gran, curve,
+            cash_limit=(lambda e: int(round(_v91_cash_cap_h(e, data) * 60 / gran)) or 10 ** 6) if cassa_max_mode_v63 != 'off' else None,
+            native_only=fallback_rep_mode_v63 == 'hard', workers=max(1, min(2, _to_int(cfg.get('n_workers', 2), 2))))
     # Converte defaultdict in dict semplice per serializzazione JSON/diagnostica.
     for name, per_day in list(solution.get('group_assignments', {}).items()):
         for d, gm in list(per_day.items()):

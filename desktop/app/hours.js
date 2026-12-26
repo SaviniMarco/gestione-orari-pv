@@ -33,6 +33,9 @@ const fmtIt=v=>fmt(v).replace('.',',');
 function hm(v){const n=Number(v);if(!Number.isFinite(n))return '—';const m=Math.round(Math.abs(n)*60);return (n<0&&m?'−':'')+Math.floor(m/60).toLocaleString('it-IT')+':'+String(m%60).padStart(2,'0');}
 /** Come hm con il segno: 2.5 → "+2:30", 0 → "0:00". */
 const hmSgn=v=>(Math.round(Number(v)*60)>0?'+':'')+hm(v);
+/** Ore nel testo: intere senza minuti ("40"), altrimenti ore:minuti ("3:15"). */
+function ore(v){const n=Number(v);return Number.isFinite(n)?hm(n).replace(/:00$/,''):'—';}
+const oreSgn=v=>(Math.round(Number(v)*60)>0?'+':'')+ore(v);
 /** Ore dovute della persona nella settimana, fonte unica per Home e Pianificazione. dueRow = voce «due» del controllo finale.
  *  Chi NON riceve un orario da Colab (escluso dalla pianificazione, gruppo REGIA, «temporaneamente non disponibile») non ha ore
  *  dovute (= quelle pianificate). Chi è solo «escluso dal presidio» (es. il direttore) riceve l'orario: dovute = contratto. */
@@ -41,7 +44,7 @@ function dueOf(db,dueRow,planned){db=db||{};
  if(excl&&!dueRow)return planned||0;
  const P=typeof window!=='undefined'?window.GOPV86:globalThis.GOPV86;
  return Number(dueRow?.dovute_h??dueRow?.target??(P?.contractHours?P.contractHours(db):db.fte))||0;}
-const api={dueOf,SLOTS,startMin,endMin,slotMinutes,segments,rowMinutes,rowHours,invalidSlots,r2,minToH,fmt,fmtIt,hm,hmSgn};
+const api={dueOf,SLOTS,startMin,endMin,slotMinutes,segments,rowMinutes,rowHours,invalidSlots,r2,minToH,fmt,fmtIt,hm,hmSgn,ore,oreSgn};
 root.GOPVHours=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

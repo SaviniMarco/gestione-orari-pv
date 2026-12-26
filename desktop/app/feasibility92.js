@@ -24,7 +24,7 @@ const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
 const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
 function tm(s){if(s==null||s==='')return null;const m=String(s).match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const h1=v=>(Math.round(v*100)/100).toLocaleString('it-IT'); // AU-05: ore a 2 decimali (4,25 non 4,3)
+const h1=v=>(root.GOPVHours||(typeof require==='function'?require('./hours.js'):null)).ore(v); // ore:minuti (99.2.0)
 function segments(row){const out=[];for(const [a,b] of [['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']]){const s=tm(row?.[a]),e=tm(row?.[b]);if(s!=null&&e!=null&&e>s)out.push([s,e]);}return out.sort((x,y)=>x[0]-y[0]);}
 const rowMinutes=row=>segments(row).reduce((t,[a,b])=>t+b-a,0);
 const names=(xs,n=6)=>{xs=[...xs];return xs.slice(0,n).join(', ')+(xs.length>n?` e altri ${xs.length-n}`:'');};

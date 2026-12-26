@@ -89,6 +89,7 @@ const RULES=[
  ['Cassa e chiavi','Ore di cassa per persona',V+'cassa_max_ore_persona','mode'],['Cassa e chiavi','Massimo ore di cassa a settimana (0 = nessun limite)',L+'max_ore_cassa_sett_default','num',0,40],
  ['Cassa e chiavi','Chiavi in apertura',V+'chiavi_apertura','mode'],['Cassa e chiavi','Persone con le chiavi in apertura',L+'apertura_min_chiavi','num',0,5,1],
  ['Cassa e chiavi','Chiavi in chiusura',V+'chiavi_chiusura','mode'],['Cassa e chiavi','Persone con le chiavi in chiusura',L+'chiusura_min_chiavi','num',0,5,1],
+ ['Cambi di reparto','Cambi di reparto nella giornata',V+'cambi_reparto','mode'],['Cambi di reparto','Massimo cambi al giorno per persona (0 = nessun cambio)',L+'max_cambi_reparto_giorno','num',0,6,1],
  ['Assenze e turni fissati','Turni bloccati',V+'turni_manual_locked','mode'],['Assenze e turni fissati','Turni preferiti',V+'turni_manual_preferred','mode'],
  ['Equità e stabilità','Distribuire le chiusure',V+'equita_chiusure','mode'],['Equità e stabilità','Distribuire sabati e domeniche',V+'equita_weekend','mode'],
  ['Equità e stabilità','Distribuire gli spezzati',V+'equita_spezzati','mode'],['Equità e stabilità','Cambiare poco dopo la pubblicazione',V+'stabilita_post_pubblicazione','mode'],

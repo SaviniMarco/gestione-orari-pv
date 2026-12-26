@@ -165,7 +165,7 @@ function runCheck(c){const C=root.GOPV92Coverage,F=root.GOPV92Feasibility,S=U.st
  let dr;try{dr=C.dryRunPayload();}catch(e){c.r95cov={err:'Errore nella preparazione dei dati: '+e.message};return;}
  if(!dr?.payload){c.r95cov={week:S.week_start,err:'Il file per Colab non si può ancora creare'+(dr?.blocchi?.[0]?': '+String(dr.blocchi[0]).replace(/⛔\s*/g,'').slice(0,240):'')+'. Apri «Prepara la settimana» per vedere cosa completare.'};return;}
  try{c.r95cov={week:S.week_start,at:new Date(),rows:F.groupCoverage(dr.payload).reparti};}catch(e){c.r95cov={err:'Controllo non riuscito: '+e.message};}}
-const fh=v=>(Math.round(v*100)/100).toLocaleString('it-IT');
+const fh=v=>root.GOPVHours.ore(v);
 const LIM={settimana:'le ore di contratto della settimana (tolte assenze e riposi) non bastano',giorno:'in alcuni giorni le persone presenti non bastano (massimo ore al giorno)',fascia:'in alcune fasce non ci sono abbastanza persone presenti e abilitate'};
 function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week===D.week_start?c.r95cov:(c.r95cov?.err&&!c.r95cov.week?c.r95cov:null);
  const head=`<div class="r95-row" style="margin:14px 0 4px"><h3 style="margin:0">Le ore bastano per i minimi?</h3><button type="button" class="ds-btn sec" data-u="r95check" data-k="${i}">${cv?.rows?'Ricalcola':'Verifica con le ore di questa settimana'}</button></div>

@@ -99,7 +99,7 @@ const FAM={
   'Pianificazione turni della persona indicata.',
   'Sposta l’orario o metti un giorno di riposo («R»).',
   'La riga sparisce da questo elenco dopo la modifica.',false],
- reparti:['regole',['COMPETENZA_REPARTO','FALLBACK_REPARTO_HARD','FASCIA_REPARTO_FUORI_TURNO','COPERTURA_NON_CONFERMATA','PRESIDIO_MASSIMO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di reparto non ammesse`,
+ reparti:['regole',['COMPETENZA_REPARTO','FALLBACK_REPARTO_HARD','CAMBI_REPARTO','FASCIA_REPARTO_FUORI_TURNO','COPERTURA_NON_CONFERMATA','PRESIDIO_MASSIMO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di reparto non ammesse`,
   'Una persona è assegnata a un reparto per cui non è abilitata, fuori dal proprio turno, o la presenza supera il massimo previsto.',
   'Pianificazione turni (vista giorno); abilitazioni in Dipendenti e contratti.',
   'Assegna la fascia a una persona abilitata, oppure abilita la persona al reparto nella sua scheda.',

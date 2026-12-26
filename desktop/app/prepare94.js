@@ -22,7 +22,7 @@ const tm=s=>{const m=String(s??'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const hShort=m=>{m=typeof m==='number'?m:tm(m);return m%60?hm(m):String(Math.floor(m/60));};
 const range=(a,b)=>`${hShort(a)}–${hShort(b)}`;
-const h1=v=>(Math.round(v*100)/100).toLocaleString('it-IT');
+const h1=v=>(root.GOPVHours||(typeof require==='function'?require('./hours.js'):null)).ore(v); // ore:minuti (99.2.0)
 const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():s;
 const repName=g=>g?cap(g):'Negozio';
@@ -348,7 +348,7 @@ function applyToPayload(payload){if(!payload||typeof payload!=='object')return p
  if(payload.prese_atto_v94.length)payload.proposta_parziale_richiesta_v94=true;return payload;}
 
 // ---------- schermata ----------
-const CSS=`#p-prepara94{padding:16px 20px;max-width:1100px}#p-prepara94 .p94-rep{border-collapse:collapse;margin:6px 0;font-size:13px}#p-prepara94 .p94-rep th,#p-prepara94 .p94-rep td{border-bottom:1px solid #e0e0e0;padding:4px 8px;text-align:left}#p-prepara94 .p94-rep .n{text-align:right}#p-prepara94 .p94-rep .ok{color:#2e7d32}#p-prepara94 .p94-rep .bad{color:#c62828;font-weight:600}#p-prepara94 .p94-rep .warn{color:#b26a00}#p-prepara94 .p94-alt{margin:10px 0;padding:8px 10px;border-left:3px solid #b26a00;background:#fffaf0}#p-prepara94 h1{font-size:22px;margin:0 0 4px}#p-prepara94 .sub{color:#546e7a;margin:0 0 12px}
+const CSS=`#p-prepara94{padding:14px 20px 40px!important;max-width:1680px;box-sizing:border-box;font:var(--ds-fs)/1.45 var(--ds-font);color:var(--ds-ink)}#p-prepara94>.p94-state,#p-prepara94>.p94-row,#p-prepara94>details,#p-prepara94>.p94-dec{max-width:1200px}#p-prepara94 .p94-rep{border-collapse:collapse;margin:6px 0;font-size:13px}#p-prepara94 .p94-rep th,#p-prepara94 .p94-rep td{border-bottom:1px solid #e0e0e0;padding:4px 8px;text-align:left}#p-prepara94 .p94-rep .n{text-align:right}#p-prepara94 .p94-rep .ok{color:#2e7d32}#p-prepara94 .p94-rep .bad{color:#c62828;font-weight:600}#p-prepara94 .p94-rep .warn{color:#b26a00}#p-prepara94 .p94-alt{margin:10px 0;padding:8px 10px;border-left:3px solid #b26a00;background:#fffaf0}#p-prepara94 h1{font-size:var(--ds-fs-lg);margin:0;line-height:1.25}#p-prepara94 .sub{color:var(--ds-muted);margin:2px 0 10px}
 .p94-state{border-radius:10px;padding:12px 14px;margin:10px 0;border:1px solid #cfd8dc;font-size:15px}.p94-state b{font-size:17px}
 .p94-state.mancanza{background:#fdecea;border-color:#f5c2c7}.p94-state.dati{background:#fff8e1;border-color:#ffe082}.p94-state.obiettivo{background:#fff3e0;border-color:#ffcc80}.p94-state.ok{background:#e8f5e9;border-color:#a5d6a7}
 .p94-row{display:flex;gap:10px;align-items:flex-start;border:1px solid #e0e0e0;border-left:4px solid #c62828;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff}
@@ -424,7 +424,7 @@ function render(force){
  const order=['mancanza','dati','obiettivo','avviso'],rows=a.righe.map((x,i)=>({x,i})).sort((u,v)=>order.indexOf(u.x.categoria)-order.indexOf(v.x.categoria)||(u.x.presa_in_carico-v.x.presa_in_carico)||(!!v.x.manuale-!!u.x.manuale)||(DAYS.indexOf(u.x.giorno)+1||9)-(DAYS.indexOf(v.x.giorno)+1||9)||String(u.x.dal||'').localeCompare(String(v.x.dal||'')));
  const canGo=gateOf(a,r.payload).go;// i dati da completare sono segnalati ma non bloccano
  const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
- p.innerHTML=`<h1>Prepara la settimana</h1><p class="sub">Settimana ${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button>${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
+ p.innerHTML=`${root.GOPVFlusso?.bar(S(),'prepara')||''}<h1>Prepara la settimana${root.GOPVGuida?' <button type="button" class="ds-btn link u-help" data-g101-page title="Guida a questa pagina (F1)">Guida</button>':''}</h1><p class="sub">${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button>${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
  ${sumH}<h2 class="p94-h2">Controllo prima del calcolo</h2>
  <div class="p94-state ${cls}" data-stato="${esc(a.stato)}"><b>${esc(a.stato)}</b><div>${esc(msg)}</div></div>
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}

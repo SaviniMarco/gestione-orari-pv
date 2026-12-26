@@ -23,7 +23,7 @@ const RULES={
  riposi_minimi:{def:'hard'},riposo_11h:{def:'hard'},riposi_consecutivi:{def:'soft'},max_ore_giorno:{def:'hard'},min_ore_turno:{def:'hard'},
  min_parte_spezzato:{def:'hard'},max_pausa_spezzato:{def:'hard'},no_spezzato_sotto_6h:{def:'hard'},max_ore_continue:{def:'hard'},domeniche_riposo:{def:'hard'},regole_pausa:{def:'soft'},max_spezzati_sett:{def:'soft'},
  parti_turno_con_pausa:{def:'soft'},max_giorni_consecutivi:{def:'soft'},presidio_target_curva:{def:'soft'},presidio_target_reparto:{def:'soft'},
- presidio_max_generale:{def:'soft'},cassa_max_ore_persona:{def:'soft'},fallback_reparto:{def:'soft'},equita_weekend:{def:'soft'},
+ presidio_max_generale:{def:'soft'},cassa_max_ore_persona:{def:'soft'},fallback_reparto:{def:'soft'},cambi_reparto:{def:'soft'},equita_weekend:{def:'soft'},
  equita_spezzati:{def:'soft'},equita_chiusure:{def:'soft'},tipologie_settimana:{def:'soft'},ferie_malattia_permessi:{def:'hard'},
  indisponibilita:{def:'hard'},formazione_fuori_pv:{def:'hard'},stabilita_post_pubblicazione:{def:'soft'},turni_manual_locked:{def:'hard'},
  turni_manual_preferred:{def:'soft'},zucchetti_matricola:{def:'hard'}};

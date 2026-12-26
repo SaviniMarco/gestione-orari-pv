@@ -14,7 +14,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // 1) un turno di 4 h a chi ha 40 h: una mancanza certa
  await go('planning');await p.locator('.u-grid td.c').first().click();await p.keyboard.type('9-13');await p.keyboard.press('Enter');
  const strip=p.locator('.u-cmp');await strip.waitFor();const st=(await strip.innerText()).replace(/\s+/g,' ');
- a.match(st,/· lunedì: — → 09:00–13:00/i);a.match(st,/Settimana: 0,0 h → 4,0 h di 40,0/);a.match(st,/Presidio/);
+ a.match(st,/· lunedì: — → 09:00–13:00/i);a.match(st,/Settimana: 0 h → 4 h di 40/);a.match(st,/Presidio/);
  await delay(200);a.ok(await p.evaluate(()=>{const s=document.querySelector('.u-cmp').getBoundingClientRect();return s.bottom<=innerHeight+1&&s.top>0?1:[s.top,s.bottom,innerHeight,document.querySelector('.u-gridwrap').getBoundingClientRect().bottom];})===1,'confronto visibile senza scorrere');
  const planMiss=await p.evaluate(()=>{const m=GOPVWeek.model(D);return m.people.reduce((t,x)=>t+Math.max(0,x.due-x.planned),0);});
  const kp=(await p.locator('.u-kpis.t').innerText()).replace(/\s+/g,' ');a.match(kp,/Produttività a orario completo ≈ 2\d\d,\d €\/h.*provvisoria · 0,4%/);a.doesNotMatch(kp,/57\.\d{3}/);
@@ -37,7 +37,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 3) confronto: annulla, tastiera, valore uguale, altra modifica
  await go('planning');await p.locator('.u-grid td.c').first().click();await p.keyboard.press('Control+A');await p.keyboard.type('9-15');await p.keyboard.press('Enter');await strip.waitFor();
- a.match((await strip.innerText()).replace(/\s+/g,' '),/09:00–13:00 → 09:00–15:00.*4,0 h → 6,0 h/);
+ a.match((await strip.innerText()).replace(/\s+/g,' '),/09:00–13:00 → 09:00–15:00.*4 h → 6 h/);
  const y0=await p.locator('.u-grid td.c').first().evaluate(e=>e.getBoundingClientRect().top);
  await strip.getByRole('button',{name:'Annulla'}).click();await strip.waitFor({state:'detached'});a.match(await p.locator('.u-grid td.c').first().innerText(),/9–13/);
  a.ok(Math.abs(await p.locator('.u-grid td.c').first().evaluate(e=>e.getBoundingClientRect().top)-y0)<2,'le celle non si spostano quando il confronto compare o sparisce');

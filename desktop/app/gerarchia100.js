@@ -17,7 +17,7 @@ const LIVELLI={1:'Regole obbligatorie',2:'Fabbisogno e Money Time',3:'Equità',4
 const ENGINE_ORDER=['obj_t1','obj_t2','obj_eq','obj_sp417','obj_t3'];// = livelli 1..4; obj_sp417 (D-417, turni spezzati) è la prima parte del livello 4
 const IND={vincoli:1,presidio:1,reparti:1,attivita:1,esito:1,commerciale:2,money_time:2,ore:2,equita_settimana:3,equita_anno:3,preferenze:3,continuita:4};
 const FAM2=new Set(['TARGET_CURVA_HARD','TARGET_REPARTO_HARD','ORE_CONTRATTUALI','ORE_CONTRATTUALI_GRANULARITA','PRESIDIO_MASSIMO','ORE_CASSA_MAX']);
-const FAM3=new Set(['DOMENICHE_RIPOSO_MESE','TIPOLOGIA_OLTRE_MASSIMO','TROPPI_SPEZZATI','STORICO_DOMENICHE_INCERTO','WEEKEND_NON_DISPONIBILE']);
+const FAM3=new Set(['DOMENICHE_RIPOSO_MESE','CAMBI_REPARTO','TIPOLOGIA_OLTRE_MASSIMO','TROPPI_SPEZZATI','STORICO_DOMENICHE_INCERTO','WEEKEND_NON_DISPONIBILE']);
 /** Livello di un problema del controllo finale: {code, severity:'error'|'warning'}. */
 function ofIssue(x,severity){const sev=severity||x?.severity||(x?.blocking?'error':'warning');const c=String(x?.code||x||'');
  if(sev==='error')return 1;if(FAM2.has(c))return 2;if(FAM3.has(c))return 3;return 4;}

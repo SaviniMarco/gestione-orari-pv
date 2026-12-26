@@ -318,8 +318,8 @@ function section(){const container87=document.getElementById('p-prod');if(contai
  const warnings=risk?[
   risk.scarce.length?`${risk.scarce.length} fasce: minimo configurato oltre il tetto preliminare.`:'',
   risk.keyRisk.length?'Avviso chiavi: '+risk.keyRisk.join(', ')+'.':'',
-  risk.hoursMin>risk.hrs+1e-8?`Minimi: ${fmt(risk.hoursMin)} h teoriche contro ${fmt(risk.hrs)} h stimate.`:'',
-  risk.hrs-risk.est.distributed>1e-6?`${fmt(risk.hrs-risk.est.distributed)} h stimate non distribuibili con disponibilità e monte ore individuale.`:''
+  risk.hoursMin>risk.hrs+1e-8?`Minimi: ${window.GOPVHours.ore(risk.hoursMin)} h teoriche contro ${window.GOPVHours.ore(risk.hrs)} h stimate.`:'',
+  risk.hrs-risk.est.distributed>1e-6?`${window.GOPVHours.ore(risk.hrs-risk.est.distributed)} h stimate non distribuibili con disponibilità e monte ore individuale.`:''
  ].filter(Boolean):[];
  const fields=(sect,vals)=>A.fields[sect].map(k=>{
   const p=r.source?.[sect]?.[k], value=vals?.[k];
@@ -331,7 +331,7 @@ function section(){const container87=document.getElementById('p-prod');if(contai
  <nav class="pv87-nav" aria-label="Viste produttività">${[['week','Settimana'],['traffic','Ingressi e presidio'],['archive','Archivio ed Excel']].map(([key,title])=>`<button type="button" data-view87="${key}" aria-pressed="${(document.getElementById('p-prod')?.dataset.view87||'week')===key}">${title}</button>`).join('')}</nav><p id="p86-msg" role="status">${esc(msg)}</p>
  <div class="p86-grid" data-area87="week">
  <article><h3>Budget</h3><div class="p86-fields">${fields('budget',b)}</div><p>Ore teoriche <strong>${fmt(b?.fte==null?null:b.fte*A.fullTimeHours())}</strong> · Ore nette <strong>${fmt(A.budgetHours(b))}</strong> · Produttività <strong>${fmt(A.ratio(b?.sales,A.budgetHours(b)))} €/h</strong></p></article>
- <article><h3>Pianificazione e stima</h3><p><strong>${db}</strong> FTE da anagrafica · <strong>${hrs} h</strong> disponibili per presidio${r.actual?.fte!=null?' (FTE ufficiali)': ''}</p><p><strong>${fmt(plan?.hours)} h</strong> pianificate · <strong>${fmt(plan?.vacation)} h</strong> ferie in planning · <strong>${fmt(plan?.overtime)} h</strong> straordinario stimato</p><p>FTE da ore pianificate: <strong>${fmt(plan?.fte)}</strong>. La stima non certifica turni fattibili.</p></article>
+ <article><h3>Pianificazione e stima</h3><p><strong>${db}</strong> FTE da anagrafica · <strong>${hrs} h</strong> disponibili per presidio${r.actual?.fte!=null?' (FTE ufficiali)': ''}</p><p><strong>${window.GOPVHours.ore(plan?.hours)} h</strong> pianificate · <strong>${window.GOPVHours.ore(plan?.vacation)} h</strong> ferie in planning · <strong>${window.GOPVHours.ore(plan?.overtime)} h</strong> straordinario stimato</p><p>FTE da ore pianificate: <strong>${fmt(plan?.fte)}</strong>. La stima non certifica turni fattibili.</p></article>
  <article><h3>Consuntivo ufficiale</h3><div class="p86-fields">${fields('actual',r.actual)}</div><p>Produttività ufficiale <strong>${fmt(A.ratio(r.actual?.sales,r.actual?.hours))} €/h</strong>. Le ore dell’orario non alimentano questo dato.</p></article>
  </div>
  <article data-area87="traffic"><h3>Ingressi ed eventi</h3><p>Profilo per mese civile e giorno. Le modifiche nella griglia si applicano solo a questa settimana.</p><div class="p86-actions"><button ${w?'':'disabled'} onclick="GOPV86UI.restoreProfile()">Ripristina profilo ingressi</button>${w?A.days.map(g=>`<button onclick="GOPV86UI.editEvent('${g}')">${g}${eventFor(g)?' · '+esc(eventFor(g).type||'Evento'):''}</button>`).join(''):''}</div></article>

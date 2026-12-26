@@ -95,8 +95,8 @@ function model(D){
  const dayTotals=DAYS.map(g=>{let hours=0,ppl=0,abs=0;for(const p of people){hours+=p.days[g].hours;if(p.days[g].hours>0)ppl++;if(p.days[g].kind==='abs')abs++;}
   const issues=[...audit.errors,...audit.warnings].filter(x=>x.day===g||String(x.key||'').includes('|'+g)||String(x.key||'').startsWith(String(x.code)+'|'+g+'|'));
   return {g,hours,people:ppl,abs,closed:!!cfg.chiuso_gg?.[g],open:cfg.apertura_gg?.[g]||cfg.apertura||'09:00',close:cfg.chiusura_gg?.[g]||cfg.chiusura||'21:00',
-   presidio:issues.filter(x=>x.code==='PRESIDIO_MINIMO').length,presidioH:presHours(grouped,g),blocking:audit.errors.filter(x=>issues.includes(x)).length};});
- return {people,groups,dayTotals,audit,issues:grouped,presidioH:dayTotals.reduce((a,t)=>a+t.presidioH,0),planned:people.reduce((a,p)=>a+p.planned,0),due:people.reduce((a,p)=>a+p.due,0)};}
+   presidio:issues.filter(x=>x.code==='PRESIDIO_MINIMO').length,presidioH:presHours(grouped,g),cover:root.GOPVHome?.cover?root.GOPVHome.cover(grouped||issues,g):null,blocking:audit.errors.filter(x=>issues.includes(x)).length};});
+ return {people,groups,dayTotals,audit,issues:grouped,cover:root.GOPVHome?.cover?root.GOPVHome.cover(grouped||[...audit.errors.map(x=>({...x,sev:'blocca'})),...audit.warnings.map(x=>({...x,sev:'avviso'}))]):null,presidioH:dayTotals.reduce((a,t)=>a+t.presidioH,0),planned:people.reduce((a,p)=>a+p.planned,0),due:people.reduce((a,p)=>a+p.due,0)};}
 
 const mins=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):0;};
 /** Ore sotto il presidio minimo in un giorno, dagli intervalli raggruppati della Home (stessa misura del KPI Home). */

@@ -16,7 +16,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const up=v=>String(v??'').trim().toUpperCase();
 const tm=s=>{const m=String(s||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;};
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const h1=v=>(Math.round(v*100)/100).toLocaleString('it-IT');
+const h1=v=>(root.GOPVHours||(typeof require==='function'?require('./hours.js'):null)).ore(v); // ore:minuti (99.2.0)
 const S=()=>typeof D!=='undefined'?D:root.D;
 const segs=r=>[['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']].map(([a,b])=>[tm(r?.[a]),tm(r?.[b])]).filter(([a,b])=>a!=null&&b!=null&&b>a);
 const week=()=>S()?.week_start||'';

@@ -24,12 +24,17 @@ function status(s,kind){
  if(kind==='escluso')return 'escluso';
  if(kind==='off')return 'off';
  if(!(s.min>0)&&!(s.des>0))return 'na';
+ if(s.have<(s.obl||0))return 'bad';// D-423: persone «obbligatorie» della fascia (stessa regola di Verifica)
  if(s.have<s.min)return kind==='hard'?'bad':'pref';
  if(s.have<s.des)return 'warn';
  return 'ok';}
 const RANK={bad:5,pref:4,warn:3,ok:2,off:1,na:0,escluso:0};
 const LABEL={bad:'minimo obbligatorio non rispettato',pref:'minimo preferibile non rispettato',warn:'minimo rispettato, desiderato non raggiunto',ok:'copertura raggiunta',off:'regola disattivata: non controllata',na:'copertura non richiesta',escluso:'reparto non pianificato'};
 const KIND_LABEL={hard:'minimo obbligatorio',soft:'minimo preferibile',ridotta:'copertura ridotta accettata',off:'regola disattivata',escluso:'non pianificato'};
+
+/** Etichetta della regola del reparto, coerente con le persone obbligatorie/preferibili scritte nelle fasce. */
+function kindLabel(gr){if(gr?.kind!=='soft')return KIND_LABEL[gr?.kind]||'';const on=(gr.slots||[]).filter(s=>s.min>0),ob=on.filter(s=>s.obl>0);
+ return !ob.length?KIND_LABEL.soft:ob.length===on.length&&ob.every(s=>s.obl>=s.min)?KIND_LABEL.hard:'parte obbligatorio, parte preferibile';}
 
 /** Riepilogo di un reparto in un giorno (ore-persona). pct = parte del desiderato coperta. */
 function summarize(gr,gran){const h=gran/60;let need=0,got=0,missMin=0,missDes=0,over=0,worst='na',bad=0;
@@ -49,7 +54,7 @@ function week(D){const au=A().forState(D);const days={};for(const g of DAYS)days
   const tot=cells.filter(Boolean).reduce((a,c)=>({need:a.need+c.need,got:a.got+c.got,missMin:a.missMin+c.missMin,missDes:a.missDes+c.missDes,over:a.over+c.over,badH:a.badH+c.badH,worst:RANK[c.worst]>RANK[a.worst]?c.worst:a.worst}),{need:0,got:0,missMin:0,missDes:0,over:0,badH:0,worst:'na'});
   tot.pct=tot.need>0?tot.got/tot.need*100:null;
   const any=days[DAYS.find(g=>days[g])]?.groups.find(x=>x.name===n);
-  return {name:n,label:any?.label||n,kind:any?.kind,cells,tot};});
+  return {name:n,label:any?.label||n,kind:any?.kind,kindLabel:kindLabel(DAYS.map(g=>days[g]?.groups.find(x=>x.name===n)).find(x=>x&&x.slots.some(s=>s.obl>0))||any),cells,tot};});
  return {days,rows,audit:au};}
 
 /** Intervallo contiguo attorno alla fascia i con lo stesso esito (per «seleziona una fascia scoperta»). */
@@ -111,7 +116,7 @@ function filterPeople(names,f,dcs,au,D,days){const k=f?.kind||'all',G=up(f?.grou
   if(k==='spostati')return segs.some(s=>s.moved);
   return true;});}
 
-const api={DAYS,status,summarize,day,week,run,gaps,candidates,moveSlot,moveDay,filterPeople,LABEL,KIND_LABEL,RANK,hh};
+const api={DAYS,status,summarize,day,week,run,gaps,candidates,moveSlot,moveDay,filterPeople,LABEL,KIND_LABEL,kindLabel,RANK,hh};
 root.GOPVReparti=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

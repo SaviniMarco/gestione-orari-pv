@@ -20,7 +20,7 @@ const st=()=>U.state();
 const add=(s,n)=>new Date(Date.parse(s+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const dm=s=>s?s.slice(8)+'/'+s.slice(5,7):'';
 const hh=m=>{m=Math.round(m||0);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-const hp=m=>{const v=Math.round((m||0)/60*10)/10;return fmt(v,v%1?1:0)+' h';};
+const H1=v=>root.GOPVHours.ore(v),hp=m=>H1((m||0)/60)+' h';
 const finalWeek=D=>['validata','pubblicata'].includes(D?.week_status_by_week?.[D?.week_start]||D?.week_status);
 
 // ───────────────────────── Prepara: riepilogo della settimana ─────────────────────────
@@ -56,7 +56,7 @@ function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWe
    <td>${x.closed?'<b>chiuso</b>':esc(x.a+'–'+x.b)}${!x.closed&&x.changed&&!x.genClosed?` <small class="u-muted">(di solito ${esc(x.ga+'–'+x.gb)})</small>`:''}</td>
    <td>${x.ore?oreSelect(D,x,dis):'<span class="u-muted">—</span>'}</td></tr>`).join('')}</tbody></table>`
   :'<p class="u-note">Nessuna chiusura, festività, orario diverso o giornata con più ingressi del solito in questa settimana.</p>';
- const hours=M&&contract?`<p class="u-note" data-s101-ore-sett>Ore da pianificare: <b>${fmt(due,due%1?1:0)} h</b>${Math.abs(contract-due)>0.01?` (contratti ${fmt(contract,contract%1?1:0)} h; la differenza sono assenze e giorni chiusi che scalano le ore)`:''}.</p>`:'';
+ const hours=M&&contract?`<p class="u-note" data-s101-ore-sett>Ore da pianificare: <b>${H1(due)} h</b>${Math.abs(contract-due)>0.01?` (contratti ${H1(contract)} h; la differenza sono assenze e giorni chiusi che scalano le ore)`:''}.</p>`:'';
  const abs=M?M.people.filter(p=>p.absDays>0):[];
  const absH=abs.length?`<ul class="s101-list">${abs.slice(0,12).map(p=>`<li><b>${esc(p.name)}</b> ${DAYS.filter(g=>p.days[g].kind==='abs'||p.days[g].kind==='mix').map(g=>`${DL[g]} ${esc(String(p.days[g].text||'').toLowerCase())}`).join(' · ')}</li>`).join('')}${abs.length>12?`<li>e altre ${abs.length-12} persone</li>`:''}</ul>`:'<p class="u-note">Nessuna assenza registrata.</p>';
  let bud='';try{const b=C()?.weekBudget?C().weekBudget(D):null;if(b){const miss=b.days.filter(d=>!d.chiuso&&d.v==null).length;
@@ -109,11 +109,11 @@ function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m
   <p class="u-note">Prima si coprono le regole (presidio minimo, reparti, attività nella loro fascia, chiavi e cassa). Le ore che restano si dividono tra i giorni così, poi dentro il giorno seguono la curva degli ingressi.</p>
   <div class="s101-segs" role="radiogroup" aria-label="Criterio">${opts}</div>${r.own?'<p class="u-note">Scelta solo per questa settimana · predefinito in Regole e presidi: '+esc(K.RIP_LABEL[K.ripGeneral(D)])+'.</p>':''}${note}
   ${inTot>0||man||(r.mode==='ricavi'&&!rp.fallback)?'':'<p class="u-chip warn" data-s101-noin>Ingressi della settimana non inseriti: le ore si dividono in parti uguali tra i giorni aperti. Inseriscili in Budget e produttività (curva ingressi) o con l’Excel dell’anno.</p>'}
-  <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th>Quota ingressi</th>${head?`<th>${head}</th>`:''}<th>Ore obiettivo</th><th>di cui minimi</th></tr></thead><tbody>
-  ${open.map(g=>`<tr><td>${DL[g]}</td><td>${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td>${crit(g)}</td>`:''}<td><b>${fmt(pg[g].obiettivo||0,0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td>${fmt(pg[g].minimo||0,0)} h</td></tr>`).join('')}
-  </tbody></table>${obTot>0?`<p class="u-note" data-s101-obtot>Totale ore obiettivo ${fmt(obTot,0)} h: sono le ore di vendita da distribuire: solo chi conta in sala, al netto delle attività. Le ore di chi non conta in sala (es. magazzino) non sono in questa tabella.</p>`:''}${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
+  <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th class="n">Quota ingressi</th>${head?`<th class="n">${head}</th>`:''}<th class="n">Ore obiettivo</th><th class="n" title="Minimo di presidio del negozio per le ore di apertura. I minimi dei reparti si controllano più sotto.">di cui minimo del negozio</th></tr></thead><tbody>
+  ${open.map(g=>`<tr><td>${DL[g]}</td><td class="n">${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td class="n">${crit(g)}</td>`:''}<td class="n"><b>${H1(pg[g].obiettivo||0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td class="n">${H1(pg[g].minimo||0)} h</td></tr>`).join('')}
+  </tbody></table>${obTot>0?`<p class="u-note" data-s101-obtot>Totale ${H1(obTot)} h di vendita da distribuire: solo chi conta in sala, senza le ore delle attività e di chi non è in sala (es. magazzino).</p>`:''}${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
 function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class="u-note">Senza budget ricavi non si può controllare la produttività.</p>';
- const f1=v=>fmt(v,v%1?1:0),
+ const f1=H1,
   // D-404: con l'orario incompleto ricavi ÷ ore già scritte dà un numero senza senso (57.664 €/h con 4 ore): come Home e
   // Pianificazione, finché mancano ore si mostra la produttività a orario completo.
   inc=!!o.pianificata&&x.planned>0&&!!root.GOPVUI?.provisional?.(x.planned,x.due,x.sales)?.incomplete,pl=!!o.pianificata&&x.planned>0&&!inc,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
@@ -154,7 +154,7 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
   ${ctx.err?`<p class="u-err" role="alert">${esc(ctx.err)}</p>`:''}<p class="u-note">Vale solo per la data scelta. «Tutti» = chiunque in servizio, anche chi verrà assunto; con «Scelgo dopo» resta «da completare» finché non indichi le persone.</p></details>
   <p class="s101-rec"><button type="button" class="ds-btn sec" data-u="lav-newrec">+ Nuova attività ricorrente</button> <small class="u-note">si ripete da sola nelle settimane (es. scarico ogni lunedì): si imposta una volta nel catalogo</small></p>`;
  let bal='';try{bal=root.GOPV100Att?.balanceHtml?root.GOPV100Att.balanceHtml(D,occ):'';}catch(_){}
- return '<div class="u-page lav101">'+U.head({title:'Lavori della settimana',sub:`Settimana ${esc(U.weekLabel?U.weekLabel(D):D.week_start)}. Scarico, visual, inventario… in programma questa settimana: chi è in un lavoro non conta nel presidio vendita (salvo diversa scelta).${lock?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}`,
+ return '<div class="u-page lav101">'+U.head({title:'Lavori della settimana',sub:`${esc(U.weekLabel?U.weekLabel(D):D.week_start)} · chi è in un lavoro non conta nel presidio vendita, salvo diversa scelta.${lock?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}`,
   actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowAttivita',[])}>Catalogo attività →</button>`})+
   (rows?`<div class="s101-scroll"><table class="u-tab s101-lav"><thead><tr><th>Lavoro</th>${wd.map(({g,date})=>`<th>${DL[g]} ${esc(dm(date))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
    :`<p class="u-note">Nessun lavoro in programma questa settimana. Le attività ricorrenti si creano una volta nel catalogo e compaiono qui da sole.</p>`)+form+bal+'</div>';}
@@ -213,10 +213,10 @@ if(typeof document!=='undefined'){
   try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-go]');if(!b)return;e.preventDefault();try{const [fn,args]=JSON.parse(b.dataset.s101Go);U.run(fn,args);}catch(_){}});
  const css=document.createElement('style');css.textContent=`.s101-prep{margin:6px 0 14px}.s101-card{background:#fff;border:1px solid #dfe6ec;border-radius:10px;padding:10px 14px;margin:0 0 10px}
-.s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip td,.s101-rip th{text-align:left}.s101-tot{margin:8px 0 4px;padding:6px 10px;border-radius:6px;font-size:14px}.s101-tot.ok{background:#e8f5e9;border:1px solid #66bb6a}.s101-tot.bad{background:#fdecea;border:1px solid #e57373}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
+.s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip{max-width:760px}.s101-tot{margin:8px 0 4px;padding:6px 10px;border-radius:6px;font-size:14px}.s101-tot.ok{background:#e8f5e9;border:1px solid #66bb6a}.s101-tot.bad{background:#fdecea;border:1px solid #e57373}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
 .s101-days td,.s101-days th{padding:4px 8px;vertical-align:middle}.s101-days select{max-width:100%}.s101-list{margin:0 0 6px;padding-left:18px;font-size:13px}
 .s101-scroll{overflow-x:auto;margin-bottom:12px}.s101-lav{min-width:860px;table-layout:fixed;border-collapse:collapse}.s101-lav th:first-child{width:220px}
-.s101-lav th,.s101-lav td{border:1px solid #e3e9ef;padding:6px;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.s101-c b{white-space:pre-line}
+.u-tab.s101-lav th,.u-tab.s101-lav td{white-space:normal;border:1px solid #e3e9ef;padding:6px;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.s101-c b{white-space:pre-line}
 .lav101 .att-bal{width:100%;max-width:860px}.lav101 .att-bal td{text-align:left}.lav101 .att-bal td.n{text-align:right;white-space:nowrap}.s101-lav th small,.s101-c small{display:block;margin-top:2px}
 .s101-lav .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.s101-c.on{background:#f3f7fb}.s101-c.off{background:repeating-linear-gradient(135deg,#fafafa 0 4px,#f0f0f0 4px 8px);color:#78909c}
 .s101-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.s101-new summary{cursor:pointer;font-weight:600}

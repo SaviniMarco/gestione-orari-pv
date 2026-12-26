@@ -264,6 +264,13 @@ function assignedRanges0(row,name){
   while((m=re.exec(raw)))out.push({group:String(m[3]||'').trim().toUpperCase(),a:pt(m[1]),b:pt(m[2])});
   return out.filter(x=>x.group&&x.a>=0&&x.b>x.a);
 }
+/** D-424: cambi di reparto della persona nella giornata, anche tra prima e dopo la pausa. Le attività non contano. */
+function deptChanges(row,name){
+  const G=new Set((D.gruppi_presidio||[]).filter(x=>!x?.escludi).map(x=>String(x.nome||'').trim().toUpperCase())),seq=[];
+  for(const s of validSegments(row))for(let t=s.a;t<s.b;t+=15){if(role(row,t)?.attivita)continue;const g=groupAt(row,name,t);if(!G.has(g))continue;
+    if(!seq.length||seq.at(-1).g!==g)seq.push({g,t});}
+  return seq.slice(1).map((x,i)=>({da:seq[i].g,a:x.g,ora:hh(x.t)}));
+}
 function nativeGroup(name,row){return String(dbFor(name).gruppo_presidio||row?._grp||row?.dept||'').trim().toUpperCase();}
 function groupAt(row,name,sl){
   const explicit=assignedRanges(row,name).find(x=>x.a<=sl&&sl<x.b);
@@ -432,6 +439,8 @@ function auditSchedule(){
         }
         checkInside(a,ai);
       });
+      if(mode('cambi_reparto','soft')!=='off'&&lim.max_cambi_reparto_giorno!=null){const mx=Math.max(0,Math.round(num(lim.max_cambi_reparto_giorno,1))),C=deptChanges(row,name);
+        if(C.length>mx)pushUnique(row.generated_by_solver===true?sev('cambi_reparto',errors,'soft'):warnings,makeIssue('CAMBI_REPARTO',`${name}|${g}`,`${g} ${name}: ${C.length} ${C.length===1?'cambio':'cambi'} di reparto (${C.map(x=>`${x.ora} ${x.da} → ${x.a}`).join(', ')}), massimo ${mx}.`,C.length-mx));}
       function checkInside(a,ai){for(let sl=a.a;sl<a.b;sl+=gran)if(!covers(row,sl)){pushUnique(errors,makeIssue('FASCIA_REPARTO_FUORI_TURNO',`${name}|${g}|${a.group}|${ai}`,`${g} ${name}: fascia ${a.group} fuori dal turno.`));break;}}
     });
 

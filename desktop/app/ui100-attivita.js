@@ -14,7 +14,7 @@ const RIC={una_tantum:'Una volta',giornaliera:'Ogni giorno',giorni:'Giorni scelt
 const ROLES=[['','—'],['abilitate','abilitata'],['preferenziali','preferenziale'],['obbligatorie','obbligatoria'],['escluse','esclusa']];
 const st=()=>U.state();
 const h=m=>{m=Math.round(m||0);const H=Math.floor(m/60),r=m%60;return r?`${H} h ${String(r).padStart(2,'0')}`:`${H} h`;};
-const op=m=>{const v=Math.round((m||0)/60*100)/100;return String(v).replace('.',',')+' ore-persona';};
+const op=m=>root.GOPVHours.ore((m||0)/60)+' ore-persona';
 const hm=v=>{const m=R.pt(v);return m<0?'':R.hh(m);};
 const people=D=>Object.keys(D.turni_db||{}).filter(n=>!D.turni_db[n]?.cessato).sort((a,b)=>a.localeCompare(b,'it'));
 

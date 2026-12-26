@@ -41,7 +41,8 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 /* ---------- Componenti ---------- */
 .ds-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ds-acc);background:var(--ds-acc);color:#fff;border-radius:var(--ds-radius);padding:6px 12px;font:600 var(--ds-fs)/1.3 var(--ds-font);cursor:pointer;white-space:nowrap}
 .ds-btn.sec{background:var(--ds-surface);color:var(--ds-acc)}
-.ds-btn.link{background:none;border-color:transparent;color:var(--ds-acc);padding:2px 4px}
+.ds-btn.link{background:none;border-color:transparent;color:var(--ds-acc);padding:2px 0}
+.ds-btn.link+.ds-btn.link{margin-left:12px}
 .ds-btn:disabled{opacity:.45;cursor:default}.ds-btn:focus-visible{outline:none;box-shadow:var(--ds-focus)}
 .ds-pill{display:inline-block;padding:1px 9px;border-radius:10px;font-size:var(--ds-fs-sm);font-weight:700}
 .ds-pill.bozza{background:#fde68a;color:#5b3d00}.ds-pill.validata{background:#bbf7d0;color:#064e3b}.ds-pill.pubblicata{background:#bfdbfe;color:#0b2a5b}
@@ -92,6 +93,7 @@ body.gopv-nav-compact #gopv-nav .badge{position:absolute;margin:0 0 0 22px;trans
 .gopv-home .h-cov{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gopv-home .h-cov i{font-style:normal}
 .gopv-home .h-row{display:flex;justify-content:space-between;gap:6px;color:var(--ds-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .gopv-home .h-day.t-ok{border-top-color:var(--ds-ok)}.gopv-home .h-day.t-ok .h-cov{color:var(--ds-ok)}
+.gopv-home .h-day.t-warn{border-top-color:var(--ds-warn)}.gopv-home .h-day.t-warn .h-cov{color:var(--ds-warn)}
 .gopv-home .h-day.t-bad{border-top-color:var(--ds-bad)}.gopv-home .h-day.t-bad .h-cov{color:var(--ds-bad)}
 .gopv-home .h-day.t-idle .h-cov,.gopv-home .h-day.t-closed .h-cov{color:var(--ds-muted)}.gopv-home .h-day.t-closed{background:var(--ds-surface-2)}
 @media (max-width:900px){.gopv-home .h-days{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (max-width:520px){.gopv-home .h-days{grid-template-columns:repeat(2,minmax(0,1fr))}}

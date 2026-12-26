@@ -10,6 +10,7 @@
 const DAYS=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
 const DAY_LONG=['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ore=v=>root.GOPVHours.ore(v),oreSgn=v=>root.GOPVHours.oreSgn(v),hm=v=>root.GOPVHours.hm(v);
 const fmt=(n,d=0)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(n,d=1)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),d);
 const state=()=>typeof D!=='undefined'?D:root.D;
@@ -137,7 +138,7 @@ function provisional(planned,due,sales){planned=+planned||0;due=+due||0;sales=+s
  const now=planned>0&&sales>0?sales/planned:0;
  return {incomplete,planned,due,missing,pct:Math.round(raw),pctTxt,est,now,value:`${incomplete&&est?'≈ '+fmt(est,1):fmt(now,1)} €/h`,
   short:incomplete?`provvisoria · ${pctTxt}%`:'',
-  note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${fmt(planned,1)} h su ${fmt(due,1)} h (${pctTxt}%), mancano ${fmt(missing,1)} h${est?` · a orario completo ≈ ${fmt(est,1)} €/h`:''}${now?` · sulle sole ore già scritte ${fmt(now,1)} €/h`:''}</span>`:''};}
+  note:incomplete?`<span class="u-prov" data-u-prov="1" title="Pianificazione incompleta: il valore cambierà quando la settimana sarà completa (formula invariata: ricavi budget ÷ ore pianificate)">Provvisoria: ${root.GOPVHours.ore(planned)} h su ${root.GOPVHours.ore(due)} h (${pctTxt}%), mancano ${root.GOPVHours.ore(missing)} h${est?` · a orario completo ≈ ${fmt(est,1)} €/h`:''}${now?` · sulle sole ore già scritte ${fmt(now,1)} €/h`:''}</span>`:''};}
 function seg(items,cur,attr='data-u="tab"'){return `<div class="u-seg" role="tablist">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===cur}" class="${k===cur?'on':''}" ${attr} data-k="${esc(k)}">${l}</button>`).join('')}</div>`;}
 /** Menu contestuale «Altro» per le azioni secondarie (ripreso dalla PR #9, T-162). items: html di pulsanti. */
 function moreActions(label,html,badge){if(!html)return '';return `<details class="u-tools u-more-actions"><summary class="ds-btn sec">${esc(label)}${badge?` <span class="u-chip warn">${badge}</span>`:''} ▾</summary><div class="u-tools-m" role="menu">${html}</div></details>`;}
@@ -150,7 +151,7 @@ function pill(st){return `<span class="ds-pill ${esc(st)}">${esc(st)}</span>`;}
 // UX-01: lo stato della settimana si mostra sempre con la fase A–G (come in alto e in Home), non con «bozza».
 function phasePill(D){const W=root.GOPVWeeks;try{if(W&&D?.week_start){const c=W.lightPhase(D,D.week_start);return W.pillHtml(c);}}catch(_){}return pill(status(D));}
 
-const api={DAYS,DAY_LONG,esc,fmt,sgn,num,parse,state,screen,screens,mount,refresh,rerender,morph,commit,draftDone,draftHas,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
+const api={DAYS,DAY_LONG,esc,fmt,ore,oreSgn,hm,hmSgn:v=>root.GOPVHours.hmSgn(v),sgn,num,parse,state,screen,screens,mount,refresh,rerender,morph,commit,draftDone,draftHas,run,go,moreActions,head,kpi,provisional,seg,pill,phasePill,classic,classicLink,weekLabel,dayDate,status,forPanel,activeId,ctxFor};
 root.GOPVUI=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

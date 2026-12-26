@@ -46,7 +46,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  // 4) turni standard A/B/C: scrittura libera normalizzata, totale, sovrapposizione bloccata con la causa
  await cg('[data-tt="A|LUN"]','9-13 14.00-18:00');await p.waitForFunction(()=>D.turni_db['ROSSI ANNALISA'].turni.A.LUN?.u2==='18:00');
  a.deepEqual(await p.evaluate(()=>D.turni_db['ROSSI ANNALISA'].turni.A.LUN),{e1:'09:00',u1:'13:00',e2:'14:00',u2:'18:00'});
- await cg('[data-tt="B|MAR"]','14:00-20:00');a.match(await p.locator(P+' .u-turni').innerText(),/8,0 h[\s\S]*6,0 h/);
+ await cg('[data-tt="B|MAR"]','14:00-20:00');a.match(await p.locator(P+' .u-turni').innerText(),/8 h[\s\S]*6 h/);
  await cg('[data-tt="A|MAR"]','09:00-17:00 16:00-20:00');a.match(await p.locator(P+' [data-err="tt"]').innerText(),/Turno A MAR: .*si sovrappongono/);
  a.equal(await p.evaluate(()=>D.turni_db['ROSSI ANNALISA'].turni.A.MAR),undefined,'non salvato');
  await cg('[data-tt="B|MAR"]','');a.equal(await p.evaluate(()=>D.turni_db['ROSSI ANNALISA'].turni.B.MAR),undefined,'vuoto = nessun turno');

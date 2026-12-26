@@ -59,6 +59,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-kpi .l{color:var(--ds-muted);font-size:var(--ds-fs-sm)}
 .u-kpi .v{font-size:var(--ds-fs-md);font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .u-kpi.na .v{color:var(--ds-muted)}
+.u-kpi .d .ds-btn.link{white-space:normal;text-align:left;padding:0}
 .u-kpi .d{font-size:var(--ds-fs-sm);color:var(--ds-muted);overflow-wrap:anywhere}
 
 /* Card e tabelle */
@@ -70,9 +71,9 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:start}
 @media (max-width:1180px){.u-cols{grid-template-columns:1fr}}
 .u-tab{border-collapse:collapse;width:100%}
-.u-tab th,.u-tab td{padding:5px 8px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:nowrap;background:none;color:inherit;font-size:var(--ds-fs)}
+.u-tab th,.u-tab td{padding:5px 8px;border-bottom:1px solid var(--ds-line);text-align:left;white-space:normal;height:auto;border-left:0;border-right:0;background:none;color:inherit;font-size:var(--ds-fs)}
 .u-tab thead th{font-size:var(--ds-fs-sm);color:var(--ds-muted)!important;background:var(--ds-surface-2)!important;font-weight:600;position:sticky;top:0;z-index:1}
-.u-tab .n{text-align:right;font-variant-numeric:tabular-nums}
+.u-tab .n{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .u-tab tr.bad td{background:var(--ds-bad-bg)}
 .u-tab tbody tr:hover td{background:var(--ds-surface-2)}
 .u-tab tr.sel td{background:var(--ds-acc-bg)!important}
@@ -145,6 +146,7 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-grid td.n{padding:0 6px;text-align:right;white-space:nowrap}
 .u-dayh{border:0;background:none;font:700 var(--ds-fs) var(--ds-font);color:var(--ds-acc);cursor:pointer;padding:0}
 .u-dayh:hover{text-decoration:underline}
+.u-flag.warn{background:var(--ds-warn-bg);color:var(--ds-warn)}
 .u-flag{border:0;background:var(--ds-bad-bg);color:var(--ds-bad);border-radius:4px;font:700 var(--ds-fs-sm) var(--ds-font);cursor:pointer;padding:1px 6px}
 
 /* ---------- Vista giorno ---------- */
@@ -240,9 +242,10 @@ body.u-full #gopv-nav{display:none}body.u-full.gopv-shell #panels{margin-left:0!
 .u-rules{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:12px;align-items:start}
 @media (max-width:1100px){.u-rules{grid-template-columns:1fr}}
 .u-topics{display:flex;flex-direction:column;gap:4px;position:sticky;top:8px}
-.u-topic{display:block;text-align:left;width:100%;border:1px solid var(--ds-line);background:var(--ds-surface);border-radius:var(--ds-radius);padding:8px 12px;cursor:pointer;font:var(--ds-fs-sm)/1.35 var(--ds-font);color:var(--ds-muted)}
+.u-topic{display:block;text-align:left;width:100%;border:1px solid var(--ds-line);background:var(--ds-surface);border-radius:var(--ds-radius);padding:5px 12px;cursor:pointer;font:var(--ds-fs-sm)/1.35 var(--ds-font);color:var(--ds-muted)}
 .u-topic b{display:block;color:var(--ds-ink);font-size:var(--ds-fs);margin-bottom:2px}
 .u-topic span b{display:inline;font-size:inherit;color:var(--ds-ink);margin:0;font-weight:600}
+.u-topic:not(.on) span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .u-topic:hover{border-color:var(--ds-acc)}
 .u-topic.on{border-color:var(--ds-acc);box-shadow:inset 3px 0 0 var(--ds-acc);background:var(--ds-acc-bg)}
 .u-topic:focus-visible{outline:2px solid var(--ds-acc);outline-offset:1px}
@@ -371,7 +374,9 @@ body.gopv-top91>header,body.gopv-top91 #v75-tools{display:none!important}
 .u-people-det details>div,.u-people-det .u-scroll{overflow-x:auto}
 #p-db.panel{overflow-x:clip;overflow-y:visible}/* hidden impediva all'elenco di restare visibile (sticky) */
 .u-people-list{position:sticky;top:60px}.u-people-list .u-scroll{max-height:calc(100vh - 150px)}
-@media (max-width:1499px){.u-people{grid-template-columns:1fr}.u-people-det{order:-1}.u-people-list{position:static}.u-people-list .u-scroll{max-height:60vh}}
+/* 99.2.0: tra 1100 e 1500 px (portatili 1366) elenco stretto a sinistra e scheda a destra: prima si vedeva solo la prima scheda. */
+@media (min-width:1100px) and (max-width:1499px){.u-people{grid-template-columns:390px minmax(0,1fr)}#u-people :is(th,td):nth-child(4),#u-people :is(th,td):nth-child(5),#u-people :is(th,td):nth-child(6),#u-people :is(th,td):nth-child(8){display:none}#u-people td.nmc{white-space:normal}#u-people td.nmc small.u-muted{display:none}.u-people-list [data-sort]{max-width:110px}}
+@media (max-width:1099px){.u-people{grid-template-columns:1fr}.u-people-det{order:-1}.u-people-list{position:static}.u-people-list .u-scroll{max-height:60vh}}
 /* D-390: turni standard A/B/C nella scheda dipendente */
 .u-turni{table-layout:fixed;width:100%;min-width:760px}.u-turni th,.u-turni td{padding:2px 3px;vertical-align:top}.u-turni .u-tt{width:100%;min-width:0;box-sizing:border-box;font:12px/1.3 var(--ds-font,inherit);padding:3px 4px;resize:none;overflow:hidden}.u-turni .u-err{display:block;font-size:11px}
 input.t95-fix,textarea.t95-fix,.u-turni [aria-invalid]{outline:3px solid #c62828;background:#fdecea}

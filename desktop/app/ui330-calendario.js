@@ -96,7 +96,9 @@ function yearHtml(D,c){const G=C(),y=c.y;
    cells.push(`<span class="${cl}" title="${esc(dt+(r.festa?' '+r.festa:'')+' · '+fmtO(o))}">${d}</span>`);}
   return `<div><button class="ds-btn link" data-u="c330month" data-k="${m}"><b>${nm}</b></button> <small class="u-muted">${money(G.monthTotal(D,y,m,'solare').totale)}</small><div class="c330-mini">${GG.map(g=>`<span class="u-muted">${g[0]}</span>`).join('')}${cells.join('')}</div></div>`;}).join('')}</div>
  <div class="c330-leg"><span>${badge('P')} periodo</span><span>${badge('F')} festività</span><span>${badge('D')} eccezione o evento del giorno</span><span>grigio: chiuso</span></div></div>`;}
-function weekHtml(D,c){const G=C(),w=G.monday(c.sel||ds(c.y,c.m,1)),wb=G.weekBudget(D,w),fz=G.frozen(D,w),wv=G.store(D)?.settimane?.[w]?.valori||{};
+/** La settimana aperta, se cade nel mese che si sta guardando. */
+function openWeek(D,c){const w=D.week_start,G=C();return w&&[w,G.add(w,6)].some(d=>+d.slice(0,4)===c.y&&+d.slice(5,7)===c.m)?w:'';}
+function weekHtml(D,c){const G=C(),w=G.monday(c.sel||openWeek(D,c)||ds(c.y,c.m,1)),wb=G.weekBudget(D,w),fz=G.frozen(D,w),wv=G.store(D)?.settimane?.[w]?.valori||{};
  const rows=G.weekDates(w).map((d,i)=>{const r=day(D,d),b=wb.days[i],o=r.orari.v;
   return `<tr data-date="${d}"><td><button class="ds-btn link" data-u="c330day" data-k="${d}">${GG[i]} ${d.slice(8)}/${d.slice(5,7)}</button>${r.festa?` <small>${esc(r.festa)}</small>`:''}</td><td>${esc(fmtO(o))} ${badge(r.orari.src,r.orari.label)}</td>
   <td class="n">${o.chiuso?'—':money(b.v)}</td><td>${o.chiuso?'':b.tipo==='stimato'?'<span class="c330-u sti">stimato da settimanale</span>':b.tipo?'<span class="c330-u uff">ufficiale</span>':''}</td>
@@ -241,7 +243,7 @@ function action(a,b,e,c,box){if(!a.startsWith('c330'))return;const G=C(),k=b.dat
  if(a==='c330nav'){c.m+=+k;if(c.m<1){c.m=12;c.y--;}if(c.m>12){c.m=1;c.y++;}U.rerender();return;}
  if(a==='c330ynav'){c.y+=+k;U.rerender();return;}
  if(a==='c330month'){c.m=+k;c.view='mese';U.rerender();return;}
- if(a==='c330wnav'){c.sel=G.add(G.monday(c.sel||G.monday(G.add(`${c.y}-${pad(c.m)}-01`,3))),+k);c.y=+c.sel.slice(0,4);c.m=+c.sel.slice(5,7);U.rerender();return;}
+ if(a==='c330wnav'){c.sel=G.add(G.monday(c.sel||openWeek(U.state(),c)||ds(c.y,c.m,1)),+k);c.y=+c.sel.slice(0,4);c.m=+c.sel.slice(5,7);U.rerender();return;}
  if(a==='c330day'){if(e?.shiftKey&&c.sel){const [x,y]=[c.sel,k].sort();const L=[];for(let d=x;d<=y;d=G.add(d,1))L.push(d);c.selset=L;}else{c.sel=k;c.selset=null;}
   if(c.view==='anno'){c.view='mese';}c.y=+k.slice(0,4);c.m=+k.slice(5,7);U.rerender();return;}
  if(a==='c330apply'){const f=readDay(box);const r=safe(()=>U.commit(D=>{applyDay(D,k,f);U.draftDone('cal-'+k);}));if(r!==true){c.err=r.message;U.rerender();}else{c.ok='Salvato.';U.rerender();}return;}
