@@ -58,7 +58,7 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  await cell('DOM','07:00').click();await p.keyboard.press('Delete');await p.waitForFunction(()=>D.attivita_v100.catalogo[0].matrice.giorni.DOM[0].da==='07:15');
  a.deepEqual(await bands('DOM'),['07:15-09:00:2/2/2','A-60-A:1/1/1']);console.log('PASS orario relativo «A-60–A» alla domenica (apertura 10:00 → 09:00–10:00), conservato dopo una modifica');
  // 7) totali e impatto, nessun errore di validazione
- const txt=await p.locator('#p-att100').innerText();a.doesNotMatch(txt,/Matrice vuota/);a.match(txt,/Settimana: [\d,]+ ore-persona al minimo/);a.match(txt,/prima dell’apertura o dopo la chiusura/);a.match(txt,/tolte alla vendita|conta nel presidio vendita/);
+ const txt=await p.locator('#p-att100').innerText();a.doesNotMatch(txt,/Matrice vuota/);a.match(txt,/Settimana: [\d:]+ ore-persona al minimo/);a.match(txt,/prima dell’apertura o dopo la chiusura/);a.match(txt,/tolte alla vendita|conta nel presidio vendita/);
  a.match(await p.locator('#p-att100 table.mx-tot').innerText(),/ore-persona[\s\S]*tolte alla vendita/);
  a.equal(await p.evaluate(()=>GOPVRisorse.occurrences(D,D.week_start,GOPVRisorse.openFromCfg(D)).length),7,'un’occorrenza per ogni giorno con celle (i giorni li dà la matrice)');
  a.match(await p.locator('#p-att100 .att-row.on').innerText(),/matrice: \d+ fasce/);

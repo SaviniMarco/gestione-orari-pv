@@ -30,6 +30,7 @@ Prepara = `feasibility92.js` + `prepare94.js`. Ferie = simulazione ferie (`ferie
 | `presidio_min_reparto` | hard | X | X | X | X |  |
 | `presidio_target_reparto` | soft | X | X | — | X |  |
 | `fallback_reparto` | soft | X | X | — | X |  |
+| `cambi_reparto` | soft | X | X | — | X | massimo cambi al giorno, dopo il calcolo si riassegna solo il reparto (D-424) |
 | `cassa_min` | hard | X | X | — | X |  |
 | `cassa_max_ore_persona` | soft | X | X | — | X |  |
 | `chiavi_apertura` | hard | X | X | X | X |  |
@@ -59,6 +60,7 @@ Prepara = `feasibility92.js` + `prepare94.js`. Ferie = simulazione ferie (`ferie
 | `min_pausa_spezzato_h` | 0.5 | X | X | X | — |  |
 | `max_pausa_spezzato_h` | 3 | X | X | X | — |  |
 | `max_spezzati_sett` | 3 | X | X | — | X |  |
+| `max_cambi_reparto_giorno` | 1 | X | X | — | X | 0 = nessun cambio (D-424) |
 | `riposo_tra_turni_h` | 11 | X | X | X | X | D-408 |
 | `max_ore_continue_h` | 6 | X | X | X | X | D-408 |
 | `domeniche_riposo_mese` | 2 | X | X | X | — | D-408 |

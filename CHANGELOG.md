@@ -3,7 +3,7 @@
 ## 99.2.0 (26/12/2026) — Meno cambi di reparto, copertura vera, stampe e aspetto rifatti (PR #26; motore v99.2, NB-99.2)
 - **Su Colab va caricato il notebook NB-99.2.** Il motore è cambiato.
 - Cambi di reparto: di norma nessuno nella giornata, al massimo uno al giorno per persona e solo se serve a coprire. Nuova voce in Regole e presidi › Cambi di reparto: valore e livello modificabili, anche dall'Excel unico. Verifica elenca chi supera il massimo (D-424).
-- Calcolo: il primo orario completo arriva con più regolarità partendo da una griglia vuota (D-425); se la ricerca si blocca riparte da zero con un'altra sequenza invece di fermarsi all'orario con mancanze (D-426).
+- Calcolo da griglia vuota (33 persone, 400 s): orario completo in 5 prove su 6, prima 4 su 7; differenza troppo piccola per dirla certa (D-425). Se la ricerca si blocca riparte da zero con un'altra sequenza invece di fermarsi all'orario con mancanze (D-426).
 - Stampe: settimana, giorni, riepilogo, note, produttività, copertura, calendario ferie e presenze costruiti dai dati, con un aspetto solo e meno pagine. Corretto lo scarto di un giorno delle date in Italia (D-422).
 - Copertura: Home, Pianificazione, Verifica e giorni dicono la stessa cosa e contano anche reparti, attività e chiavi. «Coperto» solo se lo è davvero (D-423).
 - Home: indicatori in alto, ore pianificate e ore chieste dagli ingressi per ogni giorno, poi le criticità.
