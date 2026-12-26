@@ -12,7 +12,7 @@ ctx.GOPV82=require('../app/correttiva82');ctx.GOPV84Privacy=require('../app/priv
 vm.runInContext(fs.readFileSync('app/week-audit83.js','utf8'),ctx);
 ctx.document.addEventListener=()=>{};ctx.addEventListener=()=>{};ctx.document.readyState='loading';
 function load(a,b){vm.runInContext(snippet(a,b),ctx);}
-load('function fmtTime(raw)','function applyFmtToInput');
+load('function fmtTime(raw)','// ═══════════');
 load('const shiftFields=','function _apriSlotInput(');
 load('function _salvaSlotInput(', '// Global mouseup');
 load('function currentStatus63(){','const oldAgg63=');

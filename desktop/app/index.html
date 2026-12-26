@@ -865,19 +865,6 @@ let _ob = {
 };
 
 // Tracking eventi (console + Supabase se disponibile)
-async function _obTrack(event, data){
-  const ts = Date.now();
-  const payload = { event, ts, elapsed: ts - (_ob.startTime||ts), ...data };
-  console.log('[OB]', event, payload);
-  if(_isCloud && _companyId){
-    await _sb.from('onboarding_events').insert({
-      company_id: _companyId,
-      event_name: event,
-      payload: JSON.stringify(payload),
-      created_at: new Date().toISOString()
-    }).then(()=>{}).catch(e=>console.warn('[OB] track error:', e.message));
-  }
-}
 
 // Controlla se serve onboarding (DB vuoto)
 
@@ -891,489 +878,26 @@ async function checkOnboarding(){
 }
 
 // ── Render wizard ──
-function _showOnboarding(step){
-  _ob.step = step;
-  const existing = document.getElementById('ob-overlay');
-  if(existing) existing.remove();
 
-  const overlay = document.createElement('div');
-  overlay.id = 'ob-overlay';
-  overlay.style.cssText = [
-    'position:fixed','inset:0','z-index:10000',
-    'background:rgba(0,0,0,.6)',
-    'display:flex','align-items:center','justify-content:center',
-    'font-family:Arial,sans-serif'
-  ].join(';');
 
-  overlay.innerHTML = _obContent(step);
-  document.body.appendChild(overlay);
-
-  // Focus primo input
-  setTimeout(()=>{
-    const first = overlay.querySelector('input');
-    if(first) first.focus();
-  }, 100);
-}
-
-function _obContent(step){
-  const steps = ['Benvenuto','Dipendenti','Reparti','Parametri'];
-  const progressBar = step === 0 ? '' : `
-    <div style="margin-bottom:20px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-        ${[1,2,3].map(s=>`
-          <div style="display:flex;align-items:center;gap:6px">
-            <div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
-              background:${step>s?'#2E7D32':step===s?'#1565C0':'#E0E0E0'};
-              color:${step>=s?'#fff':'#888'}">
-              ${step>s?'✓':s}
-            </div>
-            <span style="font-size:11px;color:${step>=s?'#1565C0':'#AAA'};font-weight:${step===s?'700':'400'}">${steps[s]}</span>
-            ${s<3?'<div style="flex:1;height:2px;background:'+(step>s?'#2E7D32':'#E0E0E0')+';margin:0 8px;min-width:20px"></div>':''}
-          </div>
-        `).join('')}
-      </div>
-    </div>`;
-
-  const modal = `
-    <div style="background:#fff;border-radius:16px;padding:36px;width:500px;max-width:95vw;
-      box-shadow:0 24px 80px rgba(0,0,0,.35);max-height:90vh;overflow-y:auto">
-      ${progressBar}
-      ${_obStep(step)}
-    </div>`;
-
-  return modal;
-}
-
-function _obStep(step){
-  switch(step){
-    case 0: return _obStep0();
-    case 1: return _obStep1();
-    case 2: return _obStep2();
-    case 3: return _obStep3();
-  }
-  return '';
-}
 
 // ── STEP 0: Benvenuto ──
-function _obStep0(){
-  return `
-    <div style="text-align:center">
-      <div style="font-size:48px;margin-bottom:12px">👋</div>
-      <div style="font-size:22px;font-weight:700;color:#1565C0;margin-bottom:8px">Configura il tuo negozio</div>
-      <div style="font-size:14px;color:#666;margin-bottom:28px;line-height:1.6">
-        Ti guidiamo in <b>3 semplici step</b>.<br>In meno di 2 minuti sarai pronto.
-      </div>
-      <button onclick="_obNext(1)"
-        style="width:100%;padding:14px;background:#1565C0;color:#fff;border:none;border-radius:10px;
-          font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px">
-        🚀 Inizia la configurazione
-      </button>
-      <button onclick="document.getElementById('ob-overlay')?.remove()"
-        style="width:100%;padding:10px;background:#fff;border:1px solid #DDD;border-radius:10px;
-          font-size:13px;color:#888;cursor:pointer">
-        Salta — configuro dopo
-      </button>
-    </div>`;
-}
 
 // ── STEP 1: Dipendenti (obbligatorio) ──
-function _obStep1(){
-  const dipList = Object.entries(D.turni_db||{}).map(([nome,t])=>`
-    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-      background:#E8F5E9;border-radius:6px;margin-bottom:4px">
-      <span style="font-size:16px">👤</span>
-      <span style="font-weight:600;font-size:13px;flex:1">${_safeHtml(t.cognome||nome)} ${_safeHtml(t.nome_dip||'')}</span>
-      <span style="font-size:11px;color:#2E7D32;background:#C8E6C9;padding:2px 8px;border-radius:10px">${_safeHtml(t.fte)}h/sett</span>
-    </div>
-  `).join('');
-
-  const hasDip = Object.keys(D.turni_db||{}).length > 0;
-
-  return `
-    <div>
-      <div style="font-size:18px;font-weight:700;color:#1565C0;margin-bottom:4px">👤 Il tuo team</div>
-      <div style="font-size:13px;color:#666;margin-bottom:20px">
-        Aggiungi almeno un dipendente per iniziare.
-        <span style="color:#C62828;font-weight:700"> (obbligatorio)</span>
-      </div>
-
-      <!-- Form nuovo dipendente -->
-      <div style="background:#F8FAFF;border:1px solid #BBDEFB;border-radius:10px;padding:16px;margin-bottom:16px">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
-          <div>
-            <label style="font-size:11px;font-weight:600;color:#444;display:block;margin-bottom:4px">Cognome *</label>
-            <input id="ob-cognome" placeholder="es. Rossi"
-              style="width:100%;padding:9px;border:1px solid #DDD;border-radius:7px;font-size:13px;box-sizing:border-box"
-              onkeydown="if(event.key==='Enter')_obAddDip()">
-          </div>
-          <div>
-            <label style="font-size:11px;font-weight:600;color:#444;display:block;margin-bottom:4px">Nome *</label>
-            <input id="ob-nome" placeholder="es. Mario"
-              style="width:100%;padding:9px;border:1px solid #DDD;border-radius:7px;font-size:13px;box-sizing:border-box"
-              onkeydown="if(event.key==='Enter')_obAddDip()">
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-          <div>
-            <label style="font-size:11px;font-weight:600;color:#444;display:block;margin-bottom:4px">Ore settimanali</label>
-            <div style="display:flex;gap:6px">
-              ${[40,36,30,24].map(h=>`
-                <button id="ob-fte-${h}" onclick="_obSelectFte(${h})"
-                  style="flex:1;padding:8px 4px;border:2px solid ${h===40?'#1565C0':'#DDD'};
-                    border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;
-                    background:${h===40?'#E3F2FD':'#fff'};color:${h===40?'#1565C0':'#555'}">
-                  ${h}h
-                </button>
-              `).join('')}
-            </div>
-          </div>
-          <div>
-            <label style="font-size:11px;font-weight:600;color:#444;display:block;margin-bottom:4px">Matricola</label>
-            <input id="ob-matricola" placeholder="opzionale"
-              style="width:100%;padding:9px;border:1px solid #DDD;border-radius:7px;font-size:13px;box-sizing:border-box">
-          </div>
-        </div>
-        <button onclick="_obAddDip()"
-          style="width:100%;padding:10px;background:#2E7D32;color:#fff;border:none;border-radius:7px;
-            font-size:13px;font-weight:700;cursor:pointer">
-          ➕ Aggiungi dipendente
-        </button>
-      </div>
-
-      <!-- Lista dipendenti aggiunti -->
-      <div id="ob-dip-list">${dipList}</div>
-
-      <!-- Demo data button -->
-      <button onclick="_obAddDemo()"
-        style="width:100%;padding:8px;background:#fff;border:1px dashed #90CAF9;border-radius:7px;
-          font-size:11px;color:#1565C0;cursor:pointer;margin-top:8px">
-        🎭 Aggiungi 3 dipendenti di esempio (rimovibili dopo)
-      </button>
-
-      <!-- CTA -->
-      <div style="margin-top:20px;display:flex;gap:10px">
-        <button onclick="_obBack(0)"
-          style="padding:12px 20px;background:#fff;border:1px solid #DDD;border-radius:8px;
-            font-size:13px;color:#555;cursor:pointer">
-          ← Indietro
-        </button>
-        <button onclick="_obNext(2)" id="ob-next-1"
-          style="flex:1;padding:12px;background:${hasDip?'#1565C0':'#BDBDBD'};color:#fff;border:none;border-radius:8px;
-            font-size:14px;font-weight:700;cursor:${hasDip?'pointer':'not-allowed'}"
-          ${hasDip?'':'disabled'}>
-          Continua → Reparti
-        </button>
-      </div>
-    </div>`;
-}
 
 let _obFteSelected = 40;
-function _obSelectFte(h){
-  _obFteSelected = h;
-  [40,36,30,24].forEach(v=>{
-    const btn = document.getElementById('ob-fte-'+v);
-    if(btn){
-      btn.style.borderColor = v===h?'#1565C0':'#DDD';
-      btn.style.background  = v===h?'#E3F2FD':'#fff';
-      btn.style.color       = v===h?'#1565C0':'#555';
-    }
-  });
-}
 
-function _obAddDip(){
-  const cognome  = (document.getElementById('ob-cognome')?.value||'').trim();
-  const nome_dip = (document.getElementById('ob-nome')?.value||'').trim();
-  const mat      = (document.getElementById('ob-matricola')?.value||'').trim();
-  if(!cognome){ document.getElementById('ob-cognome').focus(); return; }
-  const displayKey = nome_dip ? cognome+' '+nome_dip : cognome;
-  if(D.turni_db[displayKey]){ alert('Dipendente già presente'); return; }
 
-  _pushHistory();
-  D.turni_db[displayKey] = {
-    nome: displayKey, cognome, nome_dip, matricola: mat,
-    fte: _obFteSelected, fless: false, turni:{A:{},B:{},C:{}}
-  };
-  if(!D._dipOrdine) D._dipOrdine = [];
-  D._dipOrdine.push(displayKey);
-  _ob.employees_added++;
-  _obTrack('employee_created', {name: displayKey, fte: _obFteSelected});
 
-  // Clear form
-  ['ob-cognome','ob-nome','ob-matricola'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.value='';
-  });
-  _obFteSelected = 40;
-  _obSelectFte(40);
-  document.getElementById('ob-cognome')?.focus();
-
-  // Re-render solo la lista e il pulsante
-  const list = document.getElementById('ob-dip-list');
-  if(list) list.innerHTML = Object.entries(D.turni_db).map(([n,t],i)=>`
-    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-      background:#E8F5E9;border-radius:6px;margin-bottom:4px">
-      <span style="font-size:16px">👤</span>
-      <span style="font-weight:600;font-size:13px;flex:1">${_safeHtml(t.cognome||n)} ${_safeHtml(t.nome_dip||'')}</span>
-      <span style="font-size:11px;color:#2E7D32;background:#C8E6C9;padding:2px 8px;border-radius:10px">${_safeHtml(t.fte)}h/sett</span>
-      <button onclick="_obRemoveDipAt(${i})"
-        style="background:none;border:none;cursor:pointer;color:#C62828;font-size:14px;padding:0 2px">✕</button>
-    </div>`).join('');
-
-  const btn = document.getElementById('ob-next-1');
-  if(btn){
-    btn.disabled = false;
-    btn.style.background = '#1565C0';
-    btn.style.cursor = 'pointer';
-  }
-  _scheduleCloud();
-}
-
-function _obRemoveDip(nome){
-  delete D.turni_db[nome];
-  D._dipOrdine = (D._dipOrdine||[]).filter(n=>n!==nome);
-  _showOnboarding(1); // re-render step
-}
-
-function _obAddDemo(){
-  const demos = [
-    {cognome:'Rossi', nome_dip:'Mario', fte:40},
-    {cognome:'Bianchi', nome_dip:'Sara', fte:30},
-    {cognome:'Verdi', nome_dip:'Luca', fte:24}
-  ];
-  demos.forEach(d=>{
-    const key = d.cognome+' '+d.nome_dip;
-    if(!D.turni_db[key]){
-      D.turni_db[key] = {nome:key, cognome:d.cognome, nome_dip:d.nome_dip,
-        matricola:'', fte:d.fte, fless:false, turni:{A:{},B:{},C:{}}, _demo:true};
-      if(!D._dipOrdine) D._dipOrdine=[];
-      D._dipOrdine.push(key);
-    }
-  });
-  _obTrack('demo_employees_added', {});
-  _showOnboarding(1);
-}
 
 // ── STEP 2: Reparti ──
-function _obStep2(){
-  // Ensure at least GRUPPO 1
-  if(!D.gruppi_presidio||!D.gruppi_presidio.length){
-    D.gruppi_presidio = [{nome:'VENDITA', righe:5, escludi:false}];
-  }
 
-  const suggestions = ['CASSA','ABBIGLIAMENTO','CALZATURE','MAGAZZINO','SPORTSWEAR','REGIA'];
-  const existing = D.gruppi_presidio.map(g=>g.nome);
-
-  const gruppiHtml = D.gruppi_presidio.map((g,i)=>`
-    <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;
-      background:#E3F2FD;border-radius:6px;margin-bottom:6px">
-      <span style="font-size:16px">🏪</span>
-      <input value="${g.nome}" onchange="D.gruppi_presidio[${i}].nome=this.value.toUpperCase()"
-        style="flex:1;padding:7px;border:1px solid #90CAF9;border-radius:5px;font-size:13px;
-          font-weight:600;background:#fff;color:#1565C0">
-      <input type="number" value="${g.righe}" min="1" max="20"
-        onchange="D.gruppi_presidio[${i}].righe=parseInt(this.value)||1"
-        style="width:60px;padding:7px;border:1px solid #CCC;border-radius:5px;font-size:12px;text-align:center"
-        title="Numero righe (dipendenti) in questo reparto">
-      <label style="font-size:10px;cursor:pointer;white-space:nowrap;color:#666">
-        <input type="checkbox" ${g.escludi?'checked':''}
-          onchange="D.gruppi_presidio[${i}].escludi=this.checked"> Escludi presidio
-      </label>
-      ${D.gruppi_presidio.length>1?`
-        <button onclick="D.gruppi_presidio.splice(${i},1);_showOnboarding(2)"
-          style="background:none;border:none;cursor:pointer;color:#C62828;font-size:16px">✕</button>
-      `:''}
-    </div>`).join('');
-
-  const suggestHtml = suggestions.filter(s=>!existing.includes(s)).map(s=>`
-    <button onclick="_obAddGruppo('${s}')"
-      style="padding:6px 12px;background:#fff;border:1px solid #90CAF9;border-radius:20px;
-        font-size:11px;color:#1565C0;cursor:pointer;font-weight:600">
-      + ${s}
-    </button>`).join('');
-
-  return `
-    <div>
-      <div style="font-size:18px;font-weight:700;color:#1565C0;margin-bottom:4px">🏪 Reparti del negozio</div>
-      <div style="font-size:13px;color:#666;margin-bottom:20px">
-        Organizza il tuo negozio in reparti. Puoi rinominarli e aggiungerne quanti vuoi.
-      </div>
-
-      <div id="ob-gruppi-list">${gruppiHtml}</div>
-
-      <!-- Aggiungi reparto custom -->
-      <div style="display:flex;gap:8px;margin-bottom:12px">
-        <input id="ob-nuovo-reparto" placeholder="Nome reparto personalizzato"
-          style="flex:1;padding:9px;border:1px solid #DDD;border-radius:7px;font-size:13px"
-          onkeydown="if(event.key==='Enter')_obAddGruppoCustom()">
-        <button onclick="_obAddGruppoCustom()"
-          style="padding:9px 16px;background:#1565C0;color:#fff;border:none;border-radius:7px;
-            font-size:12px;font-weight:700;cursor:pointer">
-          + Aggiungi
-        </button>
-      </div>
-
-      <!-- Suggerimenti rapidi -->
-      <div style="margin-bottom:20px">
-        <div style="font-size:11px;color:#888;margin-bottom:8px">Suggerimenti rapidi:</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${suggestHtml}</div>
-      </div>
-
-      <div style="display:flex;gap:10px">
-        <button onclick="_obBack(1)"
-          style="padding:12px 20px;background:#fff;border:1px solid #DDD;border-radius:8px;
-            font-size:13px;color:#555;cursor:pointer">
-          ← Indietro
-        </button>
-        <button onclick="_obNext(3)"
-          style="flex:1;padding:12px;background:#1565C0;color:#fff;border:none;border-radius:8px;
-            font-size:14px;font-weight:700;cursor:pointer">
-          Continua → Parametri
-        </button>
-      </div>
-    </div>`;
-}
-
-function _obAddGruppo(nome){
-  D.gruppi_presidio.push({nome, righe:4, escludi:false});
-  _obTrack('group_created', {nome});
-  _showOnboarding(2);
-}
-function _obAddGruppoCustom(){
-  const val = (document.getElementById('ob-nuovo-reparto')?.value||'').trim().toUpperCase();
-  if(!val) return;
-  if(D.gruppi_presidio.find(g=>g.nome===val)){ return; }
-  _obAddGruppo(val);
-}
 
 // ── STEP 3: Parametri ──
-function _obStep3(){
-  const pr = D.produttivita;
-  return `
-    <div>
-      <div style="font-size:18px;font-weight:700;color:#1565C0;margin-bottom:4px">⚙️ Parametri base</div>
-      <div style="font-size:13px;color:#666;margin-bottom:20px">
-        Imposta gli obiettivi di base del tuo negozio.
-        <span style="color:#888"> Puoi cambiare tutto in qualsiasi momento.</span>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-        <div style="background:#FFF8E1;border:1px solid #FFE082;border-radius:10px;padding:16px">
-          <label style="font-size:12px;font-weight:700;color:#F57F17;display:block;margin-bottom:6px">
-            💶 Produttività target
-          </label>
-          <div style="display:flex;align-items:center;gap:8px">
-            <input type="number" id="ob-prod" value="${pr.prod_bdg||80}" min="10" max="1000"
-              style="width:80px;padding:9px;border:1px solid #FFE082;border-radius:7px;
-                font-size:18px;font-weight:700;text-align:center;color:#F57F17">
-            <span style="font-size:13px;color:#888">€ per ora lavorata</span>
-          </div>
-          <div style="font-size:10px;color:#888;margin-top:6px">
-            Ricavi totali ÷ ore lavorate. Media retail: 70-120 €/h
-          </div>
-        </div>
-
-        <div style="background:#E8F5E9;border:1px solid #A5D6A7;border-radius:10px;padding:16px">
-          <label style="font-size:12px;font-weight:700;color:#2E7D32;display:block;margin-bottom:6px">
-            👥 Presidio minimo
-          </label>
-          <div style="display:flex;align-items:center;gap:8px">
-            <input type="number" id="ob-pres" value="${_prod85Min()||2}" min="1" max="50"
-              style="width:80px;padding:9px;border:1px solid #A5D6A7;border-radius:7px;
-                font-size:18px;font-weight:700;text-align:center;color:#2E7D32">
-            <span style="font-size:13px;color:#888">dipendenti minimi sempre presenti</span>
-          </div>
-          <div style="font-size:10px;color:#888;margin-top:6px">
-            Numero minimo di persone in negozio in ogni fascia oraria
-          </div>
-        </div>
-      </div>
-
-      <div style="background:#F3E5F5;border:1px solid #CE93D8;border-radius:10px;padding:14px;margin-bottom:20px">
-        <label style="font-size:12px;font-weight:700;color:#6A1B9A;display:block;margin-bottom:6px">
-          🕐 Ore di apertura giornaliere
-        </label>
-        <div style="display:flex;align-items:center;gap:8px">
-          <input type="number" id="ob-apertura" value="${pr.ore_apertura||12}" min="4" max="16"
-            style="width:70px;padding:9px;border:1px solid #CE93D8;border-radius:7px;
-              font-size:18px;font-weight:700;text-align:center;color:#6A1B9A">
-          <span style="font-size:13px;color:#888">ore al giorno (es. 9:00-21:00 = 12h)</span>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:10px">
-        <button onclick="_obBack(2)"
-          style="padding:12px 20px;background:#fff;border:1px solid #DDD;border-radius:8px;
-            font-size:13px;color:#555;cursor:pointer">
-          ← Indietro
-        </button>
-        <button onclick="_obComplete()"
-          style="flex:1;padding:13px;background:#2E7D32;color:#fff;border:none;border-radius:8px;
-            font-size:14px;font-weight:700;cursor:pointer">
-          ✅ Completa e vai ai turni →
-        </button>
-      </div>
-    </div>`;
-}
 
 // ── Navigazione ──
-function _obNext(step){
-  if(step===2 && Object.keys(D.turni_db||{}).length===0){
-    // blocco se nessun dipendente
-    const el = document.getElementById('ob-cognome');
-    if(el){ el.style.border='2px solid #C62828'; el.focus(); }
-    return;
-  }
-  if(step===2) _obTrack('step1_complete', {employees: Object.keys(D.turni_db).length});
-  if(step===3) _obTrack('step2_complete', {groups: D.gruppi_presidio.length});
-  _showOnboarding(step);
-}
-function _obBack(step){ _showOnboarding(step); }
 
 // ── Completamento ──
-async function _obComplete(){
-  // Salva parametri
-  const prod = GOPV85.parse(document.getElementById('ob-prod')?.value)??80; // B5: uno 0 inserito resta 0
-  const pres = parseInt(document.getElementById('ob-pres')?.value)||2;
-  const aper = parseInt(document.getElementById('ob-apertura')?.value)||12;
-
-  D.produttivita.prod_bdg      = prod;
-  D.produttivita.presidio_min  = pres; D.scheduler_cfg=D.scheduler_cfg||{}; D.scheduler_cfg.presidio_min_default=pres;
-  D.produttivita.ore_apertura  = aper;
-
-  // Ensure entries per ogni giorno
-  GG && GG.forEach(g=>{ if(!D.entries[g]) D.entries[g]=[]; });
-  if(typeof ensureGroupRows==='function') GG && GG.forEach(g=>ensureGroupRows(g));
-
-  _ob.done = true;
-  _obTrack('params_set', {prod, pres, aper});
-
-  // Salva in Supabase user_settings
-  if(_isCloud && _companyId){
-    await _sb.from('user_settings').upsert({
-      user_id: _companyId,
-      onboarding_completed: true,
-      onboarding_step: 3,
-      created_at: new Date().toISOString()
-    }, {onConflict:'user_id'});
-  }
-
-  // Chiudi wizard
-  const overlay = document.getElementById('ob-overlay');
-  if(overlay) overlay.remove();
-
-  // Salva dati
-  _scheduleCloud();
-  if(typeof setMod==='function') setMod();
-
-  // Costruisci UI
-  if(typeof buildTabs==='function'){ buildTabs(); switchTab('LUN'); }
-
-  _obTrack('onboarding_completed', {
-    employees: Object.keys(D.turni_db).length,
-    groups: D.gruppi_presidio.length,
-    elapsed_sec: Math.round((Date.now()-_ob.startTime)/1000)
-  });
-
-}
 
 // ── Primo turno ──
 
@@ -1423,20 +947,6 @@ let _isCloud      = false;
 
 
 // Crea o aggiorna record azienda
-async function createAzienda(nome){
-  if(!_companyId) return null;
-  const trialEnd = new Date(Date.now()+14*24*60*60*1000).toISOString();
-  const {data,error} = await _sb.from('aziende').upsert({
-    id: _companyId,
-    nome,
-    piano: 'trial',
-    stato: 'attivo',
-    created_at: new Date().toISOString(),
-    trial_end: trialEnd
-  }, {onConflict:'id'}).select().single();
-  if(error){ console.error('createAzienda:', error); return null; }
-  return data;
-}
 
 // Salva planning settimana (insert o update)
 async function savePlanning(dati){
@@ -3675,10 +3185,6 @@ function dipDropAt(ev,i){
   if(!k) return;
   dipDrop(ev,k);
 }
-function _obRemoveDipAt(i){
-  const k=Object.keys(D.turni_db||{})[Number(i)]||'';
-  if(k) _obRemoveDip(k);
-}
 
 // ── OFF-DAYS toggle state for modal ──
 
@@ -3931,11 +3437,6 @@ function renderDB(){
   setTimeout(()=>renderInfoPV(), 0);
 }
 
-function addReparto(){
-  const r=prompt('Nome reparto:','');if(!r?.trim())return;
-  const nota=prompt('Nota (opzionale):','')||'';
-  D.reparti.push(r.trim().toUpperCase());D.note_reparti.push(nota.trim());setMod();renderDB();
-}
 
 
 
@@ -6342,50 +5843,6 @@ function caricaMaster(file){
   r.readAsText(file);
 }
 
-function buildDayRows(g){
-  let html='';
-  // Raccogli tutti i dipendenti con entrata + quelli senza (solo nome, riga vuota)
-  const allDips=Object.keys(D.turni_db).sort();
-  D.gruppi_presidio.forEach(grp=>{
-    const ents=(D.entries[g]||[]).filter(e=>e._grp===grp.nome&&e.dipendente);
-    if(!ents.length)return;
-    html+='<tr class="grp-hdr"><td colspan="8">'+grp.nome+'</td></tr>';
-    ents.forEach(e=>{
-      const tipo=tipoOre(e);
-      const hgg=e.turno==='FERIE WEEK'?oreGG(e):oreEff(e);
-      const bg=tipo==='malattia'?'#FFCDD2':tipo==='ferie'?'#C8E6C9':tipo==='assenza'?'#FFF9C4':'';
-      const orParts=[
-        e.e1&&e.u1?e.e1+'–'+e.u1:'',
-        e.e2&&e.u2?e.e2+'–'+e.u2:'',
-        e.e3&&e.u3?e.e3+'–'+e.u3:''
-      ].filter(Boolean);
-      const orStr=orParts.join('  /  ')||(tipo==='malattia'?'MALATTIA':tipo==='ferie'?'FERIE':tipo==='assenza'?'ASSENZA':'—');
-      const causaleStr=e.causale||(e.turno==='FERIE WEEK'?'FERIE WEEK':'');
-      const turnoStr=e.turno&&e.turno!=='FERIE WEEK'?e.turno:'';
-      const noteStr=e.note||'';
-      html+='<tr style="background:'+bg+'">'
-        +'<td class="nm">'+e.dipendente+'</td>'
-        +'<td>'+turnoStr+'</td>'
-        +'<td class="note-cell">'+noteStr+'</td>'
-        +'<td style="font-family:monospace">'+orStr+'</td>'
-        +'<td>'+causaleStr+'</td>'
-        +'<td style="font-weight:700;text-align:right">'+(hgg>0?hgg.toFixed(2):'')+'</td>'
-        +'<td style="text-align:right">'+(e.dipendente?GOPVHours.fmt(r2(wkTotali(e.dipendente).eff)):'')+'</td>'
-        +'<td style="text-align:right;color:'+(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)>=0?'#2E7D32':'#C62828')+'">'
-        +(e.dipendente?(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)>=0?'+':'')+GOPVHours.fmt(r2(wkTotali(e.dipendente).eff-wkTotali(e.dipendente).fte)):'')
-        +'</td>'
-        +'</tr>';
-    });
-  });
-  // Se nessun gruppo ha entrate, mostra tutti i dipendenti come liberi
-  if(!html){
-    html+='<tr class="grp-hdr"><td colspan="8">Nessun turno pianificato</td></tr>';
-    allDips.forEach(nome=>{
-      html+='<tr><td class="nm">'+nome+'</td><td colspan="7" style="color:#CCC;font-size:10px">— libero —</td></tr>';
-    });
-  }
-  return html;
-}
 
 
 
@@ -7085,16 +6542,6 @@ function fmtTime(raw){
   return'';
 }
 
-function applyFmtToInput(inp){
-  if(!inp||!inp.value.trim())return;
-  const fmt=fmtTime(inp.value);
-  if(fmt){
-    inp.value=fmt;
-    inp.classList.add('ok');inp.classList.remove('err');
-  }else{
-    inp.classList.add('err');inp.classList.remove('ok');
-  }
-}
 
 
 
@@ -8886,9 +8333,6 @@ async function _generaPDF(titleStr, htmlBody, filename){
   if(typeof notify==='function') notify('🖨️ Finestra pronta: scegli “Salva come PDF”');
 }
 // Costruisce filename sicuro
-function _pdfName(parts){
-  return parts.filter(Boolean).join('_').replace(/[^a-zA-Z0-9_\-\.àèìòùÀÈÌÒÙ]/g,'_').replace(/__+/g,'_') + '.pdf';
-}
 
 // ═══════════════════════════════════════════════════════════════════
 // SISTEMA SALVATAGGIO — online (Supabase) e/o disco locale
@@ -11803,46 +11247,7 @@ function _schCfg(){
 
 
 // ── INDENNITÀ CASSA PER FASCIA ORARIA (v58 fix) ──
-function _schBuildCassaGrid(){
-  const wrap=document.getElementById('sch-cassa-grid');
-  if(!wrap) return;
-  const cfg=_schCfg();
-  const {GGS,_apGG,_clGG,apH,clH}=_schOpenHourRange(cfg);
-  const GGSL=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-  let html=`<table class="pbdg"><thead><tr>
-    <th class="ora-th">Ora</th>
-    ${GGS.map((g,gi)=>`<th class="${gi>=5?'gg-wk':''}">${GGSL[gi]}</th>`).join('')}
-  </tr></thead><tbody>`;
-  for(let h=apH;h<clH;h++){
-    const key=String(h).padStart(2,'0')+':00';
-    html+=`<tr><td class="ora-td">${key}</td>`;
-    GGS.forEach(g=>{
-      const apG=_apGG(g), clG=_clGG(g);
-      const fuori=(cfg.chiuso_gg||{})[g] || apG<0 || h<apG || h>=clG;
-      if(fuori){html+='<td style="background:#F0F0F0;text-align:center;color:#CCC;font-size:10px">—</td>';return;}
-      const v=cfg.cassa_bdg?.[g]?.[key]??'';
-      html+=`<td><input class="pbdg-inp cassa-bdg-inp" type="number" min="0" max="30"
-        value="${v}" placeholder="0" data-g="${g}" data-k="${key}"
-        onfocus="this.select()"
-        onchange="_schSetCassaBdg(this.dataset.g,this.dataset.k,this.value)"></td>`;
-    });
-    html+='</tr>';
-  }
-  html+=`</tbody></table><div style="font-size:10px;color:#666;margin-top:7px">
-    0 o campo vuoto = nessun vincolo. Il valore viene esportato nel JSON del solver come <b>cassa_bdg</b>.
-  </div>`;
-  wrap.innerHTML=html;
-}
 
-function _schSetCassaBdg(g,k,raw){
-  const cfg=_schCfg();
-  if(!cfg.cassa_bdg[g]) cfg.cassa_bdg[g]={};
-  const s=String(raw??'').trim();
-  const v=GOPV86.numeric(s,'heads')??0; if(!Number.isInteger(v)||v<0||v>30){alert('Inserisci un presidio intero tra 0 e 30.');_schBuildCassaGrid();return;}
-  if(!s || v===0) delete cfg.cassa_bdg[g][k];
-  else cfg.cassa_bdg[g][k]=v;
-  setMod();
-}
 
 
 
@@ -11858,55 +11263,6 @@ function _schOpenHourRange(cfg){
   const aps=GGS.map(g=>_apGG(g)).filter(v=>v>=0);
   const cls=GGS.map(g=>_clGG(g)).filter(v=>v>0);
   return {GGS,_apGG,_clGG,apH:aps.length?Math.min(...aps):9,clH:cls.length?Math.max(...cls):21};
-}
-function _schSetHardFascia(kind,g,k,raw){
-  const cfg=_schCfg();
-  const map=kind==='min'?cfg.presidio_min_fasce:cfg.presidio_max_fasce;
-  if(!map[g]) map[g]={};
-  const s=String(raw??'').trim();
-  if(s==='') delete map[g][k];
-  else map[g][k]=Math.max(0,Math.min(60,parseInt(s,10)||0));
-  setMod();
-}
-function _schBuildMinMaxGrid(){
-  const wrap=document.getElementById('sch-minmax-grid');
-  if(!wrap) return;
-  const cfg=_schCfg();
-  const {GGS,_apGG,_clGG,apH,clH}=_schOpenHourRange(cfg);
-  const GGSL=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-  let html=`<table class="pbdg"><thead><tr>
-    <th class="ora-th">Ora</th>
-    ${GGS.map((g,gi)=>`<th class="${gi>=5?'gg-wk':''}">${GGSL[gi]}<br><span style="font-size:8px;font-weight:400">Min / Max</span></th>`).join('')}
-  </tr></thead><tbody>`;
-  for(let h=apH;h<clH;h++){
-    const key=String(h).padStart(2,'0')+':00';
-    html+=`<tr><td class="ora-td">${key}</td>`;
-    GGS.forEach(g=>{
-      const apG=_apGG(g); const clG=_clGG(g);
-      const fuori=(cfg.chiuso_gg||{})[g] || apG<0 || h<apG || h>=clG;
-      if(fuori){ html+='<td style="background:#F0F0F0;text-align:center;color:#CCC;font-size:10px">—</td>'; return; }
-      const vMin=(cfg.presidio_min_fasce?.[g]?.[key]??'');
-      const vMax=(cfg.presidio_max_fasce?.[g]?.[key]??'');
-      const ph=(cfg.presidio_min_default??3);
-      const warn=(vMax!=='' && Number(vMax)<Number(vMin!==''?vMin:ph));
-      html+=`<td style="padding:2px;background:${warn?'#FFEBEE':'#fff'}">
-        <div style="display:flex;gap:2px;justify-content:center;align-items:center">
-          <input title="Minimo HARD ${g} ${key}" type="number" min="0" max="60" value="${vMin}" placeholder="${ph}"
-            style="width:38px;height:24px;border:1px solid #90CAF9;border-radius:3px;text-align:center;font-size:10px;font-family:'IBM Plex Mono',monospace;background:#E3F2FD"
-            onchange="_schSetHardFascia('min','${g}','${key}',this.value);_schBuildMinMaxGrid()">
-          <input title="Massimo HARD ${g} ${key}. Vuoto = nessun tetto" type="number" min="0" max="60" value="${vMax}" placeholder="∞"
-            style="width:38px;height:24px;border:1px solid #FFB74D;border-radius:3px;text-align:center;font-size:10px;font-family:'IBM Plex Mono',monospace;background:#FFF3E0"
-            onchange="_schSetHardFascia('max','${g}','${key}',this.value);_schBuildMinMaxGrid()">
-        </div>
-      </td>`;
-    });
-    html+='</tr>';
-  }
-  html+=`</tbody></table>
-    <div style="font-size:10px;color:#666;margin-top:7px;line-height:1.45">
-      <b>Regola:</b> Min vuoto = default ${(cfg.presidio_min_default??3)}. Max vuoto = nessun tetto. Se imposti Max, il solver non può superarlo, nemmeno se la curva target chiede più persone.
-    </div>`;
-  wrap.innerHTML=html;
 }
 
 
@@ -11996,25 +11352,6 @@ function _schFillFromCurva(){
 }
 
 // ── PASTE DA EXCEL ──
-function _schHandlePaste(ev){
-  const active=document.activeElement;
-  if(!active||!active.classList.contains('pbdg-inp')) return;
-  ev.preventDefault();
-  const txt=(ev.clipboardData||window.clipboardData).getData('text');
-  const rows=txt.replace(/\r?\n$/,'').split(/\r?\n/).map(r=>r.split('\t').map(v=>GOPV86.numeric(v,'heads')));
-  if(rows.some(r=>r.some(v=>v!==null&&(!Number.isSafeInteger(v)||v<0)))){alert('Presidio non valido: inserisci persone intere. Nessuna cella modificata.');return;}
-  const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'],di=days.indexOf(active.dataset.g),hh=Number(active.dataset.k.slice(0,2)),table=active.closest('table'),changes=[];
-  for(const [ri,row] of rows.entries())for(const [ci,v] of row.entries()){
-    if(v===null)continue;
-    const g=days[di+ci],k=String(hh+ri).padStart(2,'0')+':00';
-    if(v>30||!g||!table?.querySelector('input[data-g="'+g+'"][data-k="'+k+'"]')){alert('Incollaggio annullato: fascia chiusa, fuori griglia o presidio oltre 30 persone.');return;}
-    changes.push({g,k,v});
-  }
-  if(!changes.length)return;
-  const cassa=active.classList.contains('cassa-bdg-inp'),cfg=_schCfg(),dest=cfg[cassa?'cassa_bdg':'presidio_bdg']??={};
-  for(const {g,k,v} of changes){dest[g]??={};if(cassa&&v===0)delete dest[g][k];else dest[g][k]=v;}
-  setMod();if(cassa)_schBuildCassaGrid();else _schBuildGrid();
-}
 
 // ── EXPORT JSON PER COLAB ──
 // Fase 8: fasce Money Time (>=80% del picco ingressi del giorno, stessa regola della Produttività) inviate al motore Colab.

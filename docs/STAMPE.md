@@ -10,7 +10,7 @@ C'è una riga per documento e un solo pulsante «Apri anteprima». Dall'anteprim
 |---|---|---|---|
 | Orario della settimana | Tutti i giorni (un foglio per giorno) | — | `stampaSettimana` |
 | | **Chi fa cosa nel giorno** (22/12, D-400): una riga per persona con turno, reparti e attività con orario; anche a schermo in Pianificazione › Giorno › Chi fa cosa | giorno o «tutti» | `stampaChiFaCosa98` (stampe98.js) |
-| | Un giorno | giorno | `stampaSingoloGiorno(g)` |
+| | Un giorno | giorno | `stampaGiorni(g)` (dai dati, 99.2.0) |
 | | Riepilogo della settimana (ore per persona e giorno) | — | `stampaRiepilogo` |
 | | Organizzazione delle attività (per giorno: attività, chi, orario) — EV-29 | — | `stampaAttivita98` (stampe98.js) |
 | | Copertura per fascia (minimo, presenti in vendita, in attività, obiettivo, reparti sotto il minimo) — EV-29 | — | `stampaCopertura98` (stampe98.js) |

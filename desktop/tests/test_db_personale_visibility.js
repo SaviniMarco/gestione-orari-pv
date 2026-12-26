@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'..','app','index.html'),'utf8');
 const chunk=html.slice(html.indexOf('function _safeHtml('),html.indexOf('function _dipKeys('));
-const render=html.slice(html.indexOf('function renderDB(){'),html.indexOf('function addReparto(){'));
+const render=html.slice(html.indexOf('function renderDB(){'),html.indexOf('function deleteCausale(nome){'));
 assert(chunk.includes('function _syncDipDb('));
 assert(render.includes('function renderDB(){'));
 const dataFile=process.env.TEST_PERSONALE_JSON||'/mnt/data/RAVENNA_749_DB_MASTER_PERSONALE_19-10-2026.json';

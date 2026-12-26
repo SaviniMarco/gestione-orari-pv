@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## 99.2.0 (26/12/2026) — Meno cambi di reparto, copertura vera, stampe e aspetto rifatti (PR #26; motore v99.2, NB-99.2)
+- **Su Colab va caricato il notebook NB-99.2.** Il motore è cambiato.
+- Cambi di reparto: di norma nessuno nella giornata, al massimo uno al giorno per persona e solo se serve a coprire. Nuova voce in Regole e presidi › Cambi di reparto: valore e livello modificabili, anche dall'Excel unico. Verifica elenca chi supera il massimo (D-424).
+- Calcolo: il primo orario completo arriva con più regolarità partendo da una griglia vuota (D-425); se la ricerca si blocca riparte da zero con un'altra sequenza invece di fermarsi all'orario con mancanze (D-426).
+- Stampe: settimana, giorni, riepilogo, note, produttività, copertura, calendario ferie e presenze costruiti dai dati, con un aspetto solo e meno pagine. Corretto lo scarto di un giorno delle date in Italia (D-422).
+- Copertura: Home, Pianificazione, Verifica e giorni dicono la stessa cosa e contano anche reparti, attività e chiavi. «Coperto» solo se lo è davvero (D-423).
+- Home: indicatori in alto, ore pianificate e ore chieste dagli ingressi per ogni giorno, poi le criticità.
+- Scegli soluzione: prima ciò che blocca, poi i consigli; pulsanti sempre visibili.
+- Ore sempre in ore e minuti (3:15, non 3,25). Testi sovrapposti o tagliati corretti in Prepara, Lavori, Pianificazione, Dipendenti e Verifica.
+- Excel unico: indice cliccabile, filtri, colonne larghe quanto serve, prima colonna ferma.
+- Tolte 28 funzioni non più raggiungibili (660 righe) e le vecchie stampe (D-427).
+
 ## 99.1.0 (24/12/2026) — Il calcolo riparte davvero dall'orario che hai (PR #26; motore v99.1, NB-99.1)
 - **Su Colab va caricato il notebook NB-99.1.** Il motore è cambiato.
 - Se in griglia c'è già un orario, il calcolo parte da lì: ricalcola i turni non più validi, tiene gli altri come partenza e poi migliora. La finestra dei risultati dice quanti turni erano ancora validi e quali no. Vale per calcoli da almeno 2 minuti. Per ricominciare da zero: «Cancella orario…» prima di creare il file (D-418).
