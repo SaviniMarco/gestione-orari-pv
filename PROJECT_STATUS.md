@@ -1,6 +1,8 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-26 · **Versione in sviluppo:** 99.3.0 (`desktop/app/version.js`, motore v99.2, notebook NB-99.2) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-27 · **Versione in sviluppo:** 99.4.0 (`desktop/app/version.js`, motore v99.4, notebook NB-99.4) · **Ultimo installer consegnato:** 99.3.0 (27/12, motore v99.2, NB-99.2) · **Linea attiva:** `desktop/`
+
+**Suite completa 99.4.0 (27/12, a gruppi, container 4 CPU):** 236 file, 235 verdi. Adeguate 3 prove (il negozio sintetico ora ha una mancanza vera in più; numeri di versione); `test_v78` rossa in parallelo per una porta occupata da un'altra prova, verde 3 su 3 da sola. Resta ROSSA `test_equita96` (chi ha lavorato 10 domeniche su 10 deve riposare): a 120 s non sempre, a 300 s rispettata 2 su 2; a quei tempi la parte nuova del motore non si attiva, soglia e tempo della prova non toccati. Le 70 prove d'interfaccia sono state eseguite prima del cambio di motore; ripetute dopo quelle che lo usano o ne leggono la versione (`ev_ciclo_colab_ui`, `rs_anomalie_ui`, `calcoli96_ui`). Installer 99.4.0 NON generato: serve l'ok di Marco.
 
 **Suite completa 99.3.0 (26/12, due metà in parallelo, container 4 CPU; motore invariato rispetto alla 99.2.0):** 233 file. 8 rossi al primo giro: 4 prove da adeguare (nome di un pulsante, controllo d'identità tolto da index.html e ora letto da calcoli96.js), corrette e verdi; 3 prove del motore legate al tempo (`curva100`, `stabilita91`, `giro2412_motore`), verdi ripetute da sole; `test_equita96` resta ROSSA sulle preferenze di riposo (2 volte su 2 qui, verde sulla 99.2.0 con lo stesso motore). Causa misurata: a 80 s il livello «equità» non si chiude (preferenza violata in 2 semi su 3), a 200 s si chiude sempre (3 semi su 3, preferenze rispettate). Soglia e tempo della prova non toccati. La conferma d'importazione ora riapre l'importazione anche dal percorso unico.
 
