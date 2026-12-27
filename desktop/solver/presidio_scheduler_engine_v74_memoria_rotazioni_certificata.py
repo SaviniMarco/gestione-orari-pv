@@ -687,7 +687,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                     slice_s = max(1.0, slice_s - solver.WallTime())
                     solver = None
             if solver is None:
-                solver = _v91_new_solver(cfg, max(1.0, quota))
+                solver = _v91_new_solver(cfg, max(1.0, quota if ripara else slice_s))
                 st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
