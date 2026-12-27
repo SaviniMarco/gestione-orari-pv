@@ -5,7 +5,7 @@
 
 
 
-import json, math, datetime, copy, time, threading
+import json, math, datetime, copy, re, time, threading
 from zoneinfo import ZoneInfo
 from collections import defaultdict
 from ortools.sat.python import cp_model
@@ -482,20 +482,49 @@ def _v418_ripresa(model, obblighi, x, slots, giornate, cfg, max_s):
     return solver, prima.t, rapporto
 
 
+def _v417_giro(model, expr, vals, best, cfg, liberi, max_s, vicinati, minimi=None):
+    """Una ricerca con tutti i turni fermi tranne quelli di `liberi`. Le ore della settimana di ogni persona e il presidio
+    minimo gia' raggiunto in ogni fascia restano quelli che sono. Restituisce (solver, stato)."""
+    prova = model.Clone()
+    pv = prova.Proto().variables
+    for i in {i for vic in vicinati.values() for i in vic}:
+        if i not in liberi:
+            pv[i].domain.clear()
+            pv[i].domain.extend([vals[i], vals[i]])
+    for k in vicinati:
+        if k[0] == 'p' and any(i in liberi for i in vicinati[k]):
+            prova.Add(sum(prova.GetBoolVarFromProtoIndex(i) for i in vicinati[k]) == sum(vals[i] for i in vicinati[k]))
+    for var, minimo in minimi or ():
+        prova.Add(var >= min(int(minimo), int(best.Value(var))))
+    prova.ClearHints()
+    prova.Proto().solution_hint.vars.extend(range(len(vals)))
+    prova.Proto().solution_hint.values.extend(vals)
+    prova.Maximize(expr)
+    solver = _v91_new_solver(cfg, max_s)
+    # Quasi tutto e' fermo: la semplificazione completa del modello costerebbe piu' della ricerca.
+    solver.parameters.max_presolve_iterations = 1
+    solver.parameters.cp_model_probing_level = 0
+    solver.parameters.symmetry_level = 0
+    return solver, solver.StatusName(_V96.solve(solver, prova))
+
+
+def _v417_valori(model, solver):
+    return list(solver.ResponseProto().solution)[:len(model.Proto().variables)]
+
+
 def _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati, minimi=None):
     """D-417: riduce le giornate spezzate a parita' di tutto il resto. Invece di riaprire l'intera settimana, a ogni giro
     rimette in gioco solo due giorni (o un gruppo di persone) e tiene fermi gli altri turni: con molte persone e' molto
     piu' rapido. I vincoli e i risultati dei livelli precedenti sono nel modello, quindi non possono peggiorare."""
     t0 = time.monotonic()
-    vals = list(best_solver.ResponseProto().solution)[:len(model.Proto().variables)]
-    tutte = sorted({i for vic in vicinati.values() for i in vic})
+    vals = _v417_valori(model, best_solver)
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
     giri = [set(vicinati[a]) | set(vicinati[b]) for i, a in enumerate(giorni) for b in giorni[i + 1:]]
     passo = max(4, len(nomi) // 5)
     giri += [set().union(*(vicinati[k] for k in (nomi + nomi)[i:i + passo])) for i in range(0, len(nomi), max(1, passo // 2))]
     if not giri:
-        giri = [set(tutte)]
+        giri = [{i for vic in vicinati.values() for i in vic}]
     best, valore, fermi, n = best_solver, int(round(best_solver.Value(expr))), 0, 0
     while valore < 0 and fermi < len(giri) and not _V96.stop_requested:
         resto = slice_s - (time.monotonic() - t0)
@@ -503,34 +532,48 @@ def _v417_riduci_spezzati(model, expr, best_solver, cfg, slice_s, vicinati, mini
             break
         liberi = giri[n % len(giri)]
         n += 1
-        prova = model.Clone()
-        pv = prova.Proto().variables
-        for i in tutte:
-            if i not in liberi:
-                pv[i].domain.clear()
-                pv[i].domain.extend([vals[i], vals[i]])
-        # Le ore della settimana di ogni persona e il presidio minimo gia' raggiunto in ogni fascia restano quelli che sono.
-        for k in nomi:
-            if any(i in liberi for i in vicinati[k]):
-                prova.Add(sum(prova.GetBoolVarFromProtoIndex(i) for i in vicinati[k]) == sum(vals[i] for i in vicinati[k]))
-        for var, minimo in minimi or ():
-            prova.Add(var >= min(int(minimo), int(best.Value(var))))
-        prova.ClearHints()
-        prova.Proto().solution_hint.vars.extend(range(len(vals)))
-        prova.Proto().solution_hint.values.extend(vals)
-        prova.Maximize(expr)
-        solver = _v91_new_solver(cfg, max(1.0, min(resto, max(25.0, slice_s / 8.0))))
-        # Quasi tutto e' fermo: la semplificazione completa del modello costerebbe piu' della ricerca.
-        solver.parameters.max_presolve_iterations = 1
-        solver.parameters.cp_model_probing_level = 0
-        solver.parameters.symmetry_level = 0
-        st = solver.StatusName(_V96.solve(solver, prova))
+        solver, st = _v417_giro(model, expr, vals, best, cfg, liberi, max(1.0, min(resto, max(25.0, slice_s / 8.0))), vicinati, minimi)
         nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
         if nuovo > valore:
             best, valore, fermi = solver, nuovo, 0
-            vals = list(solver.ResponseProto().solution)[:len(vals)]
+            vals = _v417_valori(model, solver)
         else:
             fermi += 1
+    return best, n, round(time.monotonic() - t0, 2)
+
+
+_V433_MANCANZA = re.compile(r'^(?:ashort|arsh|gshort|goshort|general_short|key_(?:open|close)_short)_(?:.*_)?(LUN|MAR|MER|GIO|VEN|SAB|DOM)_\d+$')
+
+
+def _v433_copri_obblighi(model, expr, best_solver, cfg, slice_s, vicinati, limite):
+    """D-433: un'attivita' obbligatoria poteva restare scoperta anche con le persone disponibili, perche' riaprire tutta la
+    settimana non bastava. Si guarda in quali giorni manca qualcuno e si rimettono in gioco solo quel giorno e un altro (le ore
+    della settimana di ogni persona non cambiano), poi due altri. Restituisce (solver, giri, secondi)."""
+    t0 = time.monotonic()
+    giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
+    mancanze = [(i, m.group(1)) for i, v in enumerate(model.Proto().variables) for m in [_V433_MANCANZA.match(v.name)] if m]
+    best, valore, n, provati = best_solver, int(round(best_solver.Value(expr))), 0, set()
+    vals = _v417_valori(model, best)
+    while valore < limite - 0.5 and not _V96.stop_requested:
+        peso = defaultdict(int)
+        for i, d in mancanze:
+            peso[d] += vals[i]
+        scoperti = [('g', d) for d in sorted((d for d in peso if peso[d] > 0), key=lambda d: -peso[d]) if vicinati.get(('g', d))]
+        coppie = [(a, b) for a in scoperti for b in giorni if b != a]
+        terne = [(a, b, c) for a in scoperti for i, b in enumerate(giorni) for c in giorni[i + 1:] if a not in (b, c)]
+        giro = next((g for g in coppie + terne if frozenset(g) not in provati), None)
+        resto = slice_s - (time.monotonic() - t0)
+        if giro is None or resto < 2.0:
+            break
+        n += 1
+        solver, st = _v417_giro(model, expr, vals, best, cfg, set().union(*(vicinati[k] for k in giro)),
+                                min(resto, max(15.0, slice_s / 10.0)), vicinati)
+        nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
+        if nuovo > valore:
+            best, valore, provati = solver, nuovo, set()
+            vals = _v417_valori(model, solver)
+        else:
+            provati.add(frozenset(giro))
     return best, n, round(time.monotonic() - t0, 2)
 
 
@@ -614,6 +657,9 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             continue
         model.Maximize(expr)
         first = None
+        # D-433: con abbastanza tempo una parte della quota resta per coprire gli obblighi rimasti scoperti.
+        ripara = k == 1 and bool(vicinati) and slice_s >= 60
+        quota = slice_s * 0.6 if ripara else slice_s
         if best_solver is None:
             # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
             # l'eventuale tempo di garanzia, pur di non restituire un orario vuoto.
@@ -622,7 +668,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                 # v94: tempi brevi (nessuna riparazione possibile): se la ricerca completa non ha ancora una soluzione alla
                 # fine della quota prosegue fino all'estensione, e si ferma appena ne trova una (finestra breve).
                 max_first = max(slice_s, min(remaining, float(cfg['_v94_estensione_prima_completa_s'])))
-            solver, st, first = _v93_solve_first(model, cfg, max(1.0, slice_s), max(1.0, max_first))
+            solver, st, first = _v93_solve_first(model, cfg, max(1.0, quota), max(1.0, max_first))
         else:
             solver = st = None
             if k == 6 and best_solver.Value(expr) < 0:
@@ -639,14 +685,24 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                     slice_s = max(1.0, slice_s - solver.WallTime())
                     solver = None
             if solver is None:
-                solver = _v91_new_solver(cfg, max(1.0, slice_s))
+                solver = _v91_new_solver(cfg, max(1.0, quota))
                 st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
+        limite = solver.BestObjectiveBound() if st in ('OPTIMAL', 'FEASIBLE') else None
+        if st == 'FEASIBLE' and ripara and int(round(solver.Value(expr))) < 0:
+            iniziale = int(round(solver.Value(expr)))
+            try:
+                solver, giri, secondi = _v433_copri_obblighi(model, expr, solver, cfg, max(30.0, slice_s - (time.monotonic() - started - elapsed)), vicinati, limite)
+                row.update(iniziale=iniziale, giri=giri, riparazione_s=secondi)
+                if solver.Value(expr) >= limite - 0.5:
+                    st = row['stato'] = 'OPTIMAL'  # raggiunto il limite dimostrato sulla settimana intera
+            except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
+                row['riparazione_errore'] = repr(exc)[:200]
         if st in ('OPTIMAL', 'FEASIBLE'):
             value = int(round(solver.Value(expr)))
-            row.update(valore=value, limite=0.0 if k == 6 and value == 0 else round(solver.BestObjectiveBound(), 2))
+            row.update(valore=value, limite=0.0 if k == 6 and value == 0 else round(limite, 2))
             best_solver, best_status = solver, st
             all_optimal = all_optimal and st == 'OPTIMAL'
             tol = int(math.floor(abs(value) * tolerance.get(k, 0.0)))
@@ -8220,7 +8276,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v99.2'  # v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.4'  # v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

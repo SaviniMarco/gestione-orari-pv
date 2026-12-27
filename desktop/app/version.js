@@ -8,7 +8,7 @@ const api=Object.freeze({
  runtime:Object.freeze({node:'24.14.0',sha256:'63c259c81e5d472b5f11c8d506070130cb04a1ecf84b80377a34ed6ec9048088'}),
  // engine = nome storico del protocollo (invariato); dati = protocollo dati numerato (T-263): cresce quando cambia la
  // struttura del file per Colab o del risultato; dati_accettati = risultati che il programma importa.
- solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755',build:'v99.2',notebook:'NB-99.2',dati:3,dati_accettati:Object.freeze([2,3])}),
+ solver:Object.freeze({engine:'v80_COPERTURA_REPARTI',ortools:'9.15.6755',build:'v99.4',notebook:'NB-99.4',dati:3,dati_accettati:Object.freeze([2,3])}),
  title(){return this.product+' '+this.version;}
 });
 root.GOPVVersion=api;

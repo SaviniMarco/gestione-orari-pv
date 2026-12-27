@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## 99.4.0 (27/12/2026, in sviluppo) — Avvisi prima del calcolo, ultime finestre di Windows (PR #26; motore v99.2 e NB-99.2 invariati)
+- **Su Colab non cambia niente:** resta valido il notebook NB-99.2.
+- Prepara e Genera orario segnalano prima del calcolo le attività impossibili per come sono chieste: più persone all'inizio che in seguito, prima dell'apertura (o il contrario dopo la chiusura), senza lavoro per chi è in più. «Risolvi» dice come correggere e apre l'attività (D-434).
+- Genera orario: avviso quando la durata è troppo bassa per un negozio grande, con il pulsante «Usa 25 minuti» (D-435).
+- Finestre «Risolvi», copertura ed esito: stesso aspetto delle altre anche alla prima apertura (D-436).
+- Convertite le ultime finestre di Windows, rimaste per errore nella 99.3.0: sposta e ripeti attività, nome del modello, nuovo lavoro ricorrente, minuti della ricerca. Il controllo automatico ora le trova tutte (D-430).
+- Corretto il testo «Minimo undefined» nelle righe di Prepara per le attività staccate dal turno.
+
 ## 99.3.0 (26/12/2026) — Finestre del programma, codice vecchio tolto, passata grafica (PR #26; motore v99.2 e NB-99.2 invariati)
 - **Su Colab non cambia niente:** resta valido il notebook NB-99.2.
 - Conferme e domande: finestre del programma al posto di quelle di Windows, con titolo, elenco di ciò che cambia e pulsanti con il nome dell'azione. Esc annulla. Se si cancella qualcosa, Invio non conferma per sbaglio (D-430).

@@ -56,7 +56,7 @@ const PAGES={
   esempio:'Malattia di una persona giovedì: scrivi «mal» nella cella, scegli una delle proposte di sostituzione e premi Applica.',
   dopo:'Verifica e pubblica.'},
  colab:{t:'Genera orario',area:'La settimana',scopo:'Calcola l’orario della settimana rispettando tutte le regole. Il calcolo avviene su Google Colab (serve internet e un account Google); il programma prepara il file e importa il risultato.',
-  compila:'Tre passi: «Crea il file per Colab», «Apri Google Colab» ed esegui il calcolo con il file, poi «Importa il risultato» (o trascina lo ZIP scaricato sulla pagina). La durata del calcolo si sceglie tra Rapida, Bilanciata, Approfondita.',
+  compila:'Tre passi: «Crea il file per Colab», «Apri Google Colab» ed esegui il calcolo con il file, poi «Importa il risultato» (o trascina lo ZIP scaricato sulla pagina). La durata del calcolo si sceglie tra Rapida, Bilanciata, Approfondita. Nei negozi con molte persone usa almeno 25 minuti: con meno tempo l’orario può restare con mancanze.',
   dati:'Il calcolo usa persone, assenze, regole, presidi, attività e fabbisogno della settimana. All’importazione i turni scritti a mano restano come li hai messi.',
   esempio:'Settimana preparata senza mancanze: file creato, calcolo Bilanciato su Colab, ZIP importato. La griglia si riempie e parte il controllo.',
   dopo:'Pianificazione turni per le correzioni, poi Verifica e pubblica.'},
@@ -86,7 +86,7 @@ const PAGES={
   esempio:'Import sbagliato di ieri: Ripristina… e scegli il punto di ripristino di ieri mattina.',
   dopo:'—'},
  prepara:{t:'Prepara la settimana',area:'La settimana',scopo:'Primo passo di ogni settimana: cosa cambia rispetto al solito (giorni chiusi e festività con le ore, assenze, budget, lavori) e controllo prima del calcolo con le mancanze certe, i dati da completare e gli obiettivi a rischio.',
-  compila:'Nei giorni speciali scegli come contano le ore di quel giorno. Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto.',
+  compila:'Nei giorni speciali scegli come contano le ore di quel giorno. Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto. Se un’attività prima dell’apertura è segnalata come impossibile, chiedi lo stesso numero di persone fino all’apertura.',
   dati:'Usa le stesse regole del calcolo e del controllo finale. Le prese d’atto vengono passate al calcolo.',
   esempio:'Magazzino con 3 persone abilitate e 14 turni richiesti nella settimana: «Manca almeno 1 turno». Abiliti una quarta persona o riduci il minimo.',
   dopo:'Genera orario.'}};

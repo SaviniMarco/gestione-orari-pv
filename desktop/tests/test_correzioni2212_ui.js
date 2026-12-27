@@ -20,19 +20,19 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const kp=(await p.locator('.u-kpis.t').innerText()).replace(/\s+/g,' ');a.match(kp,/Produttività a orario completo ≈ 2\d\d,\d €\/h.*provvisoria · 0,4%/);a.doesNotMatch(kp,/57\.\d{3}/);
  await go('home');let h=await panel();
  a.equal(await p.locator('#p94-home').count(),0,'nessun riquadro doppio');
- a.equal(await p.locator('.gopv-home button:visible',{hasText:/Risolvi 1 mancanza/}).count(),1,'una sola azione');a.equal(await p.locator('.gopv-home [data-todo="prepara"] button').count(),0);
+ a.equal(await p.locator('.gopv-home button:visible',{hasText:/Risolvi 2 mancanze/}).count(),1,"una sola azione (D-434: anche il Riassortimento impossibile del martedì)");a.equal(await p.locator('.gopv-home [data-todo="prepara"] button').count(),0);
  const homeMiss=await p.evaluate(()=>GOPVHome.current(D).under);a.equal(homeMiss,planMiss,'ore mancanti uguali in Home e Pianificazione');a.match(h,new RegExp('−'+(await p.evaluate(v=>GOPVHours.ore(v),planMiss))+' h'));
  a.equal(await p.locator('.f100').first().getAttribute('data-f100'),'prepara','«Prepara» non è fatta');
- await go('colab');const c=await panel();a.doesNotMatch(c,/Dati pronti|Controlli superati/);a.match(c,/1 mancanza certa/);a.match(c,/c’è già 1 turno/);
+ await go('colab');const c=await panel();a.doesNotMatch(c,/Dati pronti|Controlli superati/);a.match(c,/2 mancanze certe/);a.match(c,/c’è già 1 turno/);
  a.equal(await p.locator('#panels>.panel.on button:visible',{hasText:'Crea il file per Colab'}).count(),0);
- await p.locator('#panels>.panel.on button:visible',{hasText:'Risolvi 1 mancanza'}).click();await p.locator('#p-prepara94.on').waitFor();
+ await p.locator('#panels>.panel.on button:visible',{hasText:'Risolvi 2 mancanze'}).click();await p.locator('#p-prepara94.on').waitFor();
  a.equal(await p.locator('#p-prepara94 [data-stato]').getAttribute('data-stato'),'Mancanza certa');
- console.log('PASS un solo esito: Home, fasi, Genera orario e Prepara dicono «1 mancanza»; ore mancanti',homeMiss,'ovunque; produttività a orario completo');
+ console.log('PASS un solo esito: Home, fasi, Genera orario e Prepara dicono «2 mancanze»; ore mancanti',homeMiss,'ovunque; produttività a orario completo');
 
  // 2) dopo la presa d'atto il file si può creare, ovunque
- await p.evaluate(()=>{const c=GOPV94Prepare.compute();const r=c.analisi.righe.find(x=>x.categoria==='mancanza');GOPV94Prepare.acknowledge(r);});await delay(400);
+ await p.evaluate(()=>{const c=GOPV94Prepare.compute();c.analisi.righe.filter(x=>x.categoria==='mancanza').forEach(r=>GOPV94Prepare.acknowledge(r));});await delay(400);
  a.equal(await p.evaluate(()=>GOPV94Prepare.gate().go),true);await go('colab');a.equal(await p.locator('#panels>.panel.on button:visible',{hasText:'Crea il file per Colab'}).isEnabled(),true);a.match(await panel(),/✓/);
- await go('home');a.equal(await p.locator('.gopv-home button:visible',{hasText:/Risolvi 1 mancanza/}).count(),0);
+ await go('home');a.equal(await p.locator('.gopv-home button:visible',{hasText:/Risolvi 2 mancanze/}).count(),0);
  console.log('PASS mancanza presa in carico: «Crea il file per Colab» attivo, nessun avviso residuo');
 
  // 3) confronto: annulla, tastiera, valore uguale, altra modifica
