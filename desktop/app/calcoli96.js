@@ -339,11 +339,18 @@ function renderVersions(D){
  const v=versions(),last=runs(D)[0];
  return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b>. Il notebook controlla da solo che siano compatibili. <span class="u-muted" title="${esc(`Protocollo ${v.protocollo}${v.dati!=null?' · dati PD-'+v.dati:''}${last&&!last.legacy?' · ultimo calcolo '+last.id:''}`)}">ⓘ dettagli</span></div>`;// UX-07: protocollo e codici solo nel suggerimento
 }
+/** D-435: negozio grande (come GOPV82.timing: almeno 18 persone o 4 reparti e calcolo complesso) e tempo massimo effettivo sotto i 18
+ *  minuti. Misura 27/12, 33 persone: a 10 minuti restavano scoperti pezzi di attività che a 25 minuti erano coperti. */
+const MIN_GRANDE=18,TEMPO_GRANDE=25;
+function shortTime(D,complexity){const t=root.GOPV82?.timing?.(complexity,D.scheduler_cfg?.solver_strategy?.tempo_max_a_min??D.scheduler_cfg?.tempo_max_a_min);if(!t?.heavy)return null;
+ const m=mode(D),min=Math.round(Math.min(t.max/60,m.max_min||Infinity));return min<MIN_GRANDE?{minuti:min,consigliati:TEMPO_GRANDE,persone:Number(complexity?.dipendenti)||0,rapida:!!m.max_min}:null;}
+function renderShort(D,go){let s=null;try{s=shortTime(D,root._v61SolverComplexity?.());}catch(_){}
+ return s?`<div class="u-alert warn" data-breve435 style="margin:8px 0 0"><b>${s.minuti} minuti sono pochi per ${s.persone} persone.</b> L’orario può uscire con attività o fasce scoperte che con più tempo si coprono.<div><button class="ds-btn sec" style="margin-top:6px" ${go('gopv96TempoConsigliato',[])}>Usa ${s.consigliati} minuti</button></div></div>`:'';}
 function renderMode(D,go){
  const m=mode(D);
  return `<div data-v96="modalita" style="margin-top:8px"><div style="font-size:13px;font-weight:600">Durata del calcolo</div>
   <div class="row" role="group" aria-label="Durata del calcolo">${Object.entries(MODES).map(([k,x])=>`<button class="ds-btn ${k===m.modalita?'':'sec'}" aria-pressed="${k===m.modalita}" ${go('gopv96SetMode',[k])}>${x.label}</button>`).join('')}</div>
-  <p class="u-muted" style="margin:4px 0 0;font-size:12px">${esc(m.text)}${m.modalita==='personalizzata'?` Ora: ${m.stallo_min} minuti. <button class="ds-btn link" ${go('gopv96SetStallo',[])}>Cambia</button>`:''}</p></div>`;
+  <p class="u-muted" style="margin:4px 0 0;font-size:12px">${esc(m.text)}${m.modalita==='personalizzata'?` Ora: ${m.stallo_min} minuti. <button class="ds-btn link" ${go('gopv96SetStallo',[])}>Cambia</button>`:''}</p></div>${renderShort(D,go)}`;
 }
 function renderHistory(D,go){
  const list=runs(D);if(!list.length)return '';
@@ -407,7 +414,7 @@ function pickZip(zip){
 }
 root.GOPV96Zip={pick:pickZip};
 
-const api={approve,dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
+const api={approve,shortTime,dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
  validate,identityMap,recover,prepare,markRead,markImported,statusOf,resultSummary,renderVersions,renderMode,renderHistory,detailsHtml,improvementText,atomic,approvals};
 root.GOPV96Runs=api;
 if(typeof window!=='undefined'){
@@ -423,7 +430,10 @@ if(typeof window!=='undefined'){
    Promise.resolve(root.gopvImportSolverFile?.(f)).catch(err=>say('Importazione non riuscita: '+err.message));});
  }
  root.gopv96SetMode=k=>{if(!MODES[k])return;root.GOPVUI?.commit?.(D=>{D.scheduler_cfg=D.scheduler_cfg||{};D.scheduler_cfg.arresto_v96={...(D.scheduler_cfg.arresto_v96||{}),modalita:k};});};
- root.gopv96SetStallo=()=>{const now=mode(cur()).stallo_min||5;const v=root.prompt?.('Minuti senza miglioramenti prima di fermare il calcolo (1–60):',String(now));const n=Math.round(Number(v));if(!v||!(n>=1&&n<=60))return;
+ root.gopv96TempoConsigliato=()=>root.GOPVUI?.commit?.(D=>{const c=D.scheduler_cfg=D.scheduler_cfg||{},s=c.solver_strategy=c.solver_strategy||{};
+  if(Number(s.tempo_max_a_min??c.tempo_max_a_min??25)<TEMPO_GRANDE)s.tempo_max_a_min=c.tempo_max_a_min=TEMPO_GRANDE;
+  if(mode(D).max_min)c.arresto_v96={...(c.arresto_v96||{}),modalita:'bilanciata'};});
+ root.gopv96SetStallo=async()=>{const now=mode(cur()).stallo_min||5;const v=await root.GOPVDialog?.prompt('Minuti senza miglioramenti prima di fermare il calcolo (da 1 a 60)',{value:String(now),ok:'Salva'});const n=Math.round(Number(v));if(!v||!(n>=1&&n<=60))return;
   root.GOPVUI?.commit?.(D=>{D.scheduler_cfg.arresto_v96={...(D.scheduler_cfg.arresto_v96||{}),modalita:'personalizzata',stallo_min:n};});};
 }
 if(typeof module==='object'&&module.exports)module.exports=api;

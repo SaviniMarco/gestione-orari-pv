@@ -229,6 +229,21 @@ function detachedActivities(M,payload,ACT){const mp=minPiece(M,payload),gran=M.g
      return elig.filter(n=>{const S=slotsOf(n);let i=x,j=x+gran;while(S.has(i-gran))i-=gran;while(S.has(j))j+=gran;return j-i>=mp;}).length<mn;});
    for(let i=0;i<bad.length;){let j=i;while(j+1<bad.length&&bad[j+1].x===bad[j].x+gran)j++;out.push({a,d,da:bad[i].x,al:bad[j].x+gran,min:Math.max(...bad.slice(i,j+1).map(z=>z.mn)),op,mp});i=j+1;}}}
  return out;}
+/** D-434: fuori dall'apertura chi è presente non può né andarsene (pezzo di turno troppo corto) né restare senza un'attività. Se
+ *  prima dell'apertura le persone richieste calano (3 fino alle 8:45, poi 2 fino alle 9:00), quelle in più non hanno un turno
+ *  possibile; lo stesso, al contrario, dopo la chiusura. Deduzione certa: vale solo entro la durata minima di un pezzo di turno. */
+function stepActivities(M,payload,ACT){const mp=minPiece(M,payload),gran=M.gran,out=[];if(!mp)return out;const FO=payload.fuori_orario_v392||{},all=payload.attivita_v100||[];
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;
+  const need={},cap={};for(const a of ACT)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+mn>0)need[+x]=(need[+x]||0)+ +mn;
+  const room=t=>cap[t]??=(FO[d]||[]).some(w=>(w.slots||[]).some(x=>+x===t))||all.some(a=>(a.totali||[]).some(z=>(z.slots||[]).some(([g,x])=>g===d&&+x===t)))?Infinity:
+   all.reduce((n,a)=>n+(a.slot_min||[]).filter(([g,x])=>g===d&&+x===t).reduce((m,[,,,mx])=>m+(mx==null?Infinity:+mx),0),0);
+  for(const pre of [true,false]){const T=Object.keys(need).map(Number).filter(t=>pre?t<op[0]:t>=op[1]).sort((a,b)=>pre?a-b:b-a);if(!T.length)continue;
+   const s0=T[0];let hit=null;
+   for(const x of T){for(let y=pre?x+gran:x-gran;(pre?y<op[0]:y>=op[1])&&Math.abs(y-s0)<mp;y+=pre?gran:-gran){const r=room(y);if(r>0&&need[x]>r&&(!hit||need[x]-r>hit.n-hit.r))hit={x,y,n:need[x],r};}}
+   if(!hit)continue;let e=hit.x;if(pre)while(need[e+gran]>hit.r&&e+gran<hit.y)e+=gran;else while(need[e-gran]>hit.r&&e-gran>hit.y)e-=gran;
+   hit.da=Math.min(hit.x,e);hit.al=Math.max(hit.x,e)+gran;
+   const a=ACT.find(z=>(z.slot_min||[]).some(([g,t,mn])=>g===d&&+t===hit.x&&+mn>0));out.push({a,d,pre,op,mp,...hit,gran});}}
+ return out;}
 /** D-413: turni già fissati (fissi della scheda o bloccati) che escono dall'orario del negozio di quel giorno senza un'attività o una
  *  pre-apertura che lo giustifichi. Colab li lascia così e il controllo finale li segna come errore. Proposta: stesso turno
  *  spostato dentro l'apertura (mai applicata da sola). [{persona,giorno,turno,op:[a,b],delta,proposta}] */
@@ -260,6 +275,11 @@ function analyze(payload,opt={}){
    (vuoto?`${x.d} il negozio ${pre?`apre alle ${hm(x.op[0])} e l’attività finisce alle ${hm(x.al)}`:`chiude alle ${hm(x.op[1])} e l’attività inizia alle ${hm(x.da)}`}: in mezzo non può esserci nessuno, `:'')+`e un pezzo di turno deve durare almeno ${h1(x.mp/60)} h. Nessun turno può contenerla`,
    `Catalogo attività -> ${x.a.nome} -> «Segue l’orario del negozio», così si sposta da sola; oppure «Elimina» solo per questo giorno`,
    {giorno:x.d,dal:hm(x.da),al:hm(x.al),reparto:'',attivita:x.a.id,staccata:true});}
+ if(opt.strutturali!==false)for(const x of stepActivities(M,payload,ACT)){const k=x.n-x.r,chi=k===1?'una persona':k+' persone';
+  add(`Attività «${x.a.nome}» impossibile`,`${x.d} ${hm(x.da)}-${hm(x.al)} · attività «${x.a.nome}»`,
+   `${x.d} servono ${x.n} persone alle ${hm(x.x)} ma solo ${x.r} alle ${hm(x.y)}, ${x.pre?`prima dell’apertura delle ${hm(x.op[0])}`:`dopo la chiusura delle ${hm(x.op[1])}`}: ${chi} non ${k===1?'può':'possono'} restare senza lavoro né fare un turno sotto le ${h1(x.mp/60)} h. Resterebbe sempre scoperta`,
+   `Lavori della settimana -> ${x.a.nome}: chiedi ${x.n} persone ${x.pre?'fino all’apertura':'dalla chiusura in poi'}, oppure ${x.r} per tutta la fascia`,
+   {giorno:x.d,dal:hm(x.da),al:hm(x.al),reparto:'',attivita:x.a.id,gradino:true});}
  // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
  // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
  const on=m=>opt.obiettivi?m!=='off':m==='hard';

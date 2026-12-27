@@ -7,7 +7,7 @@ const delay=t=>new Promise(r=>setTimeout(r,t)),app=path.join(__dirname,'..','app
 // 1. sorgenti: confirm()/prompt() nativi solo nel ripiego di dialoghi430.js
 const bad=[];for(const f of fs.readdirSync(app).filter(f=>/\.(js|html)$/.test(f)&&f!=='dialoghi430.js'&&f!=='server.js'))
  fs.readFileSync(path.join(app,f),'utf8').split('\n').forEach((l,i)=>{const s=l.replace(/\/\/.*$/,'').replace(/^\s*\*.*$/,'');
-  if(/(?<![\w.$]|function )(?:window\.|root\.)?(?:confirm|prompt)\(/.test(s)&&!/GOPVDialog/.test(s))bad.push(`${f}:${i+1} ${l.trim().slice(0,110)}`);});
+  if(/(?<![\w.$]|function )(?:window\.|root\.)?(?:confirm|prompt)(?:\?\.)?\(/.test(s)&&!/GOPVDialog/.test(s))bad.push(`${f}:${i+1} ${l.trim().slice(0,110)}`);});
 a.deepEqual(bad,[],'finestre native rimaste');console.log('PASS sorgenti: nessuna conferma o domanda nativa');
 const home=fs.mkdtempSync(path.join(os.tmpdir(),'dlg-'));fs.mkdirSync(path.join(home,'Documents'));
 const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,HOME:home,LOCALAPPDATA:home,USERPROFILE:home,GOPV_TEST_TODAY:'2026-12-14'},stdio:'ignore'});

@@ -41,6 +41,7 @@ const ackKey=r=>[r.giorno||'',r.dal||'',r.al||'',up(r.reparto||''),r.tipo_base||
 
 // ---------- analisi (pura: payload -> righe) ----------
 function rowText(p){
+ if(p.staccata||p.gradino)return `${DAY_NAME[p.giorno]} ${range(p.dal,p.al)} · ${p.tipo.replace(' impossibile','')} · ${p.perche.replace(/^(LUN|MAR|MER|GIO|VEN|SAB|DOM) /,'')}`;// D-413/D-434
  if(p.manuale)return `${DAY_NAME[p.giorno]||p.giorno} · ${p.persona} · ${p.fascia} · ${p.regola}`;
  if(p.giorno&&p.dal&&p.al){const miss=Math.max(0,(p.minimo||0)-(p.utilizzabili||0));
   return `${DAY_NAME[p.giorno]} ${range(p.dal,p.al)} · ${repName(p.reparto)} · Minimo ${p.minimo} · Al massimo ${p.utilizzabili} disponibil${p.utilizzabili===1?'e':'i'} · Manca ${plural(miss,'persona','persone')}`;}
@@ -453,7 +454,22 @@ function render(force){
  p.querySelector('[data-go]').onclick=()=>{if(!canGo)return;const go=root.__gopv94Export;go?go():root.v66ExportForColab?.();};
 }
 
+/** D-413/D-434: attività impossibile per come è chiesta: assegnare una persona non serve, si cambia la richiesta. */
+function openImpossible(r){
+ const box=document.createElement('dialog');box.className='gopv92-dlg p94-dlg';
+ box.innerHTML=`<header><h2>${esc(r.tipo_base||r.tipo)}</h2></header><div class="body"><p style="margin:0 0 8px"><b>${esc(DAY_NAME[r.giorno])} ${esc(range(r.dal,r.al))}.</b> ${esc((r.perche||'').replace(/^(LUN|MAR|MER|GIO|VEN|SAB|DOM) (.)/,(_,g,c)=>c.toUpperCase()))}.</p>
+ <p class="p94-note"><b>Come si corregge:</b> ${esc((r.dove_correggere||'').split(' -> ').slice(1).join(' › ')||r.dove_correggere||'')}.</p>
+ <h3>Oppure prendi atto</h3><p class="p94-note">Colab calcola lo stesso l’orario, ma l’attività resterà scoperta e la settimana non si potrà approvare.</p></div>
+ <footer><button class="ds-btn sec" data-close>Chiudi</button><button class="ds-btn sec" data-ack ${r.presa_in_carico?'disabled':''}>${r.presa_in_carico?'Già presa in carico':'Prendi atto'}</button><button class="ds-btn" data-att>Apri l’attività</button></footer>`;
+ box.addEventListener('close',()=>box.remove(),{once:true});document.body.append(box);
+ box.querySelector('[data-close]').onclick=()=>box.close();
+ box.querySelector('[data-ack]').onclick=()=>{acknowledge(r);box.close();render(true);};
+ box.querySelector('[data-att]').onclick=()=>{box.close();root.gopvOpenAttivita?.(r.attivita);};
+ try{box.showModal();}catch(_){box.setAttribute('open','');}
+ return box;
+}
 function openResolve(r){
+ if(r?.staccata||r?.gradino)return openImpossible(r);
  ensureCss();const payload=last?.payload;if(!payload||!r)return;const slot=r.giorno&&r.dal&&r.al;
  const cands=slot?candidates(payload,r):[],acts=slot?actInSlot(r):[];
  const box=document.createElement('dialog');box.className='gopv92-dlg p94-dlg';

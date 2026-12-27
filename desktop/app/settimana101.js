@@ -162,12 +162,12 @@ function readForm(box){const q=k=>box.querySelector(`[data-lav="${k}"]`)?.value?
 const tm=t=>{const m=/^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(String(t||'').trim());return m?(+m[1])*60+ +m[2]:null;};
 function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
  if(act==='lav-newtoggle'){ctx.newOpen=!ctx.newOpen;return;}
- if(act==='lav-newrec'){const nome=String(root.prompt?.('Nome dell’attività ricorrente (es. Scarico merce):','')||'').trim();if(!nome)return;
+ if(act==='lav-newrec')return void (async()=>{const nome=String(await root.GOPVDialog.prompt('Nome dell’attività ricorrente\nPer esempio: Scarico merce',{ok:'Crea'})||'').trim();if(!nome)return;
   const g='LUN';let res=null;
   U.commit(D=>{const x=Rs.blank({nome,modalita:'fissa',ora_da:'07:00',ora_a:'09:00',ricorrenza:{tipo:'giorni',giorni:[g],ogni_n:2,inizio:'',date:[],giorno_mese:1}});
    if(/riassort/i.test(nome))x.presidio_vendita=true;res=Rs.upsert(D,x);Rs.ensure?.(D);});
   if(!res?.ok){ctx.err=(res?.errors||['Attività non salvata.']).join(' ');U.rerender();return;}
-  root.gopvOpenAttivita?.(res.id);return;}
+  root.gopvOpenAttivita?.(res.id);})();
  if(act==='lav-open'){root.gopvOpenAttivita?.(b.dataset.id);return;}
  if(act==='lav-del'){root.GOPV100Att?.askRemove(b.dataset.id);return;}
  if(act==='lav-skip'){if(root.GOPV100Att?.doRemove){root.GOPV100Att.doRemove(b.dataset.id,'giorno',b.dataset.d);return;}U.commit(D=>{Rs.setException(D,b.dataset.id,{data:b.dataset.d,tipo:'annulla'});Rs.ensure?.(D);});return;}

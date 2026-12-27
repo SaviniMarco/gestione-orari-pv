@@ -144,7 +144,8 @@ for w in range(W):
     viol = [n for n in cap if not any(r.get('nome') == n and (r.get('e1') or '') and not r.get('causale') for r in out['turni'].get('DOM', []))]
     ind = out.get('indicatori_v100') or {}
     weeks.append({'week': wk, 'stato': out.get('solver_solution_mode'), 'tempo_s': round(dt, 1), 'off': sorted(off), 'limite_domenica': cap,
-                  'limite_non_rispettato': viol, 'pct_curva': ind.get('pct_curva'), 'pct_min': ind.get('pct_min_reale')})
+                  'limite_non_rispettato': viol,
+                  'livelli': [(x.get('livello'), x.get('stato'), x.get('valore')) for x in ((out.get('ottimizzazione_v91') or {}).get('livelli') or [])], 'pct_curva': ind.get('pct_curva'), 'pct_min': ind.get('pct_min_reale')})
     print(f"{wk} {out.get('solver_solution_mode'):16} {dt:5.1f}s curva {ind.get('pct_curva')} limite {len(cap)} viol {len(viol)} dom:" +
           ''.join(str(hist[wk]['dipendenti'].get(n, {}).get('domeniche', '-')) for n in sorted(x['nome'] for x in b0['dipendenti'])), flush=True)
     save()  # salvataggio dopo ogni settimana: un'interruzione non fa perdere le settimane gia' calcolate

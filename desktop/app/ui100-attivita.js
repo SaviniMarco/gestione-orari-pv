@@ -270,18 +270,21 @@ function action(act,b,e,ctx,box){const D=st(),a=R.byId(D,ctx.sel);
  if(act==='att-del')return askRemove(a.id);
  if(act==='att-skip')return doRemove(a.id,'giorno',b.dataset.d);
  if(act==='att-unex')return mutate(D=>R.clearException(D,a.id,b.dataset.d));
- if(act==='att-move'){const nd=root.prompt?.('Nuova data (AAAA-MM-GG):',b.dataset.d);if(!nd||!/^\d{4}-\d\d-\d\d$/.test(nd))return;const t=a.modalita==='fissa'?root.prompt?.('Nuovo orario (es. 10:00-13:00), vuoto = invariato:',''):'';
-  const m=String(t||'').match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/);return mutate(D=>R.setException(D,a.id,{data:b.dataset.d,tipo:'sposta',nuova_data:nd,ora_da:m?hm(m[1]):'',ora_a:m?hm(m[2]):''}));}
- if(act==='att-series'){const t=root.prompt?.(a.modalita==='fissa'?'Nuovo orario da questa settimana in poi (es. 07:00-11:00):':'Nuovo monte/durata in minuti da questa settimana in poi:','');if(!t)return;
+ if(act==='att-move')return void (async()=>{const d0=b.dataset.d,ask=root.GOPVDialog,v=String(await ask.prompt('Nuova data\nGiorno/mese/anno',{value:d0.split('-').reverse().join('/'),ok:a.modalita==='fissa'?'Avanti':'Sposta'})||'').trim();if(!v)return;
+  const g=v.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/),nd=g?`${g[3]}-${g[2].padStart(2,'0')}-${g[1].padStart(2,'0')}`:v;if(!realDate(nd))return void ask.say('Data non valida\nScrivila come 24/12/2026.');
+  const t=a.modalita==='fissa'?await ask.prompt('Nuovo orario\nPer esempio 10:00-13:00. Vuoto = resta com’è.',{ok:'Sposta'}):'';if(t===null)return;
+  const m=String(t||'').match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/);mutate(D=>R.setException(D,a.id,{data:d0,tipo:'sposta',nuova_data:nd,ora_da:m?hm(m[1]):'',ora_a:m?hm(m[2]):''}));})();
+ if(act==='att-series')return void (async()=>{const t=await root.GOPVDialog.prompt(a.modalita==='fissa'?'Nuovo orario da questa settimana in poi\nPer esempio 07:00-11:00':'Nuova durata da questa settimana in poi\nIn minuti',{ok:'Cambia'});if(!t)return;
   const m=String(t).match(/(\d{1,2}:\d\d)\s*-\s*(\d{1,2}:\d\d)/),campi=m?{ora_da:hm(m[1]),ora_a:hm(m[2])}:a.modalita==='fascia'?{durata_min:+t}:{monte_min:+t};
-  return mutate(D=>{const r=R.changeSeriesFrom(D,a.id,D.week_start,campi);if(!r.ok)root.alert?.((r.errors||['Valore non valido.']).join('\n'));});}}
+  mutate(D=>{const r=R.changeSeriesFrom(D,a.id,D.week_start,campi);if(!r.ok)root.alert?.((r.errors||['Valore non valido.']).join('\n'));});})();}
+function realDate(x){const t=/^\d{4}-\d\d-\d\d$/.test(x)?new Date(x+'T12:00:00Z'):null;return !!t&&!isNaN(t)&&t.toISOString().slice(0,10)===x;}
 function bind(box,ctx){mxRestore(box,ctx);if(box.__att)return;box.__att=true;if(X)mxBind(box,ctx);
  box.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.attDet)ctx[d.dataset.attDet]=d.open;},true);
  box.addEventListener('change',e=>{const t=e.target,D=st();
-  if(t.matches('[data-u-tpl]')){const v=t.value;t.value='';if(!v)return;const nome=v==='__vuota'?(root.prompt?.('Nome dell’attività:','')||''):v;if(!nome)return;
+  if(t.matches('[data-u-tpl]')){const v=t.value;t.value='';if(!v)return;return void (async()=>{const nome=v==='__vuota'?String(await root.GOPVDialog.prompt('Nome dell’attività',{ok:'Crea'})||'').trim():v;if(!nome)return;
    const base=R.blank({nome,ricorrenza:{tipo:'giorni',giorni:['LUN'],ogni_n:2,inizio:'',date:[],giorno_mese:1},modalita:'fissa',ora_da:'07:00',ora_a:'09:00'});
    if(/web|amministrativ/i.test(nome))Object.assign(base,{modalita:'monte_giorno',monte_min:120});if(/riassort/i.test(nome))base.presidio_vendita=true;if(/formazione|riunion/i.test(nome))Object.assign(base,{ora_da:'09:00',ora_a:'11:00',ricorrenza:{tipo:'una_tantum',date:[D.week_start||''],giorni:[]}});
-   return mutate(D=>{const r=R.upsert(D,base);if(r.ok)ctx.sel=r.id;});}
+   mutate(D=>{const r=R.upsert(D,base);if(r.ok)ctx.sel=r.id;});})();}
   if(t.matches('[data-u-arch]')){ctx.arch=t.checked;U.rerender();return;}
   const a=R.byId(D,ctx.sel);if(!a)return;
   if(t.matches('[data-att-follow]')){const o=baseOpen(D,a);if(t.checked){const v=R.toRel(a.ora_da,a.ora_a,o)||{ora_da:'A-30',ora_a:'A'};mutate(()=>Object.assign(a,v));}
