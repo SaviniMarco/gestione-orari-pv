@@ -1,7 +1,8 @@
 # CHANGELOG.md
 
-## 99.4.0 (27/12/2026, in sviluppo) — Avvisi prima del calcolo, ultime finestre di Windows (PR #26; motore v99.2 e NB-99.2 invariati)
-- **Su Colab non cambia niente:** resta valido il notebook NB-99.2.
+## 99.4.0 (27/12/2026, in sviluppo) — Avvisi prima del calcolo, attività obbligatorie sempre coperte se si può (PR #26; motore v99.4, NB-99.4)
+- **Su Colab va caricato il notebook NB-99.4.** Il motore è cambiato.
+- Calcolo: se resta scoperta un'attività obbligatoria o un presidio minimo, il motore riapre solo i giorni con la mancanza invece di tutta la settimana (D-433).
 - Prepara e Genera orario segnalano prima del calcolo le attività impossibili per come sono chieste: più persone all'inizio che in seguito, prima dell'apertura (o il contrario dopo la chiusura), senza lavoro per chi è in più. «Risolvi» dice come correggere e apre l'attività (D-434).
 - Genera orario: avviso quando la durata è troppo bassa per un negozio grande, con il pulsante «Usa 25 minuti» (D-435).
 - Finestre «Risolvi», copertura ed esito: stesso aspetto delle altre anche alla prima apertura (D-436).

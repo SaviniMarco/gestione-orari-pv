@@ -657,9 +657,11 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             continue
         model.Maximize(expr)
         first = None
-        # D-433: con abbastanza tempo una parte della quota resta per coprire gli obblighi rimasti scoperti.
+        # D-433: con abbastanza tempo la ricerca su tutta la settimana si ferma al 40% della quota (o poco dopo la prima
+        # soluzione). Il resto copre gli obblighi scoperti, un giorno alla volta: rende molto di piu' (100 s contro 300 s).
+        # Se non manca niente, quel tempo passa ai livelli successivi.
         ripara = k == 1 and bool(vicinati) and slice_s >= 60
-        quota = slice_s * 0.6 if ripara else slice_s
+        quota = slice_s * 0.4 if ripara else slice_s
         if best_solver is None:
             # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
             # l'eventuale tempo di garanzia, pur di non restituire un orario vuoto.
@@ -694,7 +696,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         if st == 'FEASIBLE' and ripara and int(round(solver.Value(expr))) < 0:
             iniziale = int(round(solver.Value(expr)))
             try:
-                solver, giri, secondi = _v433_copri_obblighi(model, expr, solver, cfg, max(30.0, slice_s - (time.monotonic() - started - elapsed)), vicinati, limite)
+                solver, giri, secondi = _v433_copri_obblighi(model, expr, solver, cfg, max(slice_s * 0.6, slice_s - (time.monotonic() - started - elapsed)), vicinati, limite)
                 row.update(iniziale=iniziale, giri=giri, riparazione_s=secondi)
                 if solver.Value(expr) >= limite - 0.5:
                     st = row['stato'] = 'OPTIMAL'  # raggiunto il limite dimostrato sulla settimana intera
