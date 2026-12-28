@@ -1,4 +1,4 @@
-/* D-441/D-442/D-443 (Marco 28/12, primo calcolo completo: «correggi tutto e fai in modo che distribuisca bene le coperture»).
+/* D-441, D-442 (Marco 28/12, primo calcolo completo: «correggi tutto e fai in modo che distribuisca bene le coperture»).
  *  - spenti():  reparti con le fasce scritte ma i minimi spenti: il calcolo non guarda se c'è qualcuno (avviso in Prepara,
  *               con il pulsante per accenderli; decide il direttore, nessuna soglia nascosta);
  *  - vuoti():   ore di apertura senza nessuno nel reparto, anche con i minimi spenti (GOPVWeekAudit.deptCoverage, fonte unica);

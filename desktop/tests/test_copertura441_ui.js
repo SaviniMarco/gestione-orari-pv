@@ -1,5 +1,5 @@
 'use strict';
-// D-441…D-443 (99.6.0): Prepara avvisa dei minimi spenti e li accende; Verifica mostra reparti vuoti e giorni; il file per Colab porta
+// D-441, D-442 (99.6.0): Prepara avvisa dei minimi spenti e li accende; Verifica mostra reparti vuoti e giorni; il file per Colab porta
 // l'uscita della domenica prima. Dati SINTETICI.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/ravenna_ux_seed.js');

@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## 99.6.0 (28/12/2026) — Persone distribuite meglio tra i giorni, reparti vuoti segnalati (PR #26; motore v99.6, NB-99.6)
+- **Su Colab va caricato il notebook NB-99.6.** Il motore è cambiato.
+- Calcolo: dopo la ricerca su tutta la settimana il motore scambia turni tra due giorni per volta, partendo da dove manca più gente e da dove ne avanza. Ore di contratto, regole e minimi non cambiano (D-440).
+- Prepara la settimana e Genera orario: avviso se i minimi dei reparti sono spenti, con quello che chiederebbero e un pulsante per accenderli. Decide il direttore (D-441).
+- Dopo l'importazione e in Verifica e pubblica, «Come sono distribuite le persone»: ore senza nessuno, reparto per reparto, e per ogni giorno le ore che mancano e quelle in più rispetto alla curva (D-441).
+- Riposo tra due turni controllato anche tra la domenica e il lunedì di due settimane, nel file per Colab e nel controllo dell'orario. Prima non succedeva mai (D-442).
+- File per Colab: le persone rinominate non compaiono più con il nome vecchio (D-444).
+
 ## 99.5.0 (28/12/2026) — Turni fissi e orari diversi, orari in Prepara, ore di ferie e permessi (PR #26; motore v99.4 e NB-99.4 invariati)
 - **Su Colab non cambia niente:** resta valido il notebook NB-99.4.
 - Turni fissi: se in una data il negozio ha un orario diverso e il turno fisso non ci sta, il programma lo adatta da solo. Ingresso all'apertura, o alla pre-apertura se la regola vale per quella persona (apre alle 10 con 30 minuti: 9:30). Per i part time le ore perse vanno a ferie; per il tempo pieno è solo segnalato, si applica con un pulsante. «Gestisco a mano» toglie turno adattato e ferie. Se l'orario torna quello solito si annulla da solo (D-438).

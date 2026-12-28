@@ -505,6 +505,8 @@ def _v417_giro(model, expr, vals, best, cfg, liberi, max_s, vicinati, minimi=Non
     solver.parameters.max_presolve_iterations = 1
     solver.parameters.cp_model_probing_level = 0
     solver.parameters.symmetry_level = 0
+    # D-440: il margine del 3% impostato per la ricerca completa qui fermava ogni giro subito, dichiarandolo concluso.
+    solver.parameters.relative_gap_limit = 0.0
     return solver, solver.StatusName(_V96.solve(solver, prova))
 
 
@@ -552,7 +554,7 @@ def _v433_copri_obblighi(model, expr, best_solver, cfg, slice_s, vicinati, limit
     t0 = time.monotonic()
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     mancanze = [(i, m.group(1)) for i, v in enumerate(model.Proto().variables) for m in [_V433_MANCANZA.match(v.name)] if m]
-    best, valore, n, provati = best_solver, int(round(best_solver.Value(expr))), 0, set()
+    best, valore, n, provati, utile = best_solver, int(round(best_solver.Value(expr))), 0, set(), False
     vals = _v417_valori(model, best)
     while valore < limite - 0.5 and not _V96.stop_requested:
         peso = defaultdict(int)
@@ -587,7 +589,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
     passo = max(4, len(nomi) // 4)
-    best, valore, n, provati = best_solver, int(round(best_solver.Value(expr))), 0, set()
+    best, valore, n, provati, utile = best_solver, int(round(best_solver.Value(expr))), 0, set(), False
     vals = _v417_valori(model, best)
     while valore < limite - 0.5 and not _V96.stop_requested:
         manca, avanza = defaultdict(int), defaultdict(int)
@@ -602,9 +604,12 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
                                     + manca[q[0][1]] + manca[q[1][1]]))
         gruppi = [tuple((nomi + nomi)[i:i + passo]) for i in range(0, len(nomi), max(1, passo // 2))]
         giri = []
-        for i in range(max(len(coppie), len(gruppi))):  # due coppie di giorni, poi un gruppo di persone su tutta la settimana
-            giri += coppie[2 * i:2 * i + 2] + gruppi[i:i + 1]
+        for i in range(max(len(coppie), len(gruppi))):  # una coppia di giorni, poi un gruppo di persone su tutta la settimana
+            giri += coppie[i:i + 1] + gruppi[i:i + 1]
         giro = next((g for g in giri if frozenset(g) not in provati), None)
+        if giro is None and utile:  # provati tutti, ma qualcosa e' cambiato: si ricomincia da dove manca di piu'
+            provati, utile = set(), False
+            giro = giri[0] if giri else None
         resto = slice_s - (time.monotonic() - t0)
         if giro is None or resto < 2.0:
             break
@@ -614,7 +619,10 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
         nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
         provati.add(frozenset(giro))
         if nuovo > valore:
-            best, valore, provati = solver, nuovo, {frozenset(giro)}
+            # un passo vero (almeno l'1 per mille) riapre le coppie gia' provate; uno minimo no, o si girerebbe sempre sulle stesse
+            if nuovo - valore >= max(1, abs(valore) // 1000):
+                provati = {frozenset(giro)}
+            best, valore, utile = solver, nuovo, True
             vals = _v417_valori(model, solver)
     return best, n, round(time.monotonic() - t0, 2)
 
@@ -737,6 +745,8 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             report['prima_soluzione_t'] = first.t
         row = {'livello': _V91_TIER_NAMES.get(k, k), 'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
         limite = solver.BestObjectiveBound() if st in ('OPTIMAL', 'FEASIBLE') else None
+        if st == 'OPTIMAL' and int(round(solver.Value(expr))) < limite - 0.5 and not (k == 6 and int(round(solver.Value(expr))) == 0):
+            st = row['stato'] = 'FEASIBLE'  # arrivata entro il margine della ricerca, non al massimo dimostrato
         if st == 'FEASIBLE' and ripara and int(round(solver.Value(expr))) < 0:
             iniziale = int(round(solver.Value(expr)))
             try:
@@ -746,8 +756,9 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                     st = row['stato'] = 'OPTIMAL'  # raggiunto il limite dimostrato sulla settimana intera
             except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
                 row['riparazione_errore'] = repr(exc)[:200]
-        if distribuisci and st != 'OPTIMAL' and (st == 'FEASIBLE' or best_solver is not None):
-            base = solver if st == 'FEASIBLE' else best_solver
+        # si distribuisce finche' il limite dimostrato non e' raggiunto davvero, anche se la ricerca era gia' entro il margine
+        if distribuisci and (best_solver is not None or limite is not None) and (limite is None or int(round(solver.Value(expr))) < limite - 0.5):
+            base = solver if limite is not None else best_solver
             iniziale = int(round(base.Value(expr)))
             try:
                 solver, giri, secondi = _v440_distribuisci(model, expr, base, cfg, slice_s - (time.monotonic() - started - elapsed), vicinati,
@@ -8335,7 +8346,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v99.4'  # v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.6'  # v99.6: D-440 (fabbisogno: scambi tra due giorni). v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

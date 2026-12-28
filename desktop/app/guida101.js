@@ -61,7 +61,7 @@ const PAGES={
   esempio:'Settimana preparata senza mancanze: file creato, calcolo Bilanciato su Colab, ZIP importato. La griglia si riempie e parte il controllo.',
   dopo:'Pianificazione turni per le correzioni, poi Verifica e pubblica.'},
  controls:{t:'Verifica e pubblica',area:'La settimana',scopo:'Controllo finale della settimana, validazione, pubblicazione, esportazione Zucchetti, stampa e backup.',
-  compila:'Correggi le criticità bloccanti (ogni riga porta al punto giusto), poi Valida e Pubblica. «Esporta per Zucchetti» è disponibile dopo la validazione.',
+  compila:'Guarda «Come sono distribuite le persone»: reparti rimasti senza nessuno e, giorno per giorno, ore che mancano o in più rispetto alla curva. Correggi le criticità bloccanti (ogni riga porta al punto giusto), poi Valida e Pubblica. «Esporta per Zucchetti» è disponibile dopo la validazione.',
   dati:'Valida salva la settimana nello storico (rotazioni, weekend, chiusure) e crea un backup. Una modifica successiva la riporta a «modificata» e va validata di nuovo. Prima della generazione i controlli dei turni sono «in attesa» e non contano come errori. Se dopo il calcolo cambi una regola, un avviso dice quale e se per questo qualcosa ora blocca: puoi generare di nuovo o rimettere le regole del calcolo.',
   esempio:'Orario completo con 2 bloccanti di presidio il sabato: apri il sabato, aggiungi un turno, il controllo torna a 0 bloccanti e Valida si attiva.',
   dopo:'Stampa per dipendente o per reparto, CSV Zucchetti; a settimana chiusa il resoconto.'},
@@ -86,7 +86,7 @@ const PAGES={
   esempio:'Import sbagliato di ieri: Ripristina… e scegli il punto di ripristino di ieri mattina.',
   dopo:'—'},
  prepara:{t:'Prepara la settimana',area:'La settimana',scopo:'Primo passo di ogni settimana: cosa cambia rispetto al solito (giorni chiusi e festività con le ore, assenze, budget, lavori) e controllo prima del calcolo con le mancanze certe, i dati da completare e gli obiettivi a rischio.',
-  compila:'In alto trovi apertura e chiusura dei 7 giorni: cambiale lì, valgono solo per quella data. Se chi ha un turno fisso non ci sta più, il programma lo adatta (ingresso all’apertura o alla pre-apertura) e per i part time mette le ore perse a ferie; con «Gestisco a mano» decidi tu. Nei giorni chiusi scegli come contano le ore. Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto. Se un’attività prima dell’apertura è segnalata come impossibile, chiedi lo stesso numero di persone fino all’apertura.',
+  compila:'In alto trovi apertura e chiusura dei 7 giorni: cambiale lì, valgono solo per quella data. Se chi ha un turno fisso non ci sta più, il programma lo adatta (ingresso all’apertura o alla pre-apertura) e per i part time mette le ore perse a ferie; con «Gestisco a mano» decidi tu. Nei giorni chiusi scegli come contano le ore. Se i minimi dei reparti sono spenti c’è un avviso con quello che chiederebbero: accendili se non vuoi reparti vuoti. Per ogni mancanza certa: risolvi (più ore, meno vincoli, un’altra persona) oppure prendi atto. Se un’attività prima dell’apertura è segnalata come impossibile, chiedi lo stesso numero di persone fino all’apertura.',
   dati:'Usa le stesse regole del calcolo e del controllo finale. Le prese d’atto vengono passate al calcolo.',
   esempio:'Magazzino con 3 persone abilitate e 14 turni richiesti nella settimana: «Manca almeno 1 turno». Abiliti una quarta persona o riduci il minimo.',
   dopo:'Genera orario.'}};
