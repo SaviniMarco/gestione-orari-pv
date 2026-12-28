@@ -48,9 +48,10 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.evaluate(t=>t.every(f=>typeof window[f]==='function'),tools),true);
  const ore=await p.evaluate(()=>{const tr=[...document.querySelectorAll('#u-cal tbody tr')].find(r=>r.querySelector('th').textContent==='VERDI SARA');const c=[...tr.querySelectorAll('td.n')];return c.map(x=>x.textContent);});
  const days=await p.evaluate(()=>Object.values(D.ferie_annuali['2026']['VERDI SARA']).filter(e=>e&&e.stato!=='respinto').length);
- const exp=require('../app/hours.js').ore(days*40/7);
- a.equal(ore[1],exp,`${days} giorni di ferie con contratto 40 h = ${exp} h`);a.equal(ore[2],exp);
- console.log('PASS ferie e calendario: 4 strumenti del calendario collegati, ore di assenza mese/anno (40 h ÷ 7 per giorno)');
+ // Colonne: giorni, ferie, permessi, totale mese, totale anno. D-437: una giornata vale contratto ÷ giorni di lavoro (40 h su 5 giorni = 8 h), come nelle ore dovute; prima la pagina divideva per 7.
+ const exp=require('../app/hours.js').ore(days*40/5);
+ a.equal(ore[1],exp,`${days} giorni di ferie con contratto 40 h = ${exp} h`);a.equal(ore[2],'','nessun permesso');a.equal(ore[3],exp,'totale mese');a.equal(ore[4],exp,'totale anno');
+ console.log('PASS ferie e calendario: 4 strumenti del calendario collegati, ore di assenza mese/anno (40 h ÷ 5 giorni di lavoro)');
 
  // 4. Regole › Negozio (punto 30): dati negozio e tempo pieno con spiegazione; Impostazioni apre questa scheda.
  await p.evaluate(()=>gopvOpenStore());/* P1-7: voce di menu tolta, stessa schermata */await p.locator('#p-rules #u-ft-rule').waitFor();
