@@ -20,6 +20,7 @@ const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
 const pt=t=>{const m=String(t||'').match(/^(\d{1,2})[:.](\d\d)$/);return m?+m[1]*60+ +m[2]:-1;};
 const hh=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const GRAN=15;
+const Z445=()=>{const r=typeof window!=='undefined'?window:globalThis;if(r.GOPVZone445)return r.GOPVZone445;try{return typeof require==='function'?require('./zone445.js'):null;}catch(_){return null;}};// D-445
 // Audit coerenza 14/12: stato degli eventi, permessi a ore, fasce e stato delle regole vengono dal modello condiviso
 // (disponibilita100.js, GOPVDisp). Prima qui c'era un modello proprio: un permesso a ore contava come giornata intera
 // (CR-01), le attività si controllavano solo al primo minuto (CR-02), i giorni chiusi con attività erano saltati (CR-03),
@@ -86,7 +87,9 @@ const isCashG=g=>!!g?.solo_cassa||up(g?.nome)==='CASSA';
 function canCoverG(p,g){const en=[p?.gruppo_presidio,...(p?.reparti_abilitati||[])].map(up);return isCashG(g)?(!!p?.indennita_cassa||en.includes(up(g.nome))):en.includes(up(g.nome));}
 /** Minimo del reparto alla fascia: stessa regola del controllo finale (week-audit83 reqGroup), con il minimo modificato
  *  per la fascia (minimi_fascia_v92) solo nella settimana a cui appartiene. {min, ind (fascia sempre 100%)} */
-function groupReq(D,gd,g,sl,nd,week){if(!gd||gd.escludi||!nd.aperto||sl<nd.a||sl>=nd.b)return {min:0};
+function groupReq(D,gd,g,sl,nd,week){const r=groupReq0(D,gd,g,sl,nd,week),L=Z445()?.leggi(D.scheduler_cfg?.zone_insieme_v445,D.gruppi_presidio);if(!L?.length||!(r.min>0))return r;
+ const di=k=>x=>groupReq0(D,(D.gruppi_presidio||[]).find(y=>up(y.nome)===x),g,sl,nd,week)[k]||0;return {...r,min:Z445().ridotti(L,g,sl,up(gd.nome),di('min')),obl:Z445().ridotti(L,g,sl,up(gd.nome),di('obl'))};}
+function groupReq0(D,gd,g,sl,nd,week){if(!gd||gd.escludi||!nd.aperto||sl<nd.a||sl>=nd.b)return {min:0};
  const ov=((D.minimi_fascia_v92||{})[week]||[]).find(x=>x&&x.giorno===g&&x.ora===pad(Math.floor(sl/60))+':00'&&up(x.reparto)===up(gd.nome));if(ov)return {min:Math.max(0,Math.round(num(ov.minimo,0)))};
  const v=P95&&P95()?P95().reqAt(gd,g,sl,[nd.a,nd.b],week,null,D):null;if(v)return {min:v.min,ind:!!v.ind,obl:v.v2?Math.min(v.min,v.obl||0):0};
  if(gd.vincolo_min_attivo===false)return {min:0};const from=pt(gd.ore_dal),to=pt(gd.ore_al);if((from>=0&&sl<from)||(to>=0&&sl>=to))return {min:0};

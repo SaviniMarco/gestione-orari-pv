@@ -122,7 +122,9 @@ function compilePayload(D,payload,isFest){if(!payload)return payload;ensureAll(D
  // D-396: peso % dei reparti sulla curva ingressi oltre i minimi (predefinito: quota delle preferibili, calcolata dal motore)
  if(D?.presidio_peso_v396!==false)payload.peso_reparti_v396=true;else delete payload.peso_reparti_v396;
  for(const pg of payload.gruppi_presidio){const g=by[up(pg.nome)],v=g?.presidio_v95?.peso;if(pg.v395&&v!=null&&v!==''&&isFinite(+v))pg.peso_v396=Math.max(0,Math.min(100,Math.round(+v)));else delete pg.peso_v396;}
- payload.presidi_reparto_v95=true;return payload;}
+ payload.presidi_reparto_v95=true;
+ {const Z=root.GOPVZone445||(typeof require==='function'?(()=>{try{return require('./zone445.js');}catch(_){return null;}})():null),L=Z?.perColab(D)||[];if(L.length)payload.zone_insieme_v445=L;else delete payload.zone_insieme_v445;}// D-445
+ return payload;}
 /** D-396: peso % automatico per reparto = quota delle ore-persona preferibili (cassa esclusa), come il motore. */
 function autoPesi(D,openFn){ensureAll(D);const m={};let tot=0,fixed=0;
  for(const g of D?.gruppi_presidio||[]){const p=g.presidio_v95;if(!p||!isV2(g)||!p.attivo||!p.pianificato||!p.conta_commerciale)continue;

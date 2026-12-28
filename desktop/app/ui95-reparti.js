@@ -239,6 +239,7 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   ${coverage(D,c,i)}`;
  return`<div class="u-rule"><div><b>Minimi dei reparti</b><small>Accesi: valgono le persone obbligatorie e preferibili scritte nelle fasce di ogni reparto. Spenti: Colab non chiede presenze ai reparti (le fasce restano salvate).</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
  ${overview(D,c,gs)}
+ ${root.GOPVZone445?.html(D)||''}
  <section class="r95 r393" aria-label="${esc(g.nome)}"><div class="r95-pane">${pane}</div></section>`;}
 
 /** T-160: opzioni del reparto che prima erano solo nella tabella classica (continuità, prestiti, priorità). Stessi campi letti dal file per Colab. */
@@ -257,7 +258,7 @@ function advanced(g,i,p,inline){const v=(k,d)=>g[k]==null?d:g[k];
  <p class="u-note">Preferenze per Colab, non vincoli obbligatori. Valori abituali: priorità 5, blocco 5 h, 2 persone ideali, 3 tollerate.</p>${inline?'</div>':'</details>'}`;}
 function err(box,m){const e=box.querySelector('[data-err="r95"]');if(e)e.textContent=m||'';}
 /** Modifica di un campo di fascia: valida l'elenco risultante; se non è valido non salva e spiega perché. */
-function onChange(e,box,c){const t=e.target;
+function onChange(e,box,c){const t=e.target;if(root.GOPVZone445?.onChange(t))return true;
  if(t.dataset.r95adv){const [i,k]=t.dataset.r95adv.split('|');U.commit(D=>{D.gruppi_presidio[+i][k]=!!t.checked;});return true;}
  if(t.dataset.r95advn){const [i,k,a,b,div]=t.dataset.r95advn.split('|'),v=U.parse(t.value);
   if(!Number.isFinite(v)||v<+a||v>+b||(+div===1&&!Number.isInteger(v))){t.setAttribute('aria-invalid','true');err(box,`Valore tra ${a} e ${b}.`);return true;}
@@ -274,7 +275,7 @@ function onChange(e,box,c){const t=e.target;
   x.obl=x.obl||0;if(f==='obl'){if(x.min<v)x.min=v;if(x.des<x.min)x.des=x.min;}else if(f==='min'){if(x.obl>v)x.obl=v;if(x.des<v)x.des=v;}else if(f==='des'){if(x.min>v)x.min=v;if(x.obl>x.min)x.obl=x.min;}}
  const errs=P.validate(L);if(errs.length){t.setAttribute('aria-invalid','true');err(box,errs[0]);return true;}
  t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i].presidio_v95=p0;});return true;}
-function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;const [i,rest]=String(b.dataset.k||'').split(/\|(.*)/s);
+function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;if(root.GOPVZone445?.action(a,b))return true;const [i,rest]=String(b.dataset.k||'').split(/\|(.*)/s);
  const edit=fn=>U.commit(D=>{const g=D.gruppi_presidio[+i];P.ensure(g);fn(g.presidio_v95,g,D);P.syncLegacy(g);});
  if(a==='r95sel'){c.r95sel=+b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}
  if(a==='r95tab'){c.r95tab=b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}

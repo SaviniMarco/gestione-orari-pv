@@ -26,7 +26,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(av[0],/1 persona cambia reparto più di 4 volte/);a.doesNotMatch(av[1],/più di 4 volte/);
  console.log('PASS una riga per persona: reparti con orario, attività con orario, attività che conta anche nel reparto');
  await p.evaluate(()=>gopvShowDay('LUN'));await p.getByRole('tab',{name:'Chi fa cosa'}).click();
- const tab=p.locator('.u-chi table');await tab.waitFor();const t=await tab.locator('tr',{hasText:'BIANCHI LUCA'}).innerText();
+ const tab=p.locator('.u-chi table[data-chi]');await tab.waitFor();const t=await tab.locator('tr',{hasText:'BIANCHI LUCA'}).innerText();
  a.match(t,/08:00–15:00[\s\S]*10:00–15:00[\s\S]*08:00–09:00 ◆ Scarico merce[\s\S]*09:00–10:00 ◆ Riassortimento[\s\S]*12:00–14:00 ◆ Visual \(conta anche nel reparto\)/);
  a.equal(await tab.locator('tbody tr').count(),x.g.righe.length);
  if(process.env.GOPV_SHOTS)await p.screenshot({path:path.join(process.env.GOPV_SHOTS,'chi-fa-cosa.png')});

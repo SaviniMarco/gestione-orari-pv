@@ -554,7 +554,7 @@ def _v433_copri_obblighi(model, expr, best_solver, cfg, slice_s, vicinati, limit
     t0 = time.monotonic()
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     mancanze = [(i, m.group(1)) for i, v in enumerate(model.Proto().variables) for m in [_V433_MANCANZA.match(v.name)] if m]
-    best, valore, n, provati, utile = best_solver, int(round(best_solver.Value(expr))), 0, set(), False
+    best, valore, n, provati = best_solver, int(round(best_solver.Value(expr))), 0, set()
     vals = _v417_valori(model, best)
     while valore < limite - 0.5 and not _V96.stop_requested:
         peso = defaultdict(int)
@@ -589,7 +589,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
     passo = max(4, len(nomi) // 4)
-    best, valore, n, provati, utile = best_solver, int(round(best_solver.Value(expr))), 0, set(), False
+    best, valore, n, provati, utile, fermi = best_solver, int(round(best_solver.Value(expr))), 0, set(), False, 0
     vals = _v417_valori(model, best)
     while valore < limite - 0.5 and not _V96.stop_requested:
         manca, avanza = defaultdict(int), defaultdict(int)
@@ -598,6 +598,12 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
                 v = int(best.Value(var))
                 manca[d] += max(0, ob - v)
                 avanza[d] += max(0, v - ob)
+        # se manca ancora gente e i giri rendono si continua fino a meta' quota in piu'; se non manca piu' niente e i giri
+        # non rendono ci si ferma, e il tempo passa ai livelli successivi (spezzati, equita', qualita')
+        scoperto = sum(manca.values())
+        if fermi >= 4 and not scoperto:
+            break
+        limite_s = slice_s * (1.5 if scoperto and fermi < 4 else 1.0)
         # chi copre di piu' uno scambio tra i due giorni: il minore tra quanto manca di la' e quanto avanza di qua
         coppie = [(a, b) for i, a in enumerate(giorni) for b in giorni[i + 1:]]
         coppie.sort(key=lambda q: -(max(min(manca[q[0][1]], avanza[q[1][1]]), min(manca[q[1][1]], avanza[q[0][1]])) * 1000
@@ -610,7 +616,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
         if giro is None and utile:  # provati tutti, ma qualcosa e' cambiato: si ricomincia da dove manca di piu'
             provati, utile = set(), False
             giro = giri[0] if giri else None
-        resto = slice_s - (time.monotonic() - t0)
+        resto = limite_s - (time.monotonic() - t0)
         if giro is None or resto < 2.0:
             break
         n += 1
@@ -618,6 +624,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
                                 min(resto, max(15.0, slice_s / 15.0)), vicinati)
         nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
         provati.add(frozenset(giro))
+        fermi = 0 if nuovo - valore >= max(1, abs(valore) // 1000) else fermi + 1
         if nuovo > valore:
             # un passo vero (almeno l'1 per mille) riapre le coppie gia' provate; uno minimo no, o si girerebbe sempre sulle stesse
             if nuovo - valore >= max(1, abs(valore) // 1000):
@@ -1583,6 +1590,7 @@ def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days
     verso i reparti sotto il peso. Blocchi di almeno un'ora, stessa persona nello stesso reparto finche' serve;
     giorni bloccati o fissati a mano non si toccano. Orari e ore non cambiano: cambia solo il reparto."""
     gdefs = {(g.get('nome') or '').strip().upper(): g for g in data.get('gruppi_presidio') or [] if not g.get('escludi')}
+    zone = _z445_zone(data)
     sale = {g for g, gd in gdefs.items() if _group_counts_curve(gd)}
     emp = {e['nome']: e for e in counting}
     open_ranges = {d: _day_open_range(data, d) for d in DAYS}
@@ -1619,6 +1627,8 @@ def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days
             order = sorted(here, key=lambda n: (0 if plan[n].get(sl - gran) else 1, n))
             for n in order:
                 src = cur[n][sl]
+                if zone.attive and any(_group_min_for_slot(gdefs[g2], d, sl, open_ranges) > 0 for g2, _n in zone(src, d, sl) if g2 in gdefs):
+                    continue  # D-445: da qui puo' seguire anche la zona vicina
                 if cnt[src] <= max(target.get(src, cnt[src]), keep.get(src, 0)):
                     continue
                 prev = plan[n].get(sl - gran)
@@ -1684,10 +1694,12 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
     open_ranges = {d: _day_open_range(data, d) for d in DAYS}
     slot_w = max(1, gran) / 15.0
     emps = {e['nome']: e for e in counting}
+    zone = _z445_zone(data)
+    tutti = {e.get('nome'): e for e in data.get('dipendenti') or []}
     ga = solution['group_assignments']
     cash_used = {n: sum(len(sls) for gm in (ga.get(n) or {}).values() for g, sls in gm.items() if is_cash.get(g)) for n in emps}
     for d in DAYS:
-        rows, fixed = {}, defaultdict(int)
+        rows, fixed, fixed_nomi = {}, defaultdict(int), defaultdict(list)
         for name, e in emps.items():
             worked = sorted((solution['active'].get(name) or {}).get(d) or [])
             if not worked:
@@ -1697,6 +1709,7 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
             if _day_blocked(e, d, blocked_days, frozen_days):
                 for sl, g in at.items():
                     fixed[(g, sl)] += 1
+                    fixed_nomi[(g, sl)].append(name)
                 continue
             now = {sl: (None if at.get(sl) in acts else at.get(sl) or (nat if nat in gdefs else None)) for sl in worked}
             rows[name] = {'slots': worked, 'at': at, 'now': now, 'nat': nat}
@@ -1747,9 +1760,10 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                 today = sum(1 for g in r['now'].values() if is_cash.get(g))
                 if ys:
                     m.Add(sum(ys) <= max(today, cash_limit(e) - (cash_used[name] - today)))
-        by = defaultdict(list)
+        by, by_nome = defaultdict(list), defaultdict(list)
         for (name, sl, g), v in y.items():
             by[(g, sl)].append(v)
+            by_nome[(g, sl)].append((name, v))
         outside = {g for g, gd in gdefs.items() if not _group_counts_curve(gd)}
         for sl in sorted({sl for r in rows.values() for sl in r['slots']}):
             was = sum(1 for r in rows.values() if r['now'].get(sl) in outside)
@@ -1767,7 +1781,16 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                 if modes['target'] != 'off' and g in pesi and curve:
                     des = max(des, int(float((curve.get(d) or {}).get(sl, 0) or 0) * pesi[g] / 100.0))
                 pct = _v96_group_pct(gd) is not None
-                vs = by.get((g, sl), [])
+                vs = list(by.get((g, sl), []))
+                for altro, quante in zone(g, d, sl) if zone.attive else ():
+                    vic = [v for n, v in by_nome.get((altro, sl), []) if _eligible_for_group(emps[n], gd)]
+                    fermi = sum(1 for n in fixed_nomi[(altro, sl)] if _eligible_for_group(emps[n], gd))
+                    fermi += sum(1 for n in (getattr(locked_group_cov, 'nomi', None) or {}).get((altro, d, sl), ())
+                                 if n in tutti and _eligible_for_group(tutti[n], gd))
+                    if vic or fermi:
+                        anche = m.NewIntVar(0, min(quante, len(vic) + fermi), '')
+                        m.Add(anche <= sum(vic) + fermi)
+                        vs.append(anche)
                 for need, w in ((obl, 20000), (mn, 200 if pct else 30), (des, 3)):
                     need -= have0
                     if need > 0 and vs:
@@ -1835,6 +1858,33 @@ def _v396_pesi(data, day_slots, cash_mode, rep_mode):
             if v > 0:
                 out[k] = rest * v / tot
     return out
+
+def _z445_zone(data, open_ranges=None):
+    """D-445 (Marco 28/12): zone seguite insieme. Restituisce f(GRUPPO, giorno, slot) -> [(altro gruppo, quante persone al
+    massimo)]: chi e' assegnato all'altro reparto ed e' abilitato anche a questo vale per il minimo e il desiderato di tutti e
+    due. Per la curva e per il totale del negozio resta una persona. Cassa sempre esclusa. Lista assente = nessun effetto."""
+    gdefs = {(g.get('nome') or '').strip().upper(): g for g in data.get('gruppi_presidio') or []
+             if (g.get('nome') or '').strip() and not g.get('escludi') and not g.get('solo_cassa')
+             and (g.get('nome') or '').strip().upper() != 'CASSA'}
+    regole = []
+    for z in data.get('zone_insieme_v445') or []:
+        a, b = str(z.get('a') or '').strip().upper(), str(z.get('b') or '').strip().upper()
+        if a not in gdefs or b not in gdefs or a == b:
+            continue
+        giorni = {str(x).strip().upper() for x in z.get('giorni') or []} & set(DAYS) or set(DAYS)
+        dal = _parse_time(z.get('dal')) if z.get('dal') else None
+        al = _parse_time(z.get('al')) if z.get('al') else None
+        if dal is not None and al is not None and al <= dal:
+            continue
+        regole.append((a, b, giorni, dal, al, max(1, _to_int(z.get('persone', 1), 1))))
+
+    def zone(gruppo, d, sl):
+        return [(b if a == gruppo else a, n) for a, b, giorni, dal, al, n in regole
+                if gruppo in (a, b) and d in giorni and (dal is None or sl >= dal) and (al is None or sl < al)]
+    zone.attive = bool(regole)
+    zone.gdefs = gdefs
+    return zone
+
 
 def _group_target_for_slot(group, d, sl, open_ranges, req=None):
     """Persone desiderate nel reparto allo slot (>= minimo). v95: desiderato della fascia; storico: target fisso."""
@@ -2153,6 +2203,11 @@ def _solver_excluded(e, countable_groups):
 
 
 
+class _GroupCov445(dict):
+    """Presenze bloccate per (reparto, giorno, slot), con i nomi in `nomi`."""
+    nomi = {}
+
+
 def _preserved_coverage_maps(data, preserved_rows, slots, countable_groups):
     emp_by_name = {e.get('nome'): e for e in data.get('dipendenti', []) if e.get('nome')}
     slot_names = {d: {sl: set() for sl in slots} for d in DAYS}
@@ -2199,7 +2254,8 @@ def _preserved_coverage_maps(data, preserved_rows, slots, countable_groups):
                     group_slot_names[(gname, d, sl)].add(nome)
 
     global_count = {d: {sl: len(curve_slot_names[(d, sl)]) for sl in slots} for d in DAYS}
-    group_count = {k: len(v) for k, v in group_slot_names.items()}
+    group_count = _GroupCov445({k: len(v) for k, v in group_slot_names.items()})
+    group_count.nomi = group_slot_names  # D-445: servono i nomi per sapere chi puo' seguire anche la zona vicina
     return global_count, group_count, slot_names, emp_by_name
 
 def _preferred_slot_map(data, slots, frozen_days=None):
@@ -3367,6 +3423,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     obj_eq = []  # v96: livello equita' (D-143)
     group_assign = {}
     group_required_keys = set()
+    zone445 = _z445_zone(data)
     peso_v396 = _v396_pesi(data, day_slots, cassa_min_mode_v63, presidio_rep_mode_v63)
     if peso_v396:
         v91_rules_used['peso_reparti_v396'] = dict(peso_v396)
@@ -3419,6 +3476,29 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         model.Add(v <= x[(name, d, sl)])
                         group_assign[key] = v
                     vars_req.append(group_assign[key])
+                # D-445: chi e' nella zona vicina e puo' seguire anche questa (entro il numero scelto dal direttore).
+                # Il peso sulla curva resta sulle sole persone del reparto.
+                proprie = list(vars_req)
+                for altro, quante in zone445(gname_u, d, sl) if zone445.attive else ():
+                    gd_altro, vicini = zone445.gdefs[altro], []
+                    for emp in eligible:
+                        name = emp['nome']
+                        if not _eligible_for_group(emp, gd_altro):
+                            continue
+                        key = (name, d, sl, altro)
+                        if key not in group_assign:
+                            v = model.NewBoolVar(f'y_{_safe_name_key(name)}_{d}_{sl}_{_safe_name_key(altro)}')
+                            model.Add(v <= x[(name, d, sl)])
+                            group_assign[key] = v
+                        vicini.append(group_assign[key])
+                    fermi = sum(1 for n in (getattr(locked_group_cov, 'nomi', None) or {}).get((altro, d, sl), ())
+                                if n in emp_by_name_locked and _eligible_for_group(emp_by_name_locked[n], gdef))
+                    if not vicini and not fermi:
+                        continue
+                    anche = model.NewIntVar(0, min(quante, len(vicini) + fermi), f'zona_{gsafe}_{_safe_name_key(altro)}_{d}_{sl}')
+                    model.Add(anche <= sum(vicini) + fermi)
+                    vars_req.append(anche)
+                    v91_rules_used['zone_insieme_v445'] = v91_rules_used.get('zone_insieme_v445', 0) + 1
                 # v97 (D-320): fascia «sempre 100%» di un reparto con copertura ridotta accettata: minimo obbligatorio.
                 inderog = bool(group_pct and isinstance(gdef.get('fasce_v95'), dict)
                                and (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('inderogabile'))
@@ -3446,7 +3526,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     # D-396: stesso livello della curva ingressi (decide in quale reparto vanno le persone in piu'),
                     # peso minore della curva stessa, che resta a decidere quante persone servono.
                     short_peso = model.NewIntVar(0, peso_req, f'gpeso_short_{gsafe}_{d}_{sl}')
-                    model.Add(short_peso >= peso_req - sum(vars_req))
+                    model.Add(short_peso >= peso_req - sum(proprie))
                     obj_t2.append(-max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_peso)
                     _pd = v91_rules_used.setdefault('peso_reparti_v396_fasce', {}).setdefault(gname_u, [0, 0])
                     _pd[0] += 1; _pd[1] += peso_req
@@ -5624,6 +5704,7 @@ def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges
     countable_groups = _diag_countable_employee_map(data)
     deficits = []
     summaries = {}
+    zone = _z445_zone(data)
     for gdef in data.get('gruppi_presidio') or []:
         gname = (gdef.get('nome') or '').strip()
         if not gname or gdef.get('escludi'):
@@ -5648,6 +5729,19 @@ def _diag_group_coverage_from_output(data, output, slots, day_slots, open_ranges
                         continue
                     if not row.get('causale') and _assigned_group_for_slot(row, emp, sl) == gname.upper() and _eligible_for_group(emp, gdef):
                         actual += 1
+                if actual < req and zone.attive:
+                    # D-445: chi e' in una zona vicina e segue anche questa
+                    for altro, quante in zone(gname.upper(), d, sl):
+                        n445 = 0
+                        for row in rows_by_day.get(d, []) or []:
+                            emp = emp_by_name.get(row.get('nome'), {})
+                            if n445 >= quante or not emp or row.get('causale') or not _diag_row_covers(row, sl):
+                                continue
+                            fg = _v92_forced_group(row, sl)
+                            if (fg or _assigned_group_for_slot(row, emp, sl)) == altro and _eligible_for_group(emp, gdef) and (
+                                    fg or not _solver_excluded(emp, countable_groups)):
+                                n445 += 1
+                        actual += n445
                 deficit = max(0, req - actual)
                 summ['slot_controllati'] += 1
                 summ['actual_media'] += actual

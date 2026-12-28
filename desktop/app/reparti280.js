@@ -80,6 +80,8 @@ function candidates(D,dc,group,from,to,audit){const au=audit||A().forState(D);co
    const contiguous=parts.reduce((t,x)=>t+x.b-x.a,0)===b-a&&new Set(parts.map(x=>x.group)).size===1;if(!contiguous)continue;
    const src=parts[0].group,sg=dc.groups.find(x=>x.name===src);let worst='ok',minAfter=null;
    if(sg&&parts[0].counted)for(const s of sg.slots){if(s.t<a||s.t>=b)continue;const after={...s,have:s.have-1},st=status(after,sg.kind);if(RANK[st]>RANK[worst]&&['bad','pref','warn'].includes(st))worst=st;minAfter=minAfter==null?after.have:Math.min(minAfter,after.have);}
+   // D-445: se da qui segue anche un'altra zona, spostandola quella può restare scoperta
+   for(const o of dc.groups){if(o.name===G||o===sg)continue;for(const s of o.slots)if(s.t>=a&&s.t<b&&s.anche?.includes(n)){const st=status({...s,have:s.have-1},o.kind);if(['bad','pref','warn'].includes(st)&&RANK[st]>RANK[worst])worst=st;}}
    let fixed=0;for(const s of gr.slots)if(s.t>=a&&s.t<b&&s.have<s.des)fixed+=gran/60;
    move.push({name:n,native:p.native,from:src,fallback:!!au.fallbackBlocks?.(n,dc.day,G),a,b,full:a===from&&b===to,impact:sg&&parts[0].counted?worst:'na',fromKind:sg?.kind||null,fromHaveAfter:minAfter,fromLabel:sg?.label||src||'—',gain:fixed});}
   else{const row=(D.entries?.[dc.day]||[]).find(r=>r?.dipendente===n);if(row&&(String(row.causale||'').trim()||row.riposo_esplicito))continue;if(absentOn(D,n,dc.day))continue;

@@ -6,6 +6,8 @@
 - Prepara la settimana e Genera orario: avviso se i minimi dei reparti sono spenti, con quello che chiederebbero e un pulsante per accenderli. Decide il direttore (D-441).
 - Dopo l'importazione e in Verifica e pubblica, «Come sono distribuite le persone»: ore senza nessuno, reparto per reparto, e per ogni giorno le ore che mancano e quelle in più rispetto alla curva (D-441).
 - Riposo tra due turni controllato anche tra la domenica e il lunedì di due settimane, nel file per Colab e nel controllo dell'orario. Prima non succedeva mai (D-442).
+- Reparti e regole di reparto, «Zone seguite insieme»: una persona può valere per due reparti nei giorni e nelle fasce che scegli, se è abilitata a tutti e due. Elenco vuoto in partenza (D-445).
+- Pianificazione, giorno: i nomi di chi è in ogni reparto, tutti insieme, nella vista «Per reparto» e in «Chi fa cosa», anche in stampa (D-445).
 - File per Colab: le persone rinominate non compaiono più con il nome vecchio (D-444).
 
 ## 99.5.0 (28/12/2026) — Turni fissi e orari diversi, orari in Prepara, ore di ferie e permessi (PR #26; motore v99.4 e NB-99.4 invariati)

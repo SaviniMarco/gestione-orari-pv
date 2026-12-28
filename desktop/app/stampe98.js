@@ -158,7 +158,9 @@ function chiFaCosa(S,g,names){const W=root.GOPVWeek;if(!W)return null;const m=W.
   const acts=actsOf(S,row),segs=dc?.people?.[p.name]?.segs||turno.map(s=>({a:s.from,b:s.to,group:p.group}));
   const tl=timeline(segs.map(x=>x.group?x:{...x,group:p.group}),acts);
   righe.push({name:p.name,group:p.group||'',ore:c.hours,turno:turno.map(s=>[s.from,s.to]),reparti:tl.filter(x=>!x.act),attivita:tl.filter(x=>x.act),senzaOra:acts.filter(x=>x.a==null).map(x=>x.txt)});}
- return {righe,assenti,chiuso:!dc};}
+ return {righe,assenti,chiuso:!dc,dc};}
+/** D-445: chi è in ogni reparto, con i nomi, una riga per ogni cambio. */
+function chiCeHtml(d,cls){const h=d?.dc?root.GOPVZone445?.chiCeHtml(d.dc,cls):'';return h?`<h3 class="z445h">Chi è in ogni reparto</h3>${h}`:'';}
 function chiFaCosaHtml(d,cls){if(!d.righe.length)return '<p class="u-empty">Nessun turno in questo giorno.</p>';
  // un orario leggibile ha poche fasce a persona: con molte, le fasce scorrono sulla stessa riga e lo si dice (non si nasconde)
  const ln=a=>a.join(a.length>4?' · ':'<br>')||'—',cambi=r=>r.reparti.filter((x,i,L)=>i&&x.group!==L[i-1].group).length,tanti=d.righe.filter(r=>cambi(r)>4);
@@ -167,7 +169,7 @@ function chiFaCosaHtml(d,cls){if(!d.righe.length)return '<p class="u-empty">Ness
  <p class="u-note" style="font-size:11px">↔ = reparto diverso dal principale. Durante un’attività la persona non è in reparto, salvo dove è scritto «conta anche nel reparto».</p>${d.assenti.length?`<p style="font-size:11px"><b>Assenti</b>: ${d.assenti.map(x=>esc(x.name)+' ('+esc(x.text)+')').join(' · ')}</p>`:''}`;}
 function stampaChiFaCosa(sel){const S=st()||{};if(!root.GOPVWeek)return;const days=DAYS.map((g,i)=>[g,i]).filter(([g])=>!sel||sel==='*'||g===sel);let html='',first=true;
  for(const [g,i] of days){const d=chiFaCosa(S,g);if(d.chiuso&&!d.righe.length&&days.length>1)continue;
-  html+=`<div class="p98d"${first?'':' style="page-break-before:always"'}><b style="font-size:15px">${DAY_LONG[i]}</b> · ${d.righe.length} ${d.righe.length===1?'persona':'persone'} in turno</div>${chiFaCosaHtml(d,'p98t p98c')}`;first=false;}
+  html+=`<div class="p98d"${first?'':' style="page-break-before:always"'}><b style="font-size:15px">${DAY_LONG[i]}</b> · ${d.righe.length} ${d.righe.length===1?'persona':'persone'} in turno</div>${chiFaCosaHtml(d,'p98t p98c')}${chiCeHtml(d,'p98t p98c')}`;first=false;}
  return doc(days.length===1?'Chi fa cosa · '+DAY_LONG[days[0][1]]:'Chi fa cosa','Settimana '+wkLabel(S),'<style>.p98c td{font-size:10.5px;line-height:1.3;padding:2px 5px}.p98c td:nth-child(-n+2){white-space:nowrap}.p98c tr{break-inside:avoid}.p98c .mv{color:#b26a00;font-weight:700}.chi-av{font-size:11px;color:#8a4b00}.p98c .act{color:#5b2a86;font-weight:600}</style>'+(html||'<p>Nessun turno nella settimana.</p>'));}
 function weekDocs(S){const A=root.GOPVWeekAudit,au=A?A.forState(S):null,dc={};for(const g of DAYS){try{dc[g]=au?au.deptCoverage(g):null;}catch(_){dc[g]=null;}}return dc;}
 function wkLabel(S){return document.getElementById('wklbl')?.textContent||S.week_start||'';}
@@ -209,7 +211,7 @@ root.stampaChiFaCosa98=stampaChiFaCosa;root.stampaPersona98=stampaPersona;root.s
 root.stampaAttivita98=stampaAttivita;root.stampaCopertura98=stampaCopertura;
 root.stampaDB=stampaAnagrafica;root.stampaSingoloGiorno=stampaGiorni;root.stampaSettimana=()=>stampaGiorni('*');root.stampaRiepilogo=stampaRiepilogo;root.stampaNoteTab=stampaNote;root.stampaProd=stampaProduttivita;root.stampaCalendarioDipendente=stampaAssenzePersona;
 root.apriMenuStampa=open;
-root.GOPVStampe={open,doc,chiFaCosa,chiFaCosaHtml,ITEMS:ITEMS.map(x=>({id:x[0],gruppo:x[1],titolo:x[2]}))};
+root.GOPVStampe={open,doc,chiFaCosa,chiFaCosaHtml,chiCeHtml,ITEMS:ITEMS.map(x=>({id:x[0],gruppo:x[1],titolo:x[2]}))};
 if(!document.getElementById('p98-css')){const s=document.createElement('style');s.id='p98-css';s.textContent=`
 dialog.p98{margin:auto;width:min(760px,94vw);max-height:88vh;overflow:auto;border:1px solid #c9d6e2;border-radius:12px;padding:18px 20px;color:#18324a;font:inherit}
 dialog.p98::backdrop{background:rgba(20,35,50,.45)}

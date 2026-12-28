@@ -19,6 +19,7 @@ const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Fe
 const up=v=>String(v??'').trim().toUpperCase();
 // v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
 const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
+const Z445=()=>root.GOPVZone445||(typeof require==='function'?(()=>{try{return require('./zone445.js');}catch(_){return null;}})():null);// D-445
 const P95=()=>root.GOPV95Presidi||(typeof require==='function'?(()=>{try{return require('./presidi95.js');}catch(_){return null;}})():null);
 const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d;};
 const int=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d;};
@@ -74,11 +75,14 @@ function model(payload){
  const mode=(k,alt,def)=>{const X=DSP();return X?X.ruleMode(cfg,alt||k,def):String(vinc[alt||k]??ev[k]??def??'hard').trim().toLowerCase();};
  const minAll=cfg.presidio_min_fasce||payload.presidio_min||{},defMin=int(cfg.presidio_min_default,3);
  const storeMin=(d,sl)=>{const raw=minAll[d]||{},tgt=(payload.presidio||{})[d]||{};const dd=int(raw._min_default??tgt._min_default??defMin,defMin);return Math.max(0,int(raw[hm(Math.floor(sl/60)*60)]??dd,dd));};
- const groupMin=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v95=P95()?.reqAt(gd,d,sl,open[d]);if(v95)return v95.min;if(gd.vincolo_min_attivo===false)return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
+ const ZL=Z445()?.leggi(payload.zone_insieme_v445,payload.gruppi_presidio)||[];// D-445: reparti seguiti dalla stessa persona = una richiesta sola
+ const groupMin0=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v95=P95()?.reqAt(gd,d,sl,open[d]);if(v95)return v95.min;if(gd.vincolo_min_attivo===false)return 0;const a=tm(gd.ore_dal)??open[d][0],b=tm(gd.ore_al)??open[d][1];if(!(a<=sl&&sl<b))return 0;
   const grid=gd.presidio_ore||{},active=('presidio_ore_attivo' in gd)?!!gd.presidio_ore_attivo:(grid&&typeof grid==='object'&&Object.keys(grid).length>0);
   if(active)return Math.max(0,int(((grid[d]||{})[hm(Math.floor(sl/60)*60)])||0));return Math.max(0,int(gd.min??gd.target??0));};
  // D-395: persone obbligatorie della fascia (reparto v2: obbligatorio per fascia, il resto preferibile)
- const groupObl=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v=P95()?.reqAt(gd,d,sl,open[d]);return v&&v.v2?Math.min(v.min,v.obl||0):0;};
+ const groupMin=ZL.length?(g,d,sl)=>Z445().ridotti(ZL,d,sl,g,x=>groupMin0(x,d,sl)):groupMin0;
+ const groupObl0=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v=P95()?.reqAt(gd,d,sl,open[d]);return v&&v.v2?Math.min(v.min,v.obl||0):0;};
+ const groupObl=ZL.length?(g,d,sl)=>Z445().ridotti(ZL,d,sl,g,x=>groupObl0(x,d,sl)):groupObl0;
  // turni esistenti / bloccati: causali e turni fissati
  const blocked={},worked={},fixed={};// fixed[nome][d] = [{a,b,group}]
  const mark=(n,d,r)=>{(blocked[n]=blocked[n]||{})[d]=r;};

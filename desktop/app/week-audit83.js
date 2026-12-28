@@ -190,6 +190,7 @@ function rules(){return cfg().rules_v61||{};}
 const T397=()=>root.GOPVTurni397||(typeof require==='function'?(()=>{try{return require('./turni397.js');}catch(_){return null;}})():null);// D-397
 const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
 const IFX=()=>root.GOPVIndispFisse||(typeof require==='function'?(()=>{try{return require('./indisp390.js');}catch(_){return null;}})():null);// D-408: da evitare
+const Z445=()=>root.GOPVZone445||(typeof require==='function'?(()=>{try{return require('./zone445.js');}catch(_){return null;}})():null);// D-445
 const C441=()=>root.GOPVCopertura441||(typeof require==='function'?(()=>{try{return require('./copertura441.js');}catch(_){return null;}})():null);// D-441/D-442
 const FO=()=>root.GOPVFuori||(typeof require==='function'?(()=>{try{return require('./fuori392.js');}catch(_){return null;}})():null);// D-392
 const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
@@ -198,6 +199,7 @@ function hard(name,fallback='hard'){return mode(name,fallback)==='hard';}
 // CR-04: regola attiva (obbligatoria o preferenziale) e lista dove va il problema: preferenziale = avviso, mai errore
 function on(name,fallback='hard'){return mode(name,fallback)!=='off';}
 function limits(){return rules().limiti||{};}
+const ZL=Z445()?.leggi(D.scheduler_cfg?.zone_insieme_v445,D.gruppi_presidio)||[];// D-445
 /** round() di Python (metà al pari): il motore calcola gli slot dovuti così. */
 function pyRound(x){const f=Math.floor(x),d=x-f;if(Math.abs(d-.5)<1e-9)return f%2===0?f:f+1;return Math.round(x);}
 function fmtMin(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return !h?`${r} min`:r?`${h} h ${String(r).padStart(2,"0")} min`:`${h} h`;}
@@ -286,7 +288,9 @@ function storeMin(c,g,sl,def){const o=minOverride(g,sl,'');return o!=null?o:Math
 // T-280: chi conta in un reparto in una fascia (una persona conta in un solo reparto per fascia). groupHas = quanti.
 function countsIn(r,sl,gn,g){if(!covers(r,sl))return false;const ro=role(r,sl);if(ro?.attivita&&!((gn==='CASSA'||groupDef(gn)?.solo_cassa)?ro.cassa:ro.reparto))return false;const f=forcedAt(r,sl);if(f)return f===gn&&forcedValid(r,f,sl,g);if(isExcluded(r.dipendente))return false;return groupAt(r,r.dipendente,sl)===gn&&canCover(r.dipendente,gn);}
 /** Persone che contano in ogni reparto nella fascia, in una sola passata (una persona conta in un solo reparto): {reparto:n}. */
-function groupCounts(rows,sl,g){const n={};for(const r of rows){if(!covers(r,sl))continue;const k=forcedAt(r,sl)||groupAt(r,r.dipendente,sl);if(countsIn(r,sl,k,g))n[k]=(n[k]||0)+1;}return n;}
+function groupCounts(rows,sl,g){const n={},who=ZL.length?{}:null;for(const r of rows){if(!covers(r,sl))continue;const k=forcedAt(r,sl)||groupAt(r,r.dipendente,sl);if(countsIn(r,sl,k,g)){n[k]=(n[k]||0)+1;if(who)(who[k]=who[k]||[]).push(r.dipendente);}}
+  // D-445: chi segue anche una zona vicina (regola del direttore) vale per il minimo di tutti e due i reparti
+  if(who){const own={...n};for(const G of new Set(ZL.flatMap(z=>[z.a,z.b]))){const x=Z445().anche(ZL,G,g,sl,who,canCover,99).length;if(x)n[G]=(own[G]||0)+x;}}return n;}
 function groupDef(group){return (D.gruppi_presidio||[]).find(g=>String(g.nome||'').trim().toUpperCase()===String(group||'').trim().toUpperCase())||null;}
 function forcedValid(row,f,sl,g){return (!(f==='CASSA'||groupDef(f)?.solo_cassa)||canCover(row.dipendente,f))&&(!isExcluded(row.dipendente)||decided(row.dipendente,g,{group:f,a:sl,b:sl+1}));}
 function countsGeneral(row,sl,giorno){
@@ -712,6 +716,9 @@ function deptCoverage(g){
     }
     return {name:gn,label:String(gd.nome||'').trim(),kind,pct:pctR,cash:isCash,slots};
   });
+  // D-445: have comprende chi, da un altro reparto, segue anche questa zona (solo quanto serve); names restano le persone del reparto
+  if(ZL.length)for(let i=0;i<(groups[0]?.slots.length||0);i++){const who={};for(const x of groups)who[x.name]=x.slots[i].names;
+   for(const x of groups){const s=x.slots[i],serve=Math.max(s.ruleDes,s.ruleMin,1)-s.names.length;if(serve<=0)continue;const a=Z445().anche(ZL,x.name,g,s.t,who,canCover,serve);if(a.length){s.anche=a;s.have+=a.length;}}}
   const people={};
   for(const r of rows){const n=r.dipendente,nat=nativeGroup(n,r),segs=[];
     for(const s of validSegments(r))for(let sl=s.a;sl<s.b;sl+=gran){
@@ -723,7 +730,7 @@ function deptCoverage(g){
   // delle righe reparto (chi è in pausa non è in turno; chi è in un'attività non conteggiata nei reparti è presente ma fuori).
   const total=[];
   for(let sl=op.a;sl<op.b;sl+=gran){const names=rows.filter(r=>validSegments(r).some(s=>s.a<=sl&&sl<s.b)).map(r=>r.dipendente);
-    total.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:new Set(names).size,names:[...new Set(names)],inReparti:groups.reduce((a,x)=>a+(x.slots.find(y=>y.t===sl)?.have||0),0)});}
+    total.push({t:sl,time:hh(sl),until:hh(Math.min(sl+gran,op.b)),have:new Set(names).size,names:[...new Set(names)],inReparti:groups.reduce((a,x)=>a+(x.slots.find(y=>y.t===sl)?.names.length||0),0)});}
   return {day:g,open:op.a,close:op.b,gran,groups,people,total};
 }
 /** Lo spostamento di name in group nel giorno g violerebbe la regola «ripiego su altro reparto» obbligatoria? */

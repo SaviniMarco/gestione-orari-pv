@@ -70,3 +70,15 @@
 .ui90 .u-day.r280-big .r280-tot{min-height:40px}
 .ui90 .u-day.r280-big .r280-tot .nm b{font-size:15px}
 .ui90 .r280-s.tot{background:#dde5ef;color:#1d2b3a;cursor:default;font-weight:800}
+/* D-445 — nomi per reparto e zone seguite insieme */
+.ui90 .z445t td{vertical-align:top;font-size:var(--ds-fs-xs);line-height:1.35}
+.ui90 .z445t tbody th{white-space:nowrap}
+.ui90 .z445t td.bad{background:var(--ds-bad-bg,#fdecec)}
+.ui90 .z445t td.z0{color:var(--ds-muted)}
+.ui90 .z445d{margin:8px 0}
+.ui90 .z445d>summary{cursor:pointer;font-weight:600}
+.ui90 .z445h{margin:16px 8px 6px}
+.ui90 .z445w{overflow-x:auto}
+.ui90 .z445w+.u-note{margin:6px 8px}
+.ui90 .z445c{margin-top:12px}
+.ui90 .z445{border-top:1px solid var(--ds-line,#dfe5ec);padding:8px 0}
