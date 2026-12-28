@@ -27,6 +27,7 @@ function render(c,D){ctx=c;const st=U.status(D),m=root.GOPVHome?root.GOPVHome.cu
  ${st==='modificata'?'<div class="u-alert warn"><b>Settimana modificata dopo la validazione.</b> Verifica di nuovo e valida per riportarla allo stato corretto.</div>':''}
  ${root.GOPVRegoleCalcolo?.html(D)||''}
  ${root.GOPVSettimana101&&m.rows?`<div class="u-card" data-s101="prod-verifica"><h2>Produttività della settimana</h2>${root.GOPVSettimana101.prodHtml(D,null,{pianificata:true})}<p class="u-note">Indicatore: non blocca la validazione e non cambia i turni.</p></div>`:''}
+ ${m.rows?root.GOPVCopertura441?.verificaHtml(D)||'':''}
  <div class="u-cols">${ph?phaseCard(ph,c):`<div class="u-card"><h2>Esito del controllo <span class="u-chip ${block.length?'bad':'ok'}">${block.length} ${block.length===1?'bloccante':'bloccanti'}</span><span class="u-chip ${warn.length?'warn':''}">${warn.length} avvisi</span></h2>
   ${!m.rows?`<p class="u-empty">Nessun turno pianificato. <button class="ds-btn link" ${U.go('v68ShowFinal',['colab'])}>Genera orario →</button> oppure <button class="ds-btn link" ${U.go('gopvShowWeek')}>inserisci i turni →</button></p>`:''}
   <div class="u-chips" style="margin-bottom:8px">${Object.entries(areas).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])).map(([a,n])=>`<span class="u-chip ${n.b?'bad':'warn'}">${esc(a)}: ${n.b?n.b+(n.b===1?' bloccante':' bloccanti'):''}${n.b&&n.w?' · ':''}${n.w?n.w+' avvisi':''}</span>`).join('')}</div>

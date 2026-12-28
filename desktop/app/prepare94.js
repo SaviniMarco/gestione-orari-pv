@@ -415,10 +415,10 @@ function decisionsHtml(){
 }
 function render(force){
  const p=document.getElementById('p-prepara94');if(!p)return;if(visible())try{root.GOPVFissi?.ensure();}catch(_){}// D-438
- const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);
+ const r=compute(),a=r.analisi,c441=root.GOPVCopertura441?.prepHtml(S(),locked())||'',repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);// D-441: minimi spenti
  // Revisione schede 19/12: riepilogo della settimana in cima (giorni speciali con le ore, assenze, budget, lavori) — settimana101.js
  const sumH=root.GOPVSettimana101?.prepHtml?root.GOPVSettimana101.prepHtml(S()):'';
- const s=JSON.stringify([week(),notice,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
+ const s=JSON.stringify([week(),notice,c441,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
  const cls={'Mancanza certa':'mancanza','Dati da completare':'dati','Obiettivo a rischio':'obiettivo','Nessuna impossibilità evidente':'ok'}[a.stato];
  const msg={'Mancanza certa':`${plural(a.mancanze,'mancanza certa','mancanze certe')}${a.mancanze_aperte<a.mancanze?` (${plural(a.mancanze-a.mancanze_aperte,'presa','prese')} in carico)`:''}: nessun orario può rispettare questi minimi con le persone e le ore disponibili. Risolvi o prendi atto prima di Colab.`,
   'Dati da completare':r.payload?'Manca qualche dato per verificare la settimana.':'Il file per Colab non si può ancora creare: sistema i punti qui sotto. Ogni punto spiega cosa fare e il controllo si ripete da solo dopo ogni correzione.','Obiettivo a rischio':'I minimi sono raggiungibili; alcuni obiettivi no (non bloccano).',
@@ -427,7 +427,7 @@ function render(force){
  const canGo=gateOf(a,r.payload).go;// i dati da completare sono segnalati ma non bloccano
  const why=!r.payload?'Completa i dati per creare il file.':a.manuali?'Correggi prima i turni inseriti a mano: con questi Colab non può calcolare.':a.mancanze_aperte?`Risolvi o prendi atto di ${plural(a.mancanze_aperte,'mancanza certa','mancanze certe')}.`:a.dati?'Puoi creare il file; completa i dati indicati appena possibile.':'';
  p.innerHTML=`${root.GOPVFlusso?.bar(S(),'prepara')||''}<h1>Prepara la settimana${root.GOPVGuida?' <button type="button" class="ds-btn link u-help" data-g101-page title="Guida a questa pagina (F1)">Guida</button>':''}</h1><p class="sub">${esc(root.GOPVWeeks?root.GOPVWeeks.numLabel(week())+' · '+root.GOPVWeeks.label(week()):week())} <button class="ds-btn link" data-p94-weeks>Cambia settimana</button>${locked()?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}</p>
- ${sumH}<h2 class="p94-h2">Controllo prima del calcolo</h2>
+ ${c441}${sumH}<h2 class="p94-h2">Controllo prima del calcolo</h2>
  <div class="p94-state ${cls}" data-stato="${esc(a.stato)}"><b>${esc(a.stato)}</b><div>${esc(msg)}</div></div>
  ${notice?`<div class="p94-notice" data-notice>${esc(notice)}</div>`:''}
  ${repH}
@@ -450,6 +450,7 @@ function render(force){
  p.querySelectorAll('[data-shiftin]').forEach(b=>b.onclick=()=>{if(shiftIn(a.righe[+b.dataset.shiftin]?.fuori))render(true);});
  p.querySelectorAll('[data-shiftday]').forEach(b=>b.onclick=()=>root.v68ShowPlanning?.(b.dataset.shiftday));
  p.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.undo.split(':');undo(k,+i);render(true);});
+ p.querySelector('[data-c441-on]')?.addEventListener('click',()=>{const go=D=>root.GOPVCopertura441.accendi(D);if(root.GOPVUI?.commit)root.GOPVUI.commit(go);else{go(S());saved();}notice='Minimi dei reparti accesi: qui sotto vedi se le ore bastano. Per tornare indietro usa «Annulla» in alto o Reparti e regole di reparto.';render(true);});
  p.querySelector('[data-home]').onclick=()=>root.v68ShowHome?.();
  p.querySelector('[data-p94-weeks]')?.addEventListener('click',()=>root.GOPVWeeks?.open?.());
  p.querySelector('[data-go]').onclick=()=>{if(!canGo)return;const go=root.__gopv94Export;go?go():root.v66ExportForColab?.();};

@@ -69,6 +69,11 @@ const FAM={
   'Pianificazione turni, nel giorno indicato (vista giorno con la copertura per fascia).',
   'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Prepara la settimana»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',
   'La fascia sparisce da questo elenco e nella vista giorno la copertura diventa verde.',true],
+ reparto_vuoto:['personale',['REPARTO_VUOTO'],n=>`${n} ${n===1?'reparto resta':'reparti restano'} senza nessuno per qualche ora`,
+  'I minimi dei reparti sono spenti: il calcolo segue la curva degli ingressi ma non controlla che in ogni reparto ci sia qualcuno.',
+  'Verifica e pubblica, «Come sono distribuite le persone»; Reparti e regole di reparto.',
+  'Accendi i minimi dei reparti da «Prepara la settimana» e ricalcola, oppure sposta un turno sulla fascia vuota. Se per quel reparto va bene così, togli le persone dalle sue fasce.',
+  'La riga sparisce quando nelle fasce del reparto c’è sempre qualcuno.',true],
  copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA','REPARTO_SOTTO_MINIMO_ACCETTATO'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
   'Per questi reparti hai accettato una copertura ridotta (es. 80% delle ore del minimo nella settimana), ma l’orario ne copre meno.',
   'Pianificazione turni; Reparti e regole di reparto (copertura accettata e fasce di presidio).',
@@ -161,6 +166,7 @@ const FAM={
  altro:['regole',[],n=>`${n} ${n===1?'altra criticità':'altre criticità'}`,'Regola del controllo dell’orario non rispettata.','Vedi la riga.','Apri la riga e correggi il dato indicato.','La riga sparisce da questo elenco dopo la modifica.',false]};
 // P1-1 (D-323): conseguenze se la criticità resta, per famiglia (oltre al blocco di validazione).
 const CONSEG={copertura:'In quelle fasce il negozio o il reparto resta con meno persone del minimo che hai impostato.',
+ reparto_vuoto:'Nessun blocco: in quelle ore i clienti del reparto non trovano nessuno.',
  copertura_ridotta:'Il reparto resta sotto la quota di ore che hai accettato per la settimana.',
  chiavi:'Il negozio non può aprire o chiudere senza una persona con le chiavi.',
  ore_granularita:'Nessun blocco: la differenza resta visibile nelle ore della persona.',

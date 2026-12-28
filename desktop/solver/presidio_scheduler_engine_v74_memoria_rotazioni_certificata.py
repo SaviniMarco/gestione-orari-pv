@@ -577,7 +577,49 @@ def _v433_copri_obblighi(model, expr, best_solver, cfg, slice_s, vicinati, limit
     return best, n, round(time.monotonic() - t0, 2)
 
 
-def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=None, minimi=None, conserva=None, ripresa=None):
+def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite, coperture):
+    """D-440: la ricerca su tutta la settimana lascia persone in piu' in un giorno e in meno in un altro (calcolo vero del
+    28/12: lunedi' 22 ore oltre l'obiettivo, sabato 23 sotto). Si rimettono in gioco solo due giorni per volta, partendo da
+    dove manca di piu' e dove avanza di piu'; le ore della settimana di ogni persona non cambiano. Tutti i vincoli e gli
+    obblighi gia' raggiunti sono nel modello, quindi l'orario non puo' peggiorare. `coperture` = {giorno: [(presenti,
+    obiettivo)]}. Restituisce (solver, giri, secondi)."""
+    t0 = time.monotonic()
+    giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
+    nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
+    passo = max(4, len(nomi) // 4)
+    best, valore, n, provati = best_solver, int(round(best_solver.Value(expr))), 0, set()
+    vals = _v417_valori(model, best)
+    while valore < limite - 0.5 and not _V96.stop_requested:
+        manca, avanza = defaultdict(int), defaultdict(int)
+        for d, righe in coperture.items():
+            for var, ob in righe:
+                v = int(best.Value(var))
+                manca[d] += max(0, ob - v)
+                avanza[d] += max(0, v - ob)
+        # chi copre di piu' uno scambio tra i due giorni: il minore tra quanto manca di la' e quanto avanza di qua
+        coppie = [(a, b) for i, a in enumerate(giorni) for b in giorni[i + 1:]]
+        coppie.sort(key=lambda q: -(max(min(manca[q[0][1]], avanza[q[1][1]]), min(manca[q[1][1]], avanza[q[0][1]])) * 1000
+                                    + manca[q[0][1]] + manca[q[1][1]]))
+        gruppi = [tuple((nomi + nomi)[i:i + passo]) for i in range(0, len(nomi), max(1, passo // 2))]
+        giri = []
+        for i in range(max(len(coppie), len(gruppi))):  # due coppie di giorni, poi un gruppo di persone su tutta la settimana
+            giri += coppie[2 * i:2 * i + 2] + gruppi[i:i + 1]
+        giro = next((g for g in giri if frozenset(g) not in provati), None)
+        resto = slice_s - (time.monotonic() - t0)
+        if giro is None or resto < 2.0:
+            break
+        n += 1
+        solver, st = _v417_giro(model, expr, vals, best, cfg, set().union(*(vicinati[k] for k in giro)),
+                                min(resto, max(15.0, slice_s / 15.0)), vicinati)
+        nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
+        provati.add(frozenset(giro))
+        if nuovo > valore:
+            best, valore, provati = solver, nuovo, {frozenset(giro)}
+            vals = _v417_valori(model, solver)
+    return best, n, round(time.monotonic() - t0, 2)
+
+
+def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=None, minimi=None, conserva=None, ripresa=None, coperture=None):
     """Risolve i livelli in ordine. Restituisce (solver con la soluzione migliore, stato, rapporto)."""
     strategy = (cfg or {}).get('solver_strategy') or {}
     mode = str(strategy.get('obiettivo') or (cfg or {}).get('obiettivo_v91') or 'gerarchico').strip().lower()
@@ -661,7 +703,9 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         # soluzione). Il resto copre gli obblighi scoperti, un giorno alla volta: rende molto di piu' (100 s contro 300 s).
         # Se non manca niente, quel tempo passa ai livelli successivi.
         ripara = k == 1 and bool(vicinati) and slice_s >= 60
-        quota = slice_s * 0.4 if ripara else slice_s
+        # D-440: lo stesso per il fabbisogno: ricerca su tutta la settimana, poi due giorni per volta.
+        distribuisci = k == 2 and bool(vicinati) and bool(coperture) and slice_s >= 60
+        quota = slice_s * 0.4 if ripara or distribuisci else slice_s
         if best_solver is None:
             # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
             # l'eventuale tempo di garanzia, pur di non restituire un orario vuoto.
@@ -687,7 +731,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                     slice_s = max(1.0, slice_s - solver.WallTime())
                     solver = None
             if solver is None:
-                solver = _v91_new_solver(cfg, max(1.0, quota if ripara else slice_s))
+                solver = _v91_new_solver(cfg, max(1.0, quota if ripara or distribuisci else slice_s))
                 st = solver.StatusName(_V96.solve(solver, model))
         if first is not None:
             report['prima_soluzione_t'] = first.t
@@ -702,6 +746,17 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                     st = row['stato'] = 'OPTIMAL'  # raggiunto il limite dimostrato sulla settimana intera
             except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
                 row['riparazione_errore'] = repr(exc)[:200]
+        if distribuisci and st != 'OPTIMAL' and (st == 'FEASIBLE' or best_solver is not None):
+            base = solver if st == 'FEASIBLE' else best_solver
+            iniziale = int(round(base.Value(expr)))
+            try:
+                solver, giri, secondi = _v440_distribuisci(model, expr, base, cfg, slice_s - (time.monotonic() - started - elapsed), vicinati,
+                                                           limite if limite is not None else float('inf'), coperture)
+                st = row['stato'] = 'FEASIBLE'
+                limite = limite if limite is not None else float(solver.Value(expr))
+                row.update(iniziale=iniziale, giri=giri, distribuzione_s=secondi)
+            except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
+                row['distribuzione_errore'] = repr(exc)[:200]
         if st in ('OPTIMAL', 'FEASIBLE'):
             value = int(round(solver.Value(expr)))
             row.update(valore=value, limite=0.0 if k == 6 and value == 0 else round(limite, 2))
@@ -4678,6 +4733,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 [(1, obj_t1), (6, obj_ev408), (2, obj_t2), (4, obj_eq), (7, obj_sp417), (3, obj_t3), (5, obj_t5)]), cfg, _time_limit_s,
         first_cap_s=cfg.get('_v91_first_tier_cap_s'), vicinati=_vic417, ripresa=_ripresa418,
         conserva=[sum(v) for v in (v419_curva, v419_money) if v],
+        coperture={d: [(cover[(d, sl)], max(int(round(curve[d][sl])), int(hard_min[d][sl]))) for sl in sorted(day_slots.get(d, set()))
+                       if hasattr(cover[(d, sl)], 'Index')] for d in DAYS},
         minimi=[(cover[(d, sl)], hard_min[d][sl]) for d in DAYS for sl in sorted(day_slots.get(d, set())) if hard_min[d][sl] > 0])
     lex_report['regole_applicate'] = v91_rules_used
     lex_report['turni_fissati_conteggi_v93'] = manual_counts_v93

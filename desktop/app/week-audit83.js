@@ -190,6 +190,7 @@ function rules(){return cfg().rules_v61||{};}
 const T397=()=>root.GOPVTurni397||(typeof require==='function'?(()=>{try{return require('./turni397.js');}catch(_){return null;}})():null);// D-397
 const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
 const IFX=()=>root.GOPVIndispFisse||(typeof require==='function'?(()=>{try{return require('./indisp390.js');}catch(_){return null;}})():null);// D-408: da evitare
+const C441=()=>root.GOPVCopertura441||(typeof require==='function'?(()=>{try{return require('./copertura441.js');}catch(_){return null;}})():null);// D-441/D-442
 const FO=()=>root.GOPVFuori||(typeof require==='function'?(()=>{try{return require('./fuori392.js');}catch(_){return null;}})():null);// D-392
 const DSP=()=>root.GOPVDisp||(typeof require==='function'?(()=>{try{return require('./disponibilita100.js');}catch(_){return null;}})():null);
 function mode(name,fallback='hard'){const X=DSP();if(X)return X.ruleMode({rules_v61:rules()},name,fallback);return String((rules().vincoli||{})[name]??fallback).toLowerCase();}
@@ -515,8 +516,15 @@ function auditSchedule(){
   for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/0.6)/100;
     if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
     else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}
+  // D-441: reparti con i minimi spenti rimasti senza nessuno (avviso: la regola è spenta per scelta, ma va detto)
+  const C41=C441();if(C41){try{for(const r of C41.vuoti(D,{deptCoverage}))pushUnique(warnings,makeIssue('REPARTO_VUOTO',r.nome,C41.testoVuoto(r),0,{group:r.nome,day:r.lunga.g}));}catch(e){if(typeof console!=='undefined')console.warn('reparti vuoti',e);}}
+  // D-442: riposo anche tra la domenica della settimana prima e il lunedì, e tra questa domenica e il lunedì già scritto dopo
+  const domP=C41&&L8.riposoModo!=='off'?C41.domenicaPrima(D):{},lunD=C41&&L8.riposoModo!=='off'?C41.lunediDopo(D):{};
   people.forEach(name=>{
     if(isExcluded(name))return;
+    {const q=perPerson[name]?.day||{},ore=m=>`${Math.round(m/60*100)/100}h`;
+     if(q.LUN&&domP[name]!=null){const rest=1440-domP[name]+q.LUN.start;if(rest<restMin)pushUnique(L8.riposoModo==='hard'?errors:warnings,makeIssue('RIPOSO_11H',`${name}|DOM-prima|LUN`,`${name}: riposo ${ore(rest)} tra la domenica della settimana prima e LUN, minimo ${restMin/60}h.`,restMin-rest));}
+     if(q.DOM&&lunD[name]!=null){const rest=1440-q.DOM.end+lunD[name];if(rest<restMin)pushUnique(warnings,makeIssue('RIPOSO_11H',`${name}|DOM|LUN-dopo`,`${name}: riposo ${ore(rest)} tra DOM e il lunedì della settimana dopo, minimo ${restMin/60}h.`,restMin-rest));}}
     const p=perPerson[name]||{hours:0,days:0,splits:0,day:{}},db=dbFor(name),baseDays=contractDays(name);
     for(let i=0;i<DAYS70.length-1;i++){const a=p.day[DAYS70[i]],b=p.day[DAYS70[i+1]];if(a&&b){const rest=1440-a.end+b.start;if(L8.riposoModo!=='off'&&rest<restMin)pushUnique(L8.riposoModo==='hard'?errors:warnings,makeIssue('RIPOSO_11H',`${name}|${DAYS70[i]}|${DAYS70[i+1]}`,`${name}: riposo ${Math.round(rest/60*100)/100}h tra ${DAYS70[i]} e ${DAYS70[i+1]}, minimo ${restMin/60}h.`,restMin-rest));}}
     // v91 (T-50): oltre ai giorni del contratto vale il minimo riposi della pagina Regole (full time / part time).
