@@ -46,5 +46,8 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'fis-'));
  console.log('PASS Ferie e assenze: settimana intera 36 h + 0:30 a ore, 6 giornate');
  await p.evaluate(()=>gopvPrepare94());await delay(700);await p.locator('[data-s101-solito="2026-12-16"]').click();await delay(1000);s=await st();a.deepEqual([s.apre,s.turno,s.ferie],['09:00','',0]);a.equal(await p.locator('[data-s101="fissi"]').count(),0);
  console.log('PASS «Torna al solito»: orario, turno e ferie automatiche tornano come prima');
+ // anche senza passare da Prepara: dalla Home il turno si adatta da solo
+ await go('home');await p.evaluate(()=>GOPVUI.commit(D=>GOPVCal.setDayOpening(D,'2026-12-16',{a:'10:00',b:'20:00'})));await go('colab');await delay(900);s=await st();a.deepEqual([s.turno,s.ferie],['09:30-15:00',.5]);
+ console.log('PASS adattato anche senza aprire Prepara');
  a.deepEqual(errs,[],'nessun errore JavaScript');
  await b.close();process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});

@@ -547,6 +547,8 @@ function gate({peek=false}={}){const d=S();if(!d?.week_start)return null;
  if(!Object.keys(d.turni_db||{}).length)return {go:false,k:'dati',n:1,aperte:0,manuali:0,dati:1,stato:'Dati da completare',t:'Inserisci i dipendenti',text:'Inserisci prima i dipendenti.'};
  if(peek&&gcache.w===d.week_start&&gcache.r)return gcache.r;
  const s=gateSig(d);if(gcache.sig===s)return gcache.r;
+ // D-438: anche da Home e Genera orario i turni fissi si adattano da soli (dopo il disegno della pagina, mai durante)
+ try{if(root.__GOPV_READY__&&root.GOPVFissi?.plan(d).ops.length)setTimeout(()=>root.GOPVFissi.ensure(),0);}catch(_){}
  let r=null;try{const c=compute();r=gateOf(c.analisi,c.payload);}catch(_){r=null;}
  gcache={sig:s,w:d.week_start,r};return r;}
 
