@@ -1,6 +1,10 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-28 · **Versione in sviluppo:** 99.5.0 (`desktop/app/version.js`, motore v99.4 e notebook NB-99.4 invariati) · **Ultimo installer consegnato:** 99.5.0 (28/12, run GitHub 52280600090) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-28 · **Versione in sviluppo:** 99.6.0 (`desktop/app/version.js`, motore v99.6, notebook NB-99.6: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.5.0 (28/12, run GitHub 52280600090) · **Linea attiva:** `desktop/`
+
+**Misure 99.6.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori):** minimi come nel file: ore mancanti sulla curva da 38 a 0, sabato 17–18 da 18 a 25, Money Time da 93,8% a 100%, turni con pausa da 46 a 62, equità come prima. Con il computer carico: 14,8 ore mancanti. Minimo 1 in ogni reparto di sala: 40 ore mancanti, Money Time 97,1%, nessun reparto vuoto, 50 turni con pausa.
+
+**Suite 99.6.0 (28/12, a gruppi, container 4 CPU):** SUITE_996
 
 **Suite 99.5.0 (28/12, a gruppi, container 4 CPU):** 124 prove di calcolo e dati, 71 d'interfaccia e 12 del motore che leggono codice del programma: verdi. Le altre 33 del motore non ripetute (motore identico alla 99.4.0). Adeguate `test_browser85` e `test_viste_classiche160` (che divideva il contratto per 7): una giornata di ferie vale la quota del contratto (8 h), non le 7,5 h scritte nel modulo, come già nelle ore dovute. `test_salvataggio300_ui` rossa una volta in parallelo (domanda di ripristino all'avvio), verde 3 su 3 da sola: intermittente, non collegata alle modifiche.
 

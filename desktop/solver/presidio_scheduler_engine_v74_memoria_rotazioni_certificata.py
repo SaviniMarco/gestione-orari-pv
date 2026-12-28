@@ -584,7 +584,8 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
     28/12: lunedi' 22 ore oltre l'obiettivo, sabato 23 sotto). Si rimettono in gioco solo due giorni per volta, partendo da
     dove manca di piu' e dove avanza di piu'; le ore della settimana di ogni persona non cambiano. Tutti i vincoli e gli
     obblighi gia' raggiunti sono nel modello, quindi l'orario non puo' peggiorare. `coperture` = {giorno: [(presenti,
-    obiettivo)]}. Restituisce (solver, giri, secondi)."""
+    obiettivo)]}, None per il livello «equita'» (stessa ricerca: con la copertura fissata al massimo la settimana intera non
+    trovava quasi piu' scambi, e chi aveva fatto 10 domeniche su 10 ne riceveva un'altra). Restituisce (solver, giri, secondi)."""
     t0 = time.monotonic()
     giorni = [k for k in vicinati if k[0] == 'g' and vicinati[k]]
     nomi = [k for k in vicinati if k[0] == 'p' and vicinati[k]]
@@ -593,7 +594,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
     vals = _v417_valori(model, best)
     while valore < limite - 0.5 and not _V96.stop_requested:
         manca, avanza = defaultdict(int), defaultdict(int)
-        for d, righe in coperture.items():
+        for d, righe in (coperture or {}).items():
             for var, ob in righe:
                 v = int(best.Value(var))
                 manca[d] += max(0, ob - v)
@@ -601,13 +602,16 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
         # se manca ancora gente e i giri rendono si continua fino a meta' quota in piu'; se non manca piu' niente e i giri
         # non rendono ci si ferma, e il tempo passa ai livelli successivi (spezzati, equita', qualita')
         scoperto = sum(manca.values())
-        if fermi >= 4 and not scoperto:
+        if coperture and fermi >= 4 and not scoperto:
             break
         limite_s = slice_s * (1.5 if scoperto and fermi < 4 else 1.0)
         # chi copre di piu' uno scambio tra i due giorni: il minore tra quanto manca di la' e quanto avanza di qua
         coppie = [(a, b) for i, a in enumerate(giorni) for b in giorni[i + 1:]]
-        coppie.sort(key=lambda q: -(max(min(manca[q[0][1]], avanza[q[1][1]]), min(manca[q[1][1]], avanza[q[0][1]])) * 1000
-                                    + manca[q[0][1]] + manca[q[1][1]]))
+        if not coperture:  # equita': prima gli scambi che toccano il fine settimana
+            coppie.sort(key=lambda q: -sum(k[1] in ('SAB', 'DOM') for k in q))
+        else:
+            coppie.sort(key=lambda q: -(max(min(manca[q[0][1]], avanza[q[1][1]]), min(manca[q[1][1]], avanza[q[0][1]])) * 1000
+                                        + manca[q[0][1]] + manca[q[1][1]]))
         gruppi = [tuple((nomi + nomi)[i:i + passo]) for i in range(0, len(nomi), max(1, passo // 2))]
         giri = []
         for i in range(max(len(coppie), len(gruppi))):  # una coppia di giorni, poi un gruppo di persone su tutta la settimana
@@ -621,7 +625,7 @@ def _v440_distribuisci(model, expr, best_solver, cfg, slice_s, vicinati, limite,
             break
         n += 1
         solver, st = _v417_giro(model, expr, vals, best, cfg, set().union(*(vicinati[k] for k in giro)),
-                                min(resto, max(15.0, slice_s / 15.0)), vicinati)
+                                min(resto, max(15.0 if coperture else 5.0, slice_s / 15.0)), vicinati)
         nuovo = int(round(solver.Value(expr))) if st in ('OPTIMAL', 'FEASIBLE') else valore
         provati.add(frozenset(giro))
         fermi = 0 if nuovo - valore >= max(1, abs(valore) // 1000) else fermi + 1
@@ -719,7 +723,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         # Se non manca niente, quel tempo passa ai livelli successivi.
         ripara = k == 1 and bool(vicinati) and slice_s >= 60
         # D-440: lo stesso per il fabbisogno: ricerca su tutta la settimana, poi due giorni per volta.
-        distribuisci = k == 2 and bool(vicinati) and bool(coperture) and slice_s >= 60
+        distribuisci = (k == 2 and bool(vicinati) and bool(coperture) and slice_s >= 60) or (k == 4 and bool(vicinati) and best_solver is not None and slice_s >= 15)
         quota = slice_s * 0.4 if ripara or distribuisci else slice_s
         if best_solver is None:
             # v93: senza tetto esplicito (first_cap_s) il primo livello puo' usare tutto il tempo restante, piu'
@@ -769,7 +773,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             iniziale = int(round(base.Value(expr)))
             try:
                 solver, giri, secondi = _v440_distribuisci(model, expr, base, cfg, slice_s - (time.monotonic() - started - elapsed), vicinati,
-                                                           limite if limite is not None else float('inf'), coperture)
+                                                           limite if limite is not None else float('inf'), coperture if k == 2 else None)
                 st = row['stato'] = 'FEASIBLE'
                 limite = limite if limite is not None else float(solver.Value(expr))
                 row.update(iniziale=iniziale, giri=giri, distribuzione_s=secondi)
