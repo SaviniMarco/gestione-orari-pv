@@ -2,7 +2,7 @@
 
 **Aggiornato:** 2026-12-28 · **Versione in sviluppo:** 99.6.0 (`desktop/app/version.js`, motore v99.6, notebook NB-99.6: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.5.0 (28/12, run GitHub 52280600090) · **Linea attiva:** `desktop/`
 
-**Misure 99.6.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori):** minimi come nel file: ore mancanti sulla curva da 38 a 0, sabato 17–18 da 18 a 25, Money Time da 93,8% a 100%, turni con pausa da 46 a 62, equità come prima. Con il computer carico: 14,8 ore mancanti. Minimo 1 in ogni reparto di sala: 40 ore mancanti, Money Time 97,1%, nessun reparto vuoto, 50 turni con pausa.
+**Misure 99.6.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori; quattro calcoli con la versione quasi definitiva o definitiva):** minimi come nel file: ore mancanti sulla curva da 38 a 0–7 (15 con il computer carico), sabato 17–18 da 18 a 25, Money Time da 93,8% a 99,8–100%, turni con pausa da 46 a circa 60, equità migliore di prima (−141 → −66). Minimo 1 in ogni reparto di sala: 36–40 ore mancanti, Money Time 95–97%, nessun reparto vuoto, 50–55 turni con pausa.
 
 **Suite 99.6.0 (28/12, a gruppi, container 4 CPU):** SUITE_996
 

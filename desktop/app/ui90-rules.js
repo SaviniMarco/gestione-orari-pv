@@ -297,7 +297,7 @@ function edNegozio(D){const ft=root.GOPV86?.fullTimeHours?root.GOPV86.fullTimeHo
  ${(()=>{const K=root.GOPV100Curve;if(!K?.RIP)return '';const v=K.ripGeneral(D);
   // D-388: criterio predefinito; ogni settimana si può cambiare subito da Prepara la settimana
   return `<div class="u-form" data-s101="rip-generale" style="margin-top:8px"><label class="u-field"><span>Come dividere le ore tra i giorni (predefinito)</span><select data-ripgen aria-label="Come dividere le ore tra i giorni">${K.RIP.map(k=>`<option value="${k}" ${k===v?'selected':''}>${esc(K.RIP_LABEL[k])}</option>`).join('')}</select>
-  <small class="u-muted">Vale per le ore che restano dopo presidio minimo, reparti e attività. Per una singola settimana lo cambi in Prepara la settimana.</small></label></div>`;})()}
+  <small class="u-muted">Con i ricavi a budget tutte le ore del giorno seguono il budget e il presidio minimo fa da soglia; con gli altri criteri si dividono le ore che restano dopo presidio minimo, reparti e attività. Per una singola settimana lo cambi in Prepara la settimana.</small></label></div>`;})()}
  <div class="u-rule" id="u-ft-rule"><div><b>Ore settimanali di un tempo pieno: ${esc(n(ft))} h</b>
   <small>Serve a convertire le ore in FTE (FTE = ore di contratto ÷ ore di un tempo pieno). Influenza: FTE a budget e a consuntivo, ore disponibili della Produttività, produttività €/h a budget, riepiloghi FTE. Non cambia i turni né le ore di contratto delle persone.</small>
   <small>Va cambiato solo se cambia il contratto collettivo del negozio (es. 38 h). I dati già salvati restano in ore e FTE: le settimane passate non vengono ricalcolate.</small></div>

@@ -170,9 +170,27 @@ function fixedFilter(D){
   const o=root.GOPV86UI?.open?.(d),st=Math.max(a,o?.[0]??a),en=Math.min(a+60,o?.[1]??a+60);
   let cur=st;for(const [x,y] of sg.slice().sort((p,q)=>p[0]-q[0])){if(x<=cur&&y>cur)cur=y;if(cur>=en)return true;}return false;};
 }
+// ───────────── D-447 (Marco 28/12): «quanti soldi a budget dobbiamo fare quel giorno… in base a quello la curva degli ingressi» ─────────────
+/** Valori tra lo e hi, proporzionali a w, con somma = tot (chi sta sotto lo sale a lo, chi supera hi scende a hi). */
+function proporzione(items,tot){const v=(x,k)=>Math.min(x.hi,Math.max(x.lo,k*x.w)),sum=k=>items.reduce((a,x)=>a+v(x,k),0);
+ const W=items.reduce((a,x)=>a+x.w,0);if(!(W>0))items=items.map(x=>({...x,w:x.n||1}));
+ let a=0,b=1;for(let i=0;i<200&&sum(b)<tot-1e-9;i++)b*=2;for(let i=0;i<100;i++){const m=(a+b)/2;if(sum(m)<tot)a=m;else b=m;}
+ const out=items.map(x=>v(x,b));let left=tot-out.reduce((s,x)=>s+x,0);// restano ore solo se le fasce con peso sono piene: vanno dove c'è posto
+ for(let i=0;i<out.length&&left>1e-9;i++){const q=Math.min(left,items[i].hi-out[i]);if(q>0){out[i]+=q;left-=q;}}
+ return out;}
+/** Ore del giorno in proporzione ai ricavi a budget, poi dentro il giorno alla curva degli ingressi. Il presidio minimo è solo la
+ *  soglia sotto cui non si scende (prima le sue ore si toglievano dal totale e il budget divideva solo il resto: il fine settimana
+ *  perdeva ore a favore dei giorni deboli). Stessa forma del risultato di GOPV85.allocate; null = i minimi da soli superano le ore. */
+function allocaBudget(slots,hours,min,share){const lo=s=>Math.min(s.cap,s.minimum??min)*s.duration,hi=s=>s.cap*s.duration,obs=slots.filter(s=>s.weight!=null),mean=obs.length?obs.reduce((a,s)=>a+s.weight,0)/obs.length:1;
+ const G=[...new Set(slots.map(s=>s.day))].map(g=>{const S=slots.filter(s=>s.day===g);return {g,S,w:share[g]||0,lo:S.reduce((a,s)=>a+lo(s),0),hi:S.reduce((a,s)=>a+hi(s),0),n:S.length};});
+ const floor=G.reduce((a,x)=>a+x.lo,0);if(!(hours>0)||floor>hours+1e-9)return null;
+ const T=proporzione(G,Math.min(hours,G.reduce((a,x)=>a+x.hi,0))),values={};let distributed=0;
+ G.forEach((x,i)=>{const H=proporzione(x.S.map(s=>({w:Math.max(0,s.weight??mean),lo:lo(s),hi:hi(s),n:s.duration})),T[i]);x.S.forEach((s,j)=>{values[s.key]=H[j]/s.duration;distributed+=H[j];});});
+ return {values,distributed,missing:slots.filter(s=>s.weight==null).length,minimumShort:slots.filter(s=>values[s.key]+1e-8<(s.minimum??min)).length};}
 // ───────────── D-388 (Marco 20/12): come si dividono tra i giorni le ore che restano dopo le regole ─────────────
 // Ordine: 1) regole (minimi per fascia, attività a orario tolte nella loro fascia, persone presenti) 2) le ore restanti si
 // dividono tra i giorni col criterio scelto 3) dentro il giorno seguono la curva media degli ingressi (e le % per fascia).
+// Con 'ricavi' (D-447) è tutto il giorno, non solo le ore che restano, a seguire il budget: i minimi fanno da soglia.
 // Criteri: 'ingressi' (quota ingressi della settimana, come prima: predefinito) · 'ricavi' (quota dei ricavi a budget del
 // giorno: ufficiali del Calendario, altrimenti stimati, altrimenti Budget e produttività) · 'manuale' (% scritte dal direttore).
 // Generale in scheduler_cfg.ripartizione_giorni; per la singola settimana in D.ripartizione_v388[lunedì] = {mode, pct}.
@@ -195,7 +213,7 @@ function ripShares(D,open){const r=ripWeek(D);if(r.mode==='ingressi')return {mod
  const openDays=DAYS.filter(g=>open(g));let val={},src='';
  if(r.mode==='manuale'){if(r.pct)for(const g of openDays)val[g]=Math.max(0,Number(r.pct[g])||0);src='manuale';}
  else{try{const wb=root.GOPVCal?.weekBudget?.(D);if(wb&&wb.days.some(d=>d.v!=null)){wb.days.forEach((d,i)=>{if(openDays.includes(DAYS[i]))val[DAYS[i]]=Math.max(0,Number(d.v)||0);});src=wb.days.every(d=>d.chiuso||d.tipo==='ufficiale')?'calendario':'calendario_stimato';}}catch(_){}
-  if(!src){const gg=D.produttivita?.giorni||[];const num=x=>{const n=Number(String(x??'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:0;};
+  if(!src){const gg=D.produttivita?.giorni||[];const num=x=>{const n=typeof x==='number'?x:Number(String(x??'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:0;};// un numero già salvato (16803.14) non va riletto come «16.803,14»: con importi tondi e non tondi insieme falsava le quote
    if(gg.some(x=>num(x?.ricavi_bdg)>0)){for(const g of openDays)val[g]=Math.max(0,num(gg[DAYS.indexOf(g)]?.ricavi_bdg));src='produttivita';}}}
  const tot=Object.values(val).reduce((a,b)=>a+b,0);
  if(!(tot>0))return {mode:r.mode,share:null,fallback:true,src:r.mode==='manuale'?'manuale':'nessun_budget'};
@@ -229,10 +247,11 @@ function build(D){
  const hours=Object.values(budgets).reduce((a,b)=>a+b,0),min=root._prod85Min();
  // P2-2 (D-342): lo stimato rispetta anche le ore massime al giorno di ciascuno (prima poteva chiedere più del massimo ottenibile)
  const maxDayH=Math.max(1,Number(D.scheduler_cfg?.max_turno_h)||8);
- const base=R.allocate(slots,hours,min),est=A.staffed(slots,budgets,{...base,requested:hours},maxDayH);
+ const alloca=(S,H)=>(rip.mode==='ricavi'&&rip.share&&allocaBudget(S,H,min,rip.share))||R.allocate(S,H,min);// D-447
+ const base=alloca(slots,hours),est=A.staffed(slots,budgets,{...base,requested:hours},maxDayH);
  const bdgH=Math.max(0,Number(root.calcOreDispo())||0),hasBudget=bdgH>0;
- const refH=hasBudget?bdgH:hours,theory=R.allocate(slots.map(s=>({...s,cap:Math.max(s.minimum,refH/s.duration)})),refH,min);
- const bdg=hasBudget?R.allocate(slots,bdgH,min):null;
+ const refH=hasBudget?bdgH:hours,theory=alloca(slots.map(s=>({...s,cap:Math.max(s.minimum,refH/s.duration)})),refH);
+ const bdg=hasBudget?alloca(slots,bdgH):null;
  const auto=roundByDay(slots.map(s=>({key:s.key,day:s.day,value:est.values[s.key]||0,duration:s.duration,lo:s.minimum,hi:Math.max(s.minimum,s.cap)})));
  const man=manual(D),mtc=mtConfig(D),desMap=calCfg(D)?.presidio_des_gg_v330||{},desOf=g=>Number.isFinite(desMap[g])?desMap[g]:null;
  const mt=moneyTime(slots0.map(s=>({key:s.key,day:s.day,hour:s.hour,ingress:s.weight})),mtc,D.week_start);
@@ -415,7 +434,7 @@ root.gopv100RestoreAuto=function(scope){const U=root.GOPVUI;const f=D=>{const n=
  if(U)U.commit(f);else{f(st());root.setMod?.();}};
 root.gopv100OpenCurve=function(){root.v68ShowDemand?.('prod');const U=root.GOPVUI;if(U){const c=U.ctxFor({id:'productivity'});c.tab='traffic';c.day='*';U.rerender();}};
 
-const api={RIP,RIP_LABEL,ripGeneral,ripWeek,setRipWeek,ripShares,reweight,activityCut,DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,curvePeople,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
+const api={allocaBudget,RIP,RIP_LABEL,ripGeneral,ripWeek,setRipWeek,ripShares,reweight,activityCut,DAYS,decompose,mtConfig,moneyTime,roundByDay,manual,setManual,restoreAuto,tagDay,followsCurve,curvePeople,plannedAt,compute,softTargets,moneyTimeExport,exportInfo,
  snapshot,recordGenerated,latestSnapshot,indicators,compare,issues,summaryHtml,colabCard,beforeExport,install,MANUAL_KIND,MT_SOURCES,_reset:()=>{cache={sig:null,val:null};}};
 root.GOPV100Curve=api;
 if(typeof module==='object'&&module.exports)module.exports=api;

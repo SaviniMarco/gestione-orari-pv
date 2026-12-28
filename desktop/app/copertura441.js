@@ -43,6 +43,8 @@ function giorni(D,au){// Nel programma: stessi obiettivi della curva mandati a C
 function frase(D){const L=[],V=vuoti(D),G=giorni(D);
  if(V.length)L.push('Ore senza nessuno del reparto (minimi spenti): '+V.map(r=>`${r.label} ${h(r.min)}`).join(', ')+'.');
  const a=G.reduce((t,x)=>x.manca>(t?.manca||0)?x:t,null),b=G.reduce((t,x)=>x.oltre>(t?.oltre||0)?x:t,null);
+ const M=G.reduce((t,x)=>t+x.manca,0),O=G.reduce((t,x)=>t+x.obiettivo,0);
+ if(G.length)L.push(M?`Alla copertura piena mancano ${h(M)} ore su ${h(O)}: è il massimo che si può ancora recuperare.`:'Copertura al massimo: in ogni fascia ci sono almeno le persone richieste dalla curva.');// D-446
  if(a&&b&&a.g!==b.g)L.push(`Rispetto alla curva, il giorno in cui manca di più è ${LONG[a.g]} (${h(a.manca)} ore), quello con più ore oltre è ${LONG[b.g]} (${h(b.oltre)}).`);
  return L.join('\n');}
 

@@ -10,6 +10,9 @@ a.deepEqual(off,{dentro:false,obbl:0,errori:0});a.deepEqual(spento,{dentro:false
 a.ok(soft.dentro&&soft.obbl===0&&soft.errori===0,JSON.stringify(soft));
 console.log('PASS D-420 minimo di reparto spento: non contato, come nel controllo finale; preferibile = mostrato ma non obbligatorio');
 const r=x=>C.ripartenza({ottimizzazione_v91:{ripartenza_v418:x}},{P1:'ANNA'});
+// D-446: quanto manca alla copertura massima
+const mx=x=>C.massimo({ottimizzazione_v91:{massimo_v446:x}});a.equal(C.massimo({}),'');a.match(mx({ore_mancanti:0,ore_obiettivo:865,dimostrato:true}),/al massimo: in ogni fascia/);
+a.match(mx({ore_mancanti:6.25,ore_obiettivo:865,dimostrato:false}),/mancano 6,25 ore su 865[\s\S]*non ha dimostrato/);a.match(mx({ore_mancanti:6,ore_obiettivo:865,dimostrato:true}),/massimo possibile con le tue regole/);
 a.equal(C.ripartenza({}),'');a.equal(r({turni_in_griglia:0}),'');
 a.match(r({turni_in_griglia:120,turni_tenuti:119,riuscita:true,cambiati:[{nome:'P1',giorno:'MER'}]}),/119 turni su 120 erano ancora validi\. Non lo era: ANNA mer\./);
 a.match(r({turni_in_griglia:120,turni_tenuti:0,riuscita:false}),/non è riuscito a ripartire/);

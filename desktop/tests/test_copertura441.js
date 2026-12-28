@@ -18,7 +18,7 @@ let A=W.forState(D).auditSchedule(),w=A.warnings.filter(x=>x.code==='REPARTO_VUO
 C.accendi(D);a.deepEqual(C.spenti(D),[]);a.deepEqual(C.vuoti(D),[]);a.ok(W.forState(D).auditSchedule().errors.some(x=>x.code==='REPARTO_MINIMO'),'accesi: vale la criticità normale');
 console.log('PASS reparti vuoti: solo di sala, solo con i minimi spenti, avviso e non blocco');
 D=make();D.entries.LUN=[row('ANNA','09:00','15:00'),row('LUCA','09:00','20:00')];D.entries.SAB=[row('ANNA','09:00','15:00')];
-a.deepEqual(C.giorni(D).map(x=>[x.g,x.manca,x.oltre]),[['LUN',0,120],['SAB',120,0]]);a.match(C.frase(D),/manca di più è sabato[\s\S]*lunedì/);
+a.deepEqual(C.giorni(D).map(x=>[x.g,x.manca,x.oltre]),[['LUN',0,120],['SAB',120,0]]);a.match(C.frase(D),/copertura piena mancano 2/);a.match(C.frase(D),/manca di più è sabato[\s\S]*lunedì/);
 console.log('PASS giorni: quanto manca e quanto avanza rispetto alla curva');
 // riposo domenica → lunedì
 D=make();D.week_archive={'2027-01-04':{entries:{DOM:[row('ANNA','15:00','23:00'),{dipendente:'LUCA',e1:'15:00',u1:'23:30',causale:'MALATTIA'}]}},'2027-01-18':{entries:{LUN:[row('LUCA','06:00','12:00')]}}};

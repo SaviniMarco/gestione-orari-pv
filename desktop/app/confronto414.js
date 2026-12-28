@@ -44,16 +44,21 @@ function ripartenza(sol,nomi={}){const r=sol?.ottimizzazione_v91?.ripartenza_v41
  if(!r.riuscita)return `Il calcolo non è riuscito a ripartire dai ${r.turni_in_griglia} turni che erano in griglia: ha cercato un orario nuovo.`;
  const via=(r.cambiati||[]).map(x=>`${nomi[x.nome]||x.nome} ${String(x.giorno||'').toLowerCase()}`),n=via.length;
  return `Il calcolo è ripartito dal tuo orario: ${r.turni_tenuti} turni su ${r.turni_in_griglia} erano ancora validi.${n?` ${n===1?'Non lo era':'Non lo erano'}: ${via.slice(0,8).join(', ')}${n>8?` e altri ${n-8}`:''}.`:''} Poi li ha migliorati dove poteva.`;}
+/** D-446: quanto manca alla copertura massima, letto dal risultato (i risultati vecchi non lo dicono). */
+function massimo(sol){const m=sol?.ottimizzazione_v91?.massimo_v446;if(!m||!(m.ore_obiettivo>0))return '';const h=v=>req('GOPVHours','./hours.js').fmtIt(v);
+ if(!(m.ore_mancanti>0))return 'Copertura al massimo: in ogni fascia ci sono almeno le persone richieste.';
+ if(m.dimostrato)return `Copertura al massimo possibile con le tue regole: mancano ${h(m.ore_mancanti)} ore su ${h(m.ore_obiettivo)} e il calcolo ha dimostrato che non si può fare meglio.`;
+ return `Alla copertura piena mancano ${h(m.ore_mancanti)} ore su ${h(m.ore_obiettivo)}: è il massimo che si può ancora recuperare. Il calcolo non ha dimostrato che ci si riesca. Per provarci, crea un nuovo file con questo orario in griglia: riparte da qui.`;}
 function restored(raw,sol){const P=root.GOPV84Privacy;return P?.restore?P.restore({turni:sol.turni},root.GOPV96Runs?root.GOPV96Runs.identityMap(raw):{}):sol;}
 /** Avviso per la finestra «Scegli soluzione»: '' se il nuovo non è peggiore o non c'è niente da confrontare. */
 function html(raw,D){const L=[];for(const [k,s] of Object.entries(raw?.soluzioni||{})){if(!s?.turni)continue;let c=null;try{c=compare(D,restored(raw,s));}catch(e){console.error('confronto prima di importare',e);}if(c?.peggio)L.push(text(c,k));}
  const e=root.GOPVUI?.esc||(x=>x);let nomi={};try{nomi=root.GOPV96Runs?.identityMap(raw)||{};}catch(_){}
- const da=ripartenza(raw?.soluzioni?.A,nomi),info=da?`<div data-c418 class="sol-info">${e(da)}</div>`:'';
+ const da=ripartenza(raw?.soluzioni?.A,nomi),mx=massimo(raw?.soluzioni?.A),info=(mx?`<div data-c446 class="sol-info">${e(mx)}</div>`:'')+(da?`<div data-c418 class="sol-info">${e(da)}</div>`:'');
  if(!L.length)return info;
  return `<div data-c414="peggio" role="alert" class="sol-peggio"><b>Attenzione: il nuovo orario copre meno di quello in griglia.</b>${L.map(x=>`<div>${e(x)}</div>`).join('')}<div class="u-muted">Se applichi, l’orario in griglia viene sostituito. Con «Annulla» resta com’è. Per migliorarlo crea un nuovo file con questo orario in griglia: il calcolo riparte dai turni ancora validi.</div></div>`+info;}
 /** Risultato con una sola soluzione: true (o Promise di true) = si può proseguire. */
 function confirmSingle(raw,D){let c=null;try{c=compare(D,restored(raw,raw));}catch(e){console.error('confronto prima di importare',e);}
  if(!c?.peggio)return true;const m='Il nuovo orario copre meno di quello in griglia\n\n'+text(c);
  return root.GOPVDialog?root.GOPVDialog.ask(m,{ok:'Importa comunque',no:'Tieni l’orario in griglia'}):!root.confirm||root.confirm(m);}
-const api={simulate,compare,html,confirmSingle,text,ripartenza};root.GOPVConfronto414=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={simulate,compare,html,confirmSingle,text,ripartenza,massimo};root.GOPVConfronto414=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

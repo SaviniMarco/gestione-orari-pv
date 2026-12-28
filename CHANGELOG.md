@@ -3,6 +3,10 @@
 ## 99.6.0 (28/12/2026) — Persone distribuite meglio tra i giorni, reparti vuoti segnalati (PR #26; motore v99.6, NB-99.6)
 - **Su Colab va caricato il notebook NB-99.6.** Il motore è cambiato.
 - Calcolo: dopo la ricerca su tutta la settimana il motore scambia turni tra due giorni per volta, partendo da dove manca più gente e da dove ne avanza. Ore di contratto, regole e minimi non cambiano (D-440).
+- Calcolo: prima la copertura. Finché mancano persone e la ricerca rende, il tempo va lì; turni con pausa, domeniche e qualità si migliorano a parità di copertura (D-446).
+- Dopo il calcolo e nella scelta della soluzione: quante ore mancano alla copertura piena, cioè quanto si può ancora recuperare, e se è dimostrato che di meglio non esiste (D-446).
+- «Ricavi a budget, poi curva ingressi»: ora tutte le ore del giorno seguono il budget, e il presidio minimo è solo la soglia sotto cui non si scende. Più ore nei giorni che incassano di più (D-447).
+- Ore divise tra i giorni in base ai ricavi: corretta la lettura dei budget presi da Budget e produttività quando importi tondi e con i centesimi erano insieme.
 - Prepara la settimana e Genera orario: avviso se i minimi dei reparti sono spenti, con quello che chiederebbero e un pulsante per accenderli. Decide il direttore (D-441).
 - Dopo l'importazione e in Verifica e pubblica, «Come sono distribuite le persone»: ore senza nessuno, reparto per reparto, e per ogni giorno le ore che mancano e quelle in più rispetto alla curva (D-441).
 - Riposo tra due turni controllato anche tra la domenica e il lunedì di due settimane, nel file per Colab e nel controllo dell'orario. Prima non succedeva mai (D-442).
