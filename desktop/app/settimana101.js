@@ -46,16 +46,44 @@ function extra(x,sep){if(x.closed)return '';const t=[];if(x.pct)t.push(`ingressi
  return t.length?(sep?' · ':'')+esc(t.join(' · ')):'';}
 function oreSelect(D,x,dis){const G=C(),L=G.ORE_LABEL;
  return `<select data-s101-ore="${x.date}" ${dis} aria-label="Ore dei dipendenti ${esc(dm(x.date))}">${Object.keys(L).map(k=>`<option value="${k}" ${x.ore.v===k?'selected':''}>${esc(L[k])}${!x.ore.own&&x.ore.v===k&&x.ore.src==='F'?' (predefinito festività)':''}${!x.ore.own&&x.ore.v===k&&x.ore.src==='G'?' (regola generale)':''}</option>`).join('')}</select>`;}
+/** D-439 (Marco 28/12: «gli orari di apertura del pv devono essere visibili nella preparazione della settimana così da impostare
+ *  eventuali cambi»): i 7 giorni con apertura e chiusura, modificabili qui. È lo stesso dato del Calendario annuale (GOPVCal). */
+function openHtml(D,sd,dis){const G=C(),eff=WA()?.effectiveConfig?WA().effectiveConfig(D):(D.scheduler_cfg||{}),by=Object.fromEntries(sd.map(x=>[x.g,x]));
+ const pre={};try{for(const w of root.GOPVFuori?.windows(D)||[])(pre[w.g]=pre[w.g]||{})[w.tipo]=w;}catch(_){}
+ const rows=DAYS.map((g,i)=>{const date=add(D.week_start,i),x=by[g],ch=!!eff.chiuso_gg?.[g],a=eff.apertura_gg?.[g]||eff.apertura||'09:00',b=eff.chiusura_gg?.[g]||eff.chiusura||'21:00';const own=isEv(eventOf(D,date));
+  const what=x?`${esc(x.festa||'')}${x.festa&&x.changed?' · ':''}${x.changed?(x.closed?(x.festa?'negozio chiuso':'chiusura straordinaria'):x.genClosed?'aperto (di solito chiuso)':'orario diverso dal solito'):''}${extra(x,x.festa||x.changed)}${!x.closed&&x.changed&&!x.genClosed?` <small class="u-muted">(di solito ${esc(x.ga+'–'+x.gb)})</small>`:''}`:'';
+  const fo=['pre','post'].map(k=>pre[g]?.[k]).filter(Boolean).map(w=>`${w.tipo==='pre'?'pre-apertura':'post-chiusura'} ${w.da}–${w.a}: ${root.GOPVFuori.testo(w)}${w.src==='D'?' (data)':''}`).join(' · ');
+  const inp=(k,v,l)=>`<input type="text" class="s101-ora" data-s101-ora="${k}" data-d="${date}" value="${ch?'':esc(v)}" placeholder="${ch?'chiuso':''}" ${dis} aria-label="${l} ${DL[g]} ${esc(dm(date))}">`;
+  return `<tr ${x?`data-s101-day="${date}"`:''} data-s101-open="${date}" class="${x?.changed?'diff':''}"><td><b>${DL[g]}</b> ${esc(dm(date))}</td><td>${inp('a',a,'Apertura')}</td><td>${inp('b',b,'Chiusura')}</td>
+   <td><label class="s101-ch"><input type="checkbox" data-s101-chiuso data-d="${date}" ${ch?'checked':''} ${dis}> chiuso</label></td>
+   <td>${what}${fo&&!ch?`${what?'<br>':''}<small class="u-muted">${esc(fo)}</small>`:''}</td>
+   <td>${x?.ore?oreSelect(D,x,dis):''}${own&&!dis?`<button type="button" class="ds-btn link" data-s101-solito="${date}">Torna al solito</button>`:''}</td></tr>`;}).join('');
+ return `<table class="u-tab s101-days s101-opens"><thead><tr><th>Giorno</th><th>Apre</th><th>Chiude</th><th></th><th>Che cosa cambia</th><th>Ore dei dipendenti</th></tr></thead><tbody>${rows}</tbody></table><p class="u-err" data-s101-operr role="alert"></p>`;}
+const isEv=e=>!!e&&(e.type==='Chiusura'||!!(e.from&&e.to));
+/** Scrive l'orario di una data come fa il Calendario annuale: uguale a quello ereditato = nessuna eccezione. */
+function setOpening(D,date,f){const G=C(),inh=G.resolveDay(D,date).orari.v,ev=eventOf(D,date),ck=(t,e)=>root.GOPVWeek?.clock?root.GOPVWeek.clock(String(t||''),e):t;
+ let want=null;if(f.chiuso)want={chiuso:true};else if(!f.solito){const a=ck(f.a),b=ck(f.b,true);if(!a||!b||a>=b)throw new Error('Scrivi apertura e chiusura, per esempio 10:00 e 21:00.');want={a,b};}
+ const eq=want&&!!want.chiuso===!!inh?.chiuso&&(want.chiuso||want.a===inh?.a&&want.b===inh?.b);
+ const old=D.produttivita?.annual86?.overrides?.[G.monday(date)]?.events;if(old)delete old[G.dow(date)];// eccezione vecchia della settimana: varrebbe più di quella scritta ora
+ if(!want||eq){if(isEv(ev))G.setDayOpening(D,date,null);}else G.setDayOpening(D,date,want);
+ if(G.setClosureTreatment&&!(want||inh)?.chiuso)G.setClosureTreatment(D,date,null);}
+/** D-438: turni fissi adattati (o da decidere) nei giorni con orario diverso. */
+function fissiHtml(D,dis){const X=root.GOPVFissi;if(!X)return '';let L=[];try{L=X.plan(D).items;}catch(_){return '';}if(!L.length)return '';
+ const h=m=>root.GOPVHours.hm(m/60),fl=L=>L.reduce((t,[a,b])=>t+b-a,0),n=L.filter(x=>x.stato==='segnala').length;
+ const btn=(k,x,t,c='sec')=>dis?'':`<button type="button" class="ds-btn ${c}" data-s101-fisso="${k}" data-n="${esc(x.n)}" data-g="${x.g}">${t}</button>`;
+ return `<div class="s101-card" data-s101="fissi"><h2>Turni fissi nei giorni con orario diverso${n?` <span class="u-chip warn">${n} da decidere</span>`:''}</h2>
+  <p class="u-note">Il turno della scheda non cambia: vale solo per la data indicata.</p>
+  <table class="u-tab s101-days"><thead><tr><th>Persona</th><th>Giorno</th><th>Turno fisso</th><th>In quel giorno</th><th>Ore</th><th></th></tr></thead><tbody>${L.map(x=>{const fe=fl(x.ferie||[]),perso=fl(x.prima)-fl(x.dopo);
+   const now=x.stato==='mano'?(x.cur?.length?`<b>${esc(X.txt(x.cur))}</b> <small class="u-muted">deciso a mano</small>`:'<span class="u-chip warn">da scrivere a mano</span>'):x.stato==='auto'?`<b>${esc(X.txt(x.dopo))}</b>`:'<span class="u-chip warn">da decidere</span>';
+   const ore=x.stato==='auto'?(x.senza_ferie?'ferie tolte a mano':fe?`${h(fe)} a ferie`:'nessuna ora persa'):x.stato==='segnala'?`${esc(x.motivo)}`:'';
+   const act=x.stato==='auto'?btn('mano',x,'Gestisco a mano'):x.stato==='mano'?`${btn('cella',x,'Apri il giorno')} ${btn('auto',x,`Adatta a ${esc(X.txt(x.dopo))}`)}`:`${x.corto||x.occupato?'':btn('auto',x,`Adatta a ${esc(X.txt(x.dopo))}${perso?`, ${h(perso)} a ferie`:''}`)} ${btn('mano',x,'Gestisco a mano')}`;
+   return `<tr data-s101-f="${esc(x.n+'|'+x.g)}" data-stato="${x.stato}"><td><b>${esc(x.n)}</b></td><td>${DL[x.g]} ${esc(dm(x.date))}</td><td>${esc(x.k+' '+X.txt(x.prima))}</td><td>${now}</td><td>${ore}</td><td>${act}</td></tr>`;}).join('')}</tbody></table></div>`;}
 function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWeek(D)?'disabled':'';
  const sd=specialDays(D);let M=null;try{M=root.GOPVWeek?.model?root.GOPVWeek.model(D):null;}catch(_){}
  // revisione 22/12: solo chi riceve un orario (p.excl = non pianificato da Colab, ui90-week-model), stesso totale della Pianificazione.
  const inP=p=>!p.excl;
  const contract=M?M.people.filter(inP).reduce((t,p)=>t+(p.contract||0),0):0,due=M?M.people.filter(inP).reduce((t,p)=>t+(p.due||0),0):0;
- const days=sd.length?`<table class="u-tab s101-days"><thead><tr><th>Giorno</th><th>Che cosa</th><th>Orario</th><th>Ore dei dipendenti</th></tr></thead><tbody>${sd.map(x=>`<tr data-s101-day="${x.date}"><td>${DL[x.g]} ${esc(dm(x.date))}</td>
-   <td>${esc(x.festa||'')}${x.festa&&x.changed?' · ':''}${x.changed?(x.closed?(x.festa?'negozio chiuso':'chiusura straordinaria'):x.genClosed?'aperto (di solito chiuso)':'orario diverso dal solito'):''}${extra(x,x.festa||x.changed)}</td>
-   <td>${x.closed?'<b>chiuso</b>':esc(x.a+'–'+x.b)}${!x.closed&&x.changed&&!x.genClosed?` <small class="u-muted">(di solito ${esc(x.ga+'–'+x.gb)})</small>`:''}</td>
-   <td>${x.ore?oreSelect(D,x,dis):'<span class="u-muted">—</span>'}</td></tr>`).join('')}</tbody></table>`
-  :'<p class="u-note">Nessuna chiusura, festività, orario diverso o giornata con più ingressi del solito in questa settimana.</p>';
+ const days=openHtml(D,sd,dis);
  const hours=M&&contract?`<p class="u-note" data-s101-ore-sett>Ore da pianificare: <b>${H1(due)} h</b>${Math.abs(contract-due)>0.01?` (contratti ${H1(contract)} h; la differenza sono assenze e giorni chiusi che scalano le ore)`:''}.</p>`:'';
  const abs=M?M.people.filter(p=>p.absDays>0):[];
  const absH=abs.length?`<ul class="s101-list">${abs.slice(0,12).map(p=>`<li><b>${esc(p.name)}</b> ${DAYS.filter(g=>p.days[g].kind==='abs'||p.days[g].kind==='mix').map(g=>`${DL[g]} ${esc(String(p.days[g].text||'').toLowerCase())}`).join(' · ')}</li>`).join('')}${abs.length>12?`<li>e altre ${abs.length-12} persone</li>`:''}</ul>`:'<p class="u-note">Nessuna assenza registrata.</p>';
@@ -64,12 +92,11 @@ function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWe
  let lav='';try{const Rs=R();if(Rs?.hasActivities?.(D)){const occ=Rs.occurrences(D,D.week_start,Rs.openFromCfg(D)),todo=Rs.toComplete?Rs.toComplete(D):[];
   const n=new Set(occ.map(o=>o.id)).size,m=occ.reduce((t,o)=>t+(o.ore_persona_min||0),0);
   lav=`<p>${n} ${n===1?'attività':'attività'} · ${hp(m)} di lavoro${todo.length?` · <span class="u-chip bad">da completare: ${esc(todo.map(x=>x.nome).join(', '))}</span>`:''}</p>`;}else lav='<p class="u-note">Nessuna attività operativa.</p>';}catch(_){}
- // D-392: pre-apertura / post-chiusura della settimana
- let fo='';try{const W=root.GOPVFuori?.windows(D)||[];if(W.length)fo=`<p>${W.map(x=>`${esc(x.g)} ${esc(x.tipo==='pre'?'pre-apertura':'post-chiusura')} ${esc(x.da)}–${esc(x.a)}: ${esc(root.GOPVFuori.testo(x))}${x.src==='D'?' (data)':''}`).join(' · ')}</p>`;}catch(_){}
  const link=(fn,args,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,args||[]]))}">${t}</button>`;
  return `<section class="s101-prep" data-s101="prep" aria-label="Riepilogo della settimana">
+  <div class="s101-card" data-s101="apertura"><h2>Orari del negozio questa settimana</h2>${days}${hours}<p class="u-note">Quello che cambi qui vale solo per quella data ed è lo stesso del Calendario annuale. Le giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno.</p></div>
+  ${fissiHtml(D,dis)}
   ${ripHtml(D,dis)}
-  <div class="s101-card"><h2>Giorni speciali</h2>${days}${hours}${fo}<p class="u-note">Chiusure, festività e giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno; qui scegli solo come contano le ore nei giorni chiusi.</p></div>
   <div class="s101-grid">
    <div class="s101-card"><h2>Assenze</h2>${absH}${link('v68ShowPeople',['ferie'],'Ferie e assenze →')}</div>
    <div class="s101-card"><h2>Budget e produttività</h2>${bud||'<p class="u-note">—</p>'}${prodHtml(D,M)}${link('v68ShowDemand',['prod'],'Budget e produttività →')}</div>
@@ -196,6 +223,17 @@ if(typeof document!=='undefined'){
   try{U.commit(D=>{const G=C(),gen=G.generalTreatment(D.scheduler_cfg),inh=(()=>{const st0=G.store(D)||{};const x=G.closureTreatment({...D,calendario_v330:{...st0,chiusure_ore:{}}},date,eventOf(D,date));return x.v||gen;})();
    G.setClosureTreatment(D,date,v===inh?null:v);});}catch(x){console.warn(x);}
   try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+ // D-439: orari del negozio della settimana; D-438: turni fissi adattati
+ const redraw=()=>{try{root.GOPV94Prepare?.render?.(true);}catch(_){}};
+ document.addEventListener('change',e=>{const t=e.target;if(!t?.dataset||!(t.dataset.s101Ora||t.hasAttribute('data-s101-chiuso')))return;const tr=t.closest('tr'),q=k=>tr.querySelector(`[data-s101-ora="${k}"]`).value.trim(),ch=tr.querySelector('[data-s101-chiuso]').checked,date=t.dataset.d;
+  const f={chiuso:ch,a:q('a'),b:q('b')};if(!ch&&t.hasAttribute('data-s101-chiuso')&&!f.a&&!f.b){const v=[C().resolveDay(st(),date).orari.v].find(x=>x&&!x.chiuso);f.a=v?.a||st().scheduler_cfg?.apertura||'09:00';f.b=v?.b||st().scheduler_cfg?.chiusura||'21:00';}
+  try{const c={...st(),produttivita:JSON.parse(JSON.stringify(st().produttivita||{})),calendario_v330:JSON.parse(JSON.stringify(st().calendario_v330||null))};setOpening(c,date,f);}
+  catch(x){const er=t.closest('.s101-card')?.querySelector('[data-s101-operr]');if(er)er.textContent=x.message;return;}
+  U.commit(D=>setOpening(D,date,f));redraw();});
+ document.addEventListener('click',e=>{const s=e.target.closest?.('[data-s101-solito]'),b=e.target.closest?.('[data-s101-fisso]');
+  if(s){U.commit(D=>setOpening(D,s.dataset.s101Solito,{solito:true}));redraw();return;}
+  if(!b)return;const {n,g}=b.dataset,k=b.dataset.s101Fisso,X=root.GOPVFissi;if(k==='cella'){root.v68ShowPlanning?.(g);return;}
+  U.commit(D=>k==='mano'?X.manual(D,n,g):X.adapt(D,n,g));try{root.renderDay?.(g);}catch(_){}redraw();});
  // D-388: criterio di ripartizione tra i giorni (subito, senza passare dalle Regole)
  const ripErr=x=>{try{root.notify?.(x.message||String(x));}catch(_){}};
  document.addEventListener('change',e=>{const t=e.target;if(!t?.hasAttribute?.('data-s101-rip'))return;const K=root.GOPV100Curve;
@@ -215,6 +253,7 @@ if(typeof document!=='undefined'){
  const css=document.createElement('style');css.textContent=`.s101-prep{margin:6px 0 14px}.s101-card{background:#fff;border:1px solid #dfe6ec;border-radius:10px;padding:10px 14px;margin:0 0 10px}
 .s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip{max-width:760px}.s101-tot{margin:8px 0 4px;padding:6px 10px;border-radius:6px;font-size:14px}.s101-tot.ok{background:#e8f5e9;border:1px solid #66bb6a}.s101-tot.bad{background:#fdecea;border:1px solid #e57373}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
 .s101-days td,.s101-days th{padding:4px 8px;vertical-align:middle}.s101-days select{max-width:100%}.s101-list{margin:0 0 6px;padding-left:18px;font-size:13px}
+.s101-opens{max-width:980px}.s101-ora{width:64px}.s101-opens tr.diff td{background:#fff8e6}.s101-ch{white-space:nowrap;font-size:13px}
 .s101-scroll{overflow-x:auto;margin-bottom:12px}.s101-lav{min-width:860px;table-layout:fixed;border-collapse:collapse}.s101-lav th:first-child{width:220px}
 .u-tab.s101-lav th,.u-tab.s101-lav td{white-space:normal;border:1px solid #e3e9ef;padding:6px;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.s101-c b{white-space:pre-line}
 .lav101 .att-bal{width:100%;max-width:860px}.lav101 .att-bal td{text-align:left}.lav101 .att-bal td.n{text-align:right;white-space:nowrap}.s101-lav th small,.s101-c small{display:block;margin-top:2px}
@@ -222,7 +261,7 @@ if(typeof document!=='undefined'){
 .s101-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.s101-new summary{cursor:pointer;font-weight:600}
 @media(max-width:1100px){.s101-grid{grid-template-columns:1fr}}`;document.head.append(css);}
 
-const api={prepHtml,specialDays,renderLav,prodCheck,prodHtml};
+const api={setOpening,openHtml,fissiHtml,prepHtml,specialDays,renderLav,prodCheck,prodHtml};
 root.GOPVSettimana101=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

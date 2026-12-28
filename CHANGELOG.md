@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## 99.5.0 (28/12/2026) — Turni fissi e orari diversi, orari in Prepara, ore di ferie e permessi (PR #26; motore v99.4 e NB-99.4 invariati)
+- **Su Colab non cambia niente:** resta valido il notebook NB-99.4.
+- Turni fissi: se in una data il negozio ha un orario diverso e il turno fisso non ci sta, il programma lo adatta da solo. Ingresso all'apertura, o alla pre-apertura se la regola vale per quella persona (apre alle 10 con 30 minuti: 9:30). Per i part time le ore perse vanno a ferie; per il tempo pieno è solo segnalato, si applica con un pulsante. «Gestisco a mano» toglie turno adattato e ferie. Se l'orario torna quello solito si annulla da solo (D-438).
+- Prepara la settimana: apertura e chiusura dei 7 giorni, modificabili lì; i giorni diversi dal solito sono evidenziati. Stesso dato del Calendario annuale (D-439).
+- Ferie e assenze: ore corrette per ferie, permessi, malattia e altre assenze, con la stessa regola delle ore dovute. Prima una settimana intera contava 7 giornate, e richieste in attesa, giorni chiusi, indisponibilità e formazione potevano finire nei totali. Nuove colonne Ferie e Permessi del mese (D-437).
+- Nuovo tipo «Ferie a ore», anche nell'Excel unico.
+- Stampe «Calendario ferie e assenze», «Presenze» e «Riepilogo assenze di una persona»: stesse ore della pagina.
+- Avviso «Ore di contratto non pianificabili»: per chi ha l'orario fisso dice quale turno, quale giorno e l'orario del negozio.
+
 ## 99.4.0 (27/12/2026, in sviluppo) — Avvisi prima del calcolo, attività obbligatorie sempre coperte se si può (PR #26; motore v99.4, NB-99.4)
 - **Su Colab va caricato il notebook NB-99.4.** Il motore è cambiato.
 - Calcolo: se resta scoperta un'attività obbligatoria o un presidio minimo, il motore riapre solo i giorni con la mancanza invece di tutta la settimana (D-433).

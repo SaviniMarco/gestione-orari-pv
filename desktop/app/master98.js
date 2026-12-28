@@ -111,10 +111,10 @@ const STORE=[['nome_pv','Nome punto vendita','text'],['codice_negozio','Codice n
 const PIAN=[['auto','Automatica (Colab)'],['manuale','A mano dal direttore'],['non_disponibile','Temporaneamente non disponibile']];
 const LIMITS=[['max_chiusure_sett',4],['max_aperture_sett',5],['max_mattine_sett',6],['max_pomeriggi_sett',7]];
 // Stessi tipi di Ferie e assenze (ui90-absences.js) e di v73SaveCalendarEvent.
-const TYPES=[['ferie','Ferie'],['permesso','Permesso (giornata)'],['permesso_ore','Permesso a ore'],['malattia','Malattia'],['formazione','Formazione'],['congedo','Congedo'],['maternita','Maternità'],['assenza','Assenza non retribuita'],['aspettativa','Aspettativa'],['festivita','Festività'],['indisp_giornata','Non disponibile (giornata)'],['indisp_oraria','Non disponibile (fascia oraria)'],['vincolo_pianif','Vincolo di pianificazione']];
+const TYPES=[['ferie','Ferie'],['permesso','Permesso (giornata)'],['permesso_ore','Permesso a ore'],['ferie_ore','Ferie a ore'],['malattia','Malattia'],['formazione','Formazione'],['congedo','Congedo'],['maternita','Maternità'],['assenza','Assenza non retribuita'],['aspettativa','Aspettativa'],['festivita','Festività'],['indisp_giornata','Non disponibile (giornata)'],['indisp_oraria','Non disponibile (fascia oraria)'],['vincolo_pianif','Vincolo di pianificazione']];
 // D-408: indisponibilità tassativa o da evitare (nel foglio Indisponibilità fisse e, per data, in Ferie e assenze)
 const FORZA=[['','Tassativa'],['evitare','Da evitare se possibile']],EV_TYPES=[['evita_giornata','Da evitare se possibile (giornata)'],['evita_oraria','Da evitare se possibile (fascia oraria)']];
-const PARTIAL_PAID=new Set(['permesso_ore']),PARTIAL_BLOCK=new Set(['indisp_oraria','vincolo_pianif']);
+const PARTIAL_PAID=new Set(['permesso_ore','ferie_ore']),PARTIAL_BLOCK=new Set(['indisp_oraria','vincolo_pianif']);
 const STATI=[['approvato','Approvata'],['da_approvare','In attesa'],['respinto','Respinta']];
 const ANAG=['Reparti','Fasce reparto','Regole reparto','Dipendenti','Turni ABC'];
 const ANNUAL=['Giorni','Settimane','Ingressi','Periodi','Festività'];
@@ -145,7 +145,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ['Presidio per fascia: persone minime per ora e giorno, solo dove diverse dal valore generale (Regole › Persone minime in negozio). «-» toglie l’eccezione.'],
  ...AN().ISTR.slice(1).map(r=>['Anagrafica · '+r[0]]),
  ['Dipendenti altro: una riga per matricola già presente in Dipendenti. Chi pianifica: Automatica (Colab), A mano dal direttore, Temporaneamente non disponibile. Limiti per tipologia vuoti = regola generale.'],
- ['Ferie e assenze: una riga per periodo (Dal… Al…, anche un solo giorno). Tipo dall’elenco; Dalle/Alle solo per Permesso a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione. Ore al giorno vuoto = ore di contratto ÷ giorni lavorativi. Elimina = Sì toglie le assenze di quei giorni.'],
+ ['Ferie e assenze: una riga per periodo (Dal… Al…, anche un solo giorno). Tipo dall’elenco; Dalle/Alle solo per Permesso a ore, Ferie a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione. Ore al giorno vuoto = ore di contratto ÷ giorni lavorativi. Elimina = Sì toglie le assenze di quei giorni.'],
  ...YR().tables({},y).Istruzioni.slice(3).map(r=>['Anno · '+r[0]]),
  ['PER UN’AI CHE COMPILA IL FILE: non rinominare fogli né intestazioni, non aggiungere colonne, non cambiare «Codice», «Anno» e le date del foglio Giorni. Lascia vuote le celle che non conosci: il programma conserva i dati esistenti. Matricole come testo (es. 00123). Non inventare persone: usa le matricole del foglio Dipendenti.'],
  ['Attività: una riga per attività operativa (scarico, inventario, riunioni…). Codice vuoto = nuova attività (il codice lo assegna il programma). Modalità e Ricorrenza dall’elenco; Giorni come LUN,MER; Date GG/MM/AAAA separate da virgola; ore in ore decimali (1,5 = 1 h 30). Per toglierla: Stato = Archiviata (lo storico resta).'],
@@ -155,7 +155,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ['NON SONO NEL FILE (si fanno nelle schermate): eccezioni delle singole settimane delle attività (annulla/sposta),  turni della settimana in griglia, causali di assenza e codici Zucchetti delle causali, scelte manuali delle singole fasce Money Time, richieste e approvazioni, storico e archivio delle settimane.']];}
 function assenzeRows(D,y){const out=[],fa=D?.ferie_annuali?.[y]||{},db=D?.turni_db||{};
  for(const [n,days] of Object.entries(fa)){const p=db[n];if(!p||!clean(p.matricola))continue;let run=null;
-  for(const d of Object.keys(days||{}).sort()){const e0=days[d];if(!e0||typeof e0!=='object'||e0.source==='fissa390'||!TYPES.some(t=>t[0]===String(e0.tipo).toLowerCase()))continue;const e=e0.sottotipo==='maternita'?{...e0,tipo:'maternita'}:e0;// D-391
+  for(const d of Object.keys(days||{}).sort()){const e0=days[d];if(!e0||typeof e0!=='object'||e0.source==='fissa390'||!TYPES.some(t=>t[0]===String(e0.tipo).toLowerCase()))continue;const e=e0.sottotipo==='maternita'?{...e0,tipo:'maternita'}:e0.sottotipo==='ferie'?{...e0,tipo:'ferie_ore'}:e0;// D-391, D-437
    const f=(e.fasce_orarie||[])[0]||{},sig=JSON.stringify([e.tipo,e.ore,e.stato||'approvato',e.note||'',e.fasce_orarie||[]]);
    if(run&&run.sig===sig&&G().add(run.al,1)===d){run.al=d;continue;}
    if(run)out.push(run.row(run.al));
@@ -347,17 +347,17 @@ function inspect(state,tables,opt={}){const errors=[],warnings=[],changes=[],X=Y
   const tipo0=X.pick(v.Tipo,[...TYPES,...EV_TYPES],'Tipo');
   if(EV_TYPES.some(x=>x[0]===tipo0)){let fs=[];if(tipo0==='evita_oraria'){const a=X.time(v.Dalle,'Dalle'),b=X.time(v.Alle,'Alle');if(b<=a)throw Error('«Alle» deve essere dopo «Dalle».');fs=[{dal:a,al:b}];}
    const note=clean(v.Nota).slice(0,250);for(let d=dal;d<=al;d=G().add(d,1)){const old=p.da_evitare?.[d];if(old&&same(old.fasce||[],fs)&&(old.note||'')===note)continue;IFE.setEvita(next,n,d,d,fs,note);na++;}continue;}
-  const mat=tipo0==='maternita',tipo=mat?'congedo':tipo0,part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
+  const mat=tipo0==='maternita',sotto=mat?'maternita':tipo0==='ferie_ore'?'ferie':'',tipo=mat?'congedo':sotto==='ferie'?'permesso_ore':tipo0,part=PARTIAL_PAID.has(tipo)||PARTIAL_BLOCK.has(tipo);let fs=[];
   if(part){const a=X.time(v.Dalle,'Dalle'),b=X.time(v.Alle,'Alle');if(b<=a)throw Error('«Alle» deve essere dopo «Dalle».');fs=[{dal:a,al:b}];}
-  else if(!unset(v.Dalle)||!unset(v.Alle))throw Error('Dalle/Alle solo per Permesso a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione.');
+  else if(!unset(v.Dalle)||!unset(v.Alle))throw Error('Dalle/Alle solo per Permesso a ore, Ferie a ore, Non disponibile (fascia oraria) e Vincolo di pianificazione.');
   const pure=PARTIAL_BLOCK.has(tipo)||tipo==='indisp_giornata';
   const ore=pure?0:part?fs.reduce((s,f)=>s+(+f.al.slice(0,2)*60+ +f.al.slice(3)-(+f.dal.slice(0,2)*60+ +f.dal.slice(3)))/60,0):unset(v['Ore al giorno'])?Math.round(Number(p.fte||0)/giorniLav(p)*100)/100||8:numIn(v['Ore al giorno'],'Ore al giorno',0,24);
   const stato=unset(v.Stato)?'approvato':X.pick(v.Stato,STATI,'Stato'),note=clean(v.Nota).slice(0,250);
   for(let d=dal;d<=al;d=G().add(d,1)){const yy=d.slice(0,4),m=((fa[yy]??={})[n]??={}),old=m[d];
-   if(old&&old.tipo===tipo&&(old.sottotipo||'')===(mat?'maternita':'')&&Number(old.ore)===ore&&(old.stato||'approvato')===stato&&(old.note||'')===note&&same(old.fasce_orarie||[],fs))continue;
+   if(old&&old.tipo===tipo&&(old.sottotipo||'')===sotto&&Number(old.ore)===ore&&(old.stato||'approvato')===stato&&(old.note||'')===note&&same(old.fasce_orarie||[],fs))continue;
    const ev={tipo,ore,note,stato,presidio:false,employee_id:empId(n,p),event_id:'evt-'+empId(n,p)+'-'+d+'-'+tipo,updated_at:new Date().toISOString(),source:'excel_unico',
     tipo_richiesta:part?'fascia':'giorno',fasce_orarie:fs,fascia_dal:fs[0]?.dal||'',fascia_al:fs[0]?.al||''};
-   if(mat)ev.sottotipo='maternita';if(tipo==='formazione')ev.lavorata=true;m[d]=ev;na++;
+   if(sotto)ev.sottotipo=sotto;if(tipo==='formazione')ev.lavorata=true;m[d]=ev;na++;
    if(G().frozen(next,G().monday(d)))warnings.push({tab:S.assenze,row,message:n+' '+it(d)+': la settimana è validata o pubblicata, controlla l’orario dopo l’importazione.'});}
  }catch(e){err(S.assenze,row,e);}
  if(na)ch('Ferie e assenze',na+' giorni di assenza inseriti o aggiornati');if(nd)ch('Ferie e assenze',nd+' giorni di assenza eliminati');

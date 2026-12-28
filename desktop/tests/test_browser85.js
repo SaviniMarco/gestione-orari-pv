@@ -100,7 +100,7 @@ await reopened.locator('#v73-e-hours').fill('7,5');
 await reopened.locator('#v73-event-modal').getByRole('button',{name:'Salva'}).click();
 await reopened.waitForFunction(()=>!document.getElementById('v73-event-modal'));
 await saved(d=>d.ferie_annuali?.['2026']?.['TEST 02']?.[week]?.ore===7.5);
-close(await reopened.evaluate(()=>calcOreDispoConsuntivo()),beforeAbs-7.5);
+close(await reopened.evaluate(()=>calcOreDispoConsuntivo()),beforeAbs-8);// D-437: una giornata vale contratto ÷ giorni (40 ÷ 5), come nelle ore dovute, anche se nel modulo è scritto 7,5
 assert.equal(await reopened.evaluate(()=>_maxTestePresidioDisponibili(0,9)),11);
 await reopened.evaluate(()=>v73OpenManagerEvent('permesso_ore'));
 await reopened.locator('#v73-e-name').selectOption('TEST 03');
@@ -108,7 +108,7 @@ await reopened.locator('#v73-e-from').fill(week);await reopened.locator('#v73-e-
 await reopened.locator('#v73-e-start').fill('10:00');await reopened.locator('#v73-e-end').fill('11:30');
 await reopened.locator('#v73-event-modal').getByRole('button',{name:'Salva'}).click();
 await reopened.waitForFunction(()=>!document.getElementById('v73-event-modal'));
-close(await reopened.evaluate(()=>calcOreDispoConsuntivo()),beforeAbs-9);
+close(await reopened.evaluate(()=>calcOreDispoConsuntivo()),beforeAbs-9.5);
 assert.equal(await reopened.evaluate(()=>_maxTestePresidioDisponibili(0,9)),11);
 assert.equal(await reopened.evaluate(()=>_maxTestePresidioDisponibili(0,10)),10);
 assert.equal(await reopened.evaluate(()=>_maxTestePresidioDisponibili(0,12)),11);

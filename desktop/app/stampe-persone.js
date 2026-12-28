@@ -11,13 +11,17 @@ const ABS=[[/FERIE/i,'ferie'],[/MALATTIA/i,'malattia'],[/PERMESSO/i,'permesso'],
 const st=()=>typeof D!=='undefined'?D:root.D,p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const day=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);},wd=d=>(d.getDay()+6)%7;
 const H=()=>root.GOPVHours||require('./hours.js');
+const ASS=()=>root.GOPVAssenze||require('./assenze437.js');
 const cat=t=>/^ferie$/i.test(t)?'ferie':/^perm/i.test(t)?'permesso':/^malattia$/i.test(t)?'malattia':'altro';
 /** Riga dell'orario di una persona in una data: settimana aperta, altrimenti storico dei turni. */
 function rowOn(S,name,d){const m=new Date(d);m.setDate(d.getDate()-wd(d));const w=iso(m),g=DAYS[wd(d)],src=S.week_start===w?S.entries:S.storico_turni?.[w];return (src?.[g]||[]).find(r=>r?.dipendente===name)||null;}
 /** Cosa ha fatto la persona in una data: {tipo, ore, attesa, nota} per un'assenza, {segs, ore} per un turno, null se niente. */
 function giorno(S,name,d,quota){const k=iso(d),x=S.ferie_annuali?.[k.slice(0,4)]?.[name]?.[k],row=rowOn(S,name,d),segs=row?H().segments(row):[];
  const no=x&&/richies/i.test(x.tipo||'')&&/respint/i.test(x.stato||'');
- if(x?.tipo&&!no)return {tipo:cat(x.tipo),nome:x.tipo,ore:x.ore>0?+x.ore:quota,attesa:/richies/i.test(x.tipo)&&!/approvat/i.test(x.stato||'')||x.stato==='da_approvare',nota:x.note||'',segs};
+ // D-437: ore dalla stessa regola di Ferie e assenze e del controllo finale; indisponibilità e formazione non sono assenze
+ const z=x?.tipo?ASS().giorno(S,name,k):null;
+ if(z?.voce&&!no&&!/^respint/.test(z.motivo))return {tipo:z.voce,nome:x.sottotipo==='ferie'?'ferie a ore':x.tipo,ore:z.ore,giornata:z.giornata,attesa:/richies/i.test(x.tipo)&&!/approvat/i.test(x.stato||'')||x.stato==='da_approvare',nota:x.note||'',segs};
+ if(z&&!z.voce&&!segs.length&&/^(formazione|indisp_giornata)$/i.test(x.tipo)&&!/^respint/.test(z.motivo))return {tipo:'altro',nome:/^form/i.test(x.tipo)?'formazione':'non disponibile',ore:0,giornata:false,nota:x.note||'',segs};
  const c=String(row?.causale||row?.turno||''),a=ABS.find(([re])=>re.test(c));if(a)return {tipo:a[1],nome:c.toLowerCase(),ore:Math.max(0,quota-H().rowHours(row)),nota:row.note||'',segs};
  return segs.length?{segs,ore:H().rowHours(row)}:null;}
 /** Mesi del periodo con i giorni compresi. */
@@ -53,7 +57,7 @@ function calendario(o){const S=st(),N=o.chi?[o.chi]:nomi(S),fogli=[];
 function presenze(o){const S=st(),N=o.chi?[o.chi]:nomi(S),G=mesi(o.dal,o.al).flatMap(m=>m.giorni).filter(d=>o.giorni[wd(d)]||o.festivi&&festa(iso(d))),schede=[];
  const T={n:0,sab:0,dom:0,fes:0,ore:0,ferie:0,permesso:0,malattia:0,altro:0},K=[['n','Giorni lavorati'],['ore','Ore lavorate'],['sab','Sabati lavorati'],['dom','Domeniche lavorate'],['fes','Festività lavorate'],['ferie','Giorni di ferie'],['permesso','Permessi'],['malattia','Malattia'],['altro','Altre assenze']];
  const righe=N.map(n=>{const r=Object.fromEntries(K.map(([k])=>[k,0])),q=quota(n),det=[];for(const d of G){const x=giorno(S,n,d,q),f=festa(iso(d)),lav=!!x?.segs?.length;let stato='riposo o nessun turno';
-   if(x?.tipo){r[x.tipo]++;stato=(TIPI.find(y=>y[0]===x.tipo)[0]==='altro'?String(x.nome).toLowerCase():{ferie:'ferie',permesso:'permesso',malattia:'malattia'}[x.tipo])+(x.attesa?' (da approvare)':'');}
+   if(x?.tipo){if(x.giornata!==false||x.tipo==='permesso'&&x.ore>0)r[x.tipo]++;stato=(TIPI.find(y=>y[0]===x.tipo)[0]==='altro'?String(x.nome).toLowerCase():{ferie:'ferie',permesso:'permesso',malattia:'malattia'}[x.tipo])+(x.attesa?' (da approvare)':'');}
    if(lav){r.n++;r.ore+=x.tipo?H().rowHours(rowOn(S,n,d)):x.ore;if(wd(d)===5)r.sab++;if(wd(d)===6)r.dom++;if(f)r.fes++;if(!x.tipo)stato='lavora';}
    det.push(`<tr${f||wd(d)===6?' class="we"':''}><td>${DS[wd(d)]} ${p2(d.getDate())}/${p2(d.getMonth()+1)}/${d.getFullYear()}</td><td>${esc(f||'')}</td><td>${esc(stato)}</td><td>${lav?x.segs.map(s=>t(s.from)+'–'+t(s.to)).join(' &nbsp; '):''}</td><td class="n">${lav?hm(H().rowHours(rowOn(S,n,d))):x?.tipo?hm(x.ore):''}</td></tr>`);}
   for(const k in T)T[k]+=r[k];

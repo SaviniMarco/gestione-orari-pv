@@ -384,7 +384,7 @@ function rowHtml(r,i){
  const det=[r.perche&&`<p><b>Causa:</b> ${esc(r.perche)}</p>`,r.reparto&&r.settimana&&`<p><b>Due strade:</b> cambiare le fasce di presidio di ${esc(repName(r.reparto))} oppure accettare una copertura ridotta (es. 80% delle ore del minimo) in Reparti e regole di reparto › «Se le ore non bastano».</p>`,r.disponibilita&&`<p class="p94-disp"><b>Alle ${esc(r.disponibilita.fascia)}:</b> ${r.disponibilita.teorica} persone in organico, ${r.disponibilita.effettiva} disponibili, ${r.disponibilita.fissate} già fissate, ${r.disponibilita.attivita_fuori_presidio} in attività fuori dal presidio, richieste ${r.disponibilita.richiesta} → <b>margine ${r.disponibilita.residua}</b>${r.disponibilita.assenti.length?' · assenti: '+esc(r.disponibilita.assenti.slice(0,6).map(x=>x.nome+' ('+x.motivo+')').join(', ')):''}</p>`,r.nota_livello&&`<p>${esc(r.nota_livello)}</p>`,r.nota_b&&`<p>${esc(r.nota_b)}</p>`,r.dove_correggere&&`<p><b>Dove correggere:</b> ${esc(r.dove_correggere)}</p>`,
   r.presa_in_carico&&`<p>Presa in carico: il minimo non cambia, la segnalazione resta e la pubblicazione non è autorizzata. Colab produrrà una proposta parziale con questa mancanza dichiarata.</p>`].filter(Boolean).join('');
  const rep=r.reparto&&r.settimana?`<button class="ds-btn sec" data-reparto="${esc(r.reparto)}" title="Fasce di presidio del reparto o copertura ridotta accettata (es. 80%)">Apri il reparto</button>`:'';// D-180
- const act=(r.fuori?.proposta&&!locked()?`<button class="ds-btn" data-shiftin="${i}">Sposta a ${esc(r.fuori.proposta)}</button>`:r.fuori?`<button class="ds-btn sec" data-shiftday="${esc(r.giorno)}">Apri il giorno</button>`:'')+(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
+ const act=(r.fuori?.proposta&&!locked()?`<button class="ds-btn" data-shiftin="${i}">Sposta a ${esc(r.fuori.proposta)}</button>`:r.fuori?`<button class="ds-btn sec" data-shiftday="${esc(r.giorno)}">Apri il giorno</button>`:'')+(r.turno_fisso?.length?`<button class="ds-btn sec" data-shiftday="${esc(r.turno_fisso[0])}">Apri ${esc((DAY_NAME[r.turno_fisso[0]]||'').toLowerCase())}</button>`:'')+(r.categoria==='mancanza'&&!locked()?`<button class="ds-btn" data-resolve="${i}">Risolvi</button>`:'')+rep;
  return `<div class="p94-row ${cls}" data-row="${i}"><div class="t"><div class="tag">${esc(tag)}</div><div class="txt">${esc(r.testo)}</div>${det?`<details><summary>Dettagli</summary>${det}</details>`:''}</div>${act}</div>`;
 }
 /** Chiave di raggruppamento: stessa causa = un solo blocco (es. 26 turni a mano senza pausa). */
@@ -414,7 +414,8 @@ function decisionsHtml(){
   +k.map((x,i)=>`<div class="p94-dec" data-dec="ack"><span><b>Mancanza presa in carico:</b> ${esc(x.testo||'')} · il minimo non cambia</span><button class="ds-btn sec" ${dis} data-undo="prese_atto_v94:${i}">Annulla</button></div>`).join('')+eq;
 }
 function render(force){
- const p=document.getElementById('p-prepara94');if(!p)return;const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);
+ const p=document.getElementById('p-prepara94');if(!p)return;if(visible())try{root.GOPVFissi?.ensure();}catch(_){}// D-438
+ const r=compute(),a=r.analisi,repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);
  // Revisione schede 19/12: riepilogo della settimana in cima (giorni speciali con le ore, assenze, budget, lavori) — settimana101.js
  const sumH=root.GOPVSettimana101?.prepHtml?root.GOPVSettimana101.prepHtml(S()):'';
  const s=JSON.stringify([week(),notice,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
@@ -564,8 +565,8 @@ function install(){
   try{_schExportJSON=root._schExportJSON;}catch(_){}}
  // percorso di generazione: «Verifica dati e regole» e «Crea il file per Colab» passano da qui
  const exp=root.v66ExportForColab;
- if(typeof exp==='function'){root.__gopv94Export=()=>{root.__gopv94Bypass=true;try{return exp.apply(root,[]);}finally{root.__gopv94Bypass=false;}};
-  root.v66ExportForColab=function(){if(root.__gopv94Bypass)return exp.apply(this,arguments);let a;try{a=compute().analisi;}catch(_){return exp.apply(this,arguments);}
+ if(typeof exp==='function'){root.__gopv94Export=()=>{try{root.GOPVFissi?.ensure();}catch(_){}root.__gopv94Bypass=true;try{return exp.apply(root,[]);}finally{root.__gopv94Bypass=false;}};
+  root.v66ExportForColab=function(){if(root.__gopv94Bypass)return exp.apply(this,arguments);try{root.GOPVFissi?.ensure();}catch(_){}let a;try{a=compute().analisi;}catch(_){return exp.apply(this,arguments);}
    if(gateOf(a,last.payload).go)return exp.apply(this,arguments);show();};
   try{v66ExportForColab=root.v66ExportForColab;}catch(_){}}
  root.v66RunPrecheck=function(){show();};try{v66RunPrecheck=root.v66RunPrecheck;}catch(_){}

@@ -383,7 +383,13 @@ function analyze(payload,opt={}){
    {reparto:g,turni_richiesti:need,giorni_utilizzabili:have,max_ore_giorno:M.maxDay/60,settimana:true});}
  // ore di contratto non pianificabili
  for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
-  if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
+  // D-438: orario fisso: si dice quale turno, in quale giorno, non sta nell'apertura (prima solo «N giorni lavorabili»)
+  const tf=M.hasTpl(e)?DAYS.filter(d=>M.open[d]&&!M.fixed[e.nome]?.[d]&&M.absence(e,d,null)==='nessun turno fisso valido'&&Object.values(((e.db||{})[d])||{}).some(p=>segments(p).length)):[];
+  if(on(M.mode('ore_contrattuali'))&&due>rc.minuti&&tf.length){const f=L=>L.map(([a,b])=>hm(a)+'–'+hm(b)).join(' / ');
+   add('Ore di contratto non pianificabili',e.nome,
+    `${tf.map(d=>`${d} il turno fisso (${Object.entries(e.db[d]).filter(([,p])=>segments(p).length).map(([k,p])=>`${k} ${f(segments(p))}`).join(', ')}) non sta nell’orario del negozio ${hm(M.open[d][0])}–${hm(M.open[d][1])}`).join('; ')}. Senza ${tf.length===1?'quel giorno':'quei giorni'} si possono pianificare ${h1(rc.minuti/60)} h su ${h1(due/60)}`,
+    `${P_GRIGLIA}: scrivi il turno di ${tf.join(' e ')} (per esempio con l’ingresso all’apertura); oppure ${P_FERIE}: ferie o permesso a ore`,{persona:e.nome,turno_fisso:tf});}
+  else if(on(M.mode('ore_contrattuali'))&&due>rc.minuti)add('Ore di contratto non pianificabili',e.nome,
    `servono ancora ${h1(due/60)} h ma al massimo se ne possono pianificare ${h1(rc.minuti/60)} h (${rc.giorni} giorni lavorabili dopo riposi`+
    (fx.length?`, turni fissati ${fx.join(' ')}`:'')+`, assenze e massimo ${h1(M.maxDay/60)} h al giorno)`,
    (fx.length?`${P_GRIGLIA}: turni fissati della persona; `:'')+`${P_PERSONE} -> «Ore settimanali di contratto» / «Giorni lavorativi a settimana»; ${P_FERIE}: assenze; ${P_REGOLE} -> Riposi`,{persona:e.nome});}
@@ -559,7 +565,10 @@ function groupCoverage(payload,opt={}){
 function generalPayload(payload){
  const p=JSON.parse(JSON.stringify(payload||{}));
  for(const e of p.dipendenti||[]){e.in_ferie_settimana=false;e.indisponibile_settimana=[];e.dettaglio_indisponibilita=[];e.fasce_orarie_indisp={};
-  e.ore_lavorate_fuori_pv={};delete e.ore_assenza_parziale;delete e.ore_assenza_per_giorno;}
+  e.ore_lavorate_fuori_pv={};
+  // D-438: dove il turno è già scritto (bloccato o fisso) resta com'è, e con lui le ore a ferie o permesso di quel giorno
+  const part=e.ore_assenza_parziale||{},scritto=d=>[['turni_manual_locked',true],['turni_esistenti',!!e.fisso]].some(([k,ok])=>ok&&((p[k]||{})[d]||[]).some(r=>r?.nome===e.nome&&!String(r.causale||'').trim()&&rowMinutes(r)>0));
+  delete e.ore_assenza_parziale;delete e.ore_assenza_per_giorno;const keep=Object.fromEntries(Object.entries(part).filter(([d])=>scritto(d)));if(Object.keys(keep).length)e.ore_assenza_parziale=keep;}
  const noAbs=rows=>(rows||[]).filter(r=>!r||!String(r.causale||'').trim());
  for(const k of ['turni_esistenti','turni_manual_locked'])if(p[k])for(const d of Object.keys(p[k]))p[k][d]=noAbs(p[k][d]);
  p.indisponibilita_settimana={};p.fasce_orarie_indisp={};p.ore_lavorate_fuori_pv={};

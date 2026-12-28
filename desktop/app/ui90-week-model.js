@@ -57,6 +57,7 @@ function rowFor(D,g,n){return (D.entries?.[g]||[]).find(r=>r?.dipendente===n)||n
 /** Scrive una cella (persona × giorno). Non cancella mai righe: svuota i campi orari/causale. */
 function writeCell(D,name,g,parsed){
  if(!parsed||parsed.error)throw new Error(parsed?.error||'Valore non valido');
+ root.GOPVFissi?.touched(D,name,g);// D-438: da qui decide la persona, non più l'adattamento automatico
  D.entries=D.entries||{};const list=D.entries[g]=Array.isArray(D.entries[g])?D.entries[g]:[];
  let row=list.find(r=>r?.dipendente===name);
  if(!row&&parsed.kind==='clear')return null;

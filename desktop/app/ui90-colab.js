@@ -31,7 +31,8 @@ function calcBox(c,D){const S=root.GOPVCalcSettings;if(!S)return '';
 /** D-421: i turni fissi fuori dall'apertura non impediscono il calcolo, ma il risultato non si potrà approvare: si dice prima. */
 function fuoriBox(g){const L=g.fuori||[];if(!L.length)return '';
  return `<div class="u-alert warn" data-fuori421 style="margin:0"><b>${L.length===1?'Un turno fisso è':L.length+' turni fissi sono'} fuori dall’orario di apertura: l’orario calcolato non si potrà approvare.</b>${L.slice(0,4).map(x=>`<div>${esc(x)}</div>`).join('')}${L.length>4?`<div>e altri ${L.length-4}</div>`:''}<button class="ds-btn sec" style="margin-top:6px" ${U.go('gopvPrepare94')}>${L.length===1?'Spostalo':'Spostali'} prima del calcolo <span aria-hidden="true">→</span></button></div>`;}
-function render(c,D){const b=blockers(D),g=b.length?null:gateOf(),{exported,imported}=progress(D),R=root.GOPV96Runs;
+function render(c,D){try{if(root.GOPVFissi?.plan(D).ops.length)setTimeout(()=>root.GOPVFissi.ensure(),0);}catch(_){}// D-438
+ const b=blockers(D),g=b.length?null:gateOf(),{exported,imported}=progress(D),R=root.GOPV96Runs;
  let est={estimate:['?','?'],max:0};try{est=root.GOPV82.timing(root._v61SolverComplexity?.(),D.scheduler_cfg?.tempo_max_a_min);}catch(_){}
  const s1=exported?'done':b.length?'block':'cur',s2=imported?'done':exported?'cur':'',s3=imported?'done':exported?'cur':'';
  const rows=Object.values(D.entries||{}).flat().filter(r=>r?.dipendente&&root.GOPVHours?.rowMinutes(r)>0).length;

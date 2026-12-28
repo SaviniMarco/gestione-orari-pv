@@ -7,14 +7,15 @@
 const U=root.GOPVUI;if(!U)return;
 const {esc,fmt}=U;
 let ctx=null;
-const TYPES=[['ferie','Ferie','F'],['permesso','Permesso (giornata)','P'],['permesso_ore','Permesso a ore','Ph'],['malattia','Malattia','M'],['formazione','Formazione','Fo'],['congedo','Congedo','C'],['maternita','Maternità','Ma'],['assenza','Assenza non retribuita','A'],['aspettativa','Aspettativa','As'],['festivita','Festività','Fe'],['indisp_giornata','Non disponibile (giornata)','ND'],['indisp_oraria','Non disponibile (fascia oraria)','Nh'],['vincolo_pianif','Vincolo di pianificazione','V'],['evita_giornata','Da evitare se possibile (giornata)','Ev'],['evita_oraria','Da evitare se possibile (fascia oraria)','Ev']];
+const TYPES=[['ferie','Ferie','F'],['permesso','Permesso (giornata)','P'],['permesso_ore','Permesso a ore','Ph'],['ferie_ore','Ferie a ore','Fh'],['malattia','Malattia','M'],['formazione','Formazione','Fo'],['congedo','Congedo','C'],['maternita','Maternità','Ma'],['assenza','Assenza non retribuita','A'],['aspettativa','Aspettativa','As'],['festivita','Festività','Fe'],['indisp_giornata','Non disponibile (giornata)','ND'],['indisp_oraria','Non disponibile (fascia oraria)','Nh'],['vincolo_pianif','Vincolo di pianificazione','V'],['evita_giornata','Da evitare se possibile (giornata)','Ev'],['evita_oraria','Da evitare se possibile (fascia oraria)','Ev']];
 // D-408: «da evitare» non è un'assenza: sta in turni_db[nome].da_evitare (indisp390.js), qui si inserisce e si vede.
 const EVITA=t=>/^evita_/.test(String(t||'')),IFX=()=>root.GOPVIndispFisse;
-const PARTIAL=new Set(['permesso_ore','permesso_parziale','indisp_oraria','vincolo_pianif','evita_oraria']);
+const PARTIAL=new Set(['permesso_ore','ferie_ore','permesso_parziale','indisp_oraria','vincolo_pianif','evita_oraria']);
 const label=t=>TYPES.find(x=>x[0]===String(t).toLowerCase())?.[1]||String(t||'');
 const code=t=>TYPES.find(x=>x[0]===String(t).toLowerCase())?.[2]||String(t||'?').slice(0,2);
 // D-391: maternità = evento «congedo» con sottotipo (stesse regole di ore e di calcolo, nome, sigla e codice Zucchetti propri)
-const tk=e=>String(e?.sottotipo||e?.tipo||'');
+const tk=e=>e?.sottotipo==='ferie'?'ferie_ore':String(e?.sottotipo||e?.tipo||'');// D-437: ferie a ore = permesso_ore con sottotipo
+const SOTTO={maternita:['congedo','maternita'],ferie_ore:['permesso_ore','ferie']};
 const cls=t=>String(t||'').toLowerCase().replace(/[^a-z_]/g,'');
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -63,14 +64,16 @@ function evitaDetail(D,s){const x=IFX()?.evitaOn(D,s.n,s.k);if(!x)return '';
  <div class="u-chips" style="margin-top:10px">${x.data?`<button class="ds-btn sec" data-u="rmevita" data-k="${esc(s.n+'|'+s.k)}">Togli questo giorno</button>`:'<span class="u-muted">Regola fissa della scheda dipendente (Disponibilità): si toglie da lì.</span>'}<button class="ds-btn link" data-u="new">Inserisci un’assenza in questo giorno</button></div></div>`;}
 function detail(D,c){const s=c.cell;if(!s)return '';const e=ev(D,s.n,s.k);if(!e)return evitaDetail(D,s);const st=status(e);
  return `<div class="u-card" data-key="det"><h2>${esc(s.n)} · ${new Date(s.k+'T12:00:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</h2>
- <div class="u-kv"><span>Tipo</span><b><span class="ev ${cls(tk(e))}" style="padding:0 6px;border-radius:3px">${esc(label(tk(e)))}</span></b><span>Ore</span><b>${U.ore(U.num(e.ore))} h${(e.fasce_orarie||[]).length?' · '+esc(e.fasce_orarie.map(f=>f.dal+'–'+f.al).join(', ')):e.fascia_dal?` · ${esc(e.fascia_dal)}–${esc(e.fascia_al)}`:''}</b><span>Stato</span><b class="${st==='da_approvare'?'warn':st==='respinto'?'bad':'ok'}">${st==='da_approvare'?'in attesa':st}</b>${e.note?`<span>Note</span><b>${esc(e.note)}</b>`:''}</div>
+ <div class="u-kv"><span>Tipo</span><b><span class="ev ${cls(tk(e))}" style="padding:0 6px;border-radius:3px">${esc(label(tk(e)))}</span></b><span>Ore</span><b data-abs-vale>${esc(vale(D,s.n,s.k)||'0 h')}${(e.fasce_orarie||[]).length?' · '+esc(e.fasce_orarie.map(f=>f.dal+'–'+f.al).join(', ')):e.fascia_dal?` · ${esc(e.fascia_dal)}–${esc(e.fascia_al)}`:''}</b><span>Stato</span><b class="${st==='da_approvare'?'warn':st==='respinto'?'bad':'ok'}">${st==='da_approvare'?'in attesa':st}</b>${e.note?`<span>Note</span><b>${esc(e.note)}</b>`:''}</div>
  ${st==='da_approvare'&&root.GOPVFerie?(()=>{try{const r=root.GOPVFerie.pendingRequest(D,s.n,s.k);return r?`<p class="u-note">Richiesta dal ${esc(r.dal)} al ${esc(r.al)}.</p>`+simHtml(root.GOPVFerie.simulate(D,r)):'';}catch(e){return '';}})():''}
  ${e.source===root.GOPVIndispFisse?.SRC?`<p class="u-note">Indisponibilità fissa della scheda dipendente (Disponibilità). Eliminandola togli solo questo giorno.</p>`:''}
+ ${e.source===root.GOPVFissi?.SRC?'<p class="u-note">Messe dal programma: il negozio quel giorno ha un orario diverso e il turno fisso è più corto. Se le elimini il turno resta adattato e le ore vanno recuperate a mano.</p>':''}
  <div class="u-chips" style="margin-top:10px">${st==='da_approvare'?`<button class="ds-btn" data-u="approve" data-k="${esc(s.n+'|'+s.k)}">Approva</button><button class="ds-btn sec" data-u="reject" data-k="${esc(s.n+'|'+s.k)}">Respingi</button>`:''}<button class="ds-btn sec" data-u="remove" data-k="${esc(s.n+'|'+s.k)}">Elimina questo giorno</button></div></div>`;}
 
 function render(c,D){ctx=c;const mo=month(c,D),wk=weekKeys(D),ns=names(D),pend=pending(D);
  // Pannello laterale solo con un modulo o un dettaglio aperto: altrimenti il mese occupa tutta la larghezza.
  const side=c.form?form(D,c):detail(D,c)||'';
+ const cache=new Map();
  const mname=new Date(mo.y,mo.m-1,1).toLocaleDateString('it-IT',{month:'long',year:'numeric'});
  let tot={};for(const n of ns)for(const d of mo.days){const e=ev(D,n,key(d));if(e)tot[cls(tk(e))]=(tot[cls(tk(e))]||0)+1;}
  const weekAbs=ns.reduce((a,n)=>a+[...wk].filter(k=>ev(D,n,k)).length,0);
@@ -84,16 +87,19 @@ function render(c,D){ctx=c;const mo=month(c,D),wk=weekKeys(D),ns=names(D),pend=p
  <div class="${side?'u-master':'u-full'}"><div class="u-card" style="padding:10px 0 0">
   <div class="u-search" style="padding:0 12px"><button class="ds-btn sec icon" data-u="prev" aria-label="Mese precedente">◀</button><b style="min-width:150px;text-align:center;text-transform:capitalize">${esc(mname)}</b><button class="ds-btn sec icon" data-u="next" aria-label="Mese successivo">▶</button><button class="ds-btn link" data-u="today">mese della settimana</button>
    <span class="u-legend" style="margin-left:auto">${Object.entries(tot).map(([t,n])=>`<span class="ev ${t}">${esc(code(t))}</span> ${esc(label(t))} ${n}`).join(' · ')||'nessuna assenza nel mese'}</span></div>
-  <div class="u-scroll"><table class="u-cal" id="u-cal"><thead><tr><th class="nm">Persona</th>${mo.days.map(d=>{const k=key(d),we=d.getDay()===0||d.getDay()===6;return `<th class="${we?'we':''} ${wk.has(k)?'wk':''}" title="${wk.has(k)?'settimana in pianificazione':''}">${d.getDate()}<small>${'DLMMGVS'[d.getDay()]}</small></th>`;}).join('')}<th class="n" title="Giorni di assenza nel mese">Gg</th><th class="n" title="Ore di assenza nel mese (ore indicate, altrimenti ore di contratto ÷ 7)">Ore<small>mese</small></th><th class="n" title="Ore di assenza nell’anno">Ore<small>anno</small></th></tr></thead><tbody>
-  ${ns.map(n=>{let cnt=0;return `<tr data-key="${esc('c|'+n)}"><th class="nm" scope="row">${esc(n)}</th>${mo.days.map(d=>{const k=key(d),e=ev(D,n,k),we=d.getDay()===0||d.getDay()===6,ex=e?null:IFX()?.evitaOn(D,n,k);if(e)cnt++;const isSel=sel&&sel.n===n&&sel.k===k;
-   return `<td class="d ${we?'we':''} ${isSel?'sel':''}" data-cal="${esc(n+'|'+k)}" title="${e?esc(label(tk(e))+(status(e)==='da_approvare'?' (in attesa)':'')+(e.note?' · '+e.note:'')):ex?'Da evitare se possibile: '+esc(ex.giornata?'tutto il giorno':ex.fasce.map(f=>f.dal+'–'+f.al).join(', ')):'Clicca per inserire un’assenza'}">${e?`<span class="ev ${cls(tk(e))} ${status(e)==='da_approvare'?'attesa':''}">${esc(code(tk(e)))}</span>`:ex?'<span class="ev evita">Ev</span>':''}</td>`;}).join('')}<td class="n">${cnt||''}</td><td class="n">${absH(D,n,mo.days.map(key))||''}</td><td class="n">${absH(D,n,null,mo.days[0])||''}</td></tr>`;}).join('')||`<tr><td class="u-empty" colspan="${mo.days.length+2}">Nessun dipendente.</td></tr>`}
-  </tbody></table></div><p class="u-hint" style="margin:8px 12px">Clicca un giorno per inserire ferie, permessi, malattie o indisponibilità, oppure usa «Nuova assenza» per un periodo. Le assenze della settimana in pianificazione compaiono anche nella griglia dei turni.</p></div>
+  <div class="u-scroll"><table class="u-cal" id="u-cal"><thead><tr><th class="nm">Persona</th>${mo.days.map(d=>{const k=key(d),we=d.getDay()===0||d.getDay()===6;return `<th class="${we?'we':''} ${wk.has(k)?'wk':''}" title="${wk.has(k)?'settimana in pianificazione':''}">${d.getDate()}<small>${'DLMMGVS'[d.getDay()]}</small></th>`;}).join('')}<th class="n" title="Giornate intere di assenza nel mese">Gg</th><th class="n" title="Ore di ferie nel mese, comprese le ferie a ore">Ferie<small>mese</small></th><th class="n" title="Ore di permesso nel mese, a giornata e a ore">Perm.<small>mese</small></th><th class="n" title="Tutte le ore di assenza nel mese: ferie, permessi, malattia e altre assenze">Tot.<small>mese</small></th><th class="n" title="Tutte le ore di assenza nell’anno">Tot.<small>anno</small></th></tr></thead><tbody>
+  ${ns.map(n=>{const T=sums(D,n,mo,cache);return `<tr data-key="${esc('c|'+n)}"><th class="nm" scope="row">${esc(n)}</th>${mo.days.map(d=>{const k=key(d),e=ev(D,n,k),we=d.getDay()===0||d.getDay()===6,ex=e?null:IFX()?.evitaOn(D,n,k);const isSel=sel&&sel.n===n&&sel.k===k;
+   return `<td class="d ${we?'we':''} ${isSel?'sel':''}" data-cal="${esc(n+'|'+k)}" title="${e?esc(label(tk(e))+' · '+vale(D,n,k,cache)+(e.note?' · '+e.note:'')):ex?'Da evitare se possibile: '+esc(ex.giornata?'tutto il giorno':ex.fasce.map(f=>f.dal+'–'+f.al).join(', ')):'Clicca per inserire un’assenza'}">${e?`<span class="ev ${cls(tk(e))} ${status(e)==='da_approvare'?'attesa':''}">${esc(code(tk(e)))}</span>`:ex?'<span class="ev evita">Ev</span>':''}</td>`;}).join('')}<td class="n" data-abs-gg>${T.m.giorni||''}</td><td class="n" data-abs-ferie>${hv(T.m.ferie)}</td><td class="n" data-abs-perm>${hv(T.m.permesso)}</td><td class="n" data-abs-mese title="${esc(dett(T.m))}">${hv(T.m.ore)}</td><td class="n" data-abs-anno title="${esc(dett(T.a))}">${hv(T.a.ore)}</td></tr>`;}).join('')||`<tr><td class="u-empty" colspan="${mo.days.length+6}">Nessun dipendente.</td></tr>`}
+  </tbody></table></div><p class="u-hint" style="margin:8px 12px">Clicca un giorno per inserire ferie, permessi, malattie o indisponibilità, oppure usa «Nuova assenza» per un periodo. Le assenze della settimana in pianificazione compaiono anche nella griglia dei turni.<br>Un giorno intero vale le ore di contratto divise per i giorni di lavoro, al massimo per i giorni di lavoro della settimana; permessi e ferie a ore valgono la fascia scritta. Giorni chiusi, richieste in attesa e indisponibilità non contano. Sono le stesse ore che si tolgono dalle ore dovute.</p></div>
  ${side?`<div>${side}</div>`:''}</div></div>`;}
 
-/** Ore di assenza (stessa regola della vista classica «H/MESE · H/ANNO»: ore indicate, altrimenti contratto ÷ 7). */
-function absH(D,n,keys,ref){const y=String((keys?.[0]||key(ref)).slice(0,4)),m=D.ferie_annuali?.[y]?.[n]||{},fte=U.num(D.turni_db?.[n]?.fte)||40;let h=0;
- for(const [k,e] of Object.entries(m)){if(!e||(keys&&!keys.includes(k))||status(e)==='respinto')continue;h+=e.ore!=null&&e.ore!==''?U.num(e.ore):fte/7;}
- return h?U.ore(h):'';}
+/** D-437: ore dalla regola unica GOPVAssenze (la stessa delle ore dovute): mese e anno di una persona. */
+function sums(D,n,mo,cache){const A=root.GOPVAssenze,k=mo.days.map(key),y=k[0].slice(0,4);return {m:A.totali(D,n,k[0],k[k.length-1],cache),a:A.totali(D,n,y+'-01-01',y+'-12-31',cache)};}
+const hv=v=>v>0?U.ore(v):'';
+const VOCI=[['ferie','ferie'],['permesso','permessi'],['malattia','malattia'],['altro','altre assenze']];
+const dett=t=>VOCI.filter(([k])=>t[k]>0).map(([k,l])=>`${l} ${U.ore(t[k])} h`).join(', ')||'nessuna ora';
+/** Che cosa vale un giorno: «6 h» oppure il motivo per cui vale 0. */
+function vale(D,n,k,cache){const x=root.GOPVAssenze.giorno(D,n,k,cache);return !x?'':x.ore>0?U.ore(x.ore)+' h':'0 h'+(x.motivo?' ('+x.motivo+')':'');}
 const TOOLS=[['_v62CheckCalendario',[true],'Controlla il calendario','cerca assenze incoerenti con i turni'],['_v62SyncCalendario',[],'Allinea calendario e turni','riporta nella griglia le assenze del calendario e viceversa'],['_v62BackupCalendario',[],'Scarica copia del calendario','file JSON di sicurezza'],['_v62ExportRotazioni',[],'Esporta le rotazioni','weekend, aperture e chiusure per persona']];
 function tools(){return TOOLS.filter(([f])=>typeof root[f]==='function').map(([f,a,l,h])=>`<button type="button" class="ds-btn link" role="menuitem" ${U.go(f,a)}>${esc(l)}<small>${esc(h)}</small></button>`).join('');}
 function readForm(box){const f={...(ctx.form||{})};box.querySelectorAll('[data-ff]').forEach(i=>{f[i.dataset.ff]=i.value;});return f;}
@@ -103,7 +109,7 @@ function save(box){const f=readForm(box);ctx.form=f;
  if(EVITA(f.tipo)){let fs=[];if(f.tipo==='evita_oraria'){const a=root.GOPVWeek?.clock(f.dalle||''),b=root.GOPVWeek?.clock(f.alle||'',true);if(!a||!b||a>=b){ctx.err='Indica una fascia oraria valida (es. 09:00 – 13:00).';U.rerender();return;}fs=[{dal:a,al:b}];}
   try{let k=0;ctx.form=null;ctx.err='';ctx.sim=null;ctx.cell={n:f.dipendente,k:f.data_dal};U.commit(D=>{k=IFX().setEvita(D,f.dipendente,f.data_dal,f.data_al||f.data_dal,fs,f.note);});root.notify?.(`Salvato: ${k} ${k===1?'giorno':'giorni'} da evitare se possibile.`);}
   catch(e){ctx.err=e.message;U.rerender();}return;}
- const input={dipendente:f.dipendente,tipo:f.tipo==='maternita'?'congedo':f.tipo||'ferie',...(f.tipo==='maternita'?{sottotipo:'maternita'}:{}),data_dal:f.data_dal,data_al:f.data_al||f.data_dal,stato:f.stato||'approvato',note:f.note||'',source:'ui90'};
+ const input={dipendente:f.dipendente,tipo:SOTTO[f.tipo]?.[0]||f.tipo||'ferie',...(SOTTO[f.tipo]?{sottotipo:SOTTO[f.tipo][1]}:{}),data_dal:f.data_dal,data_al:f.data_al||f.data_dal,stato:f.stato||'approvato',note:f.note||'',source:'ui90'};
  if(PARTIAL.has(input.tipo)){const a=root.GOPVWeek?.clock(f.dalle||''),b=root.GOPVWeek?.clock(f.alle||'',true);if(!a||!b||a>=b){ctx.err='Indica una fascia oraria valida (es. 09:00 – 13:00).';U.rerender();return;}input.fasce_orarie=[{dal:a,al:b}];}
  try{const r=root.v73SaveCalendarEvent(input);ctx.form=null;ctx.err='';ctx.sim=null;ctx.cell={n:input.dipendente,k:input.data_dal};
   root.notify?.(`Assenza salvata: ${r?.count||1} ${r?.count===1?'giorno':'giorni'}.`);U.rerender();}
@@ -113,7 +119,7 @@ function action(a,b){const D=U.state();const [n,k]=(b.dataset.k||'').split('|');
  if(a==='new'){ctx.sim=null;const wk=D.week_start||key(new Date());ctx.form={dipendente:ctx.cell?.n||names(D)[0],data_dal:ctx.cell?.k||wk,data_al:ctx.cell?.k||wk,tipo:'ferie',stato:'approvato'};ctx.err='';U.rerender();return;}
  if(a==='cancel'){ctx.form=null;ctx.err='';ctx.sim=null;U.rerender();return;}
  if(a==='simula'){const f=readForm(b.closest('.ui90'));ctx.form=f;if(!f.dipendente||!f.data_dal){ctx.err='Indica persona e data di inizio.';U.rerender();return;}
-  try{const rq={nome:f.dipendente,dal:f.data_dal,al:f.data_al||f.data_dal,tipo:f.tipo||'ferie'};// audit 14/12 (CR-01): tipo e fascia della richiesta, non sempre giornata intera
+  try{const rq={nome:f.dipendente,dal:f.data_dal,al:f.data_al||f.data_dal,tipo:f.tipo==='ferie_ore'?'permesso_ore':f.tipo||'ferie'};// audit 14/12 (CR-01): tipo e fascia della richiesta, non sempre giornata intera
    if(PARTIAL.has(f.tipo)){const x=root.GOPVWeek?.clock(f.dalle||''),y=root.GOPVWeek?.clock(f.alle||'',true);if(!x||!y||x>=y){ctx.err='Indica una fascia oraria valida (es. 09:00 – 13:00).';U.rerender();return;}rq.fascia_dal=x;rq.fascia_al=y;}
    ctx.sim=root.GOPVFerie.simulate(D,rq);ctx.err='';}catch(e){ctx.err=e.message;}U.rerender();return;}
  if(a==='save'){save(b.closest('.ui90'));return;}
@@ -132,5 +138,5 @@ function bind(box){if(box.__u90abs)return;box.__u90abs=true;
  box.addEventListener('change',e=>{if(e.target.matches('[data-ff="tipo"]')){ctx.form=readForm(box);U.rerender();}});}
 
 U.screen({id:'absences',title:'Ferie e assenze',panels:['ferie'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.ferie_annuali,D.scheduler_cfg,D.calendario_v330,D.turni_db&&Object.entries(D.turni_db).map(([n,p])=>[n,p?.da_evitare,p?.indisp_fisse]),D._dipOrdine,D.week_start,D.richieste_ferie?.length,D.richieste_cambio_turno_v69?.length,c.month,c.cell,c.form,c.err])});
+ sig:(D,c)=>JSON.stringify([D.ferie_annuali,D.week_status_by_week,D.produttivita?.annual86,D.scheduler_cfg,D.calendario_v330,D.turni_db&&Object.entries(D.turni_db).map(([n,p])=>[n,p?.da_evitare,p?.indisp_fisse]),D._dipOrdine,D.week_start,D.richieste_ferie?.length,D.richieste_cambio_turno_v69?.length,c.month,c.cell,c.form,c.err])});
 })(typeof window!=='undefined'?window:globalThis);
