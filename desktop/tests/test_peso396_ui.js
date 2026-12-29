@@ -24,7 +24,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  // 1) quadro e scheda
  a.match(await p.locator(R+'.r393-tab thead').innerText(),/Peso/);
  const box=p.locator(R+'[data-r396]');a.match(await box.innerText(),/Peso sulla curva ingressi, oltre i minimi/);
- a.match(await box.innerText(),/Automatico/);a.match(await box.innerText(),/con il 20% e 10 persone previste in quella fascia, il reparto ne chiede 2/);
+ a.match(await box.innerText(),/Automatico/);a.match(await box.innerText(),/con il 20% e 10 persone previste ne chiede 2/);
  const auto=await p.evaluate(()=>GOPV95Presidi.autoPesi(D));const tot=Object.values(auto).reduce((x,y)=>x+y,0);
  a.ok(Object.keys(auto).length>=1&&tot>=98&&tot<=102,'pesi automatici che fanno 100: '+JSON.stringify(auto));
  console.log('PASS quadro con colonna «Peso» e riquadro nella scheda; automatico = quota delle preferibili '+JSON.stringify(auto));

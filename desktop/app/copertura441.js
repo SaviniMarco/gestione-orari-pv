@@ -63,7 +63,7 @@ function perColab(D,bloccati,riposo){const out=domenicaPrima(D);for(const r of b
 /** Crea l’orario: prima del calcolo. */
 function prepHtml(D,locked){const L=spenti(D);if(!L.length)return '';
  return `<div class="p94-notice c441" data-c441="spenti" role="note"><b>I minimi dei reparti sono spenti.</b> Il calcolo segue la curva degli ingressi ma non controlla se in ogni reparto c’è qualcuno: può restare vuoto per ore.
- <div style="margin:6px 0">Accendendoli chiede, nelle fasce già scritte: ${L.map(x=>`<button type="button" class="ds-btn link" data-reparto="${esc(x.nome)}" title="Apri il reparto per cambiare fasce e persone">${esc(x.nome)}</button> ${x.obl?`${x.obl} ${x.obl===1?'obbligatoria':'obbligatorie'}`:`${x.pref} ${x.pref===1?'preferibile':'preferibili'}`}`).join(' · ')}. Più persone rendi obbligatorie, meno il calcolo può seguire gli ingressi.</div>
+ <div style="margin:6px 0">Accendendoli chiede, nelle fasce già scritte: ${L.map(x=>`<button type="button" class="ds-btn link" data-reparto="${esc(x.nome)}" title="Apri il reparto per cambiare fasce e persone">${esc(x.nome)}</button> ${x.obl?`minimo ${x.obl} fisso`:`minimo ${x.pref}`}`).join(' · ')}. Più minimi fissi metti, meno il calcolo può seguire gli ingressi.</div>
  ${locked?'':'<button type="button" class="ds-btn sec" data-c441-on>Accendi i minimi dei reparti</button>'}</div>`;}
 function accendi(D){const c=D.scheduler_cfg=D.scheduler_cfg||{},r=c.rules_v61=c.rules_v61||{};(r.vincoli=r.vincoli||{}).presidio_min_reparto='hard';}
 /** Verifica e pubblicazione: dopo il calcolo. */

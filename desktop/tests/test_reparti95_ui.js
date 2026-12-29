@@ -39,9 +39,9 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.locator(R+'select[data-r95f="0|0|al"]').count(),1,'«Alle» a tendina');
  await sel('[data-r95f="0|0|al"]','14:00');await fill('[data-r95f="0|0|min"]','2');
  await click('[data-u="r95addf"]');await fill('[data-r95f="0|1|des"]','3');
- G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI,[{dal:'',al:'14:00',min:2,des:2,obl:1},{dal:'14:00',al:'15:00',min:2,des:3,obl:1}],'la nuova fascia parte dalle 14, dura un’ora e copia i numeri');
- await fill('[data-r95f="0|1|obl"]','3');G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI[1],{dal:'14:00',al:'15:00',min:3,des:3,obl:3},'obbligatorie 3: preferibili e «se avanzano» salgono');
- await fill('[data-r95f="0|1|des"]','1');G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI[1],{dal:'14:00',al:'15:00',min:1,des:1,obl:1},'«se avanzano» 1: le altre scendono');
+ G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI,[{dal:'',al:'14:00',min:2,des:2,obl:2},{dal:'14:00',al:'15:00',min:2,des:3,obl:2}],'la nuova fascia parte dalle 14, dura un’ora e copia i numeri');
+ await fill('[data-r95f="0|1|min"]','3');G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI[1],{dal:'14:00',al:'15:00',min:3,des:3,obl:3},'minimo fisso 3: il «vorrei» sale');
+ await fill('[data-r95f="0|1|des"]','1');G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI[1],{dal:'14:00',al:'15:00',min:1,des:1,obl:1},'«vorrei» 1: il minimo scende');
  await fill('[data-r95f="0|1|des"]','3');
  await sel('[data-r95f="0|1|dal"]','13:00');
  a.match(await errText(),/si sovrappongono/);G=await st();a.equal(G[0].presidio_v95.fasce.FERIALI[1].dal,'14:00','fascia sovrapposta non salvata');
@@ -50,7 +50,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await sel('[data-r95f="0|1|al"]','');await click('[data-u="r95addf"]');
  G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI.slice(1),[{dal:'14:00',al:'15:00',min:1,des:3,obl:1},{dal:'15:00',al:'',min:1,des:3,obl:1}],'ultima fascia fino alla chiusura: «Aggiungi fascia» la divide');
  await click('[data-u="r95delf"][data-k="0|2"]');await sel('[data-r95f="0|1|al"]','15:00');
- G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI,[{dal:'',al:'14:00',min:2,des:2,obl:1},{dal:'14:00',al:'15:00',min:1,des:3,obl:1}]);
+ G=await st();a.deepEqual(G[0].presidio_v95.fasce.FERIALI,[{dal:'',al:'14:00',min:2,des:2,obl:2},{dal:'14:00',al:'15:00',min:1,des:3,obl:1}]);
  console.log('PASS fasce: tendine, obbligatorie ≤ preferibili ≤ se avanzano ore, aggiunta che continua o divide; sovrapposizione e valore non numerico rifiutati');
 
  // 3. Opzioni del reparto.
@@ -86,7 +86,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload);
  a(pay,'file per Colab creato in prova');
  const cas=pay.gruppi_presidio.find(g=>g.nome==='CASSE');
- a.deepEqual(cas.fasce_v95.LUN,[{dal:'',al:'14:00',min:2,des:2,obl:1},{dal:'14:00',al:'15:00',min:1,des:3,obl:1}]);a.equal(cas.v395,true);
+ a.deepEqual(cas.fasce_v95.LUN,[{dal:'',al:'14:00',min:2,des:2,obl:2},{dal:'14:00',al:'15:00',min:1,des:3,obl:1}]);a.equal(cas.v395,true);
  a.deepEqual(cas.fasce_v95.MAR,[],'8 dicembre festivo: nessuna fascia');a.equal(cas.fasce_v95.VEN[1].des,4);
  a.deepEqual(cas.festivi_v95,['MAR']);a.equal(cas.modalita_v95,'soft');a.equal(cas.min,0);a.equal(cas.target,0,'«Righe» non diventa più target');
  a.equal(pay.gruppi_presidio.some(g=>g.nome==='ATTREZZI'),false,'reparto non pianificato fuori dal file');

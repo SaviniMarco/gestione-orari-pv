@@ -37,7 +37,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 2. Le ore bastano? (CASSE con minimo 3 su tutto l'orario: non bastano)
  await p.evaluate(()=>{const g=D.gruppi_presidio[0];GOPV95Presidi.ensure(g);g.presidio_v95.fasce.FERIALI=[{dal:'',al:'',min:3,des:3}];g.presidio_v95.fasce.SAB=[{dal:'',al:'',min:3,des:3}];GOPVUI.rerender();});
- await click('tr[data-u="r95sel"]:nth-of-type(1)');a.match(await p.locator(R+'.r95-pane').innerText(),/Se avanzano ore: persone in più/,'spiegazione obbligatorie/preferibili/se avanzano ore');
+ await click('tr[data-u="r95sel"]:nth-of-type(1)');a.match(await p.locator(R+'.r95-pane').innerText(),/quante ne vorresti quando le ore bastano/,'spiegazione obbligatorie/preferibili/se avanzano ore');
  await click('[data-u="r95check"]');await p.locator(R+'.r95-pane table.u-tab >> text=Coperte max').waitFor();
  const pane=await p.locator(R+'.r95-pane').innerText();
  a.match(pane,/CASSE\s+\d+ h\s+\d+ h\s+\d+ h\s+\d+%\s+100%\s+✗ mancano/);a.match(pane,/Due strade/);a.match(pane,/Fasce in cui il minimo non si può coprire/);
@@ -45,11 +45,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS le ore bastano?: tabella per reparto con richieste/coperte/mancano/%, fasce scoperte, due strade, suggerito «'+sug+'»');
  await click('[data-u="r95accept"]');
  const after=await p.evaluate(()=>({pct:D.gruppi_presidio[0].presidio_v95.copertura_pct,pay:GOPV92Coverage.dryRunPayload().payload.gruppi_presidio.find(g=>g.nome==='CASSE')}));
- a.equal(after.pct,pct);a.equal(after.pay.modalita_v95,'soft');a.equal(after.pay.copertura_min_pct_v96,pct);
+ a.equal(after.pct,undefined);a.equal(after.pay.modalita_v95,'soft');a.deepEqual([after.pay.fasce_v95.LUN[0].pct_min,after.pay.fasce_v95.LUN[0].obl],[pct,0]);
  a.match(await p.locator(R+'tr[data-u="r95sel"]:nth-of-type(1)').innerText(),new RegExp(pct+'%'));
- await click(`[data-u="r95set"][data-k="0|copertura_pct|100"]`);
- a.equal(await p.evaluate(()=>D.gruppi_presidio[0].presidio_v95.copertura_pct),undefined,'«Tutto il minimo» toglie la soglia');
- console.log(`PASS copertura accettata: ${pct}% salvato, file per Colab con minimo flessibile + quota ${pct}%; «Tutto il minimo» la toglie`);
+ await p.locator(R+'[data-r95f="0|0|rmin"]').selectOption('100');await delay(300);
+ a.deepEqual(await p.evaluate(()=>{const f=D.gruppi_presidio[0].presidio_v95.fasce.FERIALI[0];return [f.obl,f.mp];}),[3,undefined],'«fisso» toglie la percentuale');
+ console.log(`PASS copertura accettata: ${pct}% salvato, file per Colab con minimo flessibile + quota ${pct}% per fascia; «fisso» la toglie`);
 
  // 3. Menu
  const icons=await p.$$eval('#gopv-nav .item .ico',xs=>xs.map(x=>x.textContent));

@@ -14,7 +14,7 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'cop-'));
  const made=await p.evaluate('('+seed.toString()+')()');a.ok(!made.actErr?.length,'seed');await p.evaluate(()=>gopvSaveNow('manual'));await p.reload();
  await p.waitForFunction(()=>window.__GOPV_READY__===true&&document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>6000);
  await p.evaluate(()=>{GOPVUI.commit(D=>{const r=D.scheduler_cfg.rules_v61=D.scheduler_cfg.rules_v61||{};(r.vincoli=r.vincoli||{}).presidio_min_reparto='off';GOPV95Presidi.ensureAll(D);D.gruppi_presidio.filter(g=>g.nome!=='CASSA').slice(0,3).forEach(g=>{const f=[{dal:'',al:'',min:1,des:1,obl:1}];Object.assign(g.presidio_v95,{attivo:true,pianificato:true,conta_commerciale:true,versione:2});g.presidio_v95.fasce={FERIALI:f,SAB:f,DOM:f,FESTIVI:'DOM'};});});});
- await go('prep');const box=p.locator('[data-c441="spenti"]');a.equal(await box.count(),1);a.match(await box.innerText(),/minimi dei reparti sono spenti[\s\S]*(obbligatori|preferibil)/);
+ await go('prep');const box=p.locator('[data-c441="spenti"]');a.equal(await box.count(),1);a.match(await box.innerText(),/minimi dei reparti sono spenti[\s\S]*minim/);
  await p.screenshot({path:'/tmp/s/c441a.png'}).catch(()=>{});
  await go('colab');a.equal(await p.locator('[data-c441="colab"]').count(),1,'avviso anche in Crea l’orario');await go('prep');
  await box.locator('[data-c441-on]').click();await delay(900);a.equal(await box.count(),0,'accesi: avviso sparito');a.equal(await p.evaluate(()=>D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto),'hard');

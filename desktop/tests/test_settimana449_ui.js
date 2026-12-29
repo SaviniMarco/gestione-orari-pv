@@ -39,6 +39,9 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'flu-'));
  await p.evaluate(()=>document.activeElement?.blur());await p.keyboard.press('Control+z');await delay(900);a.equal((await st()).y[0],2,'Annulla');
  await p.locator('#p-cop449 [data-u="base449"]').click();await delay(900);s=await st();a.equal(s.wk,false);a.deepEqual(s.y,s0.y);
  console.log('PASS Ore e copertura: minimo fisso o al 90%, vorrei all’80% solo per questa settimana; ore che non bastano dette subito; ritorno alla base');
+ // minimi spenti: si accendono da qui
+ await p.evaluate(()=>GOPVUI.commit(D=>{D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto='off';}));await delay(700);await p.locator('#p-cop449 [data-c441-on]').click();await delay(700);
+ a.equal(await p.evaluate(()=>D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto),'hard');a.equal(await p.locator('#p-cop449 [data-c441-on]').count(),0);console.log('PASS minimi dei reparti spenti: si accendono da Ore e copertura');
  // 4) misure: niente scorrimento orizzontale
  for(const [w,h] of [[1366,768],[1024,768]]){await p.setViewportSize({width:w,height:h});for(const id of ['giorni','lavori','ore','prep','negozio','reparti']){await go(id);const o=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);a.ok(o<=1,`${w} ${id}: ${o}px`);}}
  a.deepEqual(errs,[]);console.log('PASS 1366 e 1024: nessuno scorrimento orizzontale, nessun errore');await b.close();process.exit(0);

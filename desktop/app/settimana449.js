@@ -99,7 +99,7 @@ function giornoHtml(c,D){let m=null;try{m=root.GOPV100Curve.compute(D);}catch(_)
 function copertura(c,D){if(!D?.week_start)return '<div class="u-page"><p class="u-note">Scegli una settimana.</p></div>';P().ensureAll(D);RU().css();c.r95wk=true;c.r95tab=c.r95tab||'FERIALI';c.r95day=c.r95day||'';
  const dis=chiusa(D)?'disabled':'';let M=null;try{M=root.GOPVWeek?.model(D);}catch(_){}
  return `<div class="u-page s449">${barra(D,'ore')}${U.head({title:'Ore e copertura',sub:`${esc(U.weekLabel(D))} · dal budget alle ore, dalle ore alle persone in ogni reparto`,actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowReparti')}>Reparti di sempre →</button>`})}${blocco(D)}
- ${notaMinimi(D)}${esitoHtml(D)}
+ ${notaMinimi(D)}${root.GOPVCopertura441?.prepHtml(D,dis)||''}${esitoHtml(D)}
  <div class="s101-card" data-s449="reparti"><h2>Persone per reparto</h2>${repartiHtml(c,D,dis)}</div>
  ${S1().ripHtml(D,dis)}${giornoHtml(c,D)}
  <div class="s101-card" data-s449="budget"><h2>Budget e produttività</h2>${S1().budgetHtml(D,M)}</div>${piede('ore')}</div>`;}
@@ -107,7 +107,7 @@ function copertura(c,D){if(!D?.week_start)return '<div class="u-page"><p class="
 // ───────── minimi dei reparti spenti (regola generale) ─────────
 /** Marco 29/12: «il minimo presidio dei reparti ci deve essere sempre». Chi li aveva spenti li ritrova accesi ma «se possibile»
  *  (il calcolo divide le persone tra i reparti senza bloccarsi); con un clic tornano fissi com’erano scritti. Una volta sola. */
-function accendiMinimi(D){const c=D?.scheduler_cfg;if(!c||c._minimi_v449)return false;const v=c.rules_v61?.vincoli;if(String(v?.presidio_min_reparto||'').toLowerCase()!=='off')return false;
+function accendiMinimi(D){const c=D?.scheduler_cfg;if(!c||c._minimi_v449)return false;const v=c.rules_v61?.vincoli;if(String(v?.presidio_min_reparto||'').toLowerCase()!=='off'){c._minimi_v449={reparti:[]};return false;}// già accesi: chi li spegne da qui in poi li trova spenti
  P().ensureAll(D);const fatti=[];for(const g of D.gruppi_presidio||[]){const p=g.presidio_v95;if(!p||P().eCassa(g))continue;let n=0;for(const L of fasce(p))for(const f of L)if(f.obl>0){f.obl_prima=f.obl;f.obl=0;n++;}
   if(p.attivo&&p.pianificato&&fasce(p).some(L=>L.some(f=>f.min>0)))fatti.push(g.nome);}
  v.presidio_min_reparto='hard';c._minimi_v449={reparti:fatti};return true;}
@@ -122,7 +122,7 @@ function minimi(D,k){const c=D.scheduler_cfg;for(const g of D.gruppi_presidio||[
 const base=D=>[D.week_start,D.week_status_by_week?.[D.week_start],D.passi_v449,D.scheduler_cfg,D.calendario_v330,D.produttivita,D.gruppi_presidio,D.ferie_annuali,D.turni_db,D.attivita_v100];
 U.screen({id:'giorni449',title:'Giorni e orari',panels:['giorni449'],render:giorni,action(){},sig:D=>JSON.stringify([base(D),D.turni_fissi_v438,D.entries])});
 U.screen({id:'cop449',title:'Ore e copertura',panels:['cop449'],render:copertura,
- bind(box){if(box.__s449)return;box.__s449=true;box.addEventListener('change',e=>{RU()?.onChange(e,box,U.ctxFor({id:'cop449'}));});},
+ bind(box){if(box.__s449)return;box.__s449=true;box.addEventListener('change',e=>{RU()?.onChange(e,box,U.ctxFor({id:'cop449'}));});box.addEventListener('click',e=>{if(e.target.closest?.('[data-c441-on]'))U.commit(D=>root.GOPVCopertura441.accendi(D));});},
  action(a,b,e,c){if(a==='g449'){c.g449=b.dataset.k;U.rerender();return;}
   if(a==='base449'){U.commit(D=>{for(const g of D.gruppi_presidio||[])P().tornaBase(g.presidio_v95,D.week_start);});return;}
   if(a==='min449'){U.commit(D=>minimi(D,b.dataset.k));return;}

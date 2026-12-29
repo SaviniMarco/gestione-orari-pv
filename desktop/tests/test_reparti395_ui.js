@@ -23,18 +23,18 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  const fill=async(k,v)=>{const x=p.locator(R+`[data-r95f="${k}"]`);await x.fill(v);await x.press('Tab');await delay(200);};
  const add=async()=>{await p.locator(R+'[data-u="r95addf"]').click();await delay(250);};
  // 1) pagina: colonne e migrazione (CASSE: minimo 1 obbligatorio della regola generale → 1 obbligatoria)
- const head=await p.locator(R+'table.r395-f thead').innerText();a.match(head,/Obbligatorie\s+Preferibili\s+Se avanzano ore/);
+ const head=await p.locator(R+'table.r395-f thead').innerText();a.match(head,/Dalle\s+Alle\s+Minimo\s+Vorrei/);
  a.deepEqual(await F(),[{dal:'',al:'',min:1,des:1,obl:1}],'migrazione: minimo obbligatorio → 1 obbligatoria');
  a.equal(await p.locator(R+'[data-u="r95set"][data-k^="0|modalita|"]').count(),0,'niente obbligatorio/preferibile per tutto il reparto');
- console.log('PASS pagina: colonne Obbligatorie / Preferibili / Se avanzano ore, reparto convertito senza cambiare cosa chiede');
+ console.log('PASS pagina: colonne Dalle / Alle / Minimo / Vorrei, reparto convertito senza cambiare cosa chiede');
  // 2) esempio di Marco con tendine e «Aggiungi fascia»
- await sel('0|0|dal','09:00');await sel('0|0|al','10:00');await fill('0|0|obl','3');
- await add();await fill('0|1|des','0');
- await add();await fill('0|2|obl','1');
+ await sel('0|0|dal','09:00');await sel('0|0|al','10:00');await fill('0|0|min','3');
+ await add();await fill('0|1|min','0');await fill('0|1|des','');
+ await add();await fill('0|2|min','1');
  a.deepEqual(await F(),[{dal:'09:00',al:'10:00',min:3,des:3,obl:3},{dal:'10:00',al:'11:00',min:0,des:0,obl:0},{dal:'11:00',al:'12:00',min:1,des:1,obl:1}]);
  await fill('0|2|des','2');
- a.match(await p.locator(R+'.r95-say').innerText(),/09:00–10:00 3 obbligatorie; 10:00–11:00 nessuna obbligatoria; 11:00–12:00 1 obbligatoria, 2 se avanzano ore/);
- a.match(await p.locator(R+'[data-r395-help]').innerText(),/Obbligatorie: Colab non scende mai sotto/);
+ a.match(await p.locator(R+'.r95-say').innerText(),/09:00–10:00 minimo 3 \(fisso\); 10:00–11:00 minimo 0; 11:00–12:00 minimo 1 \(fisso\), vorrei 2 \(se possibile\)/);
+ a.match(await p.locator(R+'[data-r395-help]').innerText(),/fisso = non si scende mai/);
  console.log('PASS esempio di Marco: 3 obbligatorie 09–10, nessuna 10–11, 1 dalle 11 alle 12 (+1 se avanzano ore) con tendine e aggiunta rapida');
  // 3) file per Colab
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload.gruppi_presidio.find(g=>g.nome==='CASSE'));
@@ -45,8 +45,8 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  const au=()=>p.evaluate(()=>GOPVWeekAudit.forState(D).auditSchedule().errors.filter(e=>e.code==='CASSA_MINIMA'||e.code==='REPARTO_MINIMO').filter(e=>/^LUN /.test(e.message)).map(e=>e.message));
  let m=await au();a.ok(m.some(x=>/^LUN 09:00: CASSE \d\/3 obbligatorie\./.test(x)),'09–10 sotto le 3 obbligatorie: '+JSON.stringify(m));
  a.ok(!m.some(x=>/^LUN 10:.*CASSE/.test(x)),'10–11 nessuna richiesta');
- await fill('0|0|obl','0');m=await au();a.ok(!m.some(x=>/^LUN 09:.*CASSE/.test(x)),'09–10 solo preferibili: nessun blocco '+JSON.stringify(m));
- await fill('0|0|obl','3');
+ await sel('0|0|rmin','0');m=await au();a.ok(!m.some(x=>/^LUN 09:.*CASSE/.test(x)),'09–10 solo preferibili: nessun blocco '+JSON.stringify(m));
+ await sel('0|0|rmin','100');
  console.log('PASS Verifica: sotto le obbligatorie errore che blocca; solo preferibili nessun blocco');
  // 5) Minimi dei reparti spenti per tutti
  await p.locator(R+'[data-u="mode"][data-k$="presidio_min_reparto|off"]').click();await delay(300);
