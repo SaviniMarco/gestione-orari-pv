@@ -65,4 +65,4 @@ w=F.weekCheck(D,'2027-03-01',null);a.ok(w.problemi.some(p=>p.tipo==='chiavi'&&/V
 console.log('PASS scarico 08:00 che può fare solo chi non ha le chiavi: segnalato anche senza ferie');
 // Stima, non verifica completa.
 a.equal(F.simulate(store(),{nome:'Carla',dal:'2027-03-01',al:'2027-03-01'}).stima,true);
-console.log('PASS esito dichiarato come stima preliminare (verifica completa: Prepara la settimana)');
+console.log('PASS esito dichiarato come stima preliminare (verifica completa: Crea l’orario)');

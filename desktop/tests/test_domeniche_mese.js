@@ -51,7 +51,7 @@ const names=eq.proposals(pre,{days:['DOM']}).map(x=>x.nome);
 a.ok(names.length>=1&&!names.includes('Chiavi'),'proposte: '+names);
 console.log('PASS domenica con un problema già presente e non legato al riposo: proposta a',names.join(', '));
 
-// D-65: «Prepara la settimana» spiega quando la domenica obbligatoria (2 riposi già nel mese) non è pianificabile.
+// D-65: «Crea l’orario» spiega quando la domenica obbligatoria (2 riposi già nel mese) non è pianificabile.
 {
  const cfgB={apertura_min:540,chiusura_min:1200,presidio_min_default:0};
  const emp=(x={})=>({nome:'Obbligata',fte:24,domenica_lavoro_per_limite:true,...x});

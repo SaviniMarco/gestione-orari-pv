@@ -1,5 +1,5 @@
 'use strict';
-// D-389 nel programma reale (server + SQLite + Chromium), dati sintetici: Catalogo attività con la scheda corta
+// D-389 nel programma reale (server + SQLite + Chromium), dati sintetici: Lavori ricorrenti con la scheda corta
 // (Chi la può fare: Tutti / Un reparto / Scelgo io, esclusi, obbligatori; Opzioni avanzate e Dettaglio per persona chiusi
 // e che restano aperti se li apri), Lavori della settimana («Chi lo può fare» e «+ Nuova attività ricorrente»),
 // scheda dipendente «sì (tutti)», salvataggio in SQLite, nessun errore JS.

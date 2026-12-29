@@ -7,7 +7,7 @@
  *    uscita = quella del turno fisso, o la chiusura (più la post-chiusura) se il negozio chiude prima;
  *  - part time con orario fisso: il turno adattato si scrive in griglia e le ore perse diventano «Ferie a ore» (calendario
  *    Ferie e assenze). Così ore dovute = ore pianificabili e Colab può calcolare;
- *  - tempo pieno e casi dubbi: solo segnalati, si decide in «Prepara la settimana»;
+ *  - tempo pieno e casi dubbi: solo segnalati, si decide in «Crea l’orario»;
  *  - i turni A/B/C della scheda e le altre settimane non cambiano.
  * Se l'orario torna quello solito l'adattamento si toglie da solo. Un turno cambiato a mano vince sempre e il programma toglie
  * le ferie che aveva messo. Settimane validate, pubblicate o passate: mai toccate.

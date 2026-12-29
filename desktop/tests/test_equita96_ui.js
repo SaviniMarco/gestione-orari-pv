@@ -1,6 +1,6 @@
 'use strict';
 // v96 nel programma reale (server + SQLite + Chromium), dati SINTETICI: scheda «Pianificazione e presidio», riepilogo
-// «Persone da pianificare» in «Prepara la settimana», report «Equità e rotazioni» in «Report e storico», storico arricchito.
+// «Persone da pianificare» in «Crea l’orario», report «Equità e rotazioni» in «Report e storico», storico arricchito.
 // Screenshot in tests/results/equita96_*.png. Uso: node tests/test_equita96_ui.js
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/prepara94_seed.js'),hist=require('./fixtures/storico_equita96.json');
@@ -19,10 +19,10 @@ const ok=m=>console.log('PASS',m);
   D._dipOrdine.push('MAGAZZINO UNO');for(const [n,x] of Object.entries(h.turni_db))D.turni_db[n]={...x,nome:n,matricola:'H'+n[0],fless:true,turni:{A:{},B:{},C:{}}};
   D.rotazioni_history=h.rotazioni_history;setMod();},hist);
  await p.waitForTimeout(800);
- // 1. Prepara la settimana
+ // 1. Crea l’orario
  await p.evaluate(()=>GOPV94Prepare.show());const plan=p.locator('#p96-pianificazione [data-p96-plan]');await plan.waitFor();
  const txt=await plan.innerText();a.match(txt,/da Colab, 1 a mano/);a.match(txt,/MAGAZZINO UNO/);a.match(txt,/fuori presidio/);a.match(txt,/DIRETTORE DEMO[\s\S]*a mano/);
- await plan.screenshot({path:path.join(out,'equita96_prepara.png')});ok('Prepara la settimana: persone da Colab / a mano / fuori presidio con motivo e ore');
+ await plan.screenshot({path:path.join(out,'equita96_prepara.png')});ok('Crea l’orario: persone da Colab / a mano / fuori presidio con motivo e ore');
  // 2. scheda dipendente
  await p.evaluate(()=>gopvOpenPerson('MAGAZZINO UNO'));const sel=p.locator('select[data-f="pianificazione"]');await sel.waitFor();
  a.equal(await sel.inputValue(),'auto');a.ok(await p.locator('input[data-f="escluso_presidio"]').isChecked());

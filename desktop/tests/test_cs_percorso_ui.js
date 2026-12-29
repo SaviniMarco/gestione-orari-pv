@@ -110,7 +110,7 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  await nav('home');await delay(600);if(await p.locator('#p94-home [data-p94-open]').count())await p.locator('#p94-home [data-p94-open]').click();else await p.evaluate(()=>v66RunPrecheck());
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();const stato=await pan.locator('.p94-state').getAttribute('data-stato');
  const righe9=await p.evaluate(()=>GOPV94Prepare.compute().analisi.righe.filter(x=>x.categoria==='mancanza').map(x=>(x.giorno||'')+' '+x.tipo+': '+(x.causa||x.perche||'')));if(process.env.GOPV_CS_DEBUG)console.log(righe9);
- log(9,`permesso del direttore 15–18 dopo la copertura: «Copertura assegnata non valida» (${c9.prob[0].slice(0,90)}…), non inviata, decisione conservata; tolto il permesso torna valida. Prepara la settimana: «${stato}»`);
+ log(9,`permesso del direttore 15–18 dopo la copertura: «Copertura assegnata non valida» (${c9.prob[0].slice(0,90)}…), non inviata, decisione conservata; tolto il permesso torna valida. Crea l’orario: «${stato}»`);
  // 10) esportazione
  const e1=await p.evaluate(async()=>await _schExportJSON());a.ok(e1?.path);const input=JSON.parse(fs.readFileSync(e1.path,'utf8'));
  a.equal(input.attivita_v100?.length,2,'due attività');a.equal(input.coperture_forzate_v92.length,1);

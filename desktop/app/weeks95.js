@@ -43,7 +43,7 @@ function numLabel(w){const i=isoWeek(w);return i?`Sett. ${i.week}/${i.year}`:'';
 // ---------- 2. fasi A–G ----------
 const PHASES={
  A:{label:'Da preparare: settimana ancora vuota',short:'Da preparare',tone:'idle',text:'Non ci sono ancora turni né dati inseriti per questa settimana. I controlli dell’orario partiranno quando l’orario sarà generato.'},
- B:{label:'In compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Prepara la settimana» e genera l’orario (o completa i turni a mano).'},
+ B:{label:'In compilazione',short:'In compilazione',tone:'work',text:'Stai preparando la settimana: i dati di base ci sono. Completa le decisioni in «Crea l’orario» e genera l’orario (o completa i turni a mano).'},
  C:{label:'Da preparare: mancano dati per generare l’orario',short:'Da preparare',tone:'data',text:'Mancano dati necessari per generare l’orario. Completa le voci indicate: finché mancano, Colab non può calcolare un orario corretto.'},
  D:{label:'Da controllare: orario completo senza criticità bloccanti',short:'Da controllare',tone:'check',text:'L’orario è completo e non ha criticità bloccanti. Controllalo e validalo.'},
  E:{label:'Con criticità: l’orario non rispetta requisiti obbligatori',short:'Con criticità',tone:'bad',text:'L’orario è presente ma non rispetta alcuni requisiti obbligatori. Correggi le criticità bloccanti: finché ci sono, validazione e pubblicazione restano bloccate.'},
@@ -67,26 +67,26 @@ const FAM={
  copertura:['personale',['PRESIDIO_MINIMO','REPARTO_MINIMO','CASSA_MINIMA','TARGET_REPARTO_HARD','TARGET_CURVA_HARD','FUORI_ORARIO_MINIMO'],n=>`${n} ${n===1?'fascia':'fasce'} con meno persone del minimo richiesto`,
   'In queste fasce sono in turno meno persone di quelle richieste dalle regole del presidio (negozio, reparto o cassa).',
   'Pianificazione turni, nel giorno indicato (vista giorno con la copertura per fascia).',
-  'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Prepara la settimana»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',
+  'Allunga o sposta un turno sulla fascia scoperta. Se nessuno è disponibile apri «Crea l’orario»: dice se il personale non basta e permette di assegnare una copertura, cambiare il minimo solo per questa settimana o prenderne atto.',
   'La fascia sparisce da questo elenco e nella vista giorno la copertura diventa verde.',true],
  reparto_vuoto:['personale',['REPARTO_VUOTO'],n=>`${n} ${n===1?'reparto resta':'reparti restano'} senza nessuno per qualche ora`,
   'I minimi dei reparti sono spenti: il calcolo segue la curva degli ingressi ma non controlla che in ogni reparto ci sia qualcuno.',
-  'Verifica e pubblica, «Come sono distribuite le persone»; Reparti e regole di reparto.',
-  'Accendi i minimi dei reparti da «Prepara la settimana» e ricalcola, oppure sposta un turno sulla fascia vuota. Se per quel reparto va bene così, togli le persone dalle sue fasce.',
+  'Verifica e pubblica, «Come sono distribuite le persone»; Reparti.',
+  'Accendi i minimi dei reparti in «Ore e copertura» e ricalcola, oppure sposta un turno sulla fascia vuota. Se per quel reparto va bene così, togli le persone dalle sue fasce.',
   'La riga sparisce quando nelle fasce del reparto c’è sempre qualcuno.',true],
  copertura_ridotta:['personale',['REPARTO_COPERTURA_RIDOTTA','REPARTO_SOTTO_MINIMO_ACCETTATO'],n=>`${n} ${n===1?'reparto':'reparti'} sotto la copertura minima accettata`,
   'Per questi reparti hai accettato una copertura ridotta (es. 80% delle ore del minimo nella settimana), ma l’orario ne copre meno.',
-  'Pianificazione turni; Reparti e regole di reparto (copertura accettata e fasce di presidio).',
+  'Pianificazione turni; Reparti (copertura accettata e fasce di presidio).',
   'Sposta o allunga turni verso il reparto finché la percentuale torna sopra la soglia, oppure abbassa la soglia o le fasce del reparto.',
   'Il reparto sparisce da questo elenco.',true],
  chiavi:['personale',['CHIAVI_APERTURA','CHIAVI_CHIUSURA'],n=>`${n} ${n===1?'apertura o chiusura':'aperture o chiusure'} senza una persona con le chiavi`,
   'All’apertura o alla chiusura non è in turno nessuna persona abilitata alle chiavi.',
-  'Pianificazione turni del giorno indicato; abilitazioni in Dipendenti e contratti (scheda della persona).',
+  'Pianificazione turni del giorno indicato; abilitazioni in Dipendenti (scheda della persona).',
   'Metti in turno all’apertura/chiusura una persona con le chiavi, oppure abilita alle chiavi un’altra persona nella sua scheda.',
   'La riga sparisce e nella vista giorno l’apertura/chiusura risulta coperta.',true],
  ore:['regole',['ORE_CONTRATTUALI','ORE_CASSA_MAX'],n=>`${n} ${n===1?'persona':'persone'} con ore della settimana diverse dal dovuto`,
   'Le ore pianificate sono diverse dalle ore di contratto (al netto di ferie e assenze) oltre la tolleranza, o superano il massimo di ore in cassa.',
-  'Pianificazione turni (settimana) e, se il contratto è sbagliato, Dipendenti e contratti.',
+  'Pianificazione turni (settimana) e, se il contratto è sbagliato, Dipendenti.',
   'Aggiungi o togli ore ai turni della persona; se le ore dovute sono sbagliate correggi il contratto o le assenze.',
   'Nella griglia della settimana la colonna delle ore torna in pari con il dovuto.',true],
  orari:['regole',['ORARIO_INVALIDO','FASCIA_INCOMPLETA','FASCE_SOVRAPPOSTE','RIGA_DUPLICATA','FUORI_APERTURA','TURNO_GIORNO_CHIUSO','SEGMENTO_OLTRE_6H','TURNO_TROPPO_CORTO','TURNO_TROPPO_LUNGO'],n=>`${n} ${n===1?'turno scritto':'turni scritti'} in modo non valido o fuori dalle regole`,
@@ -96,7 +96,7 @@ const FAM={
   'La riga sparisce da questo elenco dopo la modifica.',false],
  spezzati:['regole',['SPEZZATO_SOTTO_6H','PARTE_SPEZZATO_CORTA','PAUSA_SPEZZATO_CORTA','PAUSA_SPEZZATO_LUNGA','TROPPI_SPEZZATI','SPEZZATO_FUORI_TIPOLOGIA','PAUSA_FUORI_REGOLA','TROPPI_SPEZZATI_TIPOLOGIA'],n=>`${n} ${n===1?'turno spezzato':'turni spezzati'} fuori dalle regole`,
   'Il turno spezzato non rispetta le regole: pausa troppo corta o lunga, parte troppo breve, fuori dalle tipologie di spezzato o dalle regole di pausa, o troppi spezzati nella settimana.',
-  'Pianificazione turni; le regole sono in Regole e presidi › Turni spezzati.',
+  'Pianificazione turni; le regole sono in Regole › Turni spezzati.',
   'Unisci le due parti in un turno continuo o correggi la pausa.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  riposi:['regole',['RIPOSO_11H','RIPOSI_MINIMI','GIORNI_CONSECUTIVI','DOMENICHE_RIPOSO_MESE'],n=>`${n} ${n===1?'caso':'casi'} di riposi non rispettati`,
@@ -106,7 +106,7 @@ const FAM={
   'La riga sparisce da questo elenco dopo la modifica.',false],
  reparti:['regole',['COMPETENZA_REPARTO','FALLBACK_REPARTO_HARD','FASCIA_REPARTO_FUORI_TURNO','COPERTURA_NON_CONFERMATA','PRESIDIO_MASSIMO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di reparto non ammesse`,
   'Una persona è assegnata a un reparto per cui non è abilitata, fuori dal proprio turno, o la presenza supera il massimo previsto.',
-  'Pianificazione turni (vista giorno); abilitazioni in Dipendenti e contratti.',
+  'Pianificazione turni (vista giorno); abilitazioni in Dipendenti.',
   'Assegna la fascia a una persona abilitata, oppure abilita la persona al reparto nella sua scheda.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  assenze:['regole',['ASSENZA_VIOLATA','INDISPONIBILITA_ORARIA','FUORI_CONTRATTO','DA_EVITARE'],n=>`${n} ${n===1?'turno sovrapposto':'turni sovrapposti'} a ferie, indisponibilità o giorni fuori contratto`,
@@ -120,13 +120,13 @@ const FAM={
   'Sposta il turno su un altro giorno o aggiorna il vincolo nella scheda.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  cambi:['regole',['CAMBI_REPARTO'],n=>`${n} ${n===1?'giornata con troppi cambi':'giornate con troppi cambi'} di reparto`,
-  'Nella giornata la persona passa da un reparto all’altro più volte del massimo impostato in Regole e presidi › Cambi di reparto.',
+  'Nella giornata la persona passa da un reparto all’altro più volte del massimo impostato in Regole › Cambi di reparto.',
   'Pianificazione turni › Reparti e attività del giorno indicato.',
   'Lascia la persona nello stesso reparto finché serve, oppure ricalcola: il motore riduce i cambi da solo.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  tipologie:['regole',['TIPOLOGIA_OLTRE_MASSIMO','TIPOLOGIA_NON_VERIFICABILE'],n=>`${n} ${n===1?'persona':'persone'} oltre il massimo di chiusure, aperture, mattine o pomeriggi`,
   'Nella settimana la persona fa più chiusure, aperture, mattine o pomeriggi del massimo impostato (regola generale o scheda della persona).',
-  'Pianificazione turni della persona; il massimo è in Regole e presidi › Spezzati e tipologie o nella scheda della persona.',
+  'Pianificazione turni della persona; il massimo è in Regole › Spezzati e tipologie o nella scheda della persona.',
   'Scambia un turno con un collega (es. una chiusura con un’apertura) oppure alza il massimo.',
   'La riga sparisce da questo elenco dopo la modifica.',false],
  equita:['preferenze',['EQUITA_SABATI','EQUITA_DOMENICHE','EQUITA_CHIUSURE','EQUITA_SPEZZATI'],n=>`${n} ${n===1?'squilibrio':'squilibri'} di equità tra le persone`,
@@ -141,20 +141,20 @@ const FAM={
   'La riga sparisce da questo elenco dopo la decisione.',false],
  anagrafica:['dati',['MATRICOLA_MANCANTE'],n=>`${n} ${n===1?'dipendente':'dipendenti'} senza matricola Zucchetti`,
   'Senza matricola l’esportazione per Zucchetti non può attribuire le ore alla persona.',
-  'Dipendenti e contratti, scheda della persona, campo «Matricola».',
+  'Dipendenti, scheda della persona, campo «Matricola».',
   'Inserisci la matricola Zucchetti di ogni persona indicata.',
   'La riga sparisce da questo elenco quando tutte le matricole sono presenti.',false],
  // RC (consolidamento 12/12): avvisi nuovi del controllo dell'orario
  ore_granularita:['dati',['ORE_CONTRATTUALI_GRANULARITA'],n=>`${n} ${n===1?'contratto':'contratti'} con ore non pianificabili a quarti d’ora`,
   'Le ore di contratto non sono un multiplo di 15 minuti (es. 20,1 h): i turni si scrivono a quarti d’ora, quindi resta sempre un piccolo resto. Il programma lo mostra invece di nasconderlo.',
-  'Dipendenti e contratti (ore settimanali della persona).','Controlla le ore di contratto: di solito sono a quarti d’ora (20, 20,25, 37,5).','L’avviso sparisce quando le ore di contratto sono a quarti d’ora.',false],
+  'Dipendenti (ore settimanali della persona).','Controlla le ore di contratto: di solito sono a quarti d’ora (20, 20,25, 37,5).','L’avviso sparisce quando le ore di contratto sono a quarti d’ora.',false],
  storico:['dati',['STORICO_DOMENICHE_INCERTO'],n=>`${n} ${n===1?'persona':'persone'} con domeniche passate lette con il contratto attuale`,
   'Alcune settimane già confermate del mese sono state salvate prima della fotografia del contratto: per quelle settimane il programma usa il contratto di oggi e non può sapere se allora la domenica era libera per contratto.',
-  'Pianificazione turni delle settimane indicate; Dipendenti e contratti.','Controlla le domeniche del mese della persona: se una era libera per contratto, non è un riposo scelto.','Dalle prossime settimane validate la fotografia c’è e l’avviso non compare più.',false],
+  'Pianificazione turni delle settimane indicate; Dipendenti.','Controlla le domeniche del mese della persona: se una era libera per contratto, non è un riposo scelto.','Dalle prossime settimane validate la fotografia c’è e l’avviso non compare più.',false],
  // EV-05…EV-10: attività operative
  attivita:['personale',['ATTIVITA_PERSONE_MANCANTI','ATTIVITA_ORE_MANCANTI','ATTIVITA_OBBLIGATORIO_ASSENTE','ATTIVITA_RESPONSABILE_MANCANTE'],n=>`${n} ${n===1?'attività':'attività'} senza le persone o le ore richieste`,
   'Un’attività operativa (es. scarico, visual) ha meno persone, ore o responsabili di quelli richiesti, oppure una persona obbligatoria è assente.',
-  'Pianificazione turni, modalità «Organizzazione» del giorno indicato; Lavori della settimana / Catalogo attività.','Assegna l’attività a una persona abilitata (il programma propone i sostituti) oppure cambia la richiesta dell’attività. Il programma non sostituisce da solo una persona obbligatoria.','La riga sparisce quando l’attività ha le persone e le ore richieste.',true],
+  'Pianificazione turni, modalità «Organizzazione» del giorno indicato; Assenze e lavori / Lavori ricorrenti.','Assegna l’attività a una persona abilitata (il programma propone i sostituti) oppure cambia la richiesta dell’attività. Il programma non sostituisce da solo una persona obbligatoria.','La riga sparisce quando l’attività ha le persone e le ore richieste.',true],
  attivita_dati:['regole',['ATTIVITA_FUORI_TURNO','ATTIVITA_SOVRAPPOSTE','ATTIVITA_NON_ABILITATO','ATTIVITA_PERSONA_ESCLUSA','ATTIVITA_SCONOSCIUTA','ATTIVITA_PERSONE_ECCEDENTI','ATTIVITA_BLOCCO_CORTO'],n=>`${n} ${n===1?'assegnazione':'assegnazioni'} di attività da correggere`,
   'Un’attività è assegnata fuori dal turno, a chi non è abilitato o escluso, a due attività insieme, oppure a un’attività non più in anagrafica.',
   'Pianificazione turni, modalità «Organizzazione».','Correggi l’orario dell’attività o la persona.','La riga sparisce dopo la correzione.',true],
@@ -195,7 +195,7 @@ function blockMessage(errors,title){const gs=groups((errors||[]).map(x=>({...x,s
   (gs.length>8?`\n\n… e altri ${gs.length-8} gruppi.`:'')+'\n\nApri «Verifica e pubblica»: ogni gruppo ha il pulsante «Correggi» e il controllo si ripete da solo dopo ogni modifica.';}
 const FAM_OF={};for(const [k,f] of Object.entries(FAM))for(const c of f[1])FAM_OF[c]=k;
 const famOf=code=>FAM_OF[code]||'altro';
-const TARGET_EXTRA={copertura:{label:'Apri Prepara la settimana',fn:'gopvPrepare94',args:[]}};
+const TARGET_EXTRA={copertura:{label:'Apri Crea l’orario',fn:'gopvPrepare94',args:[]}};
 
 /** Raggruppa le criticità (già con sev e go da GOPVHome) per tipo e famiglia. pending=true: solo quelle «in attesa». */
 function groups(issues){const by=new Map();
@@ -220,9 +220,9 @@ function phaseCalc(D,m,w,prep){
   {k:'ricavi',a:'Inserisci i ricavi budget',t:'Ricavi budget della settimana',ok:(m.sales||0)>0,fn:'v68ShowDemand',args:['prod']}];
  const pendingReq=issues.filter(x=>famOf(x.code)==='attesa').length;
  todo.push({k:'richieste',a:'Decidi le richieste in attesa',t:'Richieste di ferie, permessi e cambi turno decise',ok:!pendingReq,fn:'v68ShowPeople',args:['ferie']});
- // L'analisi di «Prepara la settimana» crea in memoria il file per Colab e inizializza alcune chiavi della settimana:
+ // L'analisi di «Crea l’orario» crea in memoria il file per Colab e inizializza alcune chiavi della settimana:
  // solo quando una schermata visibile la chiede (Home, Verifica e pubblica), mai dai controlli periodici (barra, menu).
- if(prep)todo.push({k:'prepara',a:prep.t||'Apri Prepara la settimana',t:prep.go?'Controllo prima del calcolo superato':'Controllo prima del calcolo: '+(prep.text||prep.stato),ok:(m.headcount||0)>0&&prep.go,fn:'gopvPrepare94',args:[]});
+ if(prep)todo.push({k:'prepara',a:prep.t||'Apri Crea l’orario',t:prep.go?'Controllo prima del calcolo superato':'Controllo prima del calcolo: '+(prep.text||prep.stato),ok:(m.headcount||0)>0&&prep.go,fn:'gopvPrepare94',args:[]});
  todo.push({k:'orario',a:'Genera l’orario',t:'Orario generato (o completato a mano)',ok:false,fn:'v68ShowFinal',args:['colab']});
  const started=(m.rows||0)>0||(m.sales||0)>0||decisions(D,w)>0;
  const missing=todo.filter(x=>['negozio','persone','ricavi'].includes(x.k)&&!x.ok);
@@ -278,7 +278,7 @@ function list(D,t){D=D||state();const cur=currentWeek(t),nxt=nextWeek(t),prop=pr
 /** Unica via per cambiare settimana dalla nuova interfaccia: stessa funzione del campo data (onWkChange). */
 function go(w){w=monday(w);if(!w)return false;const S=state();if(S&&S.week_start===w){refresh();return true;}
  const inp=document.getElementById('wkstart');if(!inp)return false;inp.value=w;
- // «Prepara la settimana» non è una scheda classica: dopo il cambio (che ridisegna le schede) va riaperta.
+ // «Crea l’orario» non è una scheda classica: dopo il cambio (che ridisegna le schede) va riaperta.
  const prep=!!document.getElementById('p-prepara94')?.classList.contains('on');
  if(typeof root.onWkChange==='function')root.onWkChange();else inp.dispatchEvent(new Event('change',{bubbles:true}));
  if(prep)root.GOPV94Prepare?.show?.();refresh();return true;}

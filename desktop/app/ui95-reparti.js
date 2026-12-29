@@ -1,4 +1,4 @@
-/* Fase 12 — Regole e presidi › Reparti: elenco dei reparti + pannello del reparto scelto + settimana grafica.
+/* Fase 12 — Regole › Reparti: elenco dei reparti + pannello del reparto scelto + settimana grafica.
  * Sostituisce la tabella a 10 colonne (Fase 7). Dati: D.gruppi_presidio[i].presidio_v95 (presidi95.js, fonte unica);
  * nome, eliminazione e «Aggiungi reparto» restano quelli di ui90-rules.js (stessi data-g / data-u).
  * Le persone abilitate si cambiano anche da qui: D.turni_db[nome].reparti_abilitati (come nella scheda persona).
@@ -172,7 +172,7 @@ function covNote(D,g){if(!P.isV2(g)){const m=P.modeOf(g,gmode(D));if(m!=='hard')
   :'Nessuna quota sull’intero reparto: valgono le regole scritte fascia per fascia.';}
 function runCheck(c){const C=root.GOPV92Coverage,F=root.GOPV92Feasibility,S=U.state();if(!C||!F?.groupCoverage){c.r95cov={err:'Controllo non disponibile in questa versione.'};return;}
  let dr;try{dr=C.dryRunPayload();}catch(e){c.r95cov={err:'Errore nella preparazione dei dati: '+e.message};return;}
- if(!dr?.payload){c.r95cov={week:S.week_start,err:'Il file per Colab non si può ancora creare'+(dr?.blocchi?.[0]?': '+String(dr.blocchi[0]).replace(/⛔\s*/g,'').slice(0,240):'')+'. Apri «Prepara la settimana» per vedere cosa completare.'};return;}
+ if(!dr?.payload){c.r95cov={week:S.week_start,err:'Il file per Colab non si può ancora creare'+(dr?.blocchi?.[0]?': '+String(dr.blocchi[0]).replace(/⛔\s*/g,'').slice(0,240):'')+'. Apri «Crea l’orario» per vedere cosa completare.'};return;}
  try{c.r95cov={week:S.week_start,at:new Date(),rows:F.groupCoverage(dr.payload).reparti};}catch(e){c.r95cov={err:'Controllo non riuscito: '+e.message};}}
 const fh=v=>root.GOPVHours.ore(v);
 const LIM={settimana:'le ore di contratto della settimana (tolte assenze e riposi) non bastano',giorno:'in alcuni giorni le persone presenti non bastano (massimo ore al giorno)',fascia:'in alcune fasce non ci sono abbastanza persone presenti e abilitate'};
@@ -194,7 +194,7 @@ function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week
   ${fl?`<p style="margin:4px 0">Fasce in cui il minimo non si può coprire:</p><ul style="margin:0 0 6px 18px;padding:0">${fl}${r.fasce.length>10?`<li>e altre ${r.fasce.length-10}</li>`:''}</ul>`:''}
   <p style="margin:6px 0 4px"><b>Due strade:</b></p>
   <p style="margin:0 0 4px">a) Cambia le fasce di presidio di ${esc(g.nome)} qui sopra (meno persone, o fasce più corte), poi «Ricalcola».</p>
-  <p style="margin:0">b) ${r.perc_max>=r.accettata_pct&&(r.accettata_pct<100||(r.con_quote&&r.ore_coperte_max>=r.ore_regola))?`Con le percentuali scelte servono almeno ${fh(r.con_quote?r.ore_regola:r.ore_richieste*r.accettata_pct/100)} h: le ore bastano.`:sug?`Lascia scendere il minimo di tutte le fasce: <button type="button" class="ds-btn sec" data-u="r95accept" data-k="${i}|${sug}">Può scendere al ${sug}%</button> (massimo raggiungibile ${r.perc_max}%).`:'Anche al 50% le ore non bastano: riduci i minimi o abilita altre persone al reparto (Dipendenti e contratti › «Può coprire anche»).'}</p></div>`;}
+  <p style="margin:0">b) ${r.perc_max>=r.accettata_pct&&(r.accettata_pct<100||(r.con_quote&&r.ore_coperte_max>=r.ore_regola))?`Con le percentuali scelte servono almeno ${fh(r.con_quote?r.ore_regola:r.ore_richieste*r.accettata_pct/100)} h: le ore bastano.`:sug?`Lascia scendere il minimo di tutte le fasce: <button type="button" class="ds-btn sec" data-u="r95accept" data-k="${i}|${sug}">Può scendere al ${sug}%</button> (massimo raggiungibile ${r.perc_max}%).`:'Anche al 50% le ore non bastano: riduci i minimi o abilita altre persone al reparto (Dipendenti › «Può coprire anche»).'}</p></div>`;}
 
 // D-393 (Marco 21/12): pagina propria nel menu Persone. In alto il quadro di tutti i reparti (clic = apri); la scheda
 // segue l'ordine del lavoro: 1) quando e quante persone, 2) chi ci lavora, 3) come la tratta Colab (chiusa), poi «le ore bastano?».
@@ -332,5 +332,5 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;i
  return false;}
 function topicSummary(D){P.ensureAll(D);const gs=D.gruppi_presidio||[],on=gs.filter(g=>g.presidio_v95.attivo&&g.presidio_v95.pianificato);
  return`${gs.length} reparti · ${on.length} con presidio attivo${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (minimi ${gmode(D)==='off'?'spenti':'accesi'})`;}
-root.GOPV95RepartiUI={cella,AIUTO,render,onChange,action,topicSummary};
+root.GOPV95RepartiUI={css,cella,AIUTO,render,onChange,action,topicSummary};
 })(typeof window!=='undefined'?window:globalThis);

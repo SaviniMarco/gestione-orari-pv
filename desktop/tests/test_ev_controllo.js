@@ -27,7 +27,7 @@ const rB=F.analyze(pay(P3,[act({abilitati:ALL,vendita:true,slot_min:slots('LUN',
 console.log('PASS B: attività che conta nel presidio vendita → nessuna mancanza');
 // C) una sola persona abilitata per un'attività da 2: «Attività … impossibile» con motivo
 const rC=F.analyze(pay([...P3,{nome:'P4'},{nome:'P5'}],[act({abilitati:['P1'],slot_min:slots('LUN',600,720,2)})]));
-const pC=rC.problemi.find(p=>/^Attività «Scarico merce» impossibile/.test(p.tipo));a.ok(pC,JSON.stringify(rC.problemi));a.equal(pC.attivita,'att-001');a.match(pC.perche,/abilitate: 1/);a.match(pC.dove_correggere,/Catalogo attività/);// D-387: voce rinominata
+const pC=rC.problemi.find(p=>/^Attività «Scarico merce» impossibile/.test(p.tipo));a.ok(pC,JSON.stringify(rC.problemi));a.equal(pC.attivita,'att-001');a.match(pC.perche,/abilitate: 1/);a.match(pC.dove_correggere,/Lavori ricorrenti/);// D-387: voce rinominata
 a.match(pC.dove,/attività «Scarico merce»/);
 console.log('PASS C: persone abilitate insufficienti → «Attività «Scarico merce» impossibile», dove correggere: Attività operative');
 // D) monte ore settimanale oltre le ore delle abilitate (1 persona da 10 h, monte 20 h)
@@ -52,10 +52,10 @@ console.log('PASS G: copertura reparti — C1 e C2 allo scarico 10-12 → CALZAT
 // H) nessuna attività: risultato identico con o senza chiave vuota
 const h0=pay(P3),h1=pay(P3,[]);a.equal(JSON.stringify(F.analyze(h0)),JSON.stringify(F.analyze(h1)));a.equal(JSON.stringify(F.groupCoverage(h0)),JSON.stringify(F.groupCoverage(h1)));
 console.log('PASS H: senza attività il controllo è identico');
-// I) «Prepara la settimana»: la riga della mancanza porta la disponibilità alla fascia
+// I) «Crea l’orario»: la riga della mancanza porta la disponibilità alla fascia
 const PR=require(app('prepare94.js'));const rI=PR.analyze(pay(P3,[act({abilitati:ALL,slot_min:slots('LUN',600,720,2)})]),{});
 const rowI=rI.righe.find(r=>r.categoria==='mancanza'&&r.disponibilita);a.ok(rowI,JSON.stringify(rI.righe.map(r=>r.testo)));a.equal(rowI.disponibilita.residua,-1);a.equal(rI.stato,'Mancanza certa');
-console.log('PASS I: Prepara la settimana mostra margine −1 alle 10:00 nella riga della mancanza');
+console.log('PASS I: Crea l’orario mostra margine −1 alle 10:00 nella riga della mancanza');
 // J) Risoluzione guidata: annullare o spostare l'attività solo questa settimana, con prima/dopo, senza toccare la serie
 {const R=require(app('risorse100.js'));const old=global.D,oldC=global.GOPV92Coverage;
  try{global.D={week_start:'2027-03-01',week_status_by_week:{},scheduler_cfg:{apertura:'09:00',chiusura:'19:00',chiuso_gg:{SAB:true,DOM:true}},turni_db:Object.fromEntries(ALL.map(n=>[n,{nome:n}]))};

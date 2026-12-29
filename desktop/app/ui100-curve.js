@@ -4,7 +4,7 @@
  *   La media considera solo le fasce aperte con ingressi inseriti: un giorno chiuso o un dato mancante non vale zero.
  * - Confronto prima/dopo il calcolo: fotografia degli obiettivi salvata alla creazione del file (GOPV100Curve.snapshot),
  *   presidio generato da Colab registrato all'importazione, presidio attuale dai turni.
- * - Money Time in Regole e presidi: modalità automatica / manuale / mista, soglia, criterio, eccezioni della settimana.
+ * - Money Time in Regole: modalità automatica / manuale / mista, soglia, criterio, eccezioni della settimana.
  * Dati e regole: solo GOPV100Curve (curva100.js). Questo modulo disegna e scrive tramite GOPVUI.commit.
  */
 (function(root){
@@ -136,7 +136,7 @@ function action(a,b,c){if(a==='c100mode'){st(c).mode=b.dataset.k;U().rerender();
  if(a==='c100metric'){st(c).metric=b.dataset.k;U().rerender();return true;}
  return false;}
 
-// ── Money Time in Regole e presidi ──
+// ── Money Time in Regole ──
 function mtSummary(D){const m=C().mtConfig(D);let n=0;try{n=C().compute(D).summary.fasce_mt;}catch(_){}
  return esc(`${({auto:'automatico',manuale:'manuale',misto:'misto'})[m.mode]} · soglia ${m.soglia}%${m.soglia_weekend!==m.soglia?' (weekend '+m.soglia_weekend+'%)':''} del picco ${m.criterio==='settimana'?'della settimana':'del giorno'} · ${n} fasce questa settimana`);}
 function mtEditor(D){const m=C().mtConfig(D),cm=C().compute(D),rows=cm.rows,wk=D.week_start;

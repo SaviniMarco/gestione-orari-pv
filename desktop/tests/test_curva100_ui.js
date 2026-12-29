@@ -73,7 +73,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const mix=await p.evaluate(()=>({mode:D.scheduler_cfg.money_time_v100.mode,on:GOPV100Curve.compute(D).rows.find(r=>r.key==='MAR|11:00').moneyTime,src:GOPV100Curve.compute(D).rows.find(r=>r.key==='MAR|11:00').mt.src}));
  a.deepEqual(mix,{mode:'misto',on:true,src:'manuale'},'clic su una fascia: modalità mista, fascia aggiunta dal direttore');
  await p.locator('#p-rules [data-u="mtreset"]').click();await p.waitForFunction(()=>!D.scheduler_cfg.money_time_v100.mode);
- console.log('PASS Money Time: criterio giorno/settimana, griglia in Regole e presidi (aggiungi fascia → modalità mista), ripristino; stessa regola in pagina e file');
+ console.log('PASS Money Time: criterio giorno/settimana, griglia in Regole (aggiungi fascia → modalità mista), ripristino; stessa regola in pagina e file');
 
  // 4. Controllo prima del file: obiettivi scritti a mano in passato senza origine
  await p.evaluate(()=>{D.scheduler_cfg.presidio_bdg={LUN:{'10:00':3,'11:00':3},MAR:{},MER:{},GIO:{},VEN:{},SAB:{},DOM:{}};GOPV100Curve._reset();GOPV100Curve.forceDialog=true;});
@@ -105,7 +105,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.locator('#u-c100-chart input[data-c100s="estimate"]').check();await delay(150);
  a.ok(await p.locator('#u-c100-chart svg path title',{hasText:'Presidio stimato'}).count()===1,'serie attivabile');
  a.match(await p.locator('#u-c100-compare').innerText(),/Generato da Colab[\s\S]*Attuale/);
- await p.locator('#gopv-nav [data-nav="colab"]').click();await p.locator('.gopv100-card').waitFor();
+ await p.evaluate(()=>v68ShowFinal('colab'));await p.locator('.gopv100-card').waitFor();
  a.match(await p.locator('.gopv100-card').textContent(),/Ore effettivamente disponibili/);a.match(await p.locator('.gopv100-card summary').innerText(),/h disponibili/);
  console.log('PASS confronto: fotografia all’esportazione, presidio generato all’importazione (riferimento invariato), attuale dopo le modifiche; grafici in 4 modalità; riepilogo nella pagina Colab');
  a.deepEqual(errors,[],'nessun errore JavaScript');

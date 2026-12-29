@@ -36,7 +36,7 @@
   const GER=()=>root.GOPVGerarchia||(typeof require==='function'?(()=>{try{return require('./gerarchia100.js');}catch(_){return null;}})():null);
   const blockKeys=()=>GER()?['vincoli','presidio','reparti','commerciale','money_time','ore','equita_settimana','equita_anno','preferenze','continuita'].filter(k=>GER().ofIndicator(k)===1):['vincoli','presidio','reparti'];
   const TIP={vincoli:'Apri «Verifica e pubblica»: l\'elenco mostra persona e giorno di ogni regola non rispettata.',
-   presidio:'In «Pianificazione › Giorno» usa «Migliora la copertura» sulle fasce rosse, oppure riduci il minimo solo per questa settimana in «Prepara la settimana».',
+   presidio:'In «Pianificazione › Giorno» usa «Migliora la copertura» sulle fasce rosse, oppure riduci il minimo solo per questa settimana in «Ore e copertura».',
    reparti:'In «Presidio per reparto» sposta una persona abilitata sulla fascia scoperta.',
    commerciale:'Aumenta il tempo di calcolo o sposta ore dalle fasce oltre l\'obiettivo a quelle sotto (vista Copertura).',
    money_time:'Controlla le fasce Money Time nel Calendario annuale e ripeti il calcolo con più tempo.',
@@ -51,7 +51,7 @@
     for(const x of L){if(x.valore==null)continue;
       if(BLOCK.includes(x.k)&&x.valore<100){level=0;why.push({k:x.k,grave:true,testo:`${x.etichetta}: ${shown(x.valore).toLocaleString('it-IT')}%`,consiglio:TIP[x.k]});}
       else if(!BLOCK.includes(x.k)&&x.valore<95){level=Math.min(level,1);why.push({k:x.k,grave:false,testo:`${x.etichetta}: ${shown(x.valore).toLocaleString('it-IT')}%`,consiglio:TIP[x.k]||''});}}
-    if(att.length){level=0;why.unshift({k:'attivita',grave:true,testo:`Attività obbligatorie scoperte: ${att.slice(0,3).map(z=>`${z.nome} ${z.giorno} ${z.fascia}`).join('; ')}${att.length>3?` e altre ${att.length-3}`:''}`,consiglio:'In «Catalogo attività» controlla le persone abilitate, oppure sposta o annulla l\'attività solo per questa settimana.'});}
+    if(att.length){level=0;why.unshift({k:'attivita',grave:true,testo:`Attività obbligatorie scoperte: ${att.slice(0,3).map(z=>`${z.nome} ${z.giorno} ${z.fascia}`).join('; ')}${att.length>3?` e altre ${att.length-3}`:''}`,consiglio:'In «Lavori ricorrenti» controlla le persone abilitate, oppure sposta o annulla l\'attività solo per questa settimana.'});}
     if(es.approvabile===false&&level>0){level=0;why.unshift({k:'esito',grave:true,testo:es.messaggio||'Il calcolo non è approvabile.',consiglio:'Leggi il messaggio del calcolo e ripeti con più tempo o correggi i dati indicati.'});}
     return {livello:level,stato:['NON APPROVABILE','DA MIGLIORARE','BUONO'][level],motivi:why};}
   /** Esito in chiaro: prima ciò che impedisce di pubblicare, poi i consigli (chiusi, perché facoltativi). */

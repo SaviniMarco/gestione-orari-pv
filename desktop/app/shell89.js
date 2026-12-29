@@ -20,13 +20,17 @@ const state=()=>typeof D!=='undefined'?D:root.D;
 // Revisione schede 19/12 (proposta approvata da Marco): «La settimana» = quello che si guarda ogni settimana, in ordine di
 // lavoro (Prepara → Lavori → Genera → Pianificazione → Verifica); «Il negozio» = quello che si imposta una volta. Id delle
 // voci invariati (scorciatoie, test, Cerca); nuove: prep (pagina p-prepara94) e lavori (p-lav101).
+// D-449 (Marco 29/12: «ho una base e poi la settimana»): La settimana = cinque passi numerati; La base = quello che si imposta una
+// volta; Archivio = quello che serve ogni tanto. Le voci {menu:false} restano in Cerca e nelle scorciatoie: si aprono dal passo che le
+// contiene (also = pannelli che accendono la voce del menu).
 const NAV=[
  ['',[['home','Home','home','v68ShowHome',[],['dashboard']]]],
- ['La settimana',[['prep','Prepara la settimana','prep','gopvPrepare94',[],['prepara94']],['lavori','Lavori della settimana','tasks','gopvShowLavori',[],['lav101']],['colab','Genera orario','cloud','v68ShowFinal',['colab'],['colab']],['planning','Pianificazione turni','grid','gopvShowWeek',[],DAYS],['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls']]]],
- ['Persone',[['db','Dipendenti e contratti','users','v68ShowPeople',['db'],['db']],['ferie','Ferie e assenze','away','v68ShowPeople',['ferie'],['ferie']],['reparti','Reparti e regole di reparto','layers','gopvShowReparti',[],['rep393']]]],
- ['Il negozio',[['cal330','Calendario annuale','calendar','gopvShowCalendar',[],['cal330']],['att','Catalogo attività','catalog','gopvShowAttivita',[],['att100']],['prod','Budget e produttività','euro','v68ShowDemand',['prod'],['prod']],['rules','Regole e presidi','sliders','v68ShowDemand',['rules'],['rules']]]],
- ['Analisi',[['report','Report e resoconto','trend','v68ShowFinal',['report'],['report','pda','note','riep','res99']],['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99'],{menu:false}]]],
- ['Dati',[['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
+ ['La settimana',[['giorni','Giorni e orari','1','gopvShowGiorni',[],['giorni449']],['lavori','Assenze e lavori','2','gopvShowLavori',[],['lav101'],{also:['ferie']}],['ore','Ore e copertura','3','gopvShowCopertura',[],['cop449']],
+  ['prep','Crea l’orario','4','gopvPrepare94',[],['prepara94'],{also:['colab']}],['planning','Controlla e pubblica','5','gopvShowWeek',[],DAYS,{also:['controls']}],
+  ['colab','Calcolo e risultato di Colab','cloud','v68ShowFinal',['colab'],['colab'],{menu:false}],['controls','Verifica e pubblica','check','v68ShowFinal',['controls'],['controls'],{menu:false}],['ferie','Ferie e assenze','away','v68ShowPeople',['ferie'],['ferie'],{menu:false}]]],
+ ['La base',[['negozio','Negozio e orari','home','gopvOpenRules',['orari'],['rules'],{topic:['orari','negozio']}],['db','Dipendenti','users','v68ShowPeople',['db'],['db']],['reparti','Reparti','layers','gopvShowReparti',[],['rep393']],['rules','Regole','sliders','gopvShowRegole',[],['rules']],['prod','Budget e ingressi','euro','v68ShowDemand',['prod'],['prod']],['att','Lavori ricorrenti','catalog','gopvShowAttivita',[],['att100']]]],
+ ['Archivio',[['cal330','Calendario annuale','calendar','gopvShowCalendar',[],['cal330']],['report','Report e resoconto','trend','v68ShowFinal',['report'],['report','pda','note','riep','res99']],['res99','Resoconto settimane','ledger','gopvShowResoconto',[],['res99'],{menu:false}],
+  ['master','Excel unico del negozio','sheet','gopvShowMaster',[],['master98']],['backup','Backup e ripristino','shield','gopvShowBackup',[],['backup97']]]]];
 // Icone (24×24, tratto 2, stile «linea»): disegnate qui, nessuna libreria esterna.
 const ICONS={layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',prep:'<path d="M9 4h6v3H9z"/><path d="M15 5h3v16H6V5h3"/><path d="M9 13l2 2 4-4"/>',catalog:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
  away:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9.5 14.5l5 4M14.5 14.5l-5 4"/>',euro:'<path d="M18 6.5A7 7 0 1 0 18 17.5"/><path d="M4 10.5h10M4 13.5h10"/>',
@@ -36,14 +40,14 @@ const ICONS={layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',pr
  sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
  sheet:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/>',shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',side:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/>'};
-function icon(k){return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${ICONS[k]||''}</svg>`;}
-const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels,o])=>({area:a,id,label,ico,fn,args,panels,menu:!(o&&o.menu===false)})));
+function icon(k){if(/^\d$/.test(k))return `<b class="nav-n">${k}</b>`;return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">${ICONS[k]||''}</svg>`;}
+const ITEMS=NAV.flatMap(([a,it])=>it.map(([id,label,ico,fn,args,panels,o])=>({area:a,id,label,ico,fn,args,panels,menu:!(o&&o.menu===false),also:o?.also||[],topic:o?.topic||null})));
 
-// T-161: «Impostazioni» apre la scheda Negozio di Regole e presidi (dati del negozio e ore di un tempo pieno).
+// T-161: «Impostazioni» apre la scheda Negozio di Regole (dati del negozio e ore di un tempo pieno).
 function openStore(){if(typeof root.gopvOpenRules==='function')return root.gopvOpenRules('negozio');return openSettings();}
 /** T-182: apre un archivio (.orario, .json, .pvdb) che SOSTITUISCE tutti i dati: prima lo spiega e chiede conferma.
  * Il caricamento resta loadFile (index.html), che crea un backup «prima_import_json» prima di sostituire. */
-function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti e contratti › Excel e reparti.\nPer il risultato di Colab usa Genera orario › Importa il risultato.';
+function importArchive(){const msg='Apri archivio dati\n\nIl file scelto (.orario, .json o .pvdb) SOSTITUISCE tutti i dati del programma: dipendenti, regole, settimane e storico.\nPrima viene creato un backup automatico, recuperabile da «Backup e ripristino».\n\nPer aggiungere persone da Excel usa invece Dipendenti › Excel e reparti.\nPer il risultato di Colab usa Crea l’orario › Importa il risultato.';
  if(!root.GOPVDialog.gate(msg,{ok:'Scegli il file',danger:true},importArchive))return false;(root.v76ImportData||(()=>document.getElementById('fin')?.click()))();return true;}
 function call(fn,args){const f=fn==='gopvSettings'?openSettings:fn==='gopvOpenStore'?openStore:fn==='gopvImportArchive'?importArchive:root[fn];if(typeof f==='function')return f(...(args||[]));}
 function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
@@ -55,15 +59,15 @@ function build(){let nav=document.getElementById('gopv-nav');if(nav)return nav;
   const it=ITEMS.find(x=>x.id===b.dataset.nav);if(it)call(it.fn,it.args);sync();});
  document.body.append(nav);document.body.classList.add('gopv-shell');return nav;}
 /** Riapre la pagina che possiede il pannello p-<id> con la sua voce di menu. false se nessuna voce la conosce. */
-function openPanel(id){const it=ITEMS.find(x=>x.panels?.includes(id));if(!it)return false;call(it.fn,it.args);sync();return true;}
+function openPanel(id){const it=ITEMS.find(x=>x.panels?.includes(id)&&!x.topic);if(!it)return false;call(it.fn,it.args);sync();return true;}
 function activePanel(){return document.querySelector('#panels>.panel.on')?.id?.slice(2)||'';}
 function sync(){root.GOPVUI?.mount();const nav=document.getElementById('gopv-nav');if(!nav)return;const p=activePanel();if(!DAYS.includes(p))document.body.classList.remove('u-full');
- for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const on=it.panels.includes(p);const miss=!['gopvSettings','gopvOpenStore','gopvImportArchive'].includes(it.fn)&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
+ for(const b of nav.querySelectorAll('[data-nav]')){const it=ITEMS.find(x=>x.id===b.dataset.nav);const tp=p==='rules'?root.GOPVRulesUI?.topic?.()||'orari':'',neg=['orari','negozio'].includes(tp),on=it.also.includes(p)||(it.panels.includes(p)&&(p!=='rules'||(it.topic?neg:!neg)));const miss=!['gopvSettings','gopvOpenStore','gopvImportArchive'].includes(it.fn)&&typeof root[it.fn]!=='function';if(b.hidden!==miss)b.hidden=miss;if(b.classList.contains('on')!==on)b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}}
 let badgeSig='';
 function badges(){const nav=document.getElementById('gopv-nav'),D=state();if(!nav||!D||!root.GOPVHome)return;
  let n=0;try{const m=root.GOPVHome.current(D),ph=root.GOPVWeeks?.phase?.(D,m);n=ph?(ph.early?ph.blockingShown:m.blocking):m.blocking;}catch(_){}// Fase 12: nelle fasi A–C solo le criticità già reali
- if(String(n)===badgeSig&&!!nav.querySelector('[data-nav="controls"] .badge')===!!n)return;badgeSig=String(n);// T-182: il commento inghiottiva questa riga
- const b=nav.querySelector('[data-nav="controls"]');let s=b.querySelector('.badge');if(!n){s?.remove();return;}
+ if(String(n)===badgeSig&&!!nav.querySelector('[data-nav="planning"] .badge')===!!n)return;badgeSig=String(n);// T-182: il commento inghiottiva questa riga
+ const b=nav.querySelector('[data-nav="planning"]');let s=b.querySelector('.badge');if(!n){s?.remove();return;}
  if(!s){s=document.createElement('span');s.className='badge';b.append(s);}s.textContent=n;s.title=n+(+n===1?' criticità bloccante':' criticità bloccanti');}
 function toggleCompact(force){const on=force??!document.body.classList.contains('gopv-nav-compact');document.body.classList.toggle('gopv-nav-compact',on);try{localStorage.setItem('gopv-nav-compact',on?'1':'0');}catch(_){}}
 

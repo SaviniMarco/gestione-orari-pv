@@ -1,4 +1,4 @@
-/* Budget e produttività (UI 90, completata in Fase 7). Quattro schede:
+/* Budget e ingressi (UI 90, completata in Fase 7). Quattro schede:
  *  - Settimana: KPI, budget (libro annuale), stima della settimana (FTE da contratti o manuale), consuntivo ufficiale,
  *    tabella per giorno con presenti, ore, ricavi, produttività e assenze (tutte le colonne della vista classica);
  *  - Ingressi e obiettivi: confronto per fascia di un giorno (fonte unica GOPV86UI.slotTable, la stessa della vista giorno
@@ -8,7 +8,7 @@
  * Scritture: stessi percorsi della pagina 86 e della vista classica (nessuna formula duplicata):
  *  budget/consuntivo → data-week-field (libro annuale); ricavi per giorno, ingressi, FTE stimato → _prod85Input;
  *  incolla → _curvaPaste; obiettivi giornalieri → v69WfmSet / v69WfmGlobalSet / v69ApplyTarget / v69ApplyAllTargets.
- * Presidio minimo: uno solo, in Regole e presidi (D-21).
+ * Presidio minimo: uno solo, in Regole (D-21).
  */
 (function(root){
 'use strict';
@@ -72,7 +72,7 @@ function tabWeek(D,m){const pr=D.produttivita||{},g=pr.giorni||[],r=weekBook(D),
   <p class="u-note">Barre arancioni: giorni con produttività pianificata sotto quella di budget (troppe ore rispetto ai ricavi). I ricavi per giorno si distribuiscono sugli ingressi quando il budget settimanale è nel libro annuale.</p></div>
  <div class="u-cols3"><div class="u-card" data-ux02="budget"><h2>Budget della settimana</h2><dl class="u-dl">${A()?A().fields.budget.map(k=>`<dt>${esc(A().names[k])}</dt><dd>${b[k]==null?'<span class="u-muted">non inserito</span>':fmt(b[k],k==='sales'?0:2)}</dd>`).join(''):''}</dl>
   <p class="u-note"><button class="ds-btn sec" ${U.go('gopvOpenCalendar',[{view:'settimana',tab:'budget'}])}>Modifica nel Calendario annuale</button></p>
-  <p class="u-note">Ore disponibili <b>${U.ore(avail)} h</b> · minimo di presidio <b>${fmt(minStore())}</b> persone per fascia · <button class="ds-btn link" ${U.go('gopvOpenRules',['presidio'])}>modifica in Regole e presidi</button></p></div>
+  <p class="u-note">Ore disponibili <b>${U.ore(avail)} h</b> · minimo di presidio <b>${fmt(minStore())}</b> persone per fascia · <button class="ds-btn link" ${U.go('gopvOpenRules',['presidio'])}>modifica in Regole</button></p></div>
  <div class="u-card" id="u-prod-est"><h2>Stima della settimana</h2>
   <div class="u-rule"><div><b>FTE stimato</b><small>${act.fte!=null?'Il consuntivo ufficiale ha un FTE: la stima usa quello.':auto?`Automatico dai contratti delle persone di presidio attive (${fmt(fteDb,2)} FTE).`:`Valore manuale. Dai contratti: ${fmt(fteDb,2)} FTE.`}</small></div><div class="ctl">${numInput('data-prod-field="fte_cons"',auto?fteDb:fteEst,'FTE stimato',70)}<button class="ds-btn sec" data-u="fteauto" ${auto?'disabled':''} title="Calcola dai contratti delle persone di presidio attive">Da contratti</button></div></div>
   <div class="u-rule"><div><b>Ore effettive stimate</b><small>FTE × ${U.ore(ft)} h − ferie, permessi e assenze della settimana</small></div><div class="ctl"><b id="u-prod-esth">${U.ore(estH)} h</b></div></div>
@@ -93,12 +93,12 @@ function tabTraffic(D){const pr=D.produttivita||{},day=ctx.day||'*';
  const open=DAYS.map(g=>{try{return root.GOPV86UI?.open?root.GOPV86UI.open(g):null;}catch(_){return null;}});
  const segs=[['*','Settimana'],...DAYS.map(g=>[g,g])];
  const head=`<div class="u-card-tools">${U.seg(segs,day,'data-u="day"')}<span class="u-actions">${day!=='*'?`<button class="ds-btn sec" data-u="event" data-k="${day}" title="Aumento o calo degli ingressi in questa data (promozioni, eventi)">Variazione ingressi del ${day}…</button><button class="ds-btn sec" data-u="calday" data-k="${day}" title="Orario, chiusura e budget di questa data">Orario e budget nel calendario</button><button class="ds-btn sec" ${U.go('gopvShowDay',[day])}>Vedi il ${day} nella pianificazione</button>`:''}<button class="ds-btn link" data-u="restore" title="Elimina le modifiche agli ingressi di questa settimana e torna al profilo mensile">Ripristina profilo ingressi</button></span></div>`;
- if(day!=='*'){const i=DAYS.indexOf(day);if(!open[i])return `<div class="u-card"><h2>Ingressi e obiettivi · ${DAY_LONG[i]}</h2>${head}<p class="u-empty">Negozio chiuso (orari in Regole e presidi o evento di chiusura).</p></div>`;
+ if(day!=='*'){const i=DAYS.indexOf(day);if(!open[i])return `<div class="u-card"><h2>Ingressi e obiettivi · ${DAY_LONG[i]}</h2>${head}<p class="u-empty">Negozio chiuso (orari in Regole o evento di chiusura).</p></div>`;
   let rows=[];try{rows=root.GOPV86UI?.slotTable?root.GOPV86UI.slotTable(day):[];}catch(e){rows=[];}
   const short=rows.filter(r=>r.gap<-.01&&!r.belowMin).length,below=rows.filter(r=>r.belowMin).length;
   return `<div class="u-card"><h2>Ingressi e obiettivi · ${DAY_LONG[i]} <small class="u-muted">${hh(open[i][0])}–${hh(open[i][1])}</small></h2>${head}
   ${root.GOPV100UI?root.GOPV100UI.chartCard(D,ctx):chart(rows)}
-  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-slots"><thead><tr><th>Fascia</th><th class="n">Ingressi</th><th class="n" title="Minimo di presidio (Regole e presidi)">Minimo</th><th class="n" title="Ore realmente disponibili distribuite sugli ingressi con il limite delle persone presenti">Stimato</th><th class="n" title="Persone inviate a Colab. Vuoto = automatico (stimato arrotondato, mai sotto il minimo); scrivi un numero per fissarlo solo per questa settimana.">Obiettivo</th><th title="auto = si aggiorna da solo; direttore/evento = scritto a mano">Origine</th><th class="n" title="Ore budget distribuite con il limite delle persone disponibili (solo riferimento)">Budget</th><th class="n" title="Presenti pianificati in media nella fascia">Pianificati</th><th class="n" title="Persone disponibili (tetto)">Max</th><th class="n">Scarto</th></tr></thead><tbody>
+  <div class="u-scroll" style="max-height:none"><table class="u-tab" id="u-slots"><thead><tr><th>Fascia</th><th class="n">Ingressi</th><th class="n" title="Minimo di presidio (Regole)">Minimo</th><th class="n" title="Ore realmente disponibili distribuite sugli ingressi con il limite delle persone presenti">Stimato</th><th class="n" title="Persone inviate a Colab. Vuoto = automatico (stimato arrotondato, mai sotto il minimo); scrivi un numero per fissarlo solo per questa settimana.">Obiettivo</th><th title="auto = si aggiorna da solo; direttore/evento = scritto a mano">Origine</th><th class="n" title="Ore budget distribuite con il limite delle persone disponibili (solo riferimento)">Budget</th><th class="n" title="Presenti pianificati in media nella fascia">Pianificati</th><th class="n" title="Persone disponibili (tetto)">Max</th><th class="n">Scarto</th></tr></thead><tbody>
   ${rows.map(r=>`<tr data-key="${esc(r.key)}" class="${r.belowMin?'bad':r.gap<-.01?'warn':''}"><td>${r.from}–${r.to}${r.moneyTime?` <span class="u-chip warn" title="${esc(r.mt?.why||'Money Time')}">Money Time</span>`:''}</td><td class="n">${numInput(`data-g="${day}" data-ora="${esc(r.hour)}"`,pr.curva_ingressi?.[day]?.[r.hour]??'',`Ingressi ${day} ${r.hour}`,58)}</td><td class="n">${fmt(r.minimum)}</td><td class="n">${fmt(r.estimate,1)}</td><td class="n">${root.GOPV100UI?root.GOPV100UI.targetInput(r):fmt(r.goal)}</td><td>${root.GOPV100UI?root.GOPV100UI.sourceLabel(r):''}</td><td class="n">${r.budget?fmt(r.budget,1):'—'}</td><td class="n">${fmt(r.planned,1)}</td><td class="n">${r.cap}</td><td class="n ${r.gap<-.01?'bad':r.gap>.01?'ok':''}">${r.gap>0?'+':''}${fmt(r.gap,1)}${r.goal>r.cap?` <small title="Obiettivo oltre le persone disponibili">limite ${fmt(r.goal-r.cap,1)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>
   <p class="u-note">${below?`<b class="bad">${below} fasce sotto il minimo.</b> `:''}${short?`${short} fasce sotto l’obiettivo. `:''}L’obiettivo di ogni fascia è lo stesso della vista giorno della pianificazione e del file per Colab. Nella colonna Ingressi si può incollare un blocco copiato da Excel (Ctrl+V). ${rows.some(r=>r.manual)?`<button type="button" class="ds-btn sec" ${U.go('gopv100RestoreAuto',[day])}>Ripristina il calcolo automatico del ${day}</button>`:''}</p></div>`;}
  const hours=[];for(let h=0;h<24;h++){const k=String(h).padStart(2,'0')+':00';if(open.some(o=>o&&o[0]<(h+1)*60&&o[1]>h*60))hours.push([h,k]);}
@@ -132,7 +132,7 @@ function tabTargets(D){if(typeof root.v69Calc!=='function')return '<p class="u-e
 
 function render(c,D){ctx=c;const tab=c.tab||'week';const m=W.model(D);
  const tabs=[['week','Settimana'],['traffic','Ingressi e obiettivi'],['targets','Obiettivi giornalieri'],['archive','Archivio annuale ed Excel']];
- return `<div class="u-page">${U.head({title:'Budget e produttività',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
+ return `<div class="u-page">${U.head({title:'Budget e ingressi',sub:`${esc(D.nome_pv||'Negozio')} · ${esc(U.weekLabel(D))} · tempo pieno ${fmt(A()?.fullTimeHours?A().fullTimeHours(D):40)} h`,
   actions:''})}
  <div class="u-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-u="tab" data-k="${k}">${l}</button>`).join('')}</div>
  <div class="u-err" id="u-prod-msg" role="status"></div>
@@ -169,12 +169,12 @@ function action(a,b){if(root.GOPV100UI?.action(a,b,ctx))return;if(a==='tab'){ctx
  if(a==='fteauto'){U.commit(D=>{D.produttivita._fteConsMode85='db';D.produttivita.fte_cons=root._fteConsPresidioAttivo();});return;}
  // D-387 (Marco 19/12): niente più «Applica» (produttività → obiettivi per fascia): gli obiettivi li decide la curva degli ingressi.
  }
-// Apertura diretta di una scheda (da Regole e presidi, palette, Home): gopvOpenProd('traffic','SAB').
+// Apertura diretta di una scheda (da Regole, palette, Home): gopvOpenProd('traffic','SAB').
 root.GOPVProduttivita={weekFigures};
 root.gopvOpenProd=function(tab,day){const c=U.ctxFor({id:'productivity'});if(tab)c.tab=tab;if(day)c.day=day;root.v68ShowDemand?.('prod');U.rerender();layout(document.querySelector('#p-prod>.ui90'));};
 // Eccezioni per data (chiusure, aperture straordinarie): si impostano dal giorno, nella scheda Ingressi e obiettivi.
 // UX-02: chiusure e aperture straordinarie di una data si impostano nel Calendario annuale.
 root.gopvOpenProdEvents=function(day){const s=U.state()?.week_start,i=DAYS.indexOf(day);root.gopvOpenCalendar?root.gopvOpenCalendar({view:'mese',date:s&&i>=0&&root.GOPVCal?root.GOPVCal.add(s,i):s}):root.gopvOpenProd('traffic',DAYS.includes(day)?day:DAYS[0]);};
-U.screen({id:'productivity',title:'Budget e produttività',panels:['prod'],render,bind,action,
+U.screen({id:'productivity',title:'Budget e ingressi',panels:['prod'],render,bind,action,
  sig:(D,c)=>JSON.stringify([D.week_start,D.produttivita,D.entries,D.turni_db,D.scheduler_cfg,D.ore_full_time,D.wfm_v69,c.tab,c.view,c.day,c.c100,D.curve_snapshots_v100,c.xly])});
 })(typeof window!=='undefined'?window:globalThis);

@@ -60,7 +60,7 @@ function oreOf(D,date,r){const G=C();if(!G.closureTreatment)return null;const ev
  const t=G.closureTreatment(D,date,ev),st=G.store(D);
  const i=t.src==='D'?G.closureTreatment({...D,calendario_v330:{...st,chiusure_ore:{}}},date,ev):t;
  const gen=G.generalTreatment(D.scheduler_cfg);
- return {v:t.v||gen,src:t.src,label:t.label,own:t.src==='D'?t.v:null,inh:{v:i.v||gen,label:i.v?i.label:'regola generale (Regole e presidi › Orari di apertura)'}};}
+ return {v:t.v||gen,src:t.src,label:t.label,own:t.src==='D'?t.v:null,inh:{v:i.v||gen,label:i.v?i.label:'regola generale (Negozio e orari)'}};}
 function oreRow(D,d,r,dis){const G=C(),o=oreOf(D,d,r);if(!o)return '';const L=G.ORE_LABEL;
  return `<div class="c330-row" data-ux385="ore-chiusura"><span>Ore dei dipendenti</span><span><select data-c330="ore" ${dis} aria-label="Ore dei dipendenti nel giorno chiuso">
   <option value="" ${!o.own?'selected':''}>${esc('Come '+(o.inh?o.inh.label:o.label)+': '+L[o.inh?o.inh.v:o.v].toLowerCase())}</option>
@@ -113,7 +113,7 @@ function weekHtml(D,c){const G=C(),w=G.monday(c.sel||openWeek(D,c)||ds(c.y,c.m,1
  <label>Money Time % <input type="text" inputmode="numeric" data-c330w="mt" value="${esc(wv.mt?.soglia??'')}" placeholder="eredita"></label>
  <button class="ds-btn sec" data-u="c330wsave" data-k="${w}">Applica alla settimana</button></div>`}</div>`;}
 
-// UX-02: budget della settimana (libro annuale: ricavi, FTE, ferie, straordinari) inserito solo qui; Budget e produttività lo mostra.
+// UX-02: budget della settimana (libro annuale: ricavi, FTE, ferie, straordinari) inserito solo qui; Budget e ingressi lo mostra.
 function weekBook(D,w,fz){const A=root.GOPV86,P=root.GOPV86UI;if(!A||!P?.setWeekBudget)return '';let b={};try{b=A.week(A.book(D.produttivita),w)?.budget||{};}catch(_){b={};}
  const f=k=>{const v=b[k];return v==null?'':(root.GOPV85?root.GOPV85.format(v,k==='sales'?0:2).replace(/,00$/,''):String(v));};
  return `<h3>Budget della settimana</h3><div class="c330-row" data-ux02="budget-settimana">${A.fields.budget.map(k=>`<label>${esc(A.names[k])} <input type="text" inputmode="decimal" class="w" ${w===D.week_start?`data-week-field="budget.${k}"`:`data-c330wb="${k}"`} data-week="${w}" value="${esc(f(k))}" ${fz?'disabled':''} aria-label="${esc(A.names[k])} budget settimana"></label>`).join('')}</div>
@@ -134,7 +134,7 @@ function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux1
  return `<div class="u-card" data-c330-day="${d}" data-draft="cal-${d}"><h2 style="text-transform:capitalize">${esc(dLabel(d))}</h2><p class="c330-note">${esc([r.festa,wk].filter(Boolean).join(' · '))}${ro?' · 🔒 settimana validata o pubblicata: sola lettura':''}</p>
  <div class="c330-row"><span>Apertura ${badge(r.orari.src,r.orari.label)}</span><span><label class="u-switch"><input type="checkbox" data-c330="chiuso" ${o.chiuso?'checked':''} ${dis}> chiuso</label>
   <input type="text" data-c330="a" value="${esc(o.a||'')}" aria-label="Apertura" ${dis}> – <input type="text" data-c330="b" value="${esc(o.b||'')}" aria-label="Chiusura" ${dis}></span></div>
- <p class="c330-note">${r.orari.src==='G'?'Regola generale (Regole e presidi › Negozio).':esc((LEG[r.orari.src]||'')+' «'+r.orari.label+'». ')+under(r.orari)+(r.orari.under?' '+esc(fmtO(r.orari.under.v)):'')}</p>
+ <p class="c330-note">${r.orari.src==='G'?'Regola generale (Negozio e orari).':esc((LEG[r.orari.src]||'')+' «'+r.orari.label+'». ')+under(r.orari)+(r.orari.under?' '+esc(fmtO(r.orari.under.v)):'')}</p>
  ${o.chiuso?oreRow(D,d,r,dis):''}
  <div class="c330-row"><span>Budget ricavi</span><span><input type="text" class="w" inputmode="decimal" data-c330="budget" value="${esc(b!=null?String(b).replace('.',','):'')}" placeholder="${bw.tipo==='stimato'?esc(Math.round(bw.v)+' stimato'):'—'}" ${dis}> € ${b!=null?'<span class="c330-u uff">ufficiale</span>':bw.tipo==='stimato'?'<span class="c330-u sti">stimato</span>':''}</span></div>
  ${G.setDayTraffic?`<div class="c330-row" data-ux101="ingressi"><span>Ingressi rispetto al solito</span><span><input type="text" inputmode="decimal" data-c330="pct" value="${G.dayTraffic(D,d)?esc((G.dayTraffic(D,d)>0?'+':'')+G.dayTraffic(D,d)):''}" placeholder="0" style="width:64px" ${dis}> %</span></div>
@@ -148,8 +148,8 @@ function dayPanel(D,c){const d=c.sel;if(!d)return `<p class="c330-note" data-ux1
   const T=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+m;},H=m=>pad(Math.floor(m/60))+':'+pad(m%60);
   const say=(k,v)=>{const m=F.incompleta(v);if(m)return `<b>${m}: così non vale</b>`;if(!F.on(v)||!o.a||!o.b)return 'nessuno';return `dalle ${k==='pre'?H(Math.max(0,T(o.a)-v.minuti))+' alle '+o.a:o.b+' alle '+H(Math.min(1440,T(o.b)+v.minuti))}: ${esc(F.testo(v))}`;};
   return F.KINDS.map(k=>{const v=ov(k),g0=gen(k);return `<div class="c330-row c330-fo" data-ux392="${k}"><span>${F.LABEL[k]} ${fd[k].src==='D'?badge('D','eccezione del giorno'):''}<br><small class="u-muted">${say(k,fd[k])}</small></span><span>${[['minuti','minuti'],['min','persone'],['resp','responsabili'],['chiavi','con le chiavi']].map(([f,l])=>`<label><input type="text" inputmode="numeric" data-c330="fo_${k}_${f}" value="${v!==undefined?esc(v[f]??0):''}" placeholder="${esc(g0?.[f]??0)}" aria-label="${F.LABEL[k]}: ${l}" ${dis}><small>${l}</small></label>`).join('')}</span></div>`;}).join('')+
-  `<p class="c330-note">Persone presenti a negozio chiuso, anche senza attività. Quello che lasci vuoto resta come la regola di tutte le settimane (Regole e presidi › Orari); 0 minuti = nessuno quel giorno.</p>`;})():''}
- <p class="c330-note">Campo vuoto = valore ereditato (mostrato in grigio). Profilo ingressi: quello di ${MESI[+d.slice(5,7)-1].toLowerCase()} (Budget e produttività › Ingressi).</p>
+  `<p class="c330-note">Persone presenti a negozio chiuso, anche senza attività. Quello che lasci vuoto resta come la regola di tutte le settimane (Negozio e orari); 0 minuti = nessuno quel giorno.</p>`;})():''}
+ <p class="c330-note">Campo vuoto = valore ereditato (mostrato in grigio). Profilo ingressi: quello di ${MESI[+d.slice(5,7)-1].toLowerCase()} (Budget e ingressi › Ingressi).</p>
  ${ro?'':`<div class="c330-row"><button class="ds-btn sec" data-u="c330reset" data-k="${d}">Ripristina ereditato</button><button class="ds-btn" data-u="c330apply" data-k="${d}">Applica</button></div>`}
  ${c.err?`<p class="c330-err" role="alert">${esc(c.err)}</p>`:''}${c.ok?`<p class="c330-ok" role="status">${esc(c.ok)}</p>`:''}
  <p class="c330-note">Dopo «Applica» si ricalcolano subito ore di apertura, fabbisogno, Money Time, «le ore bastano?» e il file per Colab.</p></div>`;}
@@ -159,7 +159,7 @@ function perSummary(p){const v=p.valori||{},t=[];if(v.orari)t.push(Object.entrie
  if(v.presidio_min!=null)t.push('presidio '+v.presidio_min+(v.presidio_des!=null?', desiderato '+v.presidio_des:''));if(v.mt)t.push('MT '+(v.mt.mode||'')+(v.mt.soglia?' '+v.mt.soglia+'%':''));return t.join(' · ')||'nessun valore: eredita tutto';}
 function periodsHtml(D,c){const G=C(),st=G.store(D),y=c.y,list=(st?.periodi||[]).filter(p=>p.dal.slice(0,4)<=String(y)&&String(y)<=p.al.slice(0,4));
  const ed=c.per?(c.per==='new'?{id:'',nome:'',dal:c.selset?.[0]||ds(y,c.m,1),al:c.selset?.at(-1)||ds(y,c.m,new Date(Date.UTC(y,c.m,0)).getUTCDate()),valori:{}}:(st?.periodi||[]).find(p=>p.id===c.per)):null;
- return `<div class="u-card"><h2>Periodi ${y}</h2><div class="c330-per"><b>Generale</b><small>Regole e presidi › Negozio: vale dove non c'è un periodo.</small></div>
+ return `<div class="u-card"><h2>Periodi ${y}</h2><div class="c330-per"><b>Generale</b><small>Negozio e orari: vale dove non c'è un periodo.</small></div>
  ${list.map(p=>`<div class="c330-per" data-per="${esc(p.id)}"><b>${esc(p.nome)}</b> <small>${esc(short(p.dal))} – ${esc(short(p.al))}${p.attivo===false?' · spento':''} · ${esc(perSummary(p))}</small>
   <button class="ds-btn link" data-u="c330per" data-k="${esc(p.id)}">Modifica</button><button class="ds-btn link" data-u="c330pmove" data-k="${esc(p.id)}|-1" title="Più in alto">↑</button><button class="ds-btn link" data-u="c330pmove" data-k="${esc(p.id)}|1" title="Più in basso">↓</button><button class="ds-btn link bad" data-u="c330pdel" data-k="${esc(p.id)}">Elimina</button></div>`).join('')||'<p class="c330-note">Nessun periodo in questo anno.</p>'}
  <button class="ds-btn sec" data-u="c330per" data-k="new">+ Nuovo periodo${c.selset?.length>1?' dalle date selezionate':''}</button>
@@ -291,13 +291,13 @@ function bind(box,c){root.GOPVMaster?.delegate(box,()=>new Date().getFullYear(),
 U.screen({id:'cal330',title:'Calendario annuale',panels:['cal330'],render,action,bind,
  sig:(D,c)=>JSON.stringify([D.calendario_v330,D.produttivita?.annual86?.years,D.scheduler_cfg,D.week_status_by_week,D.week_status,D.week_start,c.y,c.m,c.view,c.tab,c.sel,c.selset,c.per,c.err,c.ok,c.perr,c.herr,c.pmsg,!!c.copy,c.xly])});
 
-/** Apre la schermata (pannello creato al primo uso, come «Prepara la settimana»). */
+/** Apre la schermata (pannello creato al primo uso, come «Crea l’orario»). */
 function show(){let p=document.getElementById('p-cal330');const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-cal330';p.className='panel';(host||document.body).append(p);}
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');
  document.querySelectorAll('#tabs>.tab').forEach(x=>x.classList.remove('on'));U.mount(true);root.GOPVShell?.sync?.();root.scrollTo?.(0,0);return p;}
 root.gopvShowCalendar=show;
-// UX-02: apertura diretta (da Budget e produttività, Regole › Orari, Home): gopvOpenCalendar({view:'settimana',tab:'budget',date}).
+// UX-02: apertura diretta (da Budget e ingressi, Negozio e orari, Home): gopvOpenCalendar({view:'settimana',tab:'budget',date}).
 root.gopvOpenCalendar=function(o={}){const s=U.screens?.find(x=>x.id==='cal330'),c=s?U.ctxFor(s):U.ctxFor({id:'cal330'});const d=o.date||U.state()?.week_start;
  if(o.view)c.view=o.view;if(o.tab)c.tab=o.tab;if(o.xly)c.xly=o.xly;if(d){c.sel=d;c.y=+d.slice(0,4);c.m=+d.slice(5,7);c.selset=null;}show();U.rerender();};
 root.GOPV330CalUI={show,render,applyDay};

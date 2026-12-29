@@ -18,7 +18,7 @@ const SHOTS=process.env.GOPV_SHOTS||'';
   D.scheduler_cfg.rules_v61=D.scheduler_cfg.rules_v61||{};D.scheduler_cfg.rules_v61.limiti={...(D.scheduler_cfg.rules_v61.limiti||{}),apertura_min_chiavi:1,chiusura_min_chiavi:1};
   const y=D.ferie_annuali=D.ferie_annuali||{};y['2026']=y['2026']||{};y['2026']['VERDI SARA']=y['2026']['VERDI SARA']||{};
   for(const d of ['21','22','23','24','25','26','27'])y['2026']['VERDI SARA']['2026-12-'+d]={tipo:'ferie',ore:8,stato:'approvato'};setMod();});await delay(300);
- await p.click('#gopv-nav [data-nav="ferie"]');await p.waitForSelector('.u-sus');
+ await p.evaluate(()=>v68ShowPeople('ferie'));await p.waitForSelector('.u-sus');
  const sus=await p.locator('.u-sus').innerText();a.match(sus,/Prossime 8 settimane/);a.equal(await p.locator('.u-sus .u-chip').count(),8);
  console.log('PASS Ferie e assenze: prossime 8 settimane colorate (anche senza orario)');
  // Simula prima di salvare: ROSSI ANNA 21–24/12 → nessuna chiave → non sostenibile; dati invariati

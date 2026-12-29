@@ -1,6 +1,6 @@
 /* D-414 (secondo calcolo vero 23/12: copriva meno del primo e nessuno lo diceva) — Prima di applicare un risultato di Colab lo si
  * confronta con l'orario già in griglia, sulle stesse persone e sugli stessi obiettivi per fascia:
- *  copertura  quota dell'obiettivo per fascia coperta (GOPV100Curve, stessi numeri della pagina Budget e produttività)
+ *  copertura  quota dell'obiettivo per fascia coperta (GOPV100Curve, stessi numeri della pagina Budget e ingressi)
  *  minimo     ore-persona sotto il presidio minimo obbligatorio, negozio e reparti con la regola attiva (GOPVWeekAudit)
  *  lunghe     giornate con una pausa oltre un'ora (non è un motivo di avviso: è l'altro lato della scelta)
  * Se il nuovo copre meno lo dice nella finestra di scelta. Non applica e non impedisce niente: decide il direttore.

@@ -163,7 +163,7 @@ async function start(){srv=spawn(process.execPath,['app/server.js'],{env,stdio:'
   const b=GOPV96Equita.memory(fake);return {a,b,html:GOPV96Equita.memoryHtml(fake)};},WEEKS[3]);
  a.deepEqual([mm.a.settimane_anno,mm.a.settimane_anno_precedente,mm.a.ultima],[0,3,'2026-12-28']);
  a.deepEqual([mm.b.settimane_anno,mm.b.non_validate],[1,['2026-12-21']]);a.match(mm.html,/1 settimane passate hanno turni ma non sono validate/);
- ok('«Prepara la settimana»: storico usato da Colab (0 nel 2027, 3 del 2026) e settimane passate con turni ma non validate segnalate');
+ ok('«Crea l’orario»: storico usato da Colab (0 nel 2027, 3 del 2026) e settimane passate con turni ma non validate segnalate');
 
  // ---------------------------------------------------------------- riapertura: storico identico da SQLite
  const before=await hist();await saved(d=>Object.keys(d.rotazioni_history||{}).length===4,'storico');

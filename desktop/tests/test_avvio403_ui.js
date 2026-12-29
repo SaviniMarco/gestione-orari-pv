@@ -1,6 +1,6 @@
 'use strict';
 // BUG-403: la ricostruzione dei pannelli (avvio, cambio settimana, importazioni) deve lasciare aperta la pagina in cui si è,
-// anche per le pagine aggiunte dai moduli. Prima Backup, Prepara, Excel unico… finivano su «Genera orario». Dati sintetici.
+// anche per le pagine aggiunte dai moduli. Prima Backup, Prepara, Excel unico… finivano su «Crea l’orario». Dati sintetici.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/curva100_seed.js');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'avv-')),delay=t=>new Promise(r=>setTimeout(r,t));fs.mkdirSync(path.join(root,'Documents'));let b;

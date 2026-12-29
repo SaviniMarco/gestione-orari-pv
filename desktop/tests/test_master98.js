@@ -59,7 +59,7 @@ r=M.inspect(st,T2);a.deepEqual(r.errors,[],JSON.stringify(r.errors));a.equal(r.r
 const n=r.next;
 a.equal(n.nome_manager,'Nuovo direttore');a.equal(n.ore_full_time,38);a.equal(n.patrono_nome,'');a.equal(n.nome_pv,'Negozio prova','cella vuota = invariato');
 a.equal(n.scheduler_cfg.chiusura_gg.SAB,'22:00');a.equal(n.scheduler_cfg.chiuso_gg.DOM,false);a.equal(n.scheduler_cfg.apertura_gg.DOM,'10:00');a.equal(n.scheduler_cfg.chiusura_gg.LUN,'20:00');
-a.equal(n.scheduler_cfg.presidio_min_default,4);a.equal(n.scheduler_cfg.rules_v61.limiti.presidio_min_default,4,'come Regole e presidi: limite allineato');
+a.equal(n.scheduler_cfg.presidio_min_default,4);a.equal(n.scheduler_cfg.rules_v61.limiti.presidio_min_default,4,'come Regole: limite allineato');
 a.equal(n.scheduler_cfg.rules_v61.vincoli.riposi_consecutivi,'hard');a.equal(n.scheduler_cfg.rules_v61.limiti.min_ore_turno,3.5);
 a.equal(n.scheduler_cfg.money_time_v100.mode,'misto');a.equal(n.scheduler_cfg.solver_strategy.gran_slot_final,30);
 a.deepEqual([n.scheduler_cfg.zucchetti_profile.date_format,n.scheduler_cfg.zucchetti_profile.confirmed],['YYYY-MM-DD',false],'formato data cambiato = profilo da verificare');

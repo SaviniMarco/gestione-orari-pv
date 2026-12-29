@@ -45,7 +45,7 @@ process.on('exit',()=>srv.kill());
  a.deepEqual((await pay()).evita_v408,{LUN:[{dal:'09:00',al:'12:00'}]});await p.locator(P+'[data-sec="disp"]').scrollIntoViewIfNeeded();await shot('r-scheda');
  await p.locator(P+'[data-indfz]').selectOption('');await delay(300);a.equal((await pay()).evita_v408,undefined);a.deepEqual((await pay()).fasce_orarie_indisp.LUN.map(x=>[x.dal,x.al]),[['09:00','12:00']],'tassativa: come prima');
  await p.locator(P+'[data-indfz]').selectOption('evitare');await delay(300);a.ok((await pay()).evita_v408,'di nuovo da evitare');
- await p.click('#gopv-nav [data-nav="ferie"]');await delay(500);a.ok(await p.locator('.ev.evita:visible').count()>0,'segno «Ev» in Ferie e assenze');await shot('r-ferie');
+ await p.evaluate(()=>v68ShowPeople('ferie'));await delay(500);a.ok(await p.locator('.ev.evita:visible').count()>0,'segno «Ev» in Ferie e assenze');await shot('r-ferie');
  console.log('PASS D-408 indisponibilità: tassativa o da evitare, una per una, dal file per Colab al calendario');
  // ---- D-410
  await p.evaluate(()=>{for(const g of GG)for(const r of D.entries[g])if(r.e1)r.generated_by_solver=true;D.ui_v66=D.ui_v66||{};D.ui_v66.solver_runs96={prova:{id:'prova',week:D.week_start,status:'importato',created_at:'2026-12-07T09:00:00Z',imported_at:'2026-12-07T10:00:00Z',regole_v410:GOPVRegoleCalcolo.take(D),fp:null}};v68ShowPlanning();});await delay(700);

@@ -5,7 +5,7 @@
 //     settimanale diverso dalla somma dei giorni = segnalato, nessun valore cambiato; giorni senza budget = solo il residuo;
 // 3.2 nessun reparto «GRUPPO 1» residuo dell'installazione; 3.3 FTE budget non inserito ≠ 0 (messaggio dedicato);
 // 3.4 produttività con pianificazione incompleta indicata come provvisoria (ore pianificate, mancanti, % completamento)
-//     in Pianificazione, Budget e produttività e Home; formula invariata.
+//     in Pianificazione, Budget e ingressi e Home; formula invariata.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn,execFileSync}=require('child_process'),{chromium}=require('playwright');
 const ROOT=path.join(__dirname,'..'),OUT=fs.mkdtempSync(path.join(os.tmpdir(),'uxa-'));
 const delay=t=>new Promise(r=>setTimeout(r,t));

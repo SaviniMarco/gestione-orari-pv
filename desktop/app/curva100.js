@@ -154,7 +154,7 @@ function compute(D){D=D||st();const s=sig(D);if(cache.sig===s)return cache.val;
 /** Turni già scritti che il file per Colab blocca (stessa regola di _schExportJSON: «lock» esplicito, oppure
  * modalità «completa_blocca» per i dipendenti flessibili con turno scritto a mano). Chi ha un turno bloccato
  * quel giorno conta in una fascia solo se il turno la copre: l'obiettivo non chiede persone che non possono esserci
- * (stesso limite di «Prepara la settimana»). */
+ * (stesso limite di «Crea l’orario»). */
 function fixedFilter(D){
  let cfg={};try{cfg=(root.GOPVWeekAudit?.effectiveConfig?.(D,root._schCfg())||root._schCfg?.())||{};}catch(_){cfg=D.scheduler_cfg||{};}
  const mode=cfg.export_mode||(cfg.manual_export_lock_existing!==false?'completa_blocca':'libero');
@@ -192,10 +192,15 @@ function allocaBudget(slots,hours,min,share){const lo=s=>Math.min(s.cap,s.minimu
 // dividono tra i giorni col criterio scelto 3) dentro il giorno seguono la curva media degli ingressi (e le % per fascia).
 // Con 'ricavi' (D-447) è tutto il giorno, non solo le ore che restano, a seguire il budget: i minimi fanno da soglia.
 // Criteri: 'ingressi' (quota ingressi della settimana, come prima: predefinito) · 'ricavi' (quota dei ricavi a budget del
-// giorno: ufficiali del Calendario, altrimenti stimati, altrimenti Budget e produttività) · 'manuale' (% scritte dal direttore).
+// giorno: ufficiali del Calendario, altrimenti stimati, altrimenti Budget e ingressi) · 'manuale' (% scritte dal direttore).
 // Generale in scheduler_cfg.ripartizione_giorni; per la singola settimana in D.ripartizione_v388[lunedì] = {mode, pct}.
 const RIP=['ingressi','ricavi','manuale'],RIP_LABEL={ingressi:'Ingressi della settimana',ricavi:'Ricavi a budget, poi curva ingressi',manuale:'Manuale (% per giorno)'};
-function ripGeneral(D){const v=D?.scheduler_cfg?.ripartizione_giorni;return RIP.includes(v)?v:'ingressi';}
+function ripGeneral(D){const v=D?.scheduler_cfg?.ripartizione_giorni;if(RIP.includes(v))return v;
+ // D-449 (Marco 29/12: «in base al budget le ore della settimana vengono suddivise per le varie giornate»): senza una scelta scritta
+ // vale il budget quando la settimana ce l'ha, altrimenti gli ingressi.
+ return conBudget(D)?'ricavi':'ingressi';}
+function conBudget(D){try{const wb=root.GOPVCal?.weekBudget?.(D);if(wb&&wb.days.some(d=>Number(d.v)>0))return true;}catch(_){}
+ return (D?.produttivita?.giorni||[]).some(x=>{const v=x?.ricavi_bdg,n=typeof v==='number'?v:Number(String(v??'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)&&n>0;});}
 function ripWeek(D,week){week=week||D?.week_start;const w=D?.ripartizione_v388?.[week];
  return {mode:RIP.includes(w?.mode)?w.mode:ripGeneral(D),own:RIP.includes(w?.mode),pct:w?.pct&&typeof w.pct==='object'?{...w.pct}:null,week};}
 /** Imposta il criterio della settimana (mode null = torna al generale). pct solo per 'manuale': {LUN:…} ≥ 0, normalizzate al 100%. */
@@ -397,7 +402,7 @@ function summaryHtml(m,compact=false){const s=m.summary,h=v=>root.GOPVHours?.ore
   ${s.budget!=null?`<tr><td>Ore a budget <small class="u-muted">solo riferimento</small></td><td class="n">${h(s.budget)}</td></tr>`:'<tr><td>Budget</td><td class="n"><small class="u-muted">non inserito: si usano le ore disponibili</small></td></tr>'}
  </tbody></table>
  ${compact?'':`<table class="u-tab"><thead><tr><th>Giorno</th><th class="n">Ingressi</th><th class="n">Minimi</th><th class="n">Obiettivo a Colab</th><th class="n">Stimato</th></tr></thead><tbody>${dayRows}</tbody></table>`}
- <p class="u-note">Obiettivi per fascia: ${s.fasce-s.fasce_manuali} automatici, ${s.fasce_manuali} impostati a mano · Money Time: ${s.fasce_mt} fasce (${esc(({auto:'automatico',manuale:'manuale',misto:'misto'})[m.mt.mode])}, soglia ${fmtN(m.mt.soglia)}%${m.mt.soglia_weekend!==m.mt.soglia?`, weekend ${fmtN(m.mt.soglia_weekend)}%`:''}, sul picco ${m.mt.criterio==='settimana'?'della settimana':'del giorno'}) · presidi di reparto: in Reparti e regole di reparto.</p></div>`;}
+ <p class="u-note">Obiettivi per fascia: ${s.fasce-s.fasce_manuali} automatici, ${s.fasce_manuali} impostati a mano · Money Time: ${s.fasce_mt} fasce (${esc(({auto:'automatico',manuale:'manuale',misto:'misto'})[m.mt.mode])}, soglia ${fmtN(m.mt.soglia)}%${m.mt.soglia_weekend!==m.mt.soglia?`, weekend ${fmtN(m.mt.soglia_weekend)}%`:''}, sul picco ${m.mt.criterio==='settimana'?'della settimana':'del giorno'}) · presidi di reparto: in Reparti.</p></div>`;}
 function sumIn(s){return DAYS.reduce((a,g)=>a+(s.per_giorno[g]?.ingressi||0),0);}
 async function beforeExport(){const D=st();let m;try{m=compute(D);}catch(e){console.error('GOPV100',e);return true;}
  const need=m.issues.filter(i=>['NESSUN_OBIETTIVO','MANUALI_STORICI','MANUALI_SUPERATI','MINIMO_IMPOSSIBILE'].includes(i.code));
@@ -420,7 +425,7 @@ function colabCard(D){let m;try{m=compute(D);}catch(e){return '';}
 let inExport=false;
 function install(){
  // Prima del file per Colab: controllo obiettivi (finestra solo se c'è qualcosa da decidere). Si avvolge _schExportJSON, il punto
- // per cui passano tutti i percorsi (Colab, Prepara la settimana, vista classica); la prova a secco del controllo coperture salta il dialogo.
+ // per cui passano tutti i percorsi (Colab, Crea l’orario, vista classica); la prova a secco del controllo coperture salta il dialogo.
  const exp=root._schExportJSON;
  if(typeof exp==='function'&&!exp.__v100){const w=function(){const self=this,args=arguments;
    if(inExport||root.GOPV92Coverage?.isDryRun?.()||root.__gopv92Dry)return exp.apply(self,args);

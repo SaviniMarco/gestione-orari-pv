@@ -166,3 +166,6 @@ dialog.gopv92-dlg>footer{display:flex;gap:8px;justify-content:flex-end;padding:1
 .p94-dlg :is(.p94-cand,.p94-acts) label{display:flex;gap:6px;align-items:center;margin-top:5px}.p94-dlg :is(.p94-cand,.p94-acts) small{color:var(--ds-muted);font-size:12px}
 .p94-dlg .gopv92-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .p94-dlg .p94-prev{margin:6px 0;padding:8px 10px;border-radius:var(--ds-radius);background:#f3f7fb}.p94-dlg .p94-prev p{margin:2px 0}
+
+#gopv-nav .nav-n{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;line-height:1}.f100-pag{margin:6px 0 2px}
+.ui90 .u-rules.u-neg{display:block}.ui90 .u-neg .u-topics{display:flex;flex-direction:row;position:static;gap:8px;margin-bottom:10px}.ui90 .u-neg .u-topics>.u-topic{width:auto;margin:0}

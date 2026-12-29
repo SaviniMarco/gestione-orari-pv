@@ -3,7 +3,7 @@
 // 1) Calendario › Festività: Natale chiuso mostra «Ore dei dipendenti» con «Scala le ore a tutti (predefinito)»;
 // 2) cambio in «Riposo per tutti» → configurazione effettiva della settimana (controllo, Prepara, Colab) = riposo_tutti;
 // 3) pannello del giorno 25/12: scelta per la singola data (flag) che vince sulla festività;
-// 4) Regole e presidi › Orari di apertura: regola generale dei giorni chiusi visibile e modificabile;
+// 4) Regole › Orari di apertura: regola generale dei giorni chiusi visibile e modificabile;
 // 5) scheda del dipendente: flag «Giorno di chiusura del negozio = riposo»; nessun errore JavaScript.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/ui90_seed.js');
@@ -36,7 +36,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const rule=p.locator('[data-ux385="regola-chiusure"] select');a.equal(await rule.count(),1,'4: regola generale visibile');
  a.equal(await rule.inputValue(),'riposo_flag_scala_ore');await rule.selectOption('scala_tutti');await delay(300);
  a.equal(await p.evaluate(()=>D.scheduler_cfg.chiusura_policy),'scala_tutti');
- console.log('PASS Regole e presidi › Orari di apertura: regola generale dei giorni chiusi visibile e salvata');
+ console.log('PASS Regole › Orari di apertura: regola generale dei giorni chiusi visibile e salvata');
  const n=await p.evaluate(()=>Object.keys(D.turni_db)[0]);await p.evaluate(n=>gopvOpenPerson(n),n);await delay(500);
  const f=p.locator('#p-db [data-f="chiusura_come_riposo"]');a.equal(await f.count(),1,'5: flag nella scheda del dipendente');
  await f.evaluate(el=>{el.closest("details")?.setAttribute("open","");});await f.check({force:true});await delay(400);a.equal(await p.evaluate(n=>!!D.turni_db[n].chiusura_come_riposo,n),true);

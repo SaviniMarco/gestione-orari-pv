@@ -15,7 +15,7 @@ const slots=DAYS.flatMap(g=>['10:00','17:00'].map(h=>({key:g+'|'+h,day:g,hour:h,
  globalThis.GOPVCal={weekBudget:()=>({days:DAYS.map((g,i)=>({g,chiuso:g==='GIO',v:g==='GIO'?0:v[i],tipo:'ufficiale'}))})};
  const r=K.ripShares(D,g=>g!=='GIO');a.equal(r.src,'calendario');a.ok(Math.abs(r.share.MER-0.4)<1e-9);a.equal(r.share.GIO,undefined);
  globalThis.GOPVCal={weekBudget:()=>({days:DAYS.map(g=>({g,v:null}))})};const f=K.ripShares({...D,produttivita:{}},()=>true);a.equal(f.share,null);a.equal(f.fallback,true);
- // ripiego su Budget e produttività › giorni (formato italiano)
+ // ripiego su Budget e ingressi › giorni (formato italiano)
  const p=K.ripShares({...D,produttivita:{giorni:DAYS.map((g,i)=>({ricavi_bdg:i===5?'5.000':'1.000'}))}},()=>true);a.equal(p.src,'produttivita');a.ok(Math.abs(p.share.SAB-5/11)<1e-9);
  // 99.6.0: valori già salvati come numeri, tondi e non tondi insieme (16803.14 non è 1.680.314)
  const q=K.ripShares({...D,produttivita:{giorni:DAYS.map((g,i)=>({ricavi_bdg:i===5?20000.5:10000}))}},()=>true);a.ok(Math.abs(q.share.SAB-20000.5/80000.5)<1e-9,JSON.stringify(q.share));delete globalThis.GOPVCal;}

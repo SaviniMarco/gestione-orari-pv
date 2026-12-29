@@ -1,6 +1,6 @@
 'use strict';
 // Audit coerenza simultanea 14/12 (98.5.0): anomalie A1–A4 sul programma reale (server + SQLite + Chromium), stessa
-// configurazione nelle tre fasi: simulazione ferie, «Prepara la settimana» (controllo preventivo) e controllo finale su un
+// configurazione nelle tre fasi: simulazione ferie, «Crea l’orario» (controllo preventivo) e controllo finale su un
 // orario fatto a mano. Le tre devono dire la stessa cosa (mancanza certa / nessuna). Dati SINTETICI.
 // 98.5.0: ferie VERDE in A1, A3 (reparti ≠ cassa), A4; Prepara «nessuna impossibilità» in A4; qui fallisce.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
@@ -15,7 +15,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   const out=await p.evaluate(([S,k])=>{Object.keys(D).forEach(x=>{if(!/^_/.test(x))delete D[x];});Object.assign(D,JSON.parse(JSON.stringify(S.state)));window._v61EnsureRules?.();
    const sim=GOPVFerie.simulate(D,{nome:S.away,dal:S.date,al:S.date},{alternative:0});
    const w=sim.settimane[0];
-   // ferie registrate: Prepara la settimana e controllo finale
+   // ferie registrate: Crea l’orario e controllo finale
    D.ferie_annuali={2026:{[S.away]:{[S.date]:{tipo:'ferie',ore:8,stato:'approvato'}}}};
    let prep;try{const r=GOPV94Prepare.compute();prep={stato:r.analisi.stato,righe:r.analisi.righe.filter(x=>x.categoria==='mancanza').map(x=>(x.giorno||'')+' '+(x.fascia||'')+' '+x.tipo+' | '+(x.causa||x.perche||'')).slice(0,4)};}catch(e){prep={err:e.message};}
    // orario «migliore possibile» a mano: tutti i presenti 09–15, attività assegnate
@@ -44,5 +44,5 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   a.ok(o.prep.righe.some(x=>/Chiavi (apertura|chiusura) impossibili/.test(x)&&/LUCA \(obbligatoria in attività «Scarico merce»/.test(x)),J(o.prep));a.ok(o.fin.some(x=>/^CHIAVI_/.test(x)));
   a.equal(t.sim.esito,'verde');a.equal(t.prep.stato,'Nessuna impossibilità evidente');a.deepEqual(t.fin,[]);}
  a.deepEqual(errs,[],'nessun errore JavaScript');
- console.log('PASS A1–A4: simulazione ferie, Prepara la settimana e controllo finale concordano (mancanza certa); controprove A4 senza mancanze');
+ console.log('PASS A1–A4: simulazione ferie, Crea l’orario e controllo finale concordano (mancanza certa); controprove A4 senza mancanze');
  await b.close();srv.kill();})().catch(e=>{console.error(e);srv.kill();process.exit(1);});

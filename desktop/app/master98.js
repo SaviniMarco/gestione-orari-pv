@@ -4,7 +4,7 @@
  * compaiono nel file NON vengono eliminati. Si possono caricare più file (anche di anni diversi): ognuno porta i dati
  * annuali nel suo anno (foglio «Anno») e gli altri anni restano com'erano.
  * Fogli → dove finiscono (stesse fonti delle schermate, nessun archivio nuovo):
- *   Negozio, Orari negozio, Regole, Presidio per fascia → D (dati negozio), scheduler_cfg (Regole e presidi, Money Time,
+ *   Negozio, Orari negozio, Regole, Presidio per fascia → D (dati negozio), scheduler_cfg (Regole, Money Time,
  *     calcolo Colab, Zucchetti)
  *   Reparti, Fasce reparto, Regole reparto, Dipendenti, Turni ABC → anagrafica98.js (invariato)
  *   Dipendenti altro → campi della scheda persona non presenti in «Dipendenti» (pianificazione, limiti per tipologia)
@@ -53,7 +53,7 @@ const ACONT=[['preferita','Preferita'],['obbligatoria','Obbligatoria'],['nessuna
 const AROLE=[['obbligatorie','Obbligatoria'],['preferenziali','Preferenziale'],['abilitate','Abilitata'],['escluse','Esclusa']];
 const R='rules_v61.',V=R+'vincoli.',L=R+'limiti.';
 const MODES=[['hard','Obbligatoria'],['soft','Preferibile'],['off','Disattivata']];
-// Catalogo delle impostazioni (stessi percorsi e limiti di Regole e presidi, Money Time, Genera con Colab, Zucchetti).
+// Catalogo delle impostazioni (stessi percorsi e limiti di Regole, Money Time, Genera con Colab, Zucchetti).
 // [argomento, etichetta, percorso in scheduler_cfg, tipo, min|opzioni, max]
 const RULES=[
  ['Presidio','Persone minime in negozio in ogni fascia','presidio_min_default','num',0,30],
@@ -140,7 +140,7 @@ function istruzioni(D,y){return [['Excel unico del negozio · '+(D?.nome_pv||D?.
  ['REGOLE GENERALI: cella vuota = il dato del programma resta com’è. «-» (trattino) = cancella quel valore. Persone e reparti che non compaiono nel file NON vengono eliminati. Si salva tutto insieme o niente, dopo un punto di ripristino.'],
  ['ANNO: il foglio «Anno» dice a quale anno appartengono i fogli Giorni, Settimane, Ingressi, Periodi, Festività. Gli altri anni non cambiano: il 2026 e il 2027 si caricano con due file e restano entrambi. Una settimana a cavallo di due anni usa per ogni giorno i dati del suo anno.'],
  ['FORMATI: date GG/MM/AAAA; orari HH:MM (09:30); numeri senza formule, decimali con la virgola o il punto; Sì/No; i valori con elenco a tendina vanno scelti dall’elenco (colonna «Valori ammessi» nel foglio Regole).'],
- ['FOGLI: Negozio (dati del punto vendita) · Orari negozio (regola generale per giorno) · Regole (tutte le regole di Regole e presidi, Money Time, calcolo Colab, Zucchetti) · Presidio per fascia (eccezioni orarie al presidio minimo) · Reparti, Fasce reparto, Regole reparto · Dipendenti, Turni ABC, Dipendenti altro · Ferie e assenze · Attività, Attività persone, Attività fasce · Anno, Giorni, Settimane, Ingressi, Periodi, Festività.'],
+ ['FOGLI: Negozio (dati del punto vendita) · Orari negozio (regola generale per giorno) · Regole (tutte le regole di Regole, Money Time, calcolo Colab, Zucchetti) · Presidio per fascia (eccezioni orarie al presidio minimo) · Reparti, Fasce reparto, Regole reparto · Dipendenti, Turni ABC, Dipendenti altro · Ferie e assenze · Attività, Attività persone, Attività fasce · Anno, Giorni, Settimane, Ingressi, Periodi, Festività.'],
  ['Regole: cambia solo la colonna «Valore». Non cambiare «Codice». Obbligatoria = blocca la validazione; Preferibile = il motore ci prova; Disattivata = non controllata.'],
  ['Presidio per fascia: persone minime per ora e giorno, solo dove diverse dal valore generale (Regole › Persone minime in negozio). «-» toglie l’eccezione.'],
  ...AN().ISTR.slice(1).map(r=>['Anagrafica · '+r[0]]),
@@ -533,7 +533,7 @@ api.importFiles=async function(files,done){files=[...files];
     return `<section class="m98-file"><h3>${esc(name)}${r.year?` · <span class="a98-year">anno <b>${r.year}</b> · ${esc(r.yearNote)}</span>`:''}</h3>
     ${r.errors.length?`<p class="a98-bad"><b>${r.errors.length} errori: nessun dato importato.</b> Correggi e ricarica.</p><ol class="a98-list">${r.errors.slice(0,200).map(x=>'<li>'+fmtI(x)+'</li>').join('')}</ol>`:''}
     ${r.warnings.length?`<div class="u-alert warn">${r.warnings.slice(0,20).map(fmtI).join('<br>')}</div>`:''}
-    ${!r.errors.length&&r.pending.missing.length?`<label class="m98-ok"><input type="checkbox" data-m98="createMissing" ${opt.createMissing?'checked':''}> Crea i reparti mancanti (${esc(r.pending.missing.join(', '))}), vuoti: le fasce si completano in Reparti e regole di reparto.</label>`:''}
+    ${!r.errors.length&&r.pending.missing.length?`<label class="m98-ok"><input type="checkbox" data-m98="createMissing" ${opt.createMissing?'checked':''}> Crea i reparti mancanti (${esc(r.pending.missing.join(', '))}), vuoti: le fasce si completano in Reparti.</label>`:''}
     ${!r.errors.length&&r.pending.changed.length?`<label class="m98-ok"><input type="checkbox" data-m98="confirmChanges" ${opt.confirmChanges?'checked':''}> Confermo le modifiche ai reparti esistenti (${esc(r.pending.changed.join(', '))}).</label>`:''}
     ${!r.errors.length&&!r.changes.length&&!r.pending.missing.length&&!r.pending.changed.length?'<p>Nessuna differenza rispetto ai dati del programma.</p>':''}
     ${Object.entries(areas).map(([a,l])=>`<details ${out.length===1?'open':''}><summary><b>${esc(a)}</b> · ${l.length} ${l.length===1?'modifica':'modifiche'}</summary><ul class="a98-list">${l.slice(0,150).map(t=>'<li>'+esc(t)+'</li>').join('')}${l.length>150?'<li>e altre '+(l.length-150)+'</li>':''}</ul></details>`).join('')}</section>`;}).join('');

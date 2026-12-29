@@ -2,7 +2,7 @@
 // Esportazione Zucchetti (D-66) nel programma reale (server + SQLite + Chromium), solo dati sintetici.
 // 1. Database delle versioni ≤ 91 con un formato data scelto in «Regole» ma mai applicato: all'avvio vale il profilo
 //    Zucchetti (quello davvero usato nel CSV) e la copia nelle regole viene riallineata.
-// 2. Regole e presidi › Esportazione Zucchetti: nessun selettore Obbligatoria/Preferibile/Disattivata per matricola,
+// 2. Regole › Esportazione Zucchetti: nessun selettore Obbligatoria/Preferibile/Disattivata per matricola,
 //    causali e orari; ognuno è «Sempre obbligatoria» con il motivo. Stesso trattamento per le regole fisse delle assenze.
 //    Anche forzando la modalità dal codice della schermata classica la regola resta obbligatoria.
 // 3. Formato data: la scelta è salvata in SQLite, resta dopo la riapertura, rende il profilo «da verificare» ed è

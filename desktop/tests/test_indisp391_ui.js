@@ -35,7 +35,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  a.ok(JSON.stringify(pay.mar).includes('14:00')&&JSON.stringify(pay.mar).includes('20:00'),'Colab riceve la fascia: '+JSON.stringify(pay.mar));a.ok(pay.ind.includes('GIO'),'Colab riceve la giornata: '+JSON.stringify(pay.ind));
  console.log('PASS calendario (fascia, giornata, periodo) e pacchetto per Colab');
  // 3) Ferie e assenze: nota sulla data generata; eliminata resta eliminata; dopo ricarica non torna
- await p.click('#gopv-nav [data-nav="ferie"]');await p.click('[data-cal="ROSSI ANNA|2026-12-10"]');
+ await p.evaluate(()=>v68ShowPeople('ferie'));await p.click('[data-cal="ROSSI ANNA|2026-12-10"]');
  a.match(await p.locator('[data-key="det"]').innerText(),/Indisponibilità fissa della scheda dipendente/);
  await p.locator('[data-u="remove"]:visible').click();await delay(400);a.equal(await EV('ROSSI ANNA','2026-12-10'),null);
  a.equal((await EV('ROSSI ANNA','2026-12-17')).tipo,'indisp_giornata','le altre date restano');
@@ -49,7 +49,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  a.equal(await EV('ROSSI ANNA','2026-12-08'),null,'regola del martedì tolta');a.equal((await EV('ROSSI ANNA','2026-12-17')).tipo,'indisp_giornata','l’altra resta');
  console.log('PASS regola tolta: tolti solo i suoi giorni');
  // 5) maternità: tipo dedicato, salvata come congedo, «MATERNITÀ» in griglia, codice Zucchetti
- await p.click('#gopv-nav [data-nav="ferie"]');await p.locator('[data-u="new"]:visible').click();
+ await p.evaluate(()=>v68ShowPeople('ferie'));await p.locator('[data-u="new"]:visible').click();
  await p.selectOption('[data-ff="dipendente"]','BIANCHI LUCA');a.ok(await p.locator('[data-ff="tipo"] option[value="maternita"]').count(),'Maternità tra i tipi');
  await p.selectOption('[data-ff="tipo"]','maternita');await p.fill('[data-ff="data_dal"]','2026-12-07');await p.fill('[data-ff="data_al"]','2026-12-13');await p.locator('[data-u="save"]:visible').click();await delay(500);
  const m=await EV('BIANCHI LUCA','2026-12-09');a.equal(m.tipo,'congedo');a.equal(m.sotto,'maternita');

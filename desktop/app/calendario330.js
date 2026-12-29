@@ -160,7 +160,7 @@ function closureTreatment(D,date,event){const c=store(D);if(!iso(date))return {v
 function setClosureTreatment(D,date,v){if(!iso(date))throw new Error('Data non valida.');const c=ensure(D);
  if(v==null||v===''){delete c.chiusure_ore[date];log(c,'ore chiusura '+date+': ereditate');return null;}
  if(!okOre(v))throw new Error('Trattamento delle ore non valido.');c.chiusure_ore[date]=v;log(c,'ore chiusura '+date+': '+v);return v;}
-/** Regola generale (Regole e presidi): valore del calendario corrispondente a scheduler_cfg.chiusura_policy. */
+/** Regola generale (Regole): valore del calendario corrispondente a scheduler_cfg.chiusura_policy. */
 function generalTreatment(cfg){return POLICY_ORE[String(cfg?.chiusura_policy||'riposo_flag_scala_ore')]||'flag';}
 
 /** Fotografia dei valori risolti al momento della validazione/pubblicazione. */

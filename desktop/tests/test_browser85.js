@@ -25,7 +25,7 @@ await page.evaluate(({days,week})=>{
 },{days,week});
 const SEL={fte_bdg:'[data-week-field="budget.fte"]',ferie_ore_sett:'[data-week-field="budget.vacation"]',strao_bdg:'[data-week-field="budget.overtime"]',fte_cons:'[data-prod-field="fte_cons"]'};
 const tab=async(pg,k,day)=>{if(!await pg.locator('#p-prod.on').count())await pg.evaluate(()=>v68ShowDemand('prod'));await pg.locator('#p-prod .ui90').waitFor();await pg.locator(`#p-prod .ui90 [data-u="tab"][data-k="${k}"]`).click();if(day)await pg.locator(`#p-prod .ui90 [data-u="day"][data-k="${day}"]`).click();await pg.waitForTimeout(60);};
-// UX-02: budget della settimana (FTE, ferie, straordinari) nel Calendario annuale, vista Settimana; FTE consuntivo resta in Budget e produttività.
+// UX-02: budget della settimana (FTE, ferie, straordinari) nel Calendario annuale, vista Settimana; FTE consuntivo resta in Budget e ingressi.
 const BUD=k=>k!=='fte_cons',openCal=()=>page.evaluate(()=>gopvOpenCalendar({view:'settimana',tab:'budget'}));
 const f=k=>page.locator((BUD(k)?'#p-cal330.on ':'#p-prod.on .ui90 ')+SEL[k]),cell=(g,h)=>page.locator('#p-prod .ui90 input[data-g="'+g+'"][data-ora="'+h+'"]');
 await tab(page,'week');

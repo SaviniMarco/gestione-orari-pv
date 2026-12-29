@@ -27,7 +27,7 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
  const prep0=await p.evaluate(()=>{const x=GOPV94Prepare.compute().analisi;return {stato:x.stato,m:x.mancanze,primo:x.righe[0]?.testo};});
  a.equal(prep0.m,0,'V18-04 senza dipendenti nessuna mancanza certa');a.equal(prep0.stato,'Dati da completare');a.equal(prep0.primo,'Nessun dipendente da pianificare');
  const home0=await panelText(p);a.doesNotMatch(home0,/Mancanza certa/,'V18-04 Home al primo avvio');
- a.equal(await p.evaluate(()=>document.querySelector('[data-w95-home] .w95-todo, .gopv-home')?.innerText.includes('✓\nPrepara la settimana')),false,'V18-04 «Prepara» non spuntata senza persone');
+ a.equal(await p.evaluate(()=>document.querySelector('[data-w95-home] .w95-todo, .gopv-home')?.innerText.includes('✓\nCrea l’orario')),false,'V18-04 «Prepara» non spuntata senza persone');
  console.log('PASS V18-04 primo avvio senza dipendenti: dati da completare, nessuna mancanza certa');
 
  // 2) negozio sintetico + 1 turno a mano (come la verifica di Marco)
@@ -63,11 +63,11 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
   const h=await p.locator('#g101 h2').innerText();a.equal(h,'Guida · '+GUIDE(n.id),'F1 su '+n.l);a.doesNotMatch(await p.locator('#g101').innerText(),OLD,'guida senza nomi superati: '+n.l);
   await p.keyboard.press('Escape');await p.locator('#g101').waitFor({state:'detached'});
   const btn=p.locator('#panels>.panel.on .u-head .u-help');if(await btn.count()){await btn.first().click();await p.locator('#g101').waitFor();a.equal(await p.locator('#g101 h2').innerText(),'Guida · '+GUIDE(n.id),'Guida in pagina: '+n.l);await p.locator('[data-g101-close]').click();}}
- function GUIDE(id){return {home:'Home',db:'Dipendenti e contratti',ferie:'Ferie e assenze',prod:'Budget e produttività',att:'Catalogo attività',prep:'Prepara la settimana',lavori:'Lavori della settimana',cal330:'Calendario annuale',planning:'Pianificazione turni',colab:'Genera orario',controls:'Verifica e pubblica',report:'Report e resoconto',rules:'Regole e presidi',reparti:'Reparti e regole di reparto',master:'Excel unico del negozio',backup:'Backup e ripristino'}[id];}
+ function GUIDE(id){return {home:'Home',db:'Dipendenti',ferie:'Ferie e assenze',prod:'Budget e ingressi',att:'Lavori ricorrenti',prep:'Crea l’orario',lavori:'Lavori della settimana',cal330:'Calendario annuale',planning:'Pianificazione turni',colab:'Crea l’orario',controls:'Verifica e pubblica',report:'Report e resoconto',rules:'Regole',reparti:'Reparti',master:'Excel unico del negozio',backup:'Backup e ripristino'}[id];}
  await p.locator('#gopv-top-more summary').click();await p.locator('#gopv-top-more [data-fn="apriInfo"]').click();await p.locator('#g101').waitFor();
  const ver=await p.evaluate(()=>GOPVVersion.version);const full=await p.locator('#g101').innerText();
  a.equal(await p.locator('#g101 h2').innerText(),`Gestione Orari PV ${ver} · guida completa`,'V18-01 versione vera');a.doesNotMatch(full,OLD,'V18-01 nessun nome superato');
- for(const t of ['Primo avvio','Prepara la settimana','Genera orario','Verifica e pubblica','Domande frequenti'])a.ok(full.includes(t),'guida completa: '+t);
+ for(const t of ['Primo avvio','Crea l’orario','Crea l’orario','Verifica e pubblica','Domande frequenti'])a.ok(full.includes(t),'guida completa: '+t);
  await p.locator('[data-g101-close]').click();
  console.log(`PASS V18-01/02 guida: F1 e «Guida» per ${nav.length} pagine, guida completa ${ver}`);
 

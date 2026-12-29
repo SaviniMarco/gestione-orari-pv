@@ -139,7 +139,7 @@ function render(c,D){if(!c.loaded&&!c.loading)setTimeout(()=>load(c),0);const st
   <div class="u-rule"><div><b>Copia completa su file</b><small>Tutto il database in un file (cartella Export), da conservare o portare su un altro PC.</small></div><div class="ctl"><button class="ds-btn sec" data-u="b97copy">Crea la copia</button></div></div>
   <div class="u-rule"><div><b>Ripristina da una copia completa</b><small>Sostituisce tutto con il contenuto del file scelto. Prima crea un punto di ripristino.</small></div><div class="ctl"><button class="ds-btn sec" ${U.go('v64Restore')}>Scegli il file…</button></div></div>
   <div class="u-rule"><div><b>Importa da una versione precedente del programma</b><small>Solo per il primo passaggio dai vecchi file (.orario, .json, .pvdb): sostituisce tutti i dati.</small></div><div class="ctl"><button class="ds-btn sec" ${U.go('gopvImportArchive')}>Importa…</button></div></div>
-  <div class="u-rule"><div><b>Excel annuale (budget, consuntivo, ingressi)</b><small>Si scarica e si importa in Budget e produttività › Archivio annuale ed Excel.</small></div><div class="ctl"><button class="ds-btn link" ${U.go('gopvOpenProd',['archive'])}>Apri →</button></div></div>
+  <div class="u-rule"><div><b>Excel annuale (budget, consuntivo, ingressi)</b><small>Si scarica e si importa in Budget e ingressi › Archivio annuale ed Excel.</small></div><div class="ctl"><button class="ds-btn link" ${U.go('gopvOpenProd',['archive'])}>Apri →</button></div></div>
   <div class="row"><button class="ds-btn link" ${U.go('v64OpenPath',['exports'])}>Apri la cartella Export</button></div></section>
  ${storicoHtml(c,D)}${dangerHtml(c,D)}</div>`;}
 /** EV-26: storico delle modifiche (operazioni logiche), filtri e ripristino di un turno com'era. */

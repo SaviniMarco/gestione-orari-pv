@@ -1,5 +1,5 @@
 'use strict';
-// D-401/D-402 nel programma vero (verifica 22/12 su 43022c3): un solo esito tra Home, fasi e Genera orario; stesse ore mancanti;
+// D-401/D-402 nel programma vero (verifica 22/12 su 43022c3): un solo esito tra Home, fasi e Crea l’orario; stesse ore mancanti;
 // produttività a orario completo; confronto prima/dopo con Annulla e senza rallentare la tastiera. Dati SINTETICI (33 persone).
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/ravenna_ux_seed.js');
@@ -27,7 +27,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.locator('#panels>.panel.on button:visible',{hasText:'Crea il file per Colab'}).count(),0);
  await p.locator('#panels>.panel.on button:visible',{hasText:'Risolvi 2 mancanze'}).click();await p.locator('#p-prepara94.on').waitFor();
  a.equal(await p.locator('#p-prepara94 [data-stato]').getAttribute('data-stato'),'Mancanza certa');
- console.log('PASS un solo esito: Home, fasi, Genera orario e Prepara dicono «2 mancanze»; ore mancanti',homeMiss,'ovunque; produttività a orario completo');
+ console.log('PASS un solo esito: Home, fasi, Crea l’orario e Prepara dicono «2 mancanze»; ore mancanti',homeMiss,'ovunque; produttività a orario completo');
 
  // 2) dopo la presa d'atto il file si può creare, ovunque
  await p.evaluate(()=>{const c=GOPV94Prepare.compute();c.analisi.righe.filter(x=>x.categoria==='mancanza').forEach(r=>GOPV94Prepare.acknowledge(r));});await delay(400);

@@ -1,6 +1,6 @@
 /* D-397 (Marco 21/12, card «Queste 12 regole» + «Sì, come da proposta»): regole del turno separate per tempo pieno e
  * part time, tipologie di spezzato e regole di pausa. Una sola fonte per pagina Regole, file per Colab e Verifica.
- *  - Part time (ore di contratto sotto il tempo pieno di Regole › Negozio): scheduler_cfg.rules_v61.pt_v397 =
+ *  - Part time (ore di contratto sotto il tempo pieno di Negozio e orari): scheduler_cfg.rules_v61.pt_v397 =
  *    {limiti:{chiave: valore}, vincoli:{chiave: 'hard'|'soft'|'off'}}; una chiave assente = come il tempo pieno.
  *    Il tempo pieno usa i valori di sempre (rules_v61.limiti / vincoli).
  *  - Tipologie di spezzato: scheduler_cfg.tipi_turno_v397 = [{id,nome,dur_min,dur_max,parte_min,parte_max,pausa_min,
@@ -118,10 +118,10 @@ function pausaProblem(D,name,segs){const R=pause(D);if(!R||!R.length||!segs||seg
  if(!r)return null;const a=num(r.pausa_min),b=num(r.pausa_max);
  if(gap<a||gap>b)return`turno di ${fmtH(tot/60)} con pausa di ${gap} minuti: per i turni oltre ${fmtH(r.oltre)} la pausa va da ${a} a ${b} minuti`;
  return null;}
-/** Controlli di Prepara la settimana: impostazioni che Colab non può usare come scritte (dati da completare). */
+/** Controlli di Crea l’orario: impostazioni che Colab non può usare come scritte (dati da completare). */
 function checks(D){const out=[],L=rules(D).limiti||{},V=rules(D).vincoli||{},c=cfgOf(D);
  const off=String(V.parti_turno_con_pausa||'soft').toLowerCase()==='off',sh=off?0:(num(L.pausa_breve_max_min)??num(c.pausa_breve_max_min)??60);
- const where='Regole e presidi › Turni spezzati';
+ const where='Regole › Turni spezzati';
  for(const t of tipi(D)||[]){if(!t||(!t.ft&&!t.pt))continue;const e=validateTipo(t);
   if(e.length){out.push({testo:`Tipologia «${t.nome||'senza nome'}» non valida`,perche:`${e.join(' ')} Finché non è corretta Colab non la usa.`,dove_correggere:where+' › Tipologie di spezzato'});continue;}
   if(sh>0&&num(t.pausa_max)>0&&m(t.pausa_max)<=sh)out.push({testo:`Tipologia «${t.nome}» mai usata`,perche:`La pausa arriva al massimo a ${fmtH(t.pausa_max)}: fino a ${sh} minuti il turno è un turno con pausa breve, non uno spezzato.`,dove_correggere:where+' › Tipologie di spezzato (pausa) oppure «Pausa breve fino a»'});}

@@ -127,7 +127,7 @@ function applyToPayload(payload){if(!payload)return payload;const w=payload.week
  }
  payload.riposi_preferiti_v94=(((S()?.riposi_v94)||{})[w]||[]).filter(x=>x.stato==='preferenza'&&(x.giorno!=='DOM'||month(x.nome,w).dates.length<domMax())).map(x=>({nome:x.nome,giorno:x.giorno}));return payload;}
 
-// ---------- interfaccia (sezione della schermata «Prepara la settimana») ----------
+// ---------- interfaccia (sezione della schermata «Crea l’orario») ----------
 let cache={sig:'',items:null};
 function signature(){const d=S();return JSON.stringify([week(),list(),Object.keys(d?.rotazioni_history||{}).length]);}
 /** Collaudo 95.0.0 (richiesta di Marco): il programma NON chiede a chi dare la domenica. Stima soltanto se il presidio

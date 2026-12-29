@@ -35,7 +35,7 @@ const W='2026-12-14';
  a.match(blk,/CASSA UNO — turno A LUN: seconda fascia 16:00–20:00 uguale alla prima/);a.match(blk,/caratteri invisibili/);
  console.log('PASS esportazione bloccata con la causa reale: fasce sovrapposte, fascia ripetuta, carattere invisibile (nessun «formato non valido»)');
 
- // 2. Prepara la settimana: errori raggruppati e spiegati
+ // 2. Crea l’orario: errori raggruppati e spiegati
  await p.evaluate(()=>GOPV94Prepare.show());const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  a.equal(await pan.locator('.p94-state').getAttribute('data-stato'),'Dati da completare');
  const txt=await pan.innerText();a.doesNotMatch(txt,/Vedi il messaggio/);a.doesNotMatch(txt,/Export solver bloccato/);
@@ -45,7 +45,7 @@ const W='2026-12-14';
  await auto.locator('[data-showlist]').click();a.equal(await auto.locator('details.p94-list').evaluate(d=>d.open),true);
  a.match(await auto.locator('details.p94-list').innerText(),/CASSA DUE · turno A lunedì: turno 14:00–20:00 scritto solo nella seconda fascia → spostato nella prima fascia/);
  a.equal(await pan.locator('[data-go]').isDisabled(),true);
- console.log('PASS Prepara la settimana: 2 gruppi («5 valori orari… correggibili da solo», «1 caso: fasce sovrapposte») con problema, perché, dati, dove, cosa, verifica');
+ console.log('PASS Crea l’orario: 2 gruppi («5 valori orari… correggibili da solo», «1 caso: fasce sovrapposte») con problema, perché, dati, dove, cosa, verifica');
 
  // 3. normalizza automaticamente
  await auto.locator('[data-normalize]').click();

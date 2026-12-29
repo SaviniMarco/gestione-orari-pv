@@ -4,7 +4,7 @@
  * settimana tocca sempre gli stessi dati:
  *  - piano      turni (settimana aperta: entries; le altre: week_archive) e stato (week_status_by_week)
  *  - calcolo    riferimenti al calcolo Colab che ha prodotto i turni (straordinari_v375)
- *  - decisioni  scelte di «Prepara la settimana» (coperture forzate, minimi di fascia, prese d'atto, riposi)
+ *  - decisioni  scelte di «Crea l’orario» (coperture forzate, minimi di fascia, prese d'atto, riposi)
  *  - bozza      rotazioni e storico turni NON consolidati
  *  - storico    PROTETTO: versioni pubblicate/consuntivo, storico e rotazioni consolidati (mai toccati da queste operazioni)
  *  - calendario eccezioni della settimana e fotografia della settimana definitiva (gestiti dal calendario)

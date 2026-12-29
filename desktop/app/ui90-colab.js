@@ -7,14 +7,14 @@
 const U=root.GOPVUI;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function pendingCount(){try{return root._permessoPendingSettimana?(root._permessoPendingSettimana()||[]).length:0;}catch(_){return 0;}}
-/** D-401: esito unico di «Prepara la settimana» (stesso criterio di Home, fasi e del pulsante in Prepara). */
+/** D-401: esito unico di «Crea l’orario» (stesso criterio di Home, fasi e del pulsante in Prepara). */
 function gateOf(){try{return root.GOPV94Prepare?.gate?.()||null;}catch(_){return null;}}
 /** Controlli prima di creare il file: [{text, fn, args}] (fn = funzione che porta alla correzione). */
 function blockers(D){const out=[];
  if(!D.week_start)out.push({text:'Seleziona la settimana.',fn:'focusWeek',args:[]});
  if(!Object.keys(D.turni_db||{}).length)out.push({text:'Inserisci i dipendenti.',fn:'v68ShowPeople',args:['db']});
  const p=pendingCount();if(p)out.push({text:`Gestisci ${p===1?'la richiesta':'le '+p+' richieste'} in attesa.`,fn:'v68ShowPeople',args:['ferie']});
- // Turni A/B/C: fonte unica turni95.js. Le anomalie correggibili da sole sono un'unica riga verso «Prepara la settimana».
+ // Turni A/B/C: fonte unica turni95.js. Le anomalie correggibili da sole sono un'unica riga verso «Crea l’orario».
  const T=root.GOPV95Turni,iss=T?T.scan(D):[],fix=iss.filter(i=>i.fixable).length;
  if(fix)out.push({text:`${fix} orari dei turni A/B/C scritti in modo non standard: si sistemano con «Normalizza automaticamente».`,fn:'v66RunPrecheck',args:[]});
  const seen=new Set();for(const i of iss.filter(i=>!i.fixable)){const k=i.nome+'|'+i.turno+'|'+i.giorno;if(seen.has(k))continue;seen.add(k);
@@ -59,7 +59,7 @@ function render(c,D){const b=blockers(D),g=b.length?null:gateOf(),{exported,impo
 
 root.gopvOpenColabFolder=()=>root.GOPVDesktop?.openPath('colab');
 const api={blockers,progress};root.GOPVColab=api;
-if(U)U.screen({id:'colab',title:'Genera orario',panels:['colab'],render,
+if(U)U.screen({id:'colab',title:'Crea l’orario',panels:['colab'],render,
  action:(a,b,e,ctx,box)=>{root.GOPVColabFiles?.action(a,b,e,box);},bind:box=>{root.GOPVColabFiles?.bind(box);if(box.__ux03)return;box.__ux03=true;
   box.addEventListener('change',e=>root.GOPVCalcSettings?.change(e));
   box.addEventListener('toggle',e=>{if(e.target?.dataset?.ux03==='calcolo')U.ctxFor({id:'colab'}).calcOpen=e.target.open;},true);},

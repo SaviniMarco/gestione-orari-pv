@@ -76,7 +76,7 @@ iss=run(D);a.match(iss.find(x=>x.code==='PAUSA_FUORI_REGOLA')?.message||'',/LUN 
 D=base();D.entries.LUN=[row('PIENO','09:00','12:00','14:30','18:00')];iss=run(D);
 a.ok(!iss.some(x=>/TIPOLOGIA|PAUSA_FUORI_REGOLA/.test(x.code)),'senza tipologie e regole di pausa la Verifica resta quella di oggi');
 console.log('PASS 5 Verifica: spezzato fuori tipologia con il motivo, massimo per tipologia, part time con i suoi limiti, pausa fuori regola');
-// 6. Prepara la settimana: impostazioni che Colab non può usare
+// 6. Crea l’orario: impostazioni che Colab non può usare
 D=base();a.deepEqual(T.checks(D),[],'senza tipologie e regole di pausa nessun avviso');
 D.scheduler_cfg.tipi_turno_v397=[{id:'a',nome:'Breve',dur_min:6,dur_max:7,parte_min:3,parte_max:4,pausa_min:0.5,pausa_max:1,ft:true,pt:true},{id:'b',nome:'Rotto',dur_min:8,dur_max:7,ft:true}];
 D.scheduler_cfg.regole_pausa_v397=[{oltre:6,pausa_min:90,pausa_max:120,ft:true,pt:true}];

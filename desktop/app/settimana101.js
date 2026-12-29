@@ -1,12 +1,12 @@
 /* Revisione delle schede (Marco 19/12, proposta approvata «ok»): la settimana in ordine di lavoro.
  *
- * 1) «Prepara la settimana» (pagina p-prepara94 di prepare94.js, ora nel menu): in cima il riepilogo di quello che cambia
+ * 1) «Crea l’orario» (pagina p-prepara94 di prepare94.js, ora nel menu): in cima il riepilogo di quello che cambia
  *    questa settimana rispetto al solito — giorni speciali (chiusure, festività, aperture diverse) con il trattamento delle
  *    ore deciso data per data (D-385), ore da pianificare, assenze, budget della settimana e lavori da completare. Sotto
  *    resta il controllo prima del calcolo di prepare94 (invariato).
  * 2) «Lavori della settimana» (p-lav101): le attività della settimana su una griglia giorni × attività, con chi le fa,
  *    annulla/ripristina della singola occorrenza, un lavoro solo per questa settimana e il bilancio delle ore. Il
- *    catalogo (cosa sono, ricorrenza, chi è abilitato) resta in «Catalogo attività» (ui100-attivita.js).
+ *    catalogo (cosa sono, ricorrenza, chi è abilitato) resta in «Lavori ricorrenti» (ui100-attivita.js).
  * Nessuna regola nuova: dati e calcoli sono quelli di calendario330 (GOPVCal), risorse100 (GOPVRisorse), week-audit83
  * e ui90-week-model (GOPVWeek). Ogni modifica passa da GOPVUI.commit (storico, Annulla, salvataggio).
  */
@@ -49,16 +49,14 @@ function oreSelect(D,x,dis){const G=C(),L=G.ORE_LABEL;
 /** D-439 (Marco 28/12: «gli orari di apertura del pv devono essere visibili nella preparazione della settimana così da impostare
  *  eventuali cambi»): i 7 giorni con apertura e chiusura, modificabili qui. È lo stesso dato del Calendario annuale (GOPVCal). */
 function openHtml(D,sd,dis){const G=C(),eff=WA()?.effectiveConfig?WA().effectiveConfig(D):(D.scheduler_cfg||{}),by=Object.fromEntries(sd.map(x=>[x.g,x]));
- const pre={};try{for(const w of root.GOPVFuori?.windows(D)||[])(pre[w.g]=pre[w.g]||{})[w.tipo]=w;}catch(_){}
  const rows=DAYS.map((g,i)=>{const date=add(D.week_start,i),x=by[g],ch=!!eff.chiuso_gg?.[g],a=eff.apertura_gg?.[g]||eff.apertura||'09:00',b=eff.chiusura_gg?.[g]||eff.chiusura||'21:00';const own=isEv(eventOf(D,date));
   const what=x?`${esc(x.festa||'')}${x.festa&&x.changed?' · ':''}${x.changed?(x.closed?(x.festa?'negozio chiuso':'chiusura straordinaria'):x.genClosed?'aperto (di solito chiuso)':'orario diverso dal solito'):''}${extra(x,x.festa||x.changed)}${!x.closed&&x.changed&&!x.genClosed?` <small class="u-muted">(di solito ${esc(x.ga+'–'+x.gb)})</small>`:''}`:'';
-  const fo=['pre','post'].map(k=>pre[g]?.[k]).filter(Boolean).map(w=>`${w.tipo==='pre'?'pre-apertura':'post-chiusura'} ${w.da}–${w.a}: ${root.GOPVFuori.testo(w)}${w.src==='D'?' (data)':''}`).join(' · ');
   const inp=(k,v,l)=>`<input type="text" class="s101-ora" data-s101-ora="${k}" data-d="${date}" value="${ch?'':esc(v)}" placeholder="${ch?'chiuso':''}" ${dis} aria-label="${l} ${DL[g]} ${esc(dm(date))}">`;
   return `<tr ${x?`data-s101-day="${date}"`:''} data-s101-open="${date}" class="${x?.changed?'diff':''}"><td><b>${DL[g]}</b> ${esc(dm(date))}</td><td>${inp('a',a,'Apertura')}</td><td>${inp('b',b,'Chiusura')}</td>
    <td><label class="s101-ch"><input type="checkbox" data-s101-chiuso data-d="${date}" ${ch?'checked':''} ${dis}> chiuso</label></td>
-   <td>${what}${fo&&!ch?`${what?'<br>':''}<small class="u-muted">${esc(fo)}</small>`:''}</td>
+   ${root.GOPVSettimana449?root.GOPVSettimana449.foData(D,date,g,!ch,dis):'<td></td><td></td>'}<td>${what}</td>
    <td>${x?.ore?oreSelect(D,x,dis):''}${own&&!dis?`<button type="button" class="ds-btn link" data-s101-solito="${date}">Torna al solito</button>`:''}</td></tr>`;}).join('');
- return `<table class="u-tab s101-days s101-opens"><thead><tr><th>Giorno</th><th>Apre</th><th>Chiude</th><th></th><th>Che cosa cambia</th><th>Ore dei dipendenti</th></tr></thead><tbody>${rows}</tbody></table><p class="u-err" data-s101-operr role="alert"></p>`;}
+ return `<table class="u-tab s101-days s101-opens"><thead><tr><th>Giorno</th><th>Apre</th><th>Chiude</th><th></th><th>Ingresso anticipato</th><th>Uscita dopo la chiusura</th><th>Che cosa cambia</th><th>Ore dei dipendenti</th></tr></thead><tbody>${rows}</tbody></table><p class="u-err" data-s101-operr role="alert"></p>`;}
 const isEv=e=>!!e&&(e.type==='Chiusura'||!!(e.from&&e.to));
 /** Scrive l'orario di una data come fa il Calendario annuale: uguale a quello ereditato = nessuna eccezione. */
 function setOpening(D,date,f){const G=C(),inh=G.resolveDay(D,date).orari.v,ev=eventOf(D,date),ck=(t,e)=>root.GOPVWeek?.clock?root.GOPVWeek.clock(String(t||''),e):t;
@@ -78,34 +76,26 @@ function fissiHtml(D,dis){const X=root.GOPVFissi;if(!X)return '';let L=[];try{L=
    const ore=x.stato==='auto'?(x.senza_ferie?'ferie tolte a mano':fe?`${h(fe)} a ferie`:'nessuna ora persa'):x.stato==='segnala'?`${esc(x.motivo)}`:'';
    const act=x.stato==='auto'?btn('mano',x,'Gestisco a mano'):x.stato==='mano'?`${btn('cella',x,'Apri il giorno')} ${btn('auto',x,`Adatta a ${esc(X.txt(x.dopo))}`)}`:`${x.corto||x.occupato?'':btn('auto',x,`Adatta a ${esc(X.txt(x.dopo))}${perso?`, ${h(perso)} a ferie`:''}`)} ${btn('mano',x,'Gestisco a mano')}`;
    return `<tr data-s101-f="${esc(x.n+'|'+x.g)}" data-stato="${x.stato}"><td><b>${esc(x.n)}</b></td><td>${DL[x.g]} ${esc(dm(x.date))}</td><td>${esc(x.k+' '+X.txt(x.prima))}</td><td>${now}</td><td>${ore}</td><td>${act}</td></tr>`;}).join('')}</tbody></table></div>`;}
-function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const dis=finalWeek(D)?'disabled':'';
- const sd=specialDays(D);let M=null;try{M=root.GOPVWeek?.model?root.GOPVWeek.model(D):null;}catch(_){}
- // revisione 22/12: solo chi riceve un orario (p.excl = non pianificato da Colab, ui90-week-model), stesso totale della Pianificazione.
- const inP=p=>!p.excl;
- const contract=M?M.people.filter(inP).reduce((t,p)=>t+(p.contract||0),0):0,due=M?M.people.filter(inP).reduce((t,p)=>t+(p.due||0),0):0;
- const days=openHtml(D,sd,dis);
- const hours=M&&contract?`<p class="u-note" data-s101-ore-sett>Ore da pianificare: <b>${H1(due)} h</b>${Math.abs(contract-due)>0.01?` (contratti ${H1(contract)} h; la differenza sono assenze e giorni chiusi che scalano le ore)`:''}.</p>`:'';
- const abs=M?M.people.filter(p=>p.absDays>0):[];
- const absH=abs.length?`<ul class="s101-list">${abs.slice(0,12).map(p=>`<li><b>${esc(p.name)}</b> ${DAYS.filter(g=>p.days[g].kind==='abs'||p.days[g].kind==='mix').map(g=>`${DL[g]} ${esc(String(p.days[g].text||'').toLowerCase())}`).join(' · ')}</li>`).join('')}${abs.length>12?`<li>e altre ${abs.length-12} persone</li>`:''}</ul>`:'<p class="u-note">Nessuna assenza registrata.</p>';
- let bud='';try{const b=C()?.weekBudget?C().weekBudget(D):null;if(b){const miss=b.days.filter(d=>!d.chiuso&&d.v==null).length;
+/** Budget della settimana e controllo di produttività (passo 3). */
+function budgetHtml(D,M){let bud='';try{const b=C()?.weekBudget?C().weekBudget(D):null;if(b){const miss=b.days.filter(d=>!d.chiuso&&d.v==null).length;
   bud=`<p>${b.totale>0?`<b>${fmt(b.totale)} €</b> nella settimana`:'Nessun budget ricavi'}${b.totale>0?(b.ufficiale?' (ufficiale)':' (stimato dal budget della settimana)'):''}${miss?` · <span class="u-chip warn">${miss} ${miss===1?'giorno aperto senza budget':'giorni aperti senza budget'}</span>`:''}</p>`;}}catch(_){}
- let lav='';try{const Rs=R();if(Rs?.hasActivities?.(D)){const occ=Rs.occurrences(D,D.week_start,Rs.openFromCfg(D)),todo=Rs.toComplete?Rs.toComplete(D):[];
-  const n=new Set(occ.map(o=>o.id)).size,m=occ.reduce((t,o)=>t+(o.ore_persona_min||0),0);
-  lav=`<p>${n} ${n===1?'attività':'attività'} · ${hp(m)} di lavoro${todo.length?` · <span class="u-chip bad">da completare: ${esc(todo.map(x=>x.nome).join(', '))}</span>`:''}</p>`;}else lav='<p class="u-note">Nessuna attività operativa.</p>';}catch(_){}
- const link=(fn,args,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,args||[]]))}">${t}</button>`;
- return `<section class="s101-prep" data-s101="prep" aria-label="Riepilogo della settimana">
-  <div class="s101-card" data-s101="apertura"><h2>Orari del negozio questa settimana</h2>${days}${hours}<p class="u-note">Quello che cambi qui vale solo per quella data ed è lo stesso del Calendario annuale. Le giornate con più ingressi del solito (es. la vigilia) si impostano nel ${link('gopvOpenCalendar',[{view:'mese',tab:'orari'}],'Calendario annuale →')}, cliccando sul giorno.</p></div>
-  ${fissiHtml(D,dis)}
-  ${ripHtml(D,dis)}
-  <div class="s101-grid">
-   <div class="s101-card"><h2>Assenze</h2>${absH}${link('v68ShowPeople',['ferie'],'Ferie e assenze →')}</div>
-   <div class="s101-card"><h2>Budget e produttività</h2>${bud||'<p class="u-note">—</p>'}${prodHtml(D,M)}${link('v68ShowDemand',['prod'],'Budget e produttività →')}</div>
-   <div class="s101-card"><h2>Lavori della settimana</h2>${lav}${link('gopvShowLavori',[],'Lavori della settimana →')}</div>
-  </div></section>`;}catch(e){console.warn('Riepilogo settimana',e);return '';}}
+ return `${bud||'<p class="u-note">Nessun budget ricavi.</p>'}${prodHtml(D,M)}<button type="button" class="ds-btn sec" data-s101-go="${esc(JSON.stringify(['v68ShowDemand',['prod']]))}">Budget e ingressi →</button>`;}
+/** Passo 4: in una riga quello che è stato deciso nei primi tre passi (D-449: le schede stanno nei loro passi). */
+function prepHtml(D){try{D=D||st();if(!D?.week_start)return '';const sd=specialDays(D);let M=null;try{M=root.GOPVWeek?.model?root.GOPVWeek.model(D):null;}catch(_){}
+ // revisione 22/12: solo chi riceve un orario (p.excl = non pianificato da Colab, ui90-week-model), stesso totale della Pianificazione.
+ const inP=p=>!p.excl,contract=M?M.people.filter(inP).reduce((t,p)=>t+(p.contract||0),0):0,due=M?M.people.filter(inP).reduce((t,p)=>t+(p.due||0),0):0;
+ const abs=M?M.people.filter(p=>p.absDays>0).length:0;let lav='nessun lavoro',todo='';
+ try{const Rs=R();if(Rs?.hasActivities?.(D)){const occ=Rs.occurrences(D,D.week_start,Rs.openFromCfg(D)),n=new Set(occ.map(o=>o.id)).size,T=Rs.toComplete?Rs.toComplete(D):[];lav=`${n} ${n===1?'lavoro':'lavori'} (${hp(occ.reduce((t,o)=>t+(o.ore_persona_min||0),0))})`;
+   if(T.length)todo=` · <span class="u-chip bad">da completare: ${esc(T.map(x=>x.nome).join(', '))}</span>`;}}catch(_){}
+ const link=(fn,t)=>`<button type="button" class="ds-btn link" data-s101-go="${esc(JSON.stringify([fn,[]]))}">${t}</button>`,X=root.GOPVFissi;let nf=0;try{nf=X?X.plan(D).items.filter(x=>x.stato==='segnala').length:0;}catch(_){}
+ return `<section class="s101-prep s101-card" data-s101="prep" aria-label="Riepilogo della settimana">
+  ${M&&contract?`<p data-s101-ore-sett>Ore da pianificare: <b>${H1(due)} h</b>${Math.abs(contract-due)>0.01?` (contratti ${H1(contract)} h; la differenza sono assenze e giorni chiusi che scalano le ore)`:''}.</p>`:''}
+  <p>${link('gopvShowGiorni','Giorni e orari')} ${sd.length?`${sd.length} ${sd.length===1?'giorno diverso':'giorni diversi'} dal solito`:'come al solito'}${nf?` · <span class="u-chip warn">${nf} ${nf===1?'turno fisso':'turni fissi'} da decidere</span>`:''}</p>
+  <p>${link('gopvShowLavori','Assenze e lavori')} ${abs?`${abs} ${abs===1?'persona assente':'persone assenti'}`:'nessuna assenza'} · ${lav}${todo}</p></section>`;}catch(e){console.warn('Riepilogo settimana',e);return '';}}
 
 // ───────────────────────── Controllo di produttività della settimana (indicatore, non guida il motore) ─────────────────────────
 /** {sales, due, planned, target, targetSrc, attesa, pianificata, oreBudget, diff}: ore della settimana confrontate con quelle che
- *  il budget ricavi permette all'obiettivo di produttività (Il negozio › Regole e presidi › Negozio; senza obiettivo: la
+ *  il budget ricavi permette all'obiettivo di produttività (Il negozio › Negozio e orari; senza obiettivo: la
  *  produttività a budget della settimana, ricavi ÷ ore disponibili da FTE a budget). */
 function prodCheck(D,M){D=D||st();const num=v=>{const n=root.GOPV86?.numeric?root.GOPV86.numeric(v,'itMoney'):Number(v);return Number.isFinite(n)?n:0;};
  const pr=D.produttivita||{},sales=(pr.giorni||[]).reduce((a,x)=>a+num(x?.ricavi_bdg),0);
@@ -134,8 +124,8 @@ function ripHtml(D,dis){const K=root.GOPV100Curve;if(!K?.ripWeek)return '';let m
   :r.mode==='ricavi'&&rp.src==='calendario_stimato'?'<p class="u-note">Alcuni giorni non hanno il ricavo ufficiale: la loro quota è stimata dal budget della settimana.</p>':'';
  return `<div class="s101-card" data-s101="rip"><h2>Come dividere le ore tra i giorni</h2>
   <p class="u-note">${r.mode==='ricavi'?'Previsione: ogni giorno riceve ore in proporzione al suo budget, poi dentro il giorno seguono la curva degli ingressi. Il presidio minimo è la soglia sotto cui non si scende.':'Prima si coprono le regole (presidio minimo, reparti, attività nella loro fascia, chiavi e cassa). Le ore che restano si dividono tra i giorni così, poi dentro il giorno seguono la curva degli ingressi.'}</p>
-  <div class="s101-segs" role="radiogroup" aria-label="Criterio">${opts}</div>${r.own?'<p class="u-note">Scelta solo per questa settimana · predefinito in Regole e presidi: '+esc(K.RIP_LABEL[K.ripGeneral(D)])+'.</p>':''}${note}
-  ${inTot>0||man||(r.mode==='ricavi'&&!rp.fallback)?'':'<p class="u-chip warn" data-s101-noin>Ingressi della settimana non inseriti: le ore si dividono in parti uguali tra i giorni aperti. Inseriscili in Budget e produttività (curva ingressi) o con l’Excel dell’anno.</p>'}
+  <div class="s101-segs" role="radiogroup" aria-label="Criterio">${opts}</div>${r.own?'<p class="u-note">Scelta solo per questa settimana · di solito (Negozio e orari): '+esc(K.RIP_LABEL[K.ripGeneral(D)])+'.</p>':''}${note}
+  ${inTot>0||man||(r.mode==='ricavi'&&!rp.fallback)?'':'<p class="u-chip warn" data-s101-noin>Ingressi della settimana non inseriti: le ore si dividono in parti uguali tra i giorni aperti. Inseriscili in Budget e ingressi (curva ingressi) o con l’Excel dell’anno.</p>'}
   <table class="u-tab s101-rip"><thead><tr><th>Giorno</th><th class="n">Quota ingressi</th>${head?`<th class="n">${head}</th>`:''}<th class="n">Ore obiettivo</th><th class="n" title="Minimo di presidio del negozio per le ore di apertura. I minimi dei reparti si controllano più sotto.">di cui minimo del negozio</th></tr></thead><tbody>
   ${open.map(g=>`<tr><td>${DL[g]}</td><td class="n">${inTot>0?pct((pg[g].ingressi||0)/inTot):'—'}</td>${head?`<td class="n">${crit(g)}</td>`:''}<td class="n"><b>${H1(pg[g].obiettivo||0)} h</b>${obTot>0?` <small class="u-muted">(${pct((pg[g].obiettivo||0)/obTot)})</small>`:''}</td><td class="n">${H1(pg[g].minimo||0)} h</td></tr>`).join('')}
   </tbody></table>${obTot>0?`<p class="u-note" data-s101-obtot>Totale ${H1(obTot)} h di vendita da distribuire: solo chi conta in sala, senza le ore delle attività e di chi non è in sala (es. magazzino).</p>`:''}${man?pctTotHtml(open.reduce((a,g)=>a+(Number(r.pct?.[g])||0),0),false):''}${man&&!dis?'<button type="button" class="ds-btn" data-s101-ripapply>Applica le percentuali</button>':''}</div>`;}
@@ -146,7 +136,7 @@ function prodHtml(D,M,o={}){const x=prodCheck(D,M);if(!x.sales)return '<p class=
   inc=!!o.pianificata&&x.planned>0&&!!root.GOPVUI?.provisional?.(x.planned,x.due,x.sales)?.incomplete,pl=!!o.pianificata&&x.planned>0&&!inc,H=pl?x.planned:x.due,P=pl?x.pianificata:x.attesa;
  let s=`<p data-s101-prod>${pl?'Produttività dell’orario pianificato':'Produttività attesa a orario completo'}: <b>${fmt(P,1)} €/h</b> (${fmt(x.sales)} € ÷ ${f1(Math.round(H*10)/10)} h ${pl?'pianificate':'da pianificare'})`;
  if(x.target){const d=Math.round((H-x.oreBudget)*10)/10;s+=` · ${esc(x.targetSrc)} ${fmt(x.target,1)} €/h: il budget permette ${f1(Math.round(x.oreBudget*10)/10)} h${Math.abs(d)>=0.5?`, <span class="u-chip ${d>0?'warn':'ok'}">${d>0?f1(d)+' h in più':f1(-d)+' h in meno'}</span>`:' <span class="u-chip ok">in linea</span>'}`;}
- else s+=` · <span class="u-muted">imposta l’obiettivo di produttività in Regole e presidi › Negozio</span>`;
+ else s+=` · <span class="u-muted">imposta l’obiettivo di produttività in Negozio e orari</span>`;
  return s+'.</p>'+(inc?`<p class="u-note" data-r2312="prod-incompleto">Orario incompleto: ${f1(Math.round(x.planned*10)/10)} h scritte su ${f1(Math.round(x.due*10)/10)}. La produttività dell’orario si vede quando le ore ci sono tutte.</p>`:'');}
 
 // ───────────────────────── Lavori della settimana ─────────────────────────
@@ -181,10 +171,10 @@ function renderLav(ctx,D){const Rs=R();if(!Rs||!D?.week_start)return '<div class
   ${ctx.err?`<p class="u-err" role="alert">${esc(ctx.err)}</p>`:''}<p class="u-note">Vale solo per la data scelta. «Tutti» = chiunque in servizio, anche chi verrà assunto; con «Scelgo dopo» resta «da completare» finché non indichi le persone.</p></details>
   <p class="s101-rec"><button type="button" class="ds-btn sec" data-u="lav-newrec">+ Nuova attività ricorrente</button> <small class="u-note">si ripete da sola nelle settimane (es. scarico ogni lunedì): si imposta una volta nel catalogo</small></p>`;
  let bal='';try{bal=root.GOPV100Att?.balanceHtml?root.GOPV100Att.balanceHtml(D,occ):'';}catch(_){}
- return '<div class="u-page lav101">'+U.head({title:'Lavori della settimana',sub:`${esc(U.weekLabel?U.weekLabel(D):D.week_start)} · chi è in un lavoro non conta nel presidio vendita, salvo diversa scelta.${lock?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}`,
-  actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowAttivita',[])}>Catalogo attività →</button>`})+
+ return `<div class="u-page lav101">${root.GOPVFlusso?root.GOPVFlusso.bar(D,'assenze'):''}`+U.head({title:'Assenze e lavori',sub:`${esc(U.weekLabel?U.weekLabel(D):D.week_start)} · chi manca e che cosa c’è da fare oltre alla vendita. Chi è in un lavoro non conta nel presidio vendita, salvo diversa scelta.${lock?' <b>Settimana validata o pubblicata: sola lettura.</b>':''}`,
+  actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowAttivita',[])}>Lavori ricorrenti →</button>`})+(root.GOPVSettimana449?.assenzeHtml(D)||'')+'<h2>Lavori della settimana</h2>'+
   (rows?`<div class="s101-scroll"><table class="u-tab s101-lav"><thead><tr><th>Lavoro</th>${wd.map(({g,date})=>`<th>${DL[g]} ${esc(dm(date))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
-   :`<p class="u-note">Nessun lavoro in programma questa settimana. Le attività ricorrenti si creano una volta nel catalogo e compaiono qui da sole.</p>`)+form+bal+'</div>';}
+   :`<p class="u-note">Nessun lavoro in programma questa settimana. Le attività ricorrenti si creano una volta nel catalogo e compaiono qui da sole.</p>`)+form+bal+(root.GOPVSettimana449?.piede('assenze')||'')+'</div>';}
 function readForm(box){const q=k=>box.querySelector(`[data-lav="${k}"]`)?.value?.trim()??'';return {nome:q('nome'),data:q('data'),da:q('da'),a:q('a'),n:q('n'),chi:q('chi')||'tutti'};}
 const tm=t=>{const m=/^([01]?\d|2[0-3])[:.]([0-5]\d)$/.exec(String(t||'').trim());return m?(+m[1])*60+ +m[2]:null;};
 function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
@@ -206,8 +196,8 @@ function actionLav(act,b,e,ctx,box){const Rs=R(),D=st();ctx.err='';
    if(/riassort/i.test(f.nome))x.presidio_vendita=true;res=Rs.upsert(D,x);Rs.ensure?.(D);});
   if(!res?.ok){ctx.err=(res?.errors||['Lavoro non salvato.']).join(' ');U.rerender();return;}
   ctx.nf=null;ctx.newOpen=false;U.draftDone('lav-nuovo');U.rerender();return;}}
-U.screen({id:'lav101',title:'Lavori della settimana',panels:['lav101'],render:renderLav,action:actionLav,
- sig:(D,c)=>JSON.stringify([D.week_start,D.week_status_by_week?.[D.week_start],D.attivita_v100,Object.keys(D.turni_db||{}),D.scheduler_cfg?.chiuso_gg,c.err,c.newOpen,
+U.screen({id:'lav101',title:'Assenze e lavori',panels:['lav101'],render:renderLav,action:actionLav,
+ sig:(D,c)=>JSON.stringify([D.week_start,D.week_status_by_week?.[D.week_start],D.ferie_annuali,D.passi_v449,D.attivita_v100,Object.keys(D.turni_db||{}),D.scheduler_cfg?.chiuso_gg,c.err,c.newOpen,
   Object.values(D.entries||{}).map(L=>(L||[]).map(r=>[r?.dipendente,r?.attivita,r?.causale,r?.e1,r?.u1]))])});
 function showPanel(id){let p=document.getElementById('p-'+id);const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-'+id;p.className='panel';(host||document.body).append(p);}
@@ -222,9 +212,9 @@ if(typeof document!=='undefined'){
  document.addEventListener('change',e=>{const t=e.target;if(!t?.dataset?.s101Ore)return;const date=t.dataset.s101Ore,v=t.value;
   try{U.commit(D=>{const G=C(),gen=G.generalTreatment(D.scheduler_cfg),inh=(()=>{const st0=G.store(D)||{};const x=G.closureTreatment({...D,calendario_v330:{...st0,chiusure_ore:{}}},date,eventOf(D,date));return x.v||gen;})();
    G.setClosureTreatment(D,date,v===inh?null:v);});}catch(x){console.warn(x);}
-  try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+  try{root.GOPV94Prepare?.render?.(true);U.rerender();}catch(_){}});
  // D-439: orari del negozio della settimana; D-438: turni fissi adattati
- const redraw=()=>{try{root.GOPV94Prepare?.render?.(true);}catch(_){}};
+ const redraw=()=>{try{root.GOPV94Prepare?.render?.(true);U.rerender();}catch(_){}};
  document.addEventListener('change',e=>{const t=e.target;if(!t?.dataset||!(t.dataset.s101Ora||t.hasAttribute('data-s101-chiuso')))return;const tr=t.closest('tr'),q=k=>tr.querySelector(`[data-s101-ora="${k}"]`).value.trim(),ch=tr.querySelector('[data-s101-chiuso]').checked,date=t.dataset.d;
   const f={chiuso:ch,a:q('a'),b:q('b')};if(!ch&&t.hasAttribute('data-s101-chiuso')&&!f.a&&!f.b){const v=[C().resolveDay(st(),date).orari.v].find(x=>x&&!x.chiuso);f.a=v?.a||st().scheduler_cfg?.apertura||'09:00';f.b=v?.b||st().scheduler_cfg?.chiusura||'21:00';}
   try{const c={...st(),produttivita:JSON.parse(JSON.stringify(st().produttivita||{})),calendario_v330:JSON.parse(JSON.stringify(st().calendario_v330||null))};setOpening(c,date,f);}
@@ -240,7 +230,7 @@ if(typeof document!=='undefined'){
   try{U.commit(D=>{let pct;if(t.value==='manuale'&&!K.ripWeek(D).pct){const m=K.compute(D).summary.per_giorno,tot=DAYS.reduce((a,g)=>a+(m[g]?.aperto?m[g].ingressi||0:0),0);
     if(tot>0)pct=Object.fromEntries(DAYS.filter(g=>m[g]?.aperto).map(g=>[g,Math.round((m[g].ingressi||0)/tot*1000)/10]));}
    K.setRipWeek(D,D.week_start,t.value,pct);});}catch(x){ripErr(x);}
-  try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+  try{root.GOPV94Prepare?.render?.(true);U.rerender();}catch(_){}});
  // D-394: totale in diretta mentre si scrivono le percentuali
  document.addEventListener('input',e=>{const t=e.target;if(!t?.dataset?.s101Pct)return;const box=t.closest('[data-s101="rip"]'),el=box?.querySelector('[data-s101-pct-tot]');if(!el)return;
   const tot=[...box.querySelectorAll('[data-s101-pct]')].reduce((a,i)=>a+pctNum(i.value),0);
@@ -248,7 +238,7 @@ if(typeof document!=='undefined'){
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-ripapply]');if(!b)return;e.preventDefault();const K=root.GOPV100Curve,box=b.closest('[data-s101="rip"]');
   const pct=Object.fromEntries([...box.querySelectorAll('[data-s101-pct]')].map(i=>[i.dataset.s101Pct,i.value.trim()]));
   try{U.commit(D=>K.setRipWeek(D,D.week_start,'manuale',pct));root.notify?.('Percentuali dei giorni applicate.');}catch(x){ripErr(x);}
-  try{root.GOPV94Prepare?.render?.(true);}catch(_){}});
+  try{root.GOPV94Prepare?.render?.(true);U.rerender();}catch(_){}});
  document.addEventListener('click',e=>{const b=e.target.closest?.('[data-s101-go]');if(!b)return;e.preventDefault();try{const [fn,args]=JSON.parse(b.dataset.s101Go);U.run(fn,args);}catch(_){}});
  const css=document.createElement('style');css.textContent=`.s101-prep{margin:6px 0 14px}.s101-card{background:#fff;border:1px solid #dfe6ec;border-radius:10px;padding:10px 14px;margin:0 0 10px}
 .s101-card h2{font-size:15px;margin:0 0 6px}.s101-segs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.s101-seg{border:1px solid #c9d5e0;border-radius:18px;padding:5px 12px;cursor:pointer;font-size:13px;background:#f7f9fb}.s101-seg.on{border-color:#1f5fa8;background:#e8f0fa;font-weight:600}.s101-seg input{margin:0 4px 0 0}.s101-rip{max-width:760px}.s101-tot{margin:8px 0 4px;padding:6px 10px;border-radius:6px;font-size:14px}.s101-tot.ok{background:#e8f5e9;border:1px solid #66bb6a}.s101-tot.bad{background:#fdecea;border:1px solid #e57373}.s101-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.s101-grid .s101-card{margin:0}
@@ -261,7 +251,7 @@ if(typeof document!=='undefined'){
 .s101-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.s101-new summary{cursor:pointer;font-weight:600}
 @media(max-width:1100px){.s101-grid{grid-template-columns:1fr}}`;document.head.append(css);}
 
-const api={setOpening,openHtml,fissiHtml,prepHtml,specialDays,renderLav,prodCheck,prodHtml};
+const api={budgetHtml,ripHtml,setOpening,openHtml,fissiHtml,prepHtml,specialDays,renderLav,prodCheck,prodHtml};
 root.GOPVSettimana101=api;
 if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

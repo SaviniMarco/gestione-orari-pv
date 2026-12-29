@@ -12,7 +12,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  // da Verifica e pubblica
- await p.locator('#gopv-nav [data-nav="controls"]').click();await p.getByRole('button',{name:'Stampa / PDF'}).first().click();
+ await p.evaluate(()=>v68ShowFinal('controls'));await p.getByRole('button',{name:'Stampa / PDF'}).first().click();
  const dlg=p.locator('#p98-dialog');await dlg.waitFor();
  a.equal(await dlg.locator('.p98-row').count(),14,'14 documenti (EV-29: + attività e copertura; ciclo 2: + foglio per dipendente e presenze per reparto; 22/12: + chi fa cosa)');
  a.equal(await dlg.locator('[data-p98go]').count(),14,'un solo pulsante per documento');

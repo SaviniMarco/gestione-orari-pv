@@ -126,7 +126,7 @@ wb.save(sys.argv[2])`,f0,f1]);
  await nav('home');await delay(800);if(await p.locator('#p94-home [data-p94-open]').count())await p.locator('#p94-home [data-p94-open]').click();else await p.evaluate(()=>v66RunPrecheck());
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  const stato=await pan.locator('.p94-state').getAttribute('data-stato');a.notEqual(stato,'Mancanza certa',await pan.innerText());
- log(10,'Prepara la settimana: «'+stato+'»');
+ log(10,'Crea l’orario: «'+stato+'»');
  // 11) generazione: file per Colab + motore reale
  const e1=await p.evaluate(async()=>await _schExportJSON());a.ok(e1?.path,'file per Colab');const input=JSON.parse(fs.readFileSync(e1.path,'utf8'));
  a.ok(input.dipendenti.every(x=>/^P\d{5}$/.test(x.nome)),'pseudonimi');a.equal(input.attivita_v100?.length,2,'due attività nel file');

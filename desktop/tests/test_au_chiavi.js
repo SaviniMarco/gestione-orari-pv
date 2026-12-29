@@ -66,7 +66,7 @@ console.log('PASS 12 modifica manuale dell\'ingresso: il controllo segue l\'ora 
 a.deepEqual(codes(make({acts:[],att:{},A:['09:00','12:00']})),[]);
 a.deepEqual(codes(make({acts:[],att:{},A:['09:00','12:00'],keys:{B:{chiavi_chiusura:true}}})),['CHIAVI_APERTURA@09:00']);
 console.log('PASS non regressione: senza attività vale l\'apertura commerciale come prima');
-// Controllo preventivo (Prepara la settimana): scarico obbligatorio 08–09 che solo A e C (senza chiavi) possono fare.
+// Controllo preventivo (Crea l’orario): scarico obbligatorio 08–09 che solo A e C (senza chiavi) possono fare.
 require(app('presidi95.js'));const F=require(app('feasibility92.js'));
 const pay=(keys,abil)=>({week_start:'2027-03-01',config:{gran_slot:15,apertura_min:540,chiusura_min:780,chiuso_gg:{SAB:true,DOM:true},presidio_min_default:1,ore_full_time:40,
  apertura_min_chiavi:1,chiusura_min_chiavi:0,rules_v61:{limiti:{max_ore_giorno:8,min_ore_turno:3},vincoli:{chiavi_apertura:'hard',chiavi_chiusura:'off'}},vincoli:{chiavi_apertura:'hard',chiavi_chiusura:'off'}},

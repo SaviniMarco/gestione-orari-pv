@@ -1,6 +1,6 @@
 'use strict';
 // Revisione 22/12 (Marco: «ricontrolla ogni funzione pagina»): giro dei pulsanti DENTRO le schede, che il giro del menu
-// (test_giro_pulsanti97) non apre: argomenti di Regole e presidi, scheda dipendente, scheda reparto, attività, giorno del
+// (test_giro_pulsanti97) non apre: argomenti di Regole, scheda dipendente, scheda reparto, attività, giorno del
 // Calendario, nuova assenza. Ogni pulsante visibile deve avere un comando e, cliccato, non deve dare errori JavaScript.
 // Esclusi i comandi che scrivono file, aprono finestre di sistema o cancellano dati (hanno test propri). Dati sintetici.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{chromium}=require('playwright'),{spawn}=require('child_process');

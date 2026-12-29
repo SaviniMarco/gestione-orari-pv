@@ -12,8 +12,8 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // T-160: viste classiche rimosse. Campo FTE budget (libro annuale, UX-02: nel Calendario annuale): stessa conferma fuori scala.
  await p.evaluate(()=>{const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];Object.assign(D,{week_start:'2026-12-07',entries:Object.fromEntries(days.map(g=>[g,[]])),turni_db:{'TEST 01':{fte:40,gruppo_presidio:'VENDITA'},'TEST 02':{fte:40,gruppo_presidio:'VENDITA'}},gruppi_presidio:[{nome:'VENDITA',righe:2}]});Object.assign(D.produttivita,{fte_bdg:2,ferie_ore_sett:0,strao_bdg:0});document.getElementById('wkstart').value='2026-12-07';updateWkLbl();setMod();v68ShowDemand('prod');});
  await p.locator('#p-prod .ui90').waitFor();
- // UX-02: il budget della settimana si inserisce nel Calendario annuale (vista Settimana); Budget e produttività lo mostra in sola lettura.
- a.equal(await p.locator('#p-prod .ui90 [data-week-field^="budget."]').count(),0,'nessun campo budget modificabile in Budget e produttività');
+ // UX-02: il budget della settimana si inserisce nel Calendario annuale (vista Settimana); Budget e ingressi lo mostra in sola lettura.
+ a.equal(await p.locator('#p-prod .ui90 [data-week-field^="budget."]').count(),0,'nessun campo budget modificabile in Budget e ingressi');
  await p.evaluate(()=>gopvOpenCalendar({view:'settimana',tab:'budget'}));
  const fte=p.locator('#p-cal330 [data-week-field="budget.fte"]');
  await fte.click();await fte.fill('');await fte.pressSequentially('950',{delay:30});

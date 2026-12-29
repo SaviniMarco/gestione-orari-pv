@@ -15,7 +15,7 @@ const ABS=new Set(['MALATTIA','FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZ
 const WORK=new Set(['FORMAZIONE']);
 const PLANNED=new Set(['FERIE','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA']);
 const PAID=new Set(['FERIE','MALATTIA','PERMESSO','CONGEDO','ASPETTATIVA','ASSENZA NON RETRIBUITA','FESTIVITA']);
-const P_PERSONE='Dipendenti e contratti',P_REGOLE='Regole e presidi',P_FERIE='Ferie e assenze',P_GRIGLIA='Pianificazione turni';
+const P_PERSONE='Dipendenti',P_REGOLE='Regole',P_FERIE='Ferie e assenze',P_GRIGLIA='Pianificazione turni';
 const up=v=>String(v??'').trim().toUpperCase();
 // v95: fasce per reparto (fonte unica presidi95.js); nel programma è caricato come window.GOPV95Presidi
 const LIM=()=>root.GOPVLimiti||(typeof require==='function'?(()=>{try{return require('./limiti408.js');}catch(_){return null;}})():null);// D-408
@@ -271,7 +271,7 @@ function analyze(payload,opt={}){
  // CS §6: copertura assegnata dal direttore a una persona assente in quella fascia (assenza registrata dopo): non conta.
  for(const f of payload.coperture_forzate_non_valide_v98||[])add('Copertura assegnata non valida',`${f.giorno} ${f.dal}-${f.al} · ${f.reparto||'negozio'}`,
   `${f.nome} è assegnata/o a ${f.reparto||'negozio'} ma in quella fascia non è disponibile (${f.motivo}): la copertura non viene conteggiata né inviata a Colab`,
-  `Prepara la settimana -> decisioni: annulla la copertura o assegnala a un'altra persona; ${P_FERIE}: assenza di ${f.nome}`,{giorno:f.giorno,dal:f.dal,al:f.al,reparto:f.reparto,persona:f.nome});
+  `Crea l’orario -> decisioni: annulla la copertura o assegnala a un'altra persona; ${P_FERIE}: assenza di ${f.nome}`,{giorno:f.giorno,dal:f.dal,al:f.al,reparto:f.reparto,persona:f.nome});
  const groups=Object.keys(M.gdefs);
  // EV-14 (98.1): attività operative obbligatorie (con opt.obiettivi anche le altre) = domanda di persone abilitate che
  // condividono la stessa capacità dei reparti: chi scarica alle 10 non copre la cassa alle 10. Le attività che contano
@@ -281,12 +281,12 @@ function analyze(payload,opt={}){
  if(opt.strutturali!==false)for(const x of detachedActivities(M,payload,ACT)){const pre=x.da<x.op[0],vuoto=pre?x.al<x.op[0]:x.da>x.op[1];
   add(`Attività «${x.a.nome}» impossibile`,`${x.d} ${hm(x.da)}-${hm(x.al)} · attività «${x.a.nome}»`,
    (vuoto?`${x.d} il negozio ${pre?`apre alle ${hm(x.op[0])} e l’attività finisce alle ${hm(x.al)}`:`chiude alle ${hm(x.op[1])} e l’attività inizia alle ${hm(x.da)}`}: in mezzo non può esserci nessuno, `:'')+`e un pezzo di turno deve durare almeno ${h1(x.mp/60)} h. Nessun turno può contenerla`,
-   `Catalogo attività -> ${x.a.nome} -> «Segue l’orario del negozio», così si sposta da sola; oppure «Elimina» solo per questo giorno`,
+   `Lavori ricorrenti -> ${x.a.nome} -> «Segue l’orario del negozio», così si sposta da sola; oppure «Elimina» solo per questo giorno`,
    {giorno:x.d,dal:hm(x.da),al:hm(x.al),reparto:'',attivita:x.a.id,staccata:true});}
  if(opt.strutturali!==false)for(const x of stepActivities(M,payload,ACT)){const k=x.n-x.r,chi=k===1?'una persona':k+' persone';
   add(`Attività «${x.a.nome}» impossibile`,`${x.d} ${hm(x.da)}-${hm(x.al)} · attività «${x.a.nome}»`,
    `${x.d} servono ${x.n} persone alle ${hm(x.x)} ma solo ${x.r} alle ${hm(x.y)}, ${x.pre?`prima dell’apertura delle ${hm(x.op[0])}`:`dopo la chiusura delle ${hm(x.op[1])}`}: ${chi} non ${k===1?'può':'possono'} restare senza lavoro né fare un turno sotto le ${h1(x.mp/60)} h. Resterebbe sempre scoperta`,
-   `Lavori della settimana -> ${x.a.nome}: chiedi ${x.n} persone ${x.pre?'fino all’apertura':'dalla chiusura in poi'}, oppure ${x.r} per tutta la fascia`,
+   `Assenze e lavori -> ${x.a.nome}: chiedi ${x.n} persone ${x.pre?'fino all’apertura':'dalla chiusura in poi'}, oppure ${x.r} per tutta la fascia`,
    {giorno:x.d,dal:hm(x.da),al:hm(x.al),reparto:'',attivita:x.a.id,gradino:true});}
  // Fase 10: con opt.obiettivi anche i minimi impostati come «preferibili» (soft) entrano nel controllo: servono solo a
  // segnalare gli OBIETTIVI non raggiungibili, separati dai minimi obbligatori (vedi analyzeLevels).
@@ -324,7 +324,7 @@ function analyze(payload,opt={}){
      let perche=`servono ${req} ${req===1?'persona':'persone'}; utilizzabili ${req-miss}; abilitate: ${elig.length}`;
      if(away.length)perche+=`; non disponibili: ${names(away)}`;if(busy.length)perche+=`; impegnate alla stessa ora in: ${names(busy)}`;
      slotRows.push({d,sl,g,key:`${g}|${perche}`,tipo:`Attività «${a.nome}» impossibile`,mm:`${req-miss}/${req}`,perche,attivita:a.id,
-      corr:`Catalogo attività -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
+      corr:`Lavori ricorrenti -> ${a.nome} -> «Chi»: abilita altre persone, oppure sposta o annulla l’attività questa settimana; ${P_FERIE}: assenze`});continue;}
     const ob=!deptOn(g),req=ob?M.groupObl(g,d,sl):M.groupMin(g,d,sl),elig=M.emps.filter(e=>!M.excluded(e)&&M.canCover(e,g));
     const away=elig.filter(e=>!fxN.has(e.nome)&&M.absence(e,d,sl)).map(e=>`${e.nome} (${M.absence(e,d,sl)})`);
     const busy=elig.filter(e=>{const u=res.uso[e.nome]||{};return !u[g]&&Object.keys(u).some(k=>k!==g);}).map(e=>`${e.nome} (${Object.keys(res.uso[e.nome]).filter(k=>k!=='_GEN').map(k=>actBy[k]?'attività «'+actBy[k].nome+'»':k).join('/')||'presidio vendita'})`);
@@ -435,7 +435,7 @@ function analyze(payload,opt={}){
       const imp=r.chiavi.impegnate.map(n=>{const g=r.uso[n],p=persone.find(x=>x.id===n);return `${n} (${p?.solo?'obbligatoria in':'necessaria in'} attività «${actBy[g]?.nome||g}», che non consente ${atOpen?'l\'apertura':'la chiusura'})`;});
       const away=holders.filter(e=>!ok.includes(e)).map(e=>`${e.nome} (${M.absence(e,d,sl)||'turno fissato fuori orario'})`);
       add(`${lab} impossibili`,`${d} ${atOpen?'apertura':'chiusura'} ${hm(atOpen?sl:sl+gran)}`,`servono ${need} ${need===1?'persona':'persone'} con le chiavi ${atOpen?'all\'apertura':'alla chiusura'}; titolari presenti ${ok.length}, ma ${names(imp)}`+(away.length?`; non disponibili: ${names(away)}`:'')+`: utilizzabili ${r.chiavi.have+fxK} (manca ${r.chiavi.need-r.chiavi.have})`,
-       `${P_PERSONE} -> «${lab}» per un'altra persona presente; Catalogo attività: orario dell'attività o persona obbligatoria; ${P_FERIE}: assenze di ${d}`,{giorno:d,chiavi_simultanee:true});}}}
+       `${P_PERSONE} -> «${lab}» per un'altra persona presente; Lavori ricorrenti: orario dell'attività o persona obbligatoria; ${P_FERIE}: assenze di ${d}`,{giorno:d,chiavi_simultanee:true});}}}
    // AU-01 (audit 13/12): attività obbligatoria prima dell'apertura / dopo la chiusura con persone fissate = primo
    // ingresso / ultima uscita operativi. Fuori orario si entra solo per un'attività: chi apre deve esservi abilitato.
    const out=[];for(const a of payload.attivita_v100||[])if(a&&a.obbligatoria!==false)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+mn>0&&(atOpen?+x<op[0]:+x>=op[1]))out.push({a,sl:+x});
@@ -443,7 +443,7 @@ function analyze(payload,opt={}){
     const ok2=holders.filter(e=>acts.some(a=>(a.abilitati||[]).includes(e.nome))&&!M.absence(e,d,t));
     if(ok2.length<need){const lab=atOpen?'Chiavi apertura':'Chiavi chiusura',nm=out.filter(o=>o.sl===t).map(o=>o.a.nome).join(', ');
      add(`${lab} impossibili`,`${d} ${atOpen?'primo ingresso':'ultima uscita'} ${hm(atOpen?t:t+gran)}`,`${nm} ${atOpen?'inizia alle '+hm(t)+', prima dell\'apertura al pubblico':'finisce alle '+hm(t+gran)+', dopo la chiusura al pubblico'}: servono ${need} persone con le chiavi abilitate all'attività, disponibili ${ok2.length}`+(holders.length?'':'; nessuno ha le chiavi'),
-      `${P_PERSONE} -> «${lab}» per una persona abilitata a ${nm}; Catalogo attività -> ${nm}: persone abilitate o orario`,{giorno:d});}}}};
+      `${P_PERSONE} -> «${lab}» per una persona abilitata a ${nm}; Lavori ricorrenti -> ${nm}: persone abilitate o orario`,{giorno:d});}}}};
  key('chiavi_apertura','apertura_min_chiavi',true);key('chiavi_chiusura','chiusura_min_chiavi',false);
  // RC (Fase 7, ciclo completo): chiavi sulla SETTIMANA. Ogni giorno può avere abbastanza persone con le chiavi, ma le
  // stesse persone non bastano per tutti i giorni (giorni lavorabili dopo riposi e assenze; un turno più corto

@@ -1,6 +1,6 @@
 /* Turni A/B/C dei dipendenti (modelli settimanali): fonte unica di controllo e normalizzazione.
  * Usato da: creazione del file per Colab (blocco dell'esportazione), salvataggio della scheda dipendente,
- * «Genera con Colab» (elenco «Da sistemare») e «Prepara la settimana» (errori raggruppati, «Normalizza», «Correggi»).
+ * «Genera con Colab» (elenco «Da sistemare») e «Crea l’orario» (errori raggruppati, «Normalizza», «Correggi»).
  *
  * Regola del motore Colab (invariata): un modello è una prima fascia e, se serve, una seconda fascia che inizia
  * quando la prima è finita o dopo. Orari nel formato HH:MM (24:00 ammesso solo come uscita).
@@ -121,7 +121,7 @@ function normalize(D,opt={}){
 /** Righe del blocco dell'esportazione (testo semplice, una per anomalia, con la causa reale). */
 function exportMessages(D){
  return scan(D).map(i=>i.code==='FISSO_SENZA_MODELLO'?`${i.nome} — ${i.text}: ${i.cosa}`
-  :`${i.nome} — turno ${i.turno} ${i.giorno}: ${i.text}${i.fixable?' (correggibile con «Normalizza automaticamente» in Prepara la settimana)':' → '+i.cosa}`);
+  :`${i.nome} — turno ${i.turno} ${i.giorno}: ${i.text}${i.fixable?' (correggibile con «Normalizza automaticamente» in Crea l’orario)':' → '+i.cosa}`);
 }
 
 /** Correggi: apre la scheda del dipendente sui turni A/B/C ed evidenzia il campo. */

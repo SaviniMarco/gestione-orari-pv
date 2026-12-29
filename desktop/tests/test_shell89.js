@@ -13,7 +13,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));
  // Regressione: la costruzione ritardata dei pannelli all'avvio riportava alla Home chi aveva già cambiato schermata.
- await p.locator('#gopv-nav [data-nav="ferie"]').click();await p.locator('#p-ferie.on').waitFor();await delay(2500);
+ await p.evaluate(()=>v68ShowPeople('ferie'));await p.locator('#p-ferie.on').waitFor();await delay(2500);
  a.equal(await p.evaluate(()=>document.querySelector('#panels>.panel.on')?.id),'p-ferie','dopo l\'avvio il programma è tornato alla Home da solo');
  console.log('PASS avvio: una schermata aperta subito dopo il caricamento resta aperta (nessun ritorno automatico alla Home)');
  await p.evaluate(()=>{const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];const names=['ROSSI A','BIANCHI B','VERDI C','NERI D','GIALLI E','BLU F'];
@@ -28,7 +28,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
 
  // Navigazione per aree a 4 risoluzioni: ogni voce apre il suo pannello, il menu non copre il contenuto.
  const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length&&x.menu).map(x=>({id:x.id,panels:x.panels})));
- a.equal(items.length,16);// D-393: + «Reparti e regole di reparto» (menu Persone);// D-387: + «Prepara la settimana» e «Lavori della settimana» (menu «La settimana»);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
+ a.equal(items.length,16);// D-393: + «Reparti» (menu Persone);// D-387: + «Crea l’orario» e «Lavori della settimana» (menu «La settimana»);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
   for(const it of items){await p.locator(`#gopv-nav [data-nav="${it.id}"]`).click();
    await until(p,({id,panels})=>{const on=document.querySelector('#panels>.panel.on')?.id?.slice(2);return panels.includes(on)&&document.querySelector(`#gopv-nav [data-nav="${id}"]`).classList.contains('on');},it);
@@ -47,11 +47,11 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  console.log('PASS Home: ore = GOPVHours, ricavi "4.200" = 29.400 €, produttività = ricavi/ore, assenze');
 
  // Conteggi coerenti: badge = pulsante prossima azione = righe "Blocca" del modello raggruppato.
- const counts=await p.evaluate(()=>{const m=GOPVHome.model(D);return {blocking:m.blocking,badge:document.querySelector('#gopv-nav [data-nav="controls"] .badge')?.textContent,next:document.querySelector('.gopv-home .next').textContent,rows:m.issues.filter(x=>x.sev==='blocca').length,slots:m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').every(x=>x.n>=1)};});
+ const counts=await p.evaluate(()=>{const m=GOPVHome.model(D);return {blocking:m.blocking,badge:document.querySelector('#gopv-nav [data-nav="planning"] .badge')?.textContent,next:document.querySelector('.gopv-home .next').textContent,rows:m.issues.filter(x=>x.sev==='blocca').length,slots:m.issues.filter(x=>x.code==='PRESIDIO_MINIMO').every(x=>x.n>=1)};});
  a.ok(counts.blocking>0);a.equal(counts.rows,counts.blocking);
  // Badge allineato in modo sincrono al ridisegno della Home (nessuna finestra con numeri diversi).
  await p.evaluate(()=>{D.entries.LUN[1].u1='19:00';GOPVHome.render(true);});
- const sync=await p.evaluate(()=>[GOPVHome.current(D).blocking,document.querySelector('#gopv-nav [data-nav="controls"] .badge')?.textContent,document.querySelector('.gopv-home .next').textContent]);
+ const sync=await p.evaluate(()=>[GOPVHome.current(D).blocking,document.querySelector('#gopv-nav [data-nav="planning"] .badge')?.textContent,document.querySelector('.gopv-home .next').textContent]);
  a.equal(sync[1],String(sync[0]),'badge non allineato alla Home');a.match(sync[2],new RegExp('Risolvi '+sync[0]+' criticità'));
  await p.evaluate(()=>{D.entries.LUN[1].u1='20:00';GOPVHome.render(true);});
  a.match(counts.next,new RegExp('Risolvi '+counts.blocking+' criticità'));

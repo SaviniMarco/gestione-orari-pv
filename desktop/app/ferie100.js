@@ -278,7 +278,7 @@ function simulate(D,req,{alternative=3,raggio=6}={}){const nome=req.nome,dal=req
  const turno=[];if(D.week_start&&weeks.includes(D.week_start)){const X=DS();for(let i=0;i<7;i++){const date=add(D.week_start,i);if(!over.date.has(date))continue;
    const r=(D.entries?.[DAYS[i]]||[]).find(x=>x?.dipendente===nome);if(!r)continue;const segs=[1,2,3,4].map(j=>({a:pt(r['e'+j]),b:pt(r['u'+j])})).filter(x=>x.a>=0&&x.b>x.a);
    const k=X.classify(evento);turno.push({data:date,turno_min:segs.reduce((t,s)=>t+s.b-s.a,0),nel_turno_min:k.giornata?segs.reduce((t,s)=>t+s.b-s.a,0):X.overlap(k.ranges,X.merge(segs))});}}
- // stima preliminare: la verifica completa della fattibilità è «Prepara la settimana» (controllo preventivo) e il controllo finale
+ // stima preliminare: la verifica completa della fattibilità è «Crea l’orario» (controllo preventivo) e il controllo finale
  return {stima:true,nome,dal,al,tipo,fasce:fasce||null,giorni_lavorativi:dates.size,giorni_operativi:ops.size,settimane:rows,esito:peggiore,nuovi_problemi:nuovi,alternative:alt.slice(0,alternative),turno_in_griglia:turno};}
 /** Calendario di sostenibilità: n settimane da `from` (lunedì), senza nessuna richiesta aggiunta. */
 function sustainability(D,from,n=8){const w0=monday(from);return Array.from({length:n},(_,i)=>weekCheck(D,add(w0,7*i),null));}

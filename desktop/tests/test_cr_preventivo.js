@@ -22,5 +22,5 @@ const acts=Array.isArray(blk)?blk:(blk.attivita||blk);
  a.equal(r.non_modellate[0].scoperta_alle,'11:00','permesso 11–12 della sola abilitata: scoperta alle 11');
  r=F.analyzeLevels(pay([{nome:'Carla',off_days_fissi:['DOM']},{nome:'Dario'}],acts));a.equal(r.non_modellate[0].disponibili_min,0,'riposo fisso: non disponibile');
  ok('inventario domenica chiusa: elencato prima del calcolo (Colab non lo pianifica); permesso 11–12 dell\'unica abilitata = scoperto alle 11; riposo fisso = 0 disponibili');}
-{const P=require(app('prepare94.js'));a.ok(/non_modellate/.test(require('fs').readFileSync(app('prepare94.js'),'utf8')));a.ok(P);ok('Prepara la settimana mostra le attività non pianificate da Colab (avviso o mancanza)');}
+{const P=require(app('prepare94.js'));a.ok(/non_modellate/.test(require('fs').readFileSync(app('prepare94.js'),'utf8')));a.ok(P);ok('Crea l’orario mostra le attività non pianificate da Colab (avviso o mancanza)');}
 console.log(`\n${n} gruppi di controlli superati`);

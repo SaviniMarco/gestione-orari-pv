@@ -1,5 +1,5 @@
 'use strict';
-// Fase 12 · Regole e presidi › Reparti nel programma reale (server desktop + Chromium), solo dati sintetici.
+// Fase 12 · Regole › Reparti nel programma reale (server desktop + Chromium), solo dati sintetici.
 // Migrazione automatica dai campi storici, fasce con obbligatorie/preferibili/se avanzano ore (D-395), orari a tendina,
 // controlli sugli orari (sovrapposizioni), «Aggiungi fascia» che continua o divide l'ultima, presidio commerciale, giorno feriale diverso, festivi (8 dicembre 2026),
 // copia tra giorni e tra reparti, persone abilitate, file per Colab (fasce_v95) e nessun errore JavaScript.

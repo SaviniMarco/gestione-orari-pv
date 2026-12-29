@@ -1,8 +1,8 @@
 'use strict';
-// Fase 11 · «Prepara la settimana» nel programma reale (server + SQLite + Chromium + motore Python), solo dati sintetici
+// Fase 11 · «Crea l’orario» nel programma reale (server + SQLite + Chromium + motore Python), solo dati sintetici
 // (tests/fixtures/prepara94_seed.js). Prova decisiva: il direttore vede la scopertura, ne capisce la causa, la risolve
 // in pochi clic e ritrova la propria decisione rispettata nell'orario finale.
-// 1. Home -> «Prepara la settimana»: una sola riga «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona».
+// 1. Home -> «Crea l’orario»: una sola riga «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona».
 // 2. «Risolvi»: spostare VENDITA UNO in cassa mostra prima della conferma che la vendita resta scoperta.
 // 3. DIRETTORE DEMO (in turno 14–20) in cassa 17–19: «ore lavorate sempre 6»; conferma; stato «Nessuna impossibilità
 //    evidente»; decisione salvata in SQLite nella settimana giusta; resta dopo riapertura e cambio settimana.
@@ -31,7 +31,7 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  await saved(d=>d.turni_db?.['DIRETTORE DEMO']&&d.week_start===W,'scenario');
 
  // 1. dalla Home
- // D-401: in Home un solo avviso (elenco «Cosa manca») con lo stesso esito di Genera orario
+ // D-401: in Home un solo avviso (elenco «Cosa manca») con lo stesso esito di Crea l’orario
  const row=p.locator('.gopv-home [data-todo="prepara"]');await row.waitFor();a.match(await row.innerText(),/1 mancanza certa/);a.equal(await p.locator('#p94-home').count(),0);
  await row.getByRole('button').click();
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();
@@ -40,7 +40,7 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  a.equal((await rows.first().locator('.txt').innerText()).trim(),ROW);
  await rows.first().locator('summary').click();a.match(await rows.first().innerText(),/Causa:[^\n]*CASSA TRE \(ferie\)/);
  a.equal(await pan.locator('[data-go]').isDisabled(),true,'con una mancanza aperta il file non si crea');
- console.log('PASS Home -> Prepara la settimana: «'+ROW+'», causa CASSA TRE (ferie); «Crea il file» bloccato');
+ console.log('PASS Home -> Crea l’orario: «'+ROW+'», causa CASSA TRE (ferie); «Crea il file» bloccato');
 
  // 2. conseguenza visibile prima della conferma: VENDITA UNO in cassa lascia scoperta la vendita
  await rows.first().locator('[data-resolve]').click();

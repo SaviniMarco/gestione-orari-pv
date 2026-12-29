@@ -1,5 +1,5 @@
 'use strict';
-// D-437/D-438/D-439 (99.5.0, Marco 28/12): orari del negozio modificabili in «Prepara la settimana», turno fisso adattato da solo,
+// D-437/D-438/D-439 (99.5.0, Marco 28/12): orari del negozio modificabili in «Crea l’orario», turno fisso adattato da solo,
 // ore perse a ferie per il part time, stesse ore nella pagina Ferie e assenze e nella stampa. Dati SINTETICI.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/ravenna_ux_seed.js');

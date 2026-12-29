@@ -56,7 +56,7 @@ wb.save(sys.argv[2])`,file,out,String(Y)]);
  await p.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File(['a;b'],'dati.csv'));document.querySelector('#p-master98 [data-m98drop]').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));});
  await p.locator('#m98-dialog').getByText(/non è un file Excel .xlsx/).waitFor();await p.locator('#m98-dialog [data-a98="x"]').click();
  console.log('PASS file non Excel trascinato: messaggio chiaro, nessun dato toccato');
- // stesso riquadro in Budget e produttività › Archivio
+ // stesso riquadro in Budget e ingressi › Archivio
  await p.locator('#gopv-nav [data-nav="prod"]').click();await p.locator('[data-u="tab"][data-k="archive"]').click();
  await p.locator('[data-m98="link"]:visible').waitFor();a.ok(await p.getByRole('button',{name:'Modello solo produttività'}).count()>=1,'vecchio modello ancora disponibile, rinominato');
  // anagrafica: area di trascinamento grande anche lì

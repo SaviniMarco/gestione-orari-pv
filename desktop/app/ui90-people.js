@@ -1,4 +1,4 @@
-/* Dipendenti e contratti (UI 90): elenco + scheda laterale modificabile, dati del negozio in alto.
+/* Dipendenti (UI 90): elenco + scheda laterale modificabile, dati del negozio in alto.
  * Tutti i dati della persona si modificano qui (D-390, 21/12: nome, riposi consecutivi, note, turni standard A/B/C e nuovo
  * dipendente portati dalla vecchia finestra «Modifica dipendente», che non si apre più dai pulsanti).
  * Ogni modifica passa da GOPVUI.commit (annulla/ripeti, salvataggio). v96: campi facoltativi «pianificazione» e
@@ -60,7 +60,7 @@ function attSec(D,p){const R=root.GOPVRisorse;if(!R||!R.hasActivities(D))return 
  return sec(p,'att',`Attività abilitate (${n} su ${L.length})`,`<table class="u-tab"><tr><th>Attività</th><th>Reparto</th><th>Ruolo</th><th title="Responsabile">Resp.</th><th>Può farla</th></tr>${L.map(a=>`<tr><td>${esc(a.nome)}</td><td>${esc(a.reparto||'—')}</td>
   <td><select data-attrole="${esc(a.id)}" aria-label="Ruolo in ${esc(a.nome)}">${AROLES.map(([k,l])=>`<option value="${k}" ${role(a)===k?'selected':''}>${l}</option>`).join('')}</select></td>
   <td><input type="checkbox" data-attresp="${esc(a.id)}" aria-label="Responsabile di ${esc(a.nome)}" ${(a.persone?.responsabili||[]).includes(p.name)?'checked':''}></td><td>${can(a)?(a.persone?.tutti&&!role(a)?'sì (tutti)':'sì'):'<span class="u-muted">no</span>'}</td></tr>`).join('')}</table>
-  <p class="u-note">Un’attività la fa solo chi è indicato: se non c’è nessuno resta «da completare» e non viene pianificata. Essere abilitati a un’attività non sposta la persona nel reparto dell’attività. Le stesse scelte si vedono nel Catalogo attività.</p>`,false);}
+  <p class="u-note">Un’attività la fa solo chi è indicato: se non c’è nessuno resta «da completare» e non viene pianificata. Essere abilitati a un’attività non sposta la persona nel reparto dell’attività. Le stesse scelte si vedono nel Lavori ricorrenti.</p>`,false);}
 // D-390: turni standard A/B/C (prima solo nella vecchia finestra). Un campo per giorno: «09:00-13:00 14:00-18:00».
 const TURNI=['A','B','C'];
 const hmin=t=>{const m=/^(\d\d):(\d\d)$/.exec(t||'');return m?+m[1]*60+ +m[2]:null;};
@@ -120,7 +120,7 @@ function detail(D,p,ft){if(!p)return `<div class="u-card"><p class="u-empty">Sel
 function render(c,D){ctx=c;const {m,ft,rows}=list(D);if(!c.sel||!D.turni_db?.[c.sel])c.sel=rows[0]?.name||'';
  const shop=STORE.slice(0,3).every(([k])=>String(D[k]||'').trim());
  const sel=m.people.find(p=>p.name===c.sel);const fte=m.people.reduce((a,p)=>a+(ft?p.contract/ft:0),0);
- return `<div class="u-page">${U.head({title:'Dipendenti e contratti',sub:`${m.people.length} persone · ${fmt(fte,2)} FTE · tempo pieno ${U.ore(ft)} h`,
+ return `<div class="u-page">${U.head({title:'Dipendenti',sub:`${m.people.length} persone · ${fmt(fte,2)} FTE · tempo pieno ${U.ore(ft)} h`,
   actions:`<button class="ds-btn" data-u="new">Nuovo dipendente</button>${U.moreActions('Excel e reparti',`<button type="button" class="ds-btn link" role="menuitem" data-u="xls">Importa da Excel<small>reparti e persone, con anteprima</small></button><a class="ds-btn link" role="menuitem" href="Modello_Dipendenti.xlsx" download>Scarica modello Excel<small>reparti, fasce, regole e dipendenti</small></a><button type="button" class="ds-btn link" role="menuitem" data-u="xlsout">Esporta anagrafica in Excel<small>reparti e dipendenti di questo negozio</small></button><button type="button" class="ds-btn link" role="menuitem" ${U.go('v68ShowDemand',['rules'])}>Reparti e regole<small>presidi e regole dei turni</small></button>`)}`})}
  ${shop?'':`<div class="u-alert warn" data-key="shop"><b>Dati del negozio da completare</b> (nome, codice, store manager): servono per report, PDF e backup. <button class="ds-btn link" ${U.go('gopvOpenStore')}>Impostazioni del negozio →</button></div>`}
  <div class="u-master u-people"><div class="u-card u-people-list" style="padding:10px 0 0">
@@ -192,7 +192,7 @@ function bind(box){if(box.__u90people)return;box.__u90people=true;
  box.addEventListener('input',e=>{if(box.dataset.screen==='people'&&e.target.matches('[data-q]')){ctx.q=e.target.value;U.rerender();}});
  box.addEventListener('toggle',e=>{const k=e.target?.dataset?.sec;if(k&&ctx){(ctx.secOpen=ctx.secOpen||{})[k]=e.target.open;}},true);}
 
-U.screen({id:'people',title:'Dipendenti e contratti',panels:['db'],render,bind,action,
+U.screen({id:'people',title:'Dipendenti',panels:['db'],render,bind,action,
  sig:(D,c)=>JSON.stringify([D.turni_db,D._dipOrdine,D.entries,D.gruppi_presidio,D.week_start,D.ferie_annuali,D.nome_pv,D.codice_negozio,D.nome_manager,D.patrono_data,D.patrono_nome,D.ore_full_time,D.attivita_v100,c.sel,c.q,c.secOpen,c.newOpen,c.nfErr,c.infErr])});
 root.gopvOpenPerson=function(n,opt){const c=U.ctxFor({id:'people'});c.sel=n;c.q='';c.newOpen=false;if(opt?.turno)(c.secOpen=c.secOpen||{}).turni=true;root.v68ShowPeople?.('db');U.rerender();
  if(opt?.turno&&opt?.giorno)setTimeout(()=>{const el=document.querySelector(`#p-db [data-tt="${String(opt.turno).toUpperCase()}|${String(opt.giorno).toUpperCase()}"]`);if(!el)return;

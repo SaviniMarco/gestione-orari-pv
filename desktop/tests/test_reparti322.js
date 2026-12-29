@@ -1,5 +1,5 @@
 'use strict';
-// P1-4 / D-322 — controllo preventivo per reparto in «Prepara la settimana» (GOPV94Prepare.repartiCheck), dati SINTETICI.
+// P1-4 / D-322 — controllo preventivo per reparto in «Crea l’orario» (GOPV94Prepare.repartiCheck), dati SINTETICI.
 // 1) reparto con minimo obbligatorio non copribile: mancanza certa, ore richieste/coperte/mancanti, alternative con effetto;
 // 2) stesso reparto con minimo preferibile: «A rischio», non mancanza; 3) soglia raggiungibile: «Entro la soglia», nessuna
 // alternativa; 4) persona abilitata a due reparti contata una volta sola; 5) nessuna modifica automatica al file.

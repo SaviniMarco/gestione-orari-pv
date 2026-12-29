@@ -6,7 +6,7 @@
 //    nessun dato passa da una settimana all'altra (budget, ingressi, turni, decisioni, ferie, rotazioni); al ritorno tutto è ripristinato.
 // 3. Settimana vuota: fase A in barra, Home, Verifica e pubblica; 0 criticità bloccanti mostrate, controlli in attesa raggruppati;
 //    Validare resta bloccato (v63SetWeekStatus invariato).
-// 4. Prepara la settimana e Home mostrano la settimana scelta; settimana 53 del 2027 inesistente = messaggio chiaro;
+// 4. Crea l’orario e Home mostrano la settimana scelta; settimana 53 del 2027 inesistente = messaggio chiaro;
 //    calendario: sabato 2 gennaio 2027 apre la settimana del 28 dicembre; proposta automatica dalla Home.
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const {DatabaseSync}=require('node:sqlite');const seed=require('./fixtures/prepara94_seed.js');
@@ -66,14 +66,14 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
  const nWait=await p.evaluate(()=>GOPVWeeks.phase(D).waiting.length),nAll=await p.evaluate(()=>GOPVHome.current(D).blocking);
  a.ok(nWait>0&&nAll>=nWait,'i controlli restano calcolati');
  a.match(await p.locator('.w95-phase').innerText(),/Da preparare: settimana ancora vuota/);
- a.equal(await p.locator('#gopv-nav [data-nav="controls"] .badge').count(),0,'nessun numero rosso nel menu a settimana vuota');
+ a.equal(await p.locator('#gopv-nav [data-nav="planning"] .badge').count(),0,'nessun numero rosso nel menu a settimana vuota');
  const ok=await p.evaluate(()=>v63SetWeekStatus('validata'));a.equal(ok,false);a.equal(await p.evaluate(()=>D.week_status),'bozza','validazione ancora bloccata');
  console.log(`PASS settimana vuota: fase A in barra, Home e Verifica e pubblica; 0 bloccanti mostrate (${nAll} controlli calcolati, ${nWait} in attesa); Valida respinta`);
 
- // Prepara la settimana segue la settimana scelta
+ // Crea l’orario segue la settimana scelta
  await p.evaluate(()=>GOPV94Prepare.show());await p.waitForFunction(()=>/Sett\. 1\/2027/.test(document.querySelector('#p-prepara94 .sub')?.textContent||''));
  // senza modifiche ai dati la pagina non si ridisegna (firma rispettata): il nodo marcato resta lo stesso
- a.equal(await p.evaluate(()=>{const h=document.querySelector('#p-prepara94 h1');h.dataset.mark='1';GOPV94Prepare.render(false);return document.querySelector('#p-prepara94 h1')?.dataset.mark||'';}),'1','Prepara la settimana ridisegnata senza modifiche');
+ a.equal(await p.evaluate(()=>{const h=document.querySelector('#p-prepara94 h1');h.dataset.mark='1';GOPV94Prepare.render(false);return document.querySelector('#p-prepara94 h1')?.dataset.mark||'';}),'1','Crea l’orario ridisegnata senza modifiche');
  // ritorno alla 53 dall'elenco: dati ripristinati
  await p.locator('#p-prepara94 [data-p94-weeks]').click();pk=p.locator('#gopv-weeks95');await pk.waitFor();
  await pk.locator('.w95-item',{hasText:'Sett. 53/2026'}).click();await p.waitForFunction(w=>D.week_start===w,W53);await p.waitForTimeout(400);
@@ -81,7 +81,7 @@ const shot=async(pg,n)=>{if(process.env.GOPV_SHOTS){fs.mkdirSync(process.env.GOP
  const back=await snap();a.deepEqual(back.ric,s53.ric);a.deepEqual(back.lun,s53.lun);a.equal(back.dec,1);a.equal(back.ing,'77');a.equal(back.ferieVen,true);
  a.match(await p.locator('#gopv-top-state').innerText(),/^In compilazione$/);
  await p.evaluate(()=>v68ShowFinal('controls'));await p.waitForTimeout(500);await shot(p,'4-verifica-in-compilazione-B');
- console.log('PASS ritorno alla Sett. 53/2026 dall’elenco (da Prepara la settimana): budget, ingressi, turno, decisione e ferie ripristinati; fase B');
+ console.log('PASS ritorno alla Sett. 53/2026 dall’elenco (da Crea l’orario): budget, ingressi, turno, decisione e ferie ripristinati; fase B');
 
  // 4. settimana inesistente, calendario, proposta
  pk=await openPicker();await pk.locator('[data-w95-n]').fill('53');await pk.locator('[data-w95-y]').fill('2027');await pk.locator('[data-w95-num]').click();

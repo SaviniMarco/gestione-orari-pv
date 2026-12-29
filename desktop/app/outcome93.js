@@ -67,7 +67,7 @@ function classify(raw){
 
 function advice(r){
  if(r.codice==='NESSUNA_PROPOSTA')return 'Non significa che manchino persone: il calcolo non ha trovato un incastro nel tempo impostato. Aumenta «Tempo massimo soluzione principale» e ripeti il calcolo su Colab. Prima di ripetere puoi aprire «Controllo prima di Colab»: segnala solo le carenze dimostrabili.';
- if(r.codice==='IMPOSSIBILE'&&r.conflitti.length)return 'Correggi i turni indicati in Pianificazione turni (orario, pausa o giorno) oppure la regola in Regole e presidi, poi crea di nuovo il file per Colab.';
+ if(r.codice==='IMPOSSIBILE'&&r.conflitti.length)return 'Correggi i turni indicati in Pianificazione turni (orario, pausa o giorno) oppure la regola in Regole, poi crea di nuovo il file per Colab.';
  if(r.codice==='IMPOSSIBILE')return 'Apri «Controllo prima di Colab»: indica cosa non torna (persone, ore, reparti, chiavi, turni bloccati). Correggi e ricalcola.';
  if(r.codice==='ERRORE_TECNICO')return 'Riprova il calcolo. Se si ripete, conserva il file del risultato e la diagnostica di Colab per l\'assistenza.';
  return '';

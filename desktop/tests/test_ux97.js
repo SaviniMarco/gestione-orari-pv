@@ -69,7 +69,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.evaluate(()=>document.querySelector('#panels>.panel.on details[data-ux03="calcolo"]').open),true,'resta aperto dopo la modifica');
  console.log('PASS impostazioni del calcolo solo in Genera con Colab (riquadro chiuso, etichette una volta, B predefinito 12 min ovunque, A 40 salvato)');
 
- // UX-02: un posto per ogni dato. Budget della settimana nel Calendario annuale; Budget e produttività in sola lettura; orari per data nel calendario
+ // UX-02: un posto per ogni dato. Budget della settimana nel Calendario annuale; Budget e ingressi in sola lettura; orari per data nel calendario
  await nav('prod');
  const pr=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on .ui90');return {wf:on.querySelectorAll('[data-week-field^="budget."]').length,rb:on.querySelectorAll('[data-prod-field="ricavi_bdg"]').length,
   link:!!on.querySelector('[data-ux02="budget"] button'),minimi:[...on.querySelectorAll('button')].some(b=>/Minimi di presidio/.test(b.textContent))};});
@@ -85,7 +85,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(await p.evaluate(()=>GOPV86.week(GOPV86.book(D.produttivita),GOPVCal.add(D.week_start,7)).budget.fte),12.5);
  await nav('rules');
  a.equal(await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on button')].some(b=>/Eventi della settimana/.test(b.textContent))),false);
- console.log('PASS budget della settimana solo nel Calendario annuale (settimana aperta e successiva), Budget e produttività in sola lettura, niente «Minimi di presidio» né «Eventi della settimana»');
+ console.log('PASS budget della settimana solo nel Calendario annuale (settimana aperta e successiva), Budget e ingressi in sola lettura, niente «Minimi di presidio» né «Eventi della settimana»');
 
  a.deepEqual(errors,[]);
  await b.close();srv.kill();

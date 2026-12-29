@@ -60,7 +60,7 @@ const lunediDopo=D=>D?.week_start?estremi(D,add(D.week_start,7),'LUN',false):{};
 function perColab(D,bloccati,riposo){const out=domenicaPrima(D);for(const r of bloccati||[]){const n=r?.nome;if(out[n]==null)continue;const s=HR().segments(r);if(s.length&&1440-out[n]+Math.min(...s.map(x=>x.from))<riposo)delete out[n];}return out;}
 
 // ---------- pagine ----------
-/** Prepara la settimana: prima del calcolo. */
+/** Crea l’orario: prima del calcolo. */
 function prepHtml(D,locked){const L=spenti(D);if(!L.length)return '';
  return `<div class="p94-notice c441" data-c441="spenti" role="note"><b>I minimi dei reparti sono spenti.</b> Il calcolo segue la curva degli ingressi ma non controlla se in ogni reparto c’è qualcuno: può restare vuoto per ore.
  <div style="margin:6px 0">Accendendoli chiede, nelle fasce già scritte: ${L.map(x=>`<button type="button" class="ds-btn link" data-reparto="${esc(x.nome)}" title="Apri il reparto per cambiare fasce e persone">${esc(x.nome)}</button> ${x.obl?`${x.obl} ${x.obl===1?'obbligatoria':'obbligatorie'}`:`${x.pref} ${x.pref===1?'preferibile':'preferibili'}`}`).join(' · ')}. Più persone rendi obbligatorie, meno il calcolo può seguire gli ingressi.</div>
@@ -71,7 +71,7 @@ function verificaHtml(D){let V=[],G=[];try{const au=WA().forState(D);V=vuoti(D,a
  const t=G.reduce((s,x)=>({manca:s.manca+x.manca,oltre:s.oltre+x.oltre,presenti:s.presenti+x.presenti,obiettivo:s.obiettivo+x.obiettivo}),{manca:0,oltre:0,presenti:0,obiettivo:0});
  const row=(n,x,b)=>`<tr${b?' class="tot"':''}><th scope="row">${n}</th><td class="n">${h(x.obiettivo)}</td><td class="n">${h(x.presenti)}</td><td class="n">${x.manca?h(x.manca):'—'}</td><td class="n">${x.oltre?h(x.oltre):'—'}</td></tr>`;
  return `<div class="u-card" data-c441="verifica"><h2>Come sono distribuite le persone</h2>
- ${V.length?`<div class="u-alert warn"><b>Reparti rimasti senza nessuno</b>${V.map(r=>`<div>${esc(r.label)}: ${h(r.min)} ore nella settimana (la più lunga ${LONG[r.lunga.g]} ${hm(r.lunga.a)}–${hm(r.lunga.b)})</div>`).join('')}<div>I minimi dei reparti sono spenti: il calcolo non lo evita. Si accendono da «Prepara la settimana».</div></div>`:''}
+ ${V.length?`<div class="u-alert warn"><b>Reparti rimasti senza nessuno</b>${V.map(r=>`<div>${esc(r.label)}: ${h(r.min)} ore nella settimana (la più lunga ${LONG[r.lunga.g]} ${hm(r.lunga.a)}–${hm(r.lunga.b)})</div>`).join('')}<div>I minimi dei reparti sono spenti: il calcolo non lo evita. Si accendono in «Ore e copertura».</div></div>`:''}
  ${G.length?`<table class="u-table"><thead><tr><th>Giorno</th><th class="n">Ore richieste dalla curva</th><th class="n">Ore presenti</th><th class="n">Mancano</th><th class="n">Oltre</th></tr></thead><tbody>${G.map(x=>row(LONG[x.g][0].toUpperCase()+LONG[x.g].slice(1),x)).join('')}${row('Settimana',t,true)}</tbody></table><p class="u-muted">Conto fascia per fascia: nello stesso giorno può mancare qualcuno il pomeriggio e avanzare a mezzogiorno. Se in un giorno manca e in un altro avanza, ricalcola con questo orario in griglia: il calcolo riparte da qui e sposta i turni.</p>`:''}</div>`;}
 const api={spenti,vuoti,testoVuoto,giorni,frase,domenicaPrima,lunediDopo,perColab,prepHtml,accendi,verificaHtml};
 root.GOPVCopertura441=api;if(typeof module==='object'&&module.exports)module.exports=api;
