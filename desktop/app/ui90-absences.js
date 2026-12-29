@@ -54,7 +54,17 @@ function simHtml(sim){if(!sim)return '';const [c,l]=ESC[sim.esito];
  ${sim.alternative.length?`<p class="u-note"><b>Periodi alternativi</b> con lo stesso numero di giorni: ${sim.alternative.map(x=>`${esc(wl(x.dal))}–${esc(wl(x.al))} <span class="u-chip ${ESC[x.esito][0]}">${ESC[x.esito][1]}</span>`).join(' · ')}</p>`:''}
  ${(sim.turno_in_griglia||[]).length?`<p class="u-note">Orario in griglia: ${sim.turno_in_griglia.map(t=>`${esc(wl(t.data))} ${U.ore(t.nel_turno_min/60)} h dentro il turno di ${U.ore(t.turno_min/60)} h`).join(' · ')}.</p>`:''}
  <p class="u-note">Stima preliminare su persone in servizio quel giorno (contratto valido), presidio minimo fascia per fascia, chiavi (anche al primo ingresso per le attività), cassa, attività obbligatorie su tutta la loro durata (anche nei giorni chiusi al pubblico), regole disattivate escluse e ore della settimana (un permesso a ore scala solo le sue ore), anche senza orario. Non è la verifica completa dell'orario: quella la fanno «Prepara la settimana» e il controllo finale. La decisione resta tua: niente viene approvato o cambiato da solo.</p></div>`;}
-function sustainHtml(D){const F=root.GOPVFerie;if(!F)return '';let L=[];try{L=F.sustainability(D,D.week_start||key(new Date()),8);}catch(_){return '';}
+// D-448: il calendario si apre subito; le 8 settimane si calcolano una alla volta dopo il disegno e solo se i dati sono cambiati.
+let sus={sig:null,L:null,run:0};
+function sustainHtml(D){const F=root.GOPVFerie;if(!F)return '';const from=D.week_start||key(new Date()),w0=F.monday(from),wk=i=>{const d=new Date(w0+'T12:00:00');d.setDate(d.getDate()+7*i);return key(d);};
+ const s=(root.GOPV94Prepare?.dataSig?.(D)||JSON.stringify(D))+from;if(sus.sig===s&&sus.L)return susBox(sus.L);
+ if(sus.sig!==s){const run=sus.run+1,L=[];sus={sig:s,L:null,run};
+  const step=()=>{if(sus.run!==run)return;try{L.push(F.weekCheck(D,wk(L.length),null));}catch(_){L.length=0;sus.L=[];}
+   if(sus.L===null&&L.length<8)return setTimeout(step,0);if(L.length)sus.L=L;
+   const el=document.querySelector('.ui90 .u-sus');if(el)el.outerHTML=susBox(sus.L);};
+  setTimeout(step,30);}
+ return `<div class="u-sus" data-key="sus" data-attesa="1"><b>Prossime 8 settimane</b> ${Array.from({length:8},(_,i)=>`<span class="u-chip">${esc(wl(wk(i)))}</span>`).join(' ')} <small class="u-muted">verifica in corso…</small></div>`;}
+function susBox(L){if(!L.length)return '';
  return `<div class="u-sus" data-key="sus" aria-label="Sostenibilità delle prossime 8 settimane"><b>Prossime 8 settimane</b> ${L.map(w=>`<span class="u-chip ${ESC[w.esito][0]}" title="${esc(w.problemi.map(p=>p.msg).join('\n')||`${U.ore(w.ore_disponibili)} ore disponibili contro ${U.ore(w.ore_minime)} minime`)}">${esc(wl(w.week))}</span>`).join(' ')}</div>`;}
 
 function evitaDetail(D,s){const x=IFX()?.evitaOn(D,s.n,s.k);if(!x)return '';

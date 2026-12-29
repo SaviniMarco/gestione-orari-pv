@@ -95,7 +95,8 @@ function model(payload){
   if(m>0){mark(n,d,'TURNO_MANUALE_BLOCCATO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}else if(row.tipo==='causale')mark(n,d,'CAUSALE_MANUALE_BLOCCATA');
   else if(row.riposo_esplicito)mark(n,d,'RIPOSO DECISO');}
  const excluded=e=>!!(e.escluso_presidio||e.escluso_pianificazione||up(e.gruppo_presidio)==='REGIA');
- const skills=e=>{const s=new Set([e.gruppo_presidio,...(e.reparti_abilitati||[])].map(up).filter(Boolean));if(e.indennita_cassa)s.add('CASSA');return s;};
+ const memo=f=>{const m=new Map();return e=>{let v=m.get(e);if(v===undefined){v=f(e);m.set(e,v);}return v;};};// D-448: per persona, una volta sola
+ const skills=memo(e=>{const s=new Set([e.gruppo_presidio,...(e.reparti_abilitati||[])].map(up).filter(Boolean));if(e.indennita_cassa)s.add('CASSA');return s;});
  const canCover=(e,g)=>{const gd=gdefs[g];if(!gd)return false;const sk=skills(e);if(gd.solo_cassa||g==='CASSA')return !!e.indennita_cassa||sk.has(g);
   if(gd.consenti_fallback_reparti===false)return up(e.gruppo_presidio)===g;return sk.has(g);};
  const reasonMap=e=>{const out={};for(const it of e.dettaglio_indisponibilita||[]){const d=up(it.giorno);if(DAYS.includes(d))out[d]=up(it.motivo||'INDISPONIBILE');}
@@ -211,7 +212,7 @@ function actModel(M,payload,groups,opt={}){
  const actG=ACT.map(a=>up(a.gruppo)),actBy=Object.fromEntries(ACT.map(a=>[up(a.gruppo),a]));
  const curveX=new Set([...M.curve,...ACT.filter(a=>a.vendita).map(a=>up(a.gruppo))]),allG=groups.concat(actG);
  const actOk=(e,g)=>(actBy[g]?.abilitati||[]).includes(e.nome);
- const grpsOf=e=>groups.filter(g=>M.canCover(e,g)).concat(actG.filter(g=>actOk(e,g)));
+ const gm=new Map(),grpsOf=e=>{let v=gm.get(e);if(!v){v=groups.filter(g=>M.canCover(e,g)).concat(actG.filter(g=>actOk(e,g)));gm.set(e,v);}return v.slice();};
  const actNeed=(d,sl)=>{const o={};for(const a of ACT)for(const [g,x,mn] of a.slot_min||[])if(g===d&&+x===sl&&+mn>0)o[up(a.gruppo)]=Math.max(o[up(a.gruppo)]||0,+mn);return o;};
  return {ACT,actG,actBy,curveX,allG,actOk,grpsOf,actNeed};}
 /** D-413: durata minima di un pezzo di turno (come il motore: sotto le 3 h, o la regola scelta, un tratto isolato non esiste).

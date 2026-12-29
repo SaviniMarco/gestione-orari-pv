@@ -118,6 +118,8 @@ function simDay(D,c){const {date,g,dl,nd,base,av,free,dOcc,o0,R,h,X,presM,deptM,
   return own.curve||groups.some(x=>x.curve&&canCoverG(db(n),x.gd));};
  const acts=dOcc.map((o,k)=>({o,k,id:`ATT:${o.id}@${k}`,bands:actBands(o),vendita:o.def?.presidio_vendita===true,compat:o.def?.presidio_reparto===true||o.def?.cassa===true,
   keyOk:o.def?.apertura_chiusura!==false,ob:new Set(((o.def?.persone||{}).obbligatorie||[]).map(up))}));
+ // D-448: chi può coprire un reparto o un'attività non dipende dall'ora: si calcola una volta per giorno, non per ogni quarto d'ora
+ const mem=new Map(),una=(id,n,f)=>{const k=id+'\u0001'+n;let v=mem.get(k);if(v===undefined){v=!!f();mem.set(k,v);}return v;};
  const S=new Set();if(nd.aperto)for(const [sl] of slotsOf(nd.a,nd.b))S.add(sl);for(const a of acts)for(const b of a.bands)for(const [sl] of slotsOf(b.a,b.b))S.add(sl);
  const slots=[...S].sort((x,y)=>x-y);const recs=[];let ko=0;
  const keyAt=sl=>{if(nd.aperto&&!outA&&sl===tA&&kA.min)return {k:kA,flag:'chiavi_apertura',tipo:'apertura',t:tA};
@@ -126,9 +128,9 @@ function simDay(D,c){const {date,g,dl,nd,base,av,free,dOcc,o0,R,h,X,presM,deptM,
   const dem=[];
   if(inOpen)for(const x of groups){const r=groupReq(D,x.gd,g,sl,nd,week);if(!(r.min>0))continue;const mode=x.pct&&!r.ind?'soft':x.mode;if(mode==='off')continue;
    // D-395: le persone obbligatorie della fascia contano come richiesta obbligatoria anche se il resto è preferibile
-   dem.push({id:x.id,need:r.min,hardNeed:mode==='hard'?r.min:(r.obl||0),negozio:x.curve,mode,lab:x.cash?(x.nome==='CASSA'?'cassa':x.nome):'reparto '+x.nome,elig:n=>inPres(n)&&canCoverG(db(n),x.gd)});}
+   dem.push({id:x.id,need:r.min,hardNeed:mode==='hard'?r.min:(r.obl||0),negozio:x.curve,mode,lab:x.cash?(x.nome==='CASSA'?'cassa':x.nome):'reparto '+x.nome,elig:n=>una(x.id,n,()=>inPres(n)&&canCoverG(db(n),x.gd))});}
   for(const a of acts){const b=a.bands.find(f=>f.a<=sl&&sl<f.b);if(!b)continue;
-   dem.push({id:a.id,need:b.min,negozio:a.vendita&&inOpen,chiavi_ok:a.keyOk,prima:true,mode:'hard',compat:a.compat,lab:a.o.nome,att:a,elig:n=>R.enabledFor(a.o.def,n,h)});}
+   dem.push({id:a.id,need:b.min,negozio:a.vendita&&inOpen,chiavi_ok:a.keyOk,prima:true,mode:'hard',compat:a.compat,lab:a.o.nome,att:a,elig:n=>una(a.id,n,()=>R.enabledFor(a.o.def,n,h))});}
   const P=inOpen&&presM!=='off'?nd.need(sl):0;const ky=keyAt(sl);
   const kHolders=ky?pres.filter(n=>db(n)[ky.flag]):[];const kOn=ky&&kHolders.length>=ky.k.min;// meno titolari che chiavi richieste: già segnalato sopra
   for(const pass of ['hard','soft']){const D2=pass==='hard'?dem.filter(x=>x.mode==='hard'||x.hardNeed>0).map(x=>x.mode==='hard'?x:{...x,need:x.hardNeed}):dem.filter(x=>x.mode!=='off');const P2=pass==='hard'?(presM==='hard'?P:0):P;
@@ -136,7 +138,7 @@ function simDay(D,c){const {date,g,dl,nd,base,av,free,dOcc,o0,R,h,X,presM,deptM,
    if(pass==='soft'&&D2.length===dem.filter(x=>x.mode==='hard'||(x.hardNeed>0&&x.hardNeed>=x.need)).length&&P2===(presM==='hard'?P:0)&&kk===(kOn&&ky.k.mode==='hard'?ky.k.min:0))break;
    if(!D2.length&&!P2&&!kk)continue;
    const persone=pres.map(n=>{const ds=D2.filter(x=>x.elig(n)&&(!x.id.startsWith('REP:')||av.includes(n))).map(x=>x.id);const ob=D2.find(x=>x.att&&x.att.ob.has(up(n))&&ds.includes(x.id));
-    return {id:n,gen:genOf(n),domande:ds,chiavi:!!(ky&&db(n)[ky.flag]),solo:ob?ob.id:null};});
+    return {id:n,gen:una('GEN',n,()=>genOf(n)),domande:ds,chiavi:!!(ky&&db(n)[ky.flag]),solo:ob?ob.id:null};});
    const r=DS().slotFlow({persone,domande:D2,negozio:P2,chiavi:kk});if(r.ok)continue;ko++;
    const lv=pass==='hard'?'errore':'avviso';
    if(r.chiavi&&r.chiavi.have<r.chiavi.need){const imp=r.chiavi.impegnate.map(n=>{const x=D2.find(y=>y.id===r.uso[n]);return {n,act:x?.lab||'',solo:persone.find(p=>p.id===n)?.solo===r.uso[n]};});

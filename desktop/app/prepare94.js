@@ -413,9 +413,18 @@ function decisionsHtml(){
   +m.map((x,i)=>`<div class="p94-dec" data-dec="min"><span><b>Minimo modificato:</b> ${esc(DAY_NAME[x.giorno])} ore ${esc(x.ora)} · ${esc(repName(x.reparto))} = ${esc(x.minimo)} (era ${esc(x.prima)}) · solo questa settimana</span><button class="ds-btn sec" ${dis} data-undo="minimi_fascia_v92:${i}">Annulla</button></div>`).join('')
   +k.map((x,i)=>`<div class="p94-dec" data-dec="ack"><span><b>Mancanza presa in carico:</b> ${esc(x.testo||'')} · il minimo non cambia</span><button class="ds-btn sec" ${dis} data-undo="prese_atto_v94:${i}">Annulla</button></div>`).join('')+eq;
 }
+/** D-448 (Marco 29/12, programma poco fluido): l'analisi si rifà solo se i dati sono cambiati. Prima, a pagina ferma, si
+ *  ripeteva ogni secondo e mezzo. La firma è la stessa di gate(): Prepara, Home e Genera orario usano lo stesso risultato. */
+let ccache={sig:null,r:null},drawnSig='';
+const envSig=()=>[root.__GOPV72_READY__?1:0,new Date().toDateString()].join('|');
+function analisiCorrente(sig){if(ccache.r&&ccache.sig===sig)return ccache.r;const r=compute();ccache={sig,r};return r;}
+const drawKey=sig=>[sig,notice,root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||''].join('\u0001');
 function render(force){
- const p=document.getElementById('p-prepara94');if(!p)return;if(visible())try{root.GOPVFissi?.ensure();}catch(_){}// D-438
- const r=compute(),a=r.analisi,c441=root.GOPVCopertura441?.prepHtml(S(),locked())||'',repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);// D-441: minimi spenti
+ const p=document.getElementById('p-prepara94');if(!p)return;
+ let ds=dataSig(S());if(!force&&sig&&drawKey(ds)===drawnSig)return;
+ if(visible())try{root.GOPVFissi?.ensure();ds=dataSig(S());}catch(_){}// D-438
+ drawnSig=drawKey(ds);
+ const r=analisiCorrente(ds),a=r.analisi,c441=root.GOPVCopertura441?.prepHtml(S(),locked())||'',repH=repartiHtml(repartiCheck(r.payload))+forcedHtml(r.payload);// D-441: minimi spenti
  // Revisione schede 19/12: riepilogo della settimana in cima (giorni speciali con le ore, assenze, budget, lavori) — settimana101.js
  const sumH=root.GOPVSettimana101?.prepHtml?root.GOPVSettimana101.prepHtml(S()):'';
  const s=JSON.stringify([week(),notice,c441,sumH,repH,a.righe.map(x=>x.testo+x.presa_in_carico+(x.dati||[]).map(d=>d.testo).join('|')),decisionsHtml(),locked(),root.GOPV94Equity?.signature?.()||'',root.GOPV96Equita?.signature?.()||'']);if(!force&&s===sig)return;sig=s;// Fase 12: la firma include la settimana
@@ -535,9 +544,12 @@ const visible=()=>document.getElementById('p-prepara94')?.classList.contains('on
  *  gate() → {go, k, n, aperte, manuali, dati, stato, t (azione), text}. L'analisi è costosa: si ripete solo quando cambiano i
  *  dati da cui dipende. gate({peek:true}) non calcola mai se per la settimana c'è già un esito (barra delle fasi mentre si
  *  scrive in griglia): l'esito si aggiorna in Home, in Genera orario e in Prepara. */
-const GATE_SKIP=new Set(['storico_settimane','storico_turni_draft','rotazioni_draft','curve_snapshots_v100','calendar_audit','ui_v66','_v63','_v62']);
+const GATE_SKIP=new Set(['storico_settimane','storico_turni_draft','rotazioni_draft','curve_snapshots_v100','calendar_audit','ui_v66','_v63','_v62','_app_version','_schema_version']);
 let gcache={sig:null,w:null,r:null};
-function gateSig(d){return JSON.stringify(d,(k,v)=>GATE_SKIP.has(k)?undefined:v);}
+// voci escluse a ogni livello, ma senza passare una funzione a JSON.stringify per ogni valore (molto più lento)
+function gateSig(d){return JSON.stringify(senza(d,2));}
+function senza(o,lv){if(!o||typeof o!=='object'||Array.isArray(o))return o;const r={};for(const k of Object.keys(o))if(!GATE_SKIP.has(k))r[k]=lv>1?senza(o[k],lv-1):o[k];return r;}
+const dataSig=d=>gateSig(d)+envSig();
 /** Stesso criterio del pulsante «Crea il file per Colab»: i dati da completare avvisano, non bloccano. */
 function gateOf(a,payload){const m=a.manuali||0,o=a.mancanze_aperte||0,go=!!payload&&!m&&!o;
  const r={go,k:'ok',n:0,aperte:o,manuali:m,dati:a.dati||0,fuori:a.fuori||[],stato:a.stato,t:'',text:''};if(go)return r;
@@ -547,10 +559,10 @@ function gateOf(a,payload){const m=a.manuali||0,o=a.mancanze_aperte||0,go=!!payl
 function gate({peek=false}={}){const d=S();if(!d?.week_start)return null;
  if(!Object.keys(d.turni_db||{}).length)return {go:false,k:'dati',n:1,aperte:0,manuali:0,dati:1,stato:'Dati da completare',t:'Inserisci i dipendenti',text:'Inserisci prima i dipendenti.'};
  if(peek&&gcache.w===d.week_start&&gcache.r)return gcache.r;
- const s=gateSig(d);if(gcache.sig===s)return gcache.r;
+ const s=dataSig(d);if(gcache.sig===s)return gcache.r;
  // D-438: anche da Home e Genera orario i turni fissi si adattano da soli (dopo il disegno della pagina, mai durante)
  try{if(root.__GOPV_READY__&&root.GOPVFissi?.plan(d).ops.length)setTimeout(()=>root.GOPVFissi.ensure(),0);}catch(_){}
- let r=null;try{const c=compute();r=gateOf(c.analisi,c.payload);}catch(_){r=null;}
+ let r=null;try{const c=analisiCorrente(s);r=gateOf(c.analisi,c.payload);}catch(_){r=null;}
  gcache={sig:s,w:d.week_start,r};return r;}
 
 function install(){
@@ -576,11 +588,11 @@ function install(){
  // il controllo storico (Fase 9) resta disponibile come GOPV92Coverage.openCheck
  // aggiornamento immediato quando cambiano i dati (nessun refresh, nessun Colab)
  const oldSet=root.setMod;if(typeof oldSet==='function'){root.setMod=function(){const r=oldSet.apply(this,arguments);schedule();return r;};try{setMod=root.setMod;}catch(_){}}
- setInterval(()=>{if(visible())render(false);},1500);
+ setInterval(()=>{if(visible())render(false);},1500);// confronta solo la firma dei dati: a pagina ferma non ricalcola (D-448)
 }
 let tmr;function schedule(){clearTimeout(tmr);tmr=setTimeout(()=>{if(visible())render(false);},200);}
 
-const api={actInSlot,actPreview,actApply,repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,gate,gateOf,locked,ackKey,DAY_NAME};
+const api={actInSlot,actPreview,actApply,repartiCheck,analyze,dataGaps,checkGroups,normalizeTurni,targetRisks,rowText,candidates,preview,consequences,whatIf,assign,acknowledge,setMinimum,undo,applyToPayload,show,render,openResolve,compute,dataSig,gate,gateOf,locked,ackKey,DAY_NAME};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV94Prepare=api;
 if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(install,0));else setTimeout(install,0);}

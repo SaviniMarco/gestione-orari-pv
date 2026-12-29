@@ -2,6 +2,7 @@
 
 ## Dopo la 99.6.0 (non ancora in un installer)
 - Reparti e regole di reparto: i reparti si scelgono anche dalla fila sopra la scheda, il clic nella tabella porta la scheda in vista, «Zone seguite insieme» sta in fondo. Nella 99.6.0 il riquadro era in mezzo e la scelta del reparto sembrava sparita (Marco 29/12).
+- Più fluido: «Prepara la settimana» rifaceva tutti i controlli ogni secondo e mezzo anche a pagina ferma; ora li rifà solo se un dato cambia, e Home, Prepara e Genera orario usano lo stesso risultato. «Ferie e assenze» si apre subito e le 8 settimane si calcolano dopo (D-448).
 
 ## 99.6.0 (28/12/2026) — Persone distribuite meglio tra i giorni, reparti vuoti segnalati (PR #26; motore v99.6, NB-99.6)
 - **Su Colab va caricato il notebook NB-99.6.** Il motore è cambiato.
