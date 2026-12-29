@@ -214,8 +214,9 @@ async function readWorkbook(bytes,Zip=root.JSZip,Parser=root.DOMParser){
         const names=cells.map(c=>key(c?.value)), isPeople=name==='Dipendenti';
         const legacy=isPeople&&names.includes(key(people[12]));
         const expected=isPeople&&!legacy?peopleTemplate:headers;
-        if(expected.some(h=>(!names.includes(key(h))&&!(isPeople&&optional.includes(h)))||names.indexOf(key(h))!==names.lastIndexOf(key(h))))throw Error('Intestazioni mancanti o duplicate nel foglio «'+name+'». Usa il modello fornito.');
-        header=true;positions=(isPeople?[...people,...restHeaders]:headers).map(h=>names.indexOf(key(h)));
+        const AN=root.GOPVAnagrafica,dove=h=>!isPeople&&AN?.colonna?AN.colonna(names,h):names.indexOf(key(h));
+        if(expected.some(h=>(dove(h)<0&&!(isPeople&&optional.includes(h))&&!AN?.FACOLT?.includes(h))||names.indexOf(key(h))!==names.lastIndexOf(key(h))))throw Error('Intestazioni mancanti o duplicate nel foglio «'+name+'». Usa il modello fornito.');
+        header=true;positions=(isPeople?[...people,...restHeaders]:headers).map(dove);
       }else if(header){
         if(positions.some(i=>cells[i]?.invalid))throw Error(name+', riga '+row+': incolla valori, senza formule o errori Excel.');
         const values=positions.map(i=>cells[i]?.value??'');

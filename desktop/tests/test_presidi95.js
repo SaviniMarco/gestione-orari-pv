@@ -32,5 +32,5 @@ const pg={nome:'X',vincolo_min_attivo:true,fasce_v95:{LUN:[F_('','13:00',1,2),F_
 a.deepEqual(P.reqAt(pg,'LUN',9*60,[540,1200]),{min:1,des:2});a.deepEqual(P.reqAt(pg,'LUN',19*60+45,[540,1200]),{min:2,des:2});a.equal(P.reqAt({nome:'S',min:1},'LUN',600,[540,1200]),null);
 P.overrideHour(pg,'LUN','12:00',3,[540,1200]);a.deepEqual(pg.fasce_v95.LUN,[F_('09:00','12:00',1,2),F_('12:00','13:00',3,3),F_('13:00','',2)]);
 a.equal(P.modeOf({modalita_v95:'soft'},'hard'),'soft');a.equal(P.modeOf({modalita_v95:''},'hard'),'hard');
-a.deepEqual(P.validate([F_('09:00','12:00',1),F_('11:00','',1)]).length,1);a.match(P.validate([F_('12:00','10:00',1)])[0],/dopo/);a.match(P.validate([F_('09:00','10:00',2,1)])[0],/Se avanzano ore/);
+a.deepEqual(P.validate([F_('09:00','12:00',1),F_('11:00','',1)]).length,1);a.match(P.validate([F_('12:00','10:00',1)])[0],/dopo/);a.match(P.validate([F_('09:00','10:00',2,1)])[0],/Vorrei/);
 console.log('PASS controlli: minimo e desiderato per fascia, minimo di una sola ora cambiato, modalità per reparto, errori spiegati');

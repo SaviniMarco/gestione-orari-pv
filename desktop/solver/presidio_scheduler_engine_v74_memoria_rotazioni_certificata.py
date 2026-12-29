@@ -1600,6 +1600,13 @@ def _v96_group_pct(gdef):
     v = _to_int((gdef or {}).get('copertura_min_pct_v96'), 0)
     return v if 0 < v < 100 else None
 
+def _v448_quota(it, campo):
+    """v99.7 (D-449, Marco 29/12): per ogni fascia del reparto quanta parte del minimo o del «vorrei» deve comunque esserci
+    nella settimana (1-99, sulle ore-persona di quella fascia). 0 = nessuna quota (se possibile). Il «vorrei» fisso arriva
+    dal programma gia' come minimo obbligatorio."""
+    v = _to_int((it or {}).get(campo), 0)
+    return v if 0 < v < 100 else 0
+
 def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days, gran):
     """v98.6 (D-396): dopo il calcolo, in ogni fascia le persone in vendita si ridistribuiscono tra i reparti secondo
     il peso %: si sposta (solo dove e' abilitata) chi e' in un reparto sopra il suo peso e sopra le sue preferibili,
@@ -1639,7 +1646,9 @@ def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days
                 cnt[cur[n][sl]] += 1
             tot = len(here)
             target = {g: int(math.floor(tot * w / 100.0 + 0.5)) for g, w in pesi.items() if g in sale}
-            keep = {g: _group_min_for_slot(gdefs[g], d, sl, open_ranges) for g in cnt if g in gdefs}
+            # v99.7: con «vorrei» nel file chi copre il «vorrei» di un reparto non si sposta
+            serve = _group_target_for_slot if data.get('vorrei_v448') else _group_min_for_slot
+            keep = {g: serve(gdefs[g], d, sl, open_ranges) for g in cnt if g in gdefs}
             order = sorted(here, key=lambda n: (0 if plan[n].get(sl - gran) else 1, n))
             for n in order:
                 src = cur[n][sl]
@@ -1807,7 +1816,9 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                         anche = m.NewIntVar(0, min(quante, len(vic) + fermi), '')
                         m.Add(anche <= sum(vic) + fermi)
                         vs.append(anche)
-                for need, w in ((obl, 20000), (mn, 200 if pct else 30), (des, 3)):
+                w_mn = 200 if pct or _v448_quota(it, 'pct_min') else 30
+                w_des = 100 if _v448_quota(it, 'pct_des') else 10 if data.get('vorrei_v448') else 3
+                for need, w in ((obl, 20000), (mn, w_mn), (des, w_des)):
                     need -= have0
                     if need > 0 and vs:
                         sh = m.NewIntVar(0, need, '')
@@ -1865,7 +1876,9 @@ def _v396_pesi(data, day_slots, cash_mode, rep_mode):
         if g.get('peso_v396') is not None:
             explicit[name] = max(0, min(100, _to_int(g.get('peso_v396'), 0)))
         elif not cash:
-            mins[name] = sum(_group_min_for_slot(g, d, sl, open_ranges) for d in DAYS for sl in (day_slots.get(d) or ()))
+            # v99.7 (D-449): la proporzione la da' il «vorrei», non piu' il minimo
+            serve = _group_target_for_slot if data.get('vorrei_v448') else _group_min_for_slot
+            mins[name] = sum(serve(g, d, sl, open_ranges) for d in DAYS for sl in (day_slots.get(d) or ()))
     out = {k: v for k, v in explicit.items() if v > 0}
     tot = sum(mins.values())
     rest = max(0.0, 100.0 - sum(explicit.values()))  # i reparti automatici si dividono il resto
@@ -3458,6 +3471,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
         eligible = [e for e in counting if _eligible_for_group(e, gdef)]
         group_pct = _v96_group_pct(gdef) if group_mode == 'soft' else None
         pct_shorts, pct_need = [], 0
+        quote_v448 = {}  # (fascia, 'min'|'des') -> [percentuale, mancanze, ore-persona chieste]
         for d in DAYS:
             if not day_slots.get(d):
                 continue
@@ -3471,6 +3485,14 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 if req <= 0 and target_req <= 0 and peso_req <= 0:
                     continue
                 locked_req = int(locked_group_cov.get((gname_u, d, sl), 0) or 0)
+                fascia_v448 = (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}) if isinstance(gdef.get('fasce_v95'), dict) and open_ranges.get(d) else {}
+                q_min = _v448_quota(fascia_v448, 'pct_min') if group_mode == 'soft' and req > 0 else 0
+                q_des = _v448_quota(fascia_v448, 'pct_des') if target_req > req else 0
+                k_v448 = str(fascia_v448.get('k') or d)
+                if q_min:
+                    quote_v448.setdefault((k_v448, 'min'), [q_min, [], 0])[2] += req
+                if q_des:
+                    quote_v448.setdefault((k_v448, 'des'), [q_des, [], 0])[2] += target_req
                 # v98.6 (D-395): persone OBBLIGATORIE della fascia (obl <= min): vincolo anche con reparto preferibile.
                 obl_req = 0
                 if gdef.get('v395') and isinstance(gdef.get('fasce_v95'), dict) and open_ranges.get(d):
@@ -3538,6 +3560,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     if group_pct:
                         pct_shorts.append(short)
                         pct_need += req
+                    if q_min:
+                        quote_v448[(k_v448, 'min')][1].append(short)
                 if peso_req > max(req, target_req):
                     # D-396: stesso livello della curva ingressi (decide in quale reparto vanno le persone in piu'),
                     # peso minore della curva stessa, che resta a decidere quante persone servono.
@@ -3554,11 +3578,29 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short_target >= 0)
                     # v91: l'obiettivo di reparto (oltre il minimo) e' una preferenza organizzativa: nel livello 3
                     # compete con continuita' e blocchi minimi di reparto, invece di imporre frammenti di 15'.
-                    (obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
+                    # v99.7 (D-449): con «vorrei» nel file sale al livello del fabbisogno, sotto la curva: decide in quali
+                    # reparti vanno le persone, quante ne servono in tutto resta alla curva ingressi.
+                    (obj_t3 if _v91_hierarchical(cfg) and not data.get('vorrei_v448') else obj_t2).append(
                         -max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
+                    if q_des:
+                        quote_v448[(k_v448, 'des')][1].append(short_target)
         if group_pct and pct_shorts:
             # v96.1: ore-persona mancanti nella settimana <= (100 - soglia)% di quelle richieste dal minimo
             model.Add(100 * sum(pct_shorts) <= (100 - group_pct) * pct_need)
+        for (kf, cosa), (quota, mancanze, chieste) in sorted(quote_v448.items()):
+            if not mancanze:
+                continue
+            tetto = ((100 - quota) * chieste) // 100
+            v91_rules_used.setdefault('quote_fasce_v448', []).append(
+                {'reparto': gname_u, 'fascia': kf, 'cosa': 'minimo' if cosa == 'min' else 'vorrei', 'quota': quota,
+                 'ore_chieste': round(chieste * gran / 60.0, 2)})
+            if guaranteed_a_mode:
+                # orario garantito: come le obbligatorie, la quota diventa una mancanza pesata che la Verifica segnala
+                oltre = model.NewIntVar(0, max(1, chieste), f'gquota_{gsafe}_{_safe_name_key(kf)}_{cosa}')
+                model.Add(oltre >= sum(mancanze) - tetto)
+                obj_t1.append(-(20 if cosa == 'min' else 5) * oltre)
+            else:
+                model.Add(sum(mancanze) <= tetto)
 
     # v98.1 (EV-22, mandato 12/12): attività operative come impiego della persona nella fascia (stesse y dei reparti:
     # una persona fa una sola cosa per fascia). Un'attività che non è «vendita» viene tolta dal presidio generale come i
@@ -8456,7 +8498,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v99.6'  # v99.6: D-440 (fabbisogno: scambi tra due giorni). v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.7'  # v99.7: D-449 (minimo e «vorrei» per fascia, fissi o con quota). v99.6: D-440 (fabbisogno: scambi tra due giorni). v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',

@@ -12,6 +12,10 @@
  *  (stessa priorità dei minimi, cede solo se mancano persone o ore), des = SE AVANZANO ORE; obl ≤ min ≤ des.
  *  Il reparto non ha più «obbligatorio/preferibile» per intero: vale solo spento ('off', anche dalla regola generale).
  *  Migrazione (migrate395, con lo stato): minimo obbligatorio → obl=min; preferibile → obl=0; «sempre 100%» → obl=min.
+ * D-449 (Marco 29/12): per fascia due sole righe, «minimo» (min) e «vorrei» (des), ognuna con la sua regola: fisso, può scendere al
+ *  90/80/70/60/50% (delle ore-persona di quella fascia nella settimana) o «se possibile». Minimo fisso = obl uguale a min; mp = % del
+ *  minimo; vp = % del vorrei (100 = fisso). norma() è l'unico punto che le traduce in obl/min/des e nelle quote per Colab.
+ *  p.settimane[lunedì] = {fasce,giorni} vale solo per quella settimana e non tocca la base.
  * I campi storici restano salvati (nessun dato perso). Se vengono cambiati dalla vista classica (legacy_sig diverso)
  * il reparto viene ricostruito da quelli: vale l'ultima modifica.
  */
@@ -29,6 +33,20 @@ const START=-1,END=24*60+1;// '' = apertura / chiusura
 const sOf=f=>f.dal===''?START:tm(f.dal),eOf=f=>f.al===''?END:tm(f.al);
 
 function fascia(dal,al,min,des,obl){const m=Math.max(0,int(min,0));return{dal:dal?clock(dal)||'':'',al:al?clock(al)||'':'',min:m,des:Math.max(m,int(des,m)),...(obl!==undefined?{obl:Math.min(m,Math.max(0,int(obl,0)))}:{})};}
+/** D-449: regola del minimo e del vorrei: 100 = fisso, 50-90 = può scendere fino a quella %, 0 = se possibile. */
+const quota=v=>{const n=int(v,0);return n>0&&n<100?n:0;};
+const regolaMin=f=>int(f.min,0)>0&&int(f.obl,0)>=int(f.min,0)?100:quota(f.mp);
+const regolaDes=f=>int(f.vp,0)===100?100:quota(f.vp);
+function setRegola(f,cosa,v){const n=int(v,0);if(cosa==='min'){f.obl=n===100?int(f.min,0):0;if(quota(n))f.mp=n;else delete f.mp;}else if(n===100||quota(n))f.vp=n;else delete f.vp;return f;}
+function setPersone(f,cosa,v){const n=Math.max(0,int(v,0));if(cosa==='min'){const fisso=regolaMin(f)===100||(!int(f.min,0)&&f.mp==null);f.min=n;f.des=Math.max(n,int(f.des,0));f.obl=fisso?n:Math.min(n,int(f.obl,0));}else f.des=n;return f;}
+/** Fascia pronta per il calcolo e per i controlli: {min,des,obl,pm,pd}. «Vorrei» fisso = tutto obbligatorio. */
+function norma(f){const min=Math.max(0,int(f.min,0)),des=Math.max(min,int(f.des,0)),obl=Math.min(min,Math.max(0,int(f.obl,0)));
+ if(regolaDes(f)===100&&des>0)return{min:des,des,obl:des,pm:0,pd:0};
+ return{min,des,obl,pm:min>obl?quota(f.mp):0,pd:des>min?quota(f.vp):0};}
+/** Fasce valide in quella settimana: quelle riviste solo per lei, altrimenti la base. */
+const perSettimana=(p,ws)=>{const w=p?.settimane?.[ws];return w&&typeof w==='object'?{...p,fasce:w.fasce||p.fasce,giorni:w.giorni||{}}:p;};
+function rivedi(p,ws){if(!p.settimane||typeof p.settimane!=='object')p.settimane={};if(!p.settimane[ws])p.settimane[ws]=clone({fasce:p.fasce,giorni:p.giorni||{}});return p.settimane[ws];}
+function tornaBase(p,ws){if(p?.settimane){delete p.settimane[ws];if(!Object.keys(p.settimane).length)delete p.settimane;}}
 function sortF(list){return list.slice().sort((a,b)=>sOf(a)-sOf(b));}
 
 // ---------- migrazione dai campi storici ----------
@@ -99,8 +117,10 @@ function dayFasce(p,d,festivo){const t=typeOf(p,d,festivo);
  if(t==='FESTIVI'){const v=p.fasce.FESTIVI;if(v==='chiuso')return[];if(v==='DOM')return p.fasce.DOM||[];return Array.isArray(v)?v:[];}
  if(t==='FERIALI')return p.fasce.FERIALI||[];if(t==='SAB'||t==='DOM')return p.fasce[t]||[];return p.giorni[d]||[];}
 /** Fasce per LUN…DOM della settimana (festivi risolti sulle date reali). */
-function weekFasce(p,weekStart,isFest,state){const f=isFest||festivoFn(state),out={},fest=[];
- DAYS.forEach((d,i)=>{const ds=dateOf(weekStart,i),fe=ds?f(ds):null;if(fe)fest.push(d);out[d]=sortF(dayFasce(p,d,!!fe)).filter(x=>x.min>0||x.des>0).map(x=>({dal:x.dal,al:x.al,min:x.min,des:Math.max(x.min,x.des),...(p.versione>=2?{obl:Math.min(x.min,Math.max(0,int(x.obl,0)))}:{}),...(x.ind&&x.min>0?{inderogabile:true}:{})}));});
+function weekFasce(p,weekStart,isFest,state){p=perSettimana(p,weekStart);const f=isFest||festivoFn(state),out={},fest=[];
+ DAYS.forEach((d,i)=>{const ds=dateOf(weekStart,i),fe=ds?f(ds):null;if(fe)fest.push(d);const L=dayFasce(p,d,!!fe),t=typeOf(p,d,!!fe);
+  out[d]=sortF(L).filter(x=>x.min>0||x.des>0).map(x=>{if(!(p.versione>=2))return{dal:x.dal,al:x.al,min:x.min,des:Math.max(x.min,x.des),...(x.ind&&x.min>0?{inderogabile:true}:{})};
+   const n=norma(x);return{dal:x.dal,al:x.al,min:n.min,des:n.des,obl:n.obl,...(n.pm?{pct_min:n.pm}:{}),...(n.pd?{pct_des:n.pd}:{}),...(n.pm||n.pd?{k:t+'#'+(L.indexOf(x)+1)}:{})};});});
  return{fasce:out,festivi:fest};}
 
 // ---------- file per Colab ----------
@@ -122,15 +142,15 @@ function compilePayload(D,payload,isFest){if(!payload)return payload;ensureAll(D
  // D-396: peso % dei reparti sulla curva ingressi oltre i minimi (predefinito: quota delle preferibili, calcolata dal motore)
  if(D?.presidio_peso_v396!==false)payload.peso_reparti_v396=true;else delete payload.peso_reparti_v396;
  for(const pg of payload.gruppi_presidio){const g=by[up(pg.nome)],v=g?.presidio_v95?.peso;if(pg.v395&&v!=null&&v!==''&&isFinite(+v))pg.peso_v396=Math.max(0,Math.min(100,Math.round(+v)));else delete pg.peso_v396;}
- payload.presidi_reparto_v95=true;
+ payload.presidi_reparto_v95=true;payload.vorrei_v448=true;// D-449: il «vorrei» conta nel fabbisogno e divide le persone in più
  {const Z=root.GOPVZone445||(typeof require==='function'?(()=>{try{return require('./zone445.js');}catch(_){return null;}})():null),L=Z?.perColab(D)||[];if(L.length)payload.zone_insieme_v445=L;else delete payload.zone_insieme_v445;}// D-445
  return payload;}
-/** D-396: peso % automatico per reparto = quota delle ore-persona preferibili (cassa esclusa), come il motore. */
+/** D-396: peso % automatico per reparto = quota delle ore-persona del «vorrei» (cassa esclusa), come il motore. */
 function autoPesi(D,openFn){ensureAll(D);const m={};let tot=0,fixed=0;
  for(const g of D?.gruppi_presidio||[]){const p=g.presidio_v95;if(!p||!isV2(g)||!p.attivo||!p.pianificato||!p.conta_commerciale)continue;
   {const pv=p.peso;if(pv!=null&&pv!==''&&isFinite(+pv)){fixed+=Math.max(0,Math.min(100,+pv));continue;}}
   if(up(g.nome)==='CASSA'||g.solo_cassa)continue;
-  let s=0;for(const d of DAYS){const o=openFn?openFn(d):[540,1200];if(!o)continue;for(const f of dayFasce(p,d,false)||[]){const a=f.dal===''?o[0]:tm(f.dal),b=f.al===''?o[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&b>a)s+=int(f.min,0)*(b-a);}}
+  let s=0;for(const d of DAYS){const o=openFn?openFn(d):[540,1200];if(!o)continue;for(const f of dayFasce(perSettimana(p,D?.week_start),d,false)||[]){const a=f.dal===''?o[0]:tm(f.dal),b=f.al===''?o[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&b>a)s+=norma(f).des*(b-a);}}
   m[g.nome]=s;tot+=s;}
  const rest=Math.max(0,100-fixed),out={};for(const k in m)out[k]=tot>0?Math.round(rest*m[k]/tot):0;return out;}
 
@@ -139,10 +159,14 @@ function fasciaAt(list,sl,open){for(const f of list||[]){const a=f.dal===''?open
 /** {min,des} del reparto alla fascia; null = reparto con i campi storici (usare la logica precedente). */
 function reqAt(gd,d,sl,open,weekStart,isFest,state){if(!gd||!open)return null;let list;
  if(gd.fasce_v95&&typeof gd.fasce_v95==='object'){if(gd.vincolo_min_attivo===false)return{min:0,des:0};list=gd.fasce_v95[d]||[];}
- else if(gd.presidio_v95&&typeof gd.presidio_v95==='object'){const p=gd.presidio_v95;if(!p.attivo)return{min:0,des:0};const ds=dateOf(weekStart,DAYS.indexOf(d));list=dayFasce(p,d,!!(ds&&(isFest||festivoFn(state))(ds)));}
+ else if(gd.presidio_v95&&typeof gd.presidio_v95==='object'){const p=perSettimana(gd.presidio_v95,weekStart);if(!p.attivo)return{min:0,des:0};const ds=dateOf(weekStart,DAYS.indexOf(d));list=dayFasce(p,d,!!(ds&&(isFest||festivoFn(state))(ds)));}
  else return null;
- const f=fasciaAt(list,sl,open);if(!f)return{min:0,des:0};const r={min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0))};if(f.ind||f.inderogabile)r.ind=true;
- if(isV2(gd)){r.obl=Math.min(r.min,Math.max(0,int(f.obl,0)));r.v2=true;}else if(r.ind)r.obl=r.min;return r;}
+ const f=fasciaAt(list,sl,open);if(!f)return{min:0,des:0};
+ if(isV2(gd)){const pl=!!gd.fasce_v95,n=pl?{min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0)),pm:quota(f.pct_min),pd:quota(f.pct_des)}:norma(f);
+  const r={min:n.min,des:n.des,obl:pl?Math.min(n.min,Math.max(0,int(f.obl,0))):n.obl,v2:true};if(f.ind||f.inderogabile)r.ind=true;
+  if(n.pm)r.pm=n.pm;if(n.pd)r.pd=n.pd;if(n.pm||n.pd)r.k=f.k||(typeOf(gd.presidio_v95,d,false)+'#'+(list.indexOf(f)+1));return r;}
+ const r={min:Math.max(0,int(f.min,0)),des:Math.max(int(f.min,0),int(f.des,0))};if(f.ind||f.inderogabile)r.ind=true;
+ if(r.ind)r.obl=r.min;return r;}
 /** Modalità del minimo del reparto: la sua, altrimenti quella generale. */
 function modeOf(gd,def){if(gd?.presidio_v95?.versione>=2&&gd.modalita_v95==null){const own=String(gd.presidio_v95.modalita||'').toLowerCase();return own==='off'||String(def||'').toLowerCase()==='off'?'off':'soft';}
  const m=String(gd?.modalita_v95??gd?.presidio_v95?.modalita??'').toLowerCase();return['hard','soft','off'].includes(m)?m:def;}
@@ -171,12 +195,12 @@ function validate(list){const errs=[];const L=list||[];
   if(f.al!==''&&tm(f.al)==null)errs.push(`Fascia ${n}: «Alle» non valido (scrivi ad esempio 20:00).`);
   if(sOf(f)>=eOf(f))errs.push(`Fascia ${n}: «Alle» deve essere dopo «Dalle».`);
   if(!(int(f.min,-1)>=0&&int(f.min,-1)<=30))errs.push(`Fascia ${n}: le persone vanno da 0 a 30.`);
-  if(int(f.obl,0)>int(f.min,0))errs.push(`Fascia ${n}: le obbligatorie non possono essere più delle preferibili.`);
-  if(int(f.des,0)<int(f.min,0))errs.push(`Fascia ${n}: «Se avanzano ore» non può essere minore delle preferibili.`);});
+  if(int(f.obl,0)>int(f.min,0))errs.push(`Fascia ${n}: le persone fisse non possono essere più del minimo.`);
+  if(int(f.des,0)<int(f.min,0))errs.push(`Fascia ${n}: «Vorrei» non può essere più basso del minimo.`);});
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={regolaMin,regolaDes,setRegola,setPersone,norma,perSettimana,rivedi,tornaBase,eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);

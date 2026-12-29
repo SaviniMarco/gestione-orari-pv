@@ -373,6 +373,7 @@ function auditSchedule(){
   const due=Object.create(null); // ore dovute per persona (stessa formula del controllo ORE_CONTRATTUALI)
   people.forEach(name=>perPerson[name]={hours:0,days:0,splits:0,day:{}});
   const reduced=Object.create(null); // D-180: reparto -> {pct, need, have} in minuti-persona
+  const quote=Object.create(null); // D-449: fascia con quota -> {cosa, q, need, have, orari, giorni}
 
   DAYS70.forEach((g,di)=>{
     const rows=(D.entries?.[g]||[]).filter(e=>e?.dipendente);
@@ -496,9 +497,12 @@ function auditSchedule(){
         const req=reqGroup(gd,g,sl,op);
         const v95=P95()?.reqAt(gd,g,sl,[op.a,op.b],D.week_start,null,D);
         const target=v95?Math.max(req,v95.des):Math.max(req,Math.round(num(gd.target_persone??gd.target,0)));
-        if(req<=0&&(!checkTarget||target<=0))return;
+        if(req<=0&&(!(checkTarget||v95?.pd)||target<=0))return;
         const have=(counts=counts||groupCounts(activeRows,sl,g))[gn]||0;
         if(pctR&&req>0){const t=reduced[gn]=reduced[gn]||{pct:pctR,need:0,have:0,slots:0};t.need+=req*gran;t.have+=Math.min(have,req)*gran;if(have<req)t.slots++;}
+        // D-449: quota della fascia (minimo o «vorrei» che può scendere al 90%, 80%…): si conta sulla settimana
+        if(v2)for(const [cosa,q,n] of [['min',v95?.pm,req],['des',v95?.pd,target]])if(q&&n>0){const key=`${gn}|${v95.k}|${cosa}`,t=quote[key]=quote[key]||{gn,cosa,q,need:0,have:0,a:sl,b:sl,days:[]};
+          t.need+=n*gran;t.have+=Math.min(have,n)*gran;t.a=Math.min(t.a,sl);t.b=Math.max(t.b,sl+gran);if(!t.days.includes(g))t.days.push(g);}
         // P1-3 (D-320): fascia inderogabile = minimo al 100% anche con copertura ridotta accettata (blocca la validazione).
         // D-395: persone obbligatorie della fascia (anche con reparto preferibile o copertura ridotta): bloccano la validazione.
         const obl=v2?Math.min(req,v95?.obl||0):0;
@@ -517,6 +521,8 @@ function auditSchedule(){
     // D-405: «di cui» responsabili / con le chiavi; regola «preferibile» = avviso, non blocca
     const cosa=x.cosa||'persone',val=x.peggio+'/'+x.min+' '+cosa;
     pushUnique(x.modo==='soft'?warnings:errors,makeIssue('FUORI_ORARIO_MINIMO',`${x.g}|${x.tipo}${cosa==='persone'?'':'|'+cosa}`,`${x.g} ${x.da}–${x.a}: ${L} ${val} (${x.fasce.length===x.minuti/15?'tutta la fascia':'dalle '+x.fasce[0].t}).`,x.min-x.peggio,{day:x.g,time:x.fasce[0].t,until:x.a,have:x.peggio,required:x.min,cosa}));}}catch(e){if(typeof console!=='undefined')console.warn('pre-apertura/post-chiusura',e);}
+  for(const [k,t] of Object.entries(quote)){if(t.have*100>=t.q*t.need)continue;const h=m=>Math.round(m/0.6)/100,dd=t.days.length>1?`${t.days[0]}–${t.days[t.days.length-1]}`:t.days[0];
+    pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',k,`${t.gn} ${dd} ${hh(t.a)}–${hh(t.b)}: coperto il ${Math.floor(t.have*100/t.need)}% del ${t.cosa==='min'?'minimo':'«vorrei»'} (${h(t.have)} h su ${h(t.need)} h), la regola chiede almeno il ${t.q}%.`,Math.ceil((t.q*t.need/100-t.have)/60),{group:t.gn,have:h(t.have),required:h(t.need),pct:t.q}));}
   for(const [gn,t] of Object.entries(reduced)){if(!t.need)continue;const perc=Math.floor(t.have*100/t.need),h=m=>Math.round(m/0.6)/100;
     if(t.have*100<t.pct*t.need)pushUnique(errors,makeIssue('REPARTO_COPERTURA_RIDOTTA',gn,`${gn}: coperto il ${perc}% del minimo della settimana (${h(t.have)} h su ${h(t.need)} h), accettato almeno il ${t.pct}%.`,Math.ceil((t.pct*t.need/100-t.have)/60),{group:gn,have:h(t.have),required:h(t.need),pct:t.pct}));
     else if(t.slots)pushUnique(warnings,makeIssue('REPARTO_SOTTO_MINIMO_ACCETTATO',gn,`${gn}: coperto il ${perc}% del minimo della settimana (accettato almeno il ${t.pct}%); ${t.slots} fasce da ${gran} minuti sotto il minimo.`,0,{group:gn,pct:t.pct}));}

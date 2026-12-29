@@ -16,7 +16,7 @@ function action(a,b,e,c){if(X()?.action(a,b,c))return;
  if(a==='addgrp'){U.commit(D=>{let k=1;while((D.gruppi_presidio||[]).some(g=>g.nome==='REPARTO '+k))k++;const g={nome:'REPARTO '+k,righe:2,min_persone:1,vincolo_min_attivo:true};if(root.GOPV95Presidi)g.presidio_v95=root.GOPV95Presidi.blank();(D.gruppi_presidio=D.gruppi_presidio||[]).push(g);c.r95sel=D.gruppi_presidio.length-1;});return;}
  R()?.action(a,b,e);}
 U.screen({id:'reparti393',title:'Reparti e regole di reparto',panels:['rep393'],render,bind,action,
- sig:(D,c)=>JSON.stringify([D.scheduler_cfg?.rules_v61?.vincoli?.presidio_min_reparto,D.gruppi_presidio,D.reparti_archiviati,D.week_start,Object.entries(D.turni_db||{}).map(([n,p])=>[n,p.gruppo_presidio,p.reparti_abilitati,p.cessato]),c.r95sel,c.r95tab,c.r95day,c.r95pop,c.r95cov,c.r95archOpen])});
+ sig:(D,c)=>JSON.stringify([D.scheduler_cfg?.rules_v61?.vincoli?.presidio_min_reparto,D.gruppi_presidio,D.reparti_archiviati,D.week_start,Object.entries(D.turni_db||{}).map(([n,p])=>[n,p.gruppo_presidio,p.reparti_abilitati,p.cessato]),c.r95wk,c.r95sel,c.r95tab,c.r95day,c.r95pop,c.r95cov,c.r95archOpen])});
 root.gopvShowReparti=function(){let p=document.getElementById('p-rep393');const host=document.getElementById('panels');
  if(!p){p=document.createElement('div');p.id='p-rep393';p.className='panel';(host||document.body).append(p);}
  document.querySelectorAll('#panels>.panel').forEach(x=>{if(x!==p)x.classList.remove('on');});p.classList.add('on');

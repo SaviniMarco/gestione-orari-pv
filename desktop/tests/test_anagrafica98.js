@@ -59,7 +59,7 @@ const f2={Reparti:[A.HEAD.reparti,['CASSA','No','','','']],'Regole reparto':[A.H
  'Fasce reparto':[A.HEAD.fasce,['CASSA','SAB','10:00','19:00',1,1,'']]};
 r=A.inspectAll(s1,toData(f2));a.deepEqual(r.errors,[]);a.deepEqual(r.reparti.changed,['CASSA']);a.equal(r.ready,false);
 const d=r.reparti.work.get('CASSA').diff.join(' | ');
-a.match(d,/conta nel presidio di sala: Sì → No/);a.match(d,/copertura accettata: 80% → 70%/);a.match(d,/fasce sabato: apertura–chiusura obbl 2\/pref 2\/se avanzano 3 → 10:00–19:00 obbl 0\/pref 1/);
+a.match(d,/conta nel presidio di sala: Sì → No/);a.match(d,/copertura accettata: 80% → 70%/);a.match(d,/fasce sabato: apertura–chiusura minimo 2 \(fisso\), vorrei 3 \(se possibile\) → 10:00–19:00 minimo 1 \(se possibile\)/);
 a.doesNotMatch(d,/feriali|priorità/i,'solo ciò che cambia');
 a.throws(()=>A.stageAll(s1,r),/Conferma le modifiche/);
 r=A.inspectAll(s1,toData(f2),{confirmChanges:true});const s2=A.stageAll(s1,r);
@@ -76,7 +76,7 @@ for(const [f,re] of [
  [{Reparti:[A.HEAD.reparti,['CASSA','','','','Chiuso']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FESTIVI','09:00','12:00',1,1]]},/Fasce proprie/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Regole reparto':[A.HEAD.regole,['CASSA','','','75%']]},/Copertura accettata/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','LUN','Nessuna'],['CASSA','LUN','09:00','12:00',1,1]]},/unica riga/],
- [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FERIALI','09:00','12:00',3,2]]},/Se avanzano ore/],
+ [{Reparti:[A.HEAD.reparti,['CASSA']],'Fasce reparto':[A.HEAD.fasce,['CASSA','FERIALI','09:00','12:00',3,2]]},/Vorrei/],
  [{Reparti:[A.HEAD.reparti,['CASSA','Forse']]},/Sì oppure No/],
  [{Reparti:[A.HEAD.reparti,['CASSA']],'Regole reparto':[A.HEAD.regole,['CASSA'],['CASSA']]},/ripetuto nel foglio Regole/],
  [{Reparti:[A.HEAD.reparti,['A;B']]},/senza ;/],

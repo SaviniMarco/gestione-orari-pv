@@ -219,8 +219,8 @@ function rowsOf(tables,name,head,errors){const t=tab(tables,name),h=t?(t[0]||[])
 /** Fogli anagrafica → {reparti,fasce,regole,people,shifts} come readWorkbook (people82.js). */
 function anagData(tables,errors){const X=PX(),A=AN(),out={};
  const conv=(name,heads,required)=>{const t=tab(tables,name);if(!t)return [];const h=(t[0]||[]).map(key);
-  const miss=required.filter(x=>!h.includes(key(x)));if(miss.length){errors.push({tab:name,row:1,message:'Intestazioni mancanti: '+miss.join(', ')+'. Usa il modello scaricato dal programma.'});return [];}
-  return t.slice(1).map((r,i)=>({row:i+2,values:heads.map(x=>{const j=h.indexOf(key(x));return j<0?'':r?.[j]??'';})})).filter(x=>x.values.some(v=>!unset(v)));};
+  const miss=required.filter(x=>A.colonna(h,x)<0&&!A.FACOLT.includes(x));if(miss.length){errors.push({tab:name,row:1,message:'Intestazioni mancanti: '+miss.join(', ')+'. Usa il modello scaricato dal programma.'});return [];}
+  return t.slice(1).map((r,i)=>({row:i+2,values:heads.map(x=>{const j=A.colonna(h,x);return j<0?'':r?.[j]??'';})})).filter(x=>x.values.some(v=>!unset(v)));};
  out.reparti=conv('Reparti',A.HEAD.reparti,A.HEAD.reparti);out.fasce=conv('Fasce reparto',A.HEAD.fasce,A.HEAD.fasce);out.regole=conv('Regole reparto',A.HEAD.regole,A.HEAD.regole);
  out.people=conv('Dipendenti',X.headers.peopleOrder,X.headers.people.filter(h=>!X.headers.optional.includes(h)));out.shifts=conv('Turni ABC',X.headers.shifts,X.headers.shifts);
  return out;}

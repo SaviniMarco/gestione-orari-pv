@@ -81,6 +81,9 @@ function model(payload){
   if(active)return Math.max(0,int(((grid[d]||{})[hm(Math.floor(sl/60)*60)])||0));return Math.max(0,int(gd.min??gd.target??0));};
  // D-395: persone obbligatorie della fascia (reparto v2: obbligatorio per fascia, il resto preferibile)
  const groupMin=ZL.length?(g,d,sl)=>Z445().ridotti(ZL,d,sl,g,x=>groupMin0(x,d,sl)):groupMin0;
+ // D-449: «vorrei» della fascia e ore-persona che la regola (fisso o %) pretende comunque
+ const groupReg=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return null;return P95()?.reqAt(gd,d,sl,open[d])||null;};
+ const groupDes=(g,d,sl)=>{const f=x=>{const v=groupReg(x,d,sl);return v?Math.max(v.min,v.des||0):groupMin0(x,d,sl);};return ZL.length?Z445().ridotti(ZL,d,sl,g,f):f(g);};
  const groupObl0=(g,d,sl)=>{const gd=gdefs[g];if(!gd||!open[d])return 0;const v=P95()?.reqAt(gd,d,sl,open[d]);return v&&v.v2?Math.min(v.min,v.obl||0):0;};
  const groupObl=ZL.length?(g,d,sl)=>Z445().ridotti(ZL,d,sl,g,x=>groupObl0(x,d,sl)):groupObl0;
  // turni esistenti / bloccati: causali e turni fissati
@@ -147,7 +150,7 @@ function model(payload){
     m.sort((a,b)=>b-a);best=Math.max(best,m.slice(0,kk).reduce((a,b)=>a+b,0));}minuti=Math.min(minuti,best);}
   return{giorni:kk,minuti};};
  const cashCap=e=>{const own=num(e.ore_cassa_max_sett,0);if(own>0)return Math.round(own*60);const gen=num(lim.max_ore_cassa_sett_default,0);return gen>0?Math.round(gen*60):null;};
- return{cfg,gran,emps,gdefs,curve,open,mode,storeMin,groupMin,groupObl,fixed,excluded,canCover,netHours,absence,maxDay,cashCap,rules,lim,reach,tplOf,hasTpl};
+ return{cfg,gran,emps,gdefs,curve,open,mode,storeMin,groupMin,groupObl,groupDes,groupReg,fixed,excluded,canCover,netHours,absence,maxDay,cashCap,rules,lim,reach,tplOf,hasTpl};
 }
 
 /** Righe fissate (turni bloccati, fissi rigidi, coperture forzate) che contano nel presidio alla fascia. */
@@ -405,6 +408,12 @@ function analyze(payload,opt={}){
     `accettata almeno il ${r.accettata_pct}% delle ${h1(r.ore_richieste)} h-persona del minimo (${h1(Math.ceil(r.ore_richieste*r.accettata_pct)/100)} h); con le persone e le ore di questa settimana se ne possono coprire al massimo ${h1(r.ore_coperte_max)} h (${r.perc_max}%)`,
     `${P_REGOLE} -> Reparti -> ${r.reparto}: fasce di presidio o «Copertura accettata»; ${P_PERSONE} -> «Può coprire anche»; ${P_FERIE}: assenze`,
     {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_richieste*r.accettata_pct/100-r.ore_coperte_max)*100)/100,settimana:true,copertura_pct:r.accettata_pct});}
+ // D-449: quota per fascia sul minimo o sul «vorrei»: se nemmeno al massimo si arriva alle ore pretese, è impossibile
+ if(!opt.obiettivi)for(const cosa of ['min','des']){const gq=groups.filter(g=>P95()&&P95().modeOf(M.gdefs[g],deptMode)!=='off'&&Object.values(M.gdefs[g]?.fasce_v95||{}).flat().some(f=>f&&f['pct_'+cosa]));if(!gq.length)continue;
+  for(const r of groupCoverage(payload,{only:gq,vorrei:cosa==='des'}).reparti)if(r.con_quote&&r.ore_coperte_max+0.01<r.ore_regola){const n=cosa==='min'?'minimo':'«vorrei»';
+   add(`Ore insufficienti per il ${n} · ${r.reparto}`,`settimana · ${r.reparto}`,`con le percentuali scelte servono almeno ${h1(r.ore_regola)} h delle ${h1(r.ore_richieste)} h del ${n}; con le persone e le ore di questa settimana se ne possono coprire al massimo ${h1(r.ore_coperte_max)} h`,
+    `${P_REGOLE} -> Reparti -> ${r.reparto}: abbassa le persone o la percentuale; ${P_PERSONE} -> «Può coprire anche»; ${P_FERIE}: assenze`,
+    {reparto:r.reparto,ore_richieste:r.ore_richieste,ore_utilizzabili:r.ore_coperte_max,ore_mancanti:Math.round((r.ore_regola-r.ore_coperte_max)*100)/100,settimana:true});}}
  // chiavi
  const key=(field,minKey,atOpen)=>{const need=int(payload[minKey]??M.cfg[minKey],1);if(need<=0||!on(M.mode(field)))return;
   const holders=M.emps.filter(e=>e[field]);// RC-01: nessuna persona abilitata con regola obbligatoria = impossibilità certa (prima il controllo saltava)
@@ -531,11 +540,11 @@ function groupCoverage(payload,opt={}){
  const fixedNames=d=>new Set(M.emps.filter(e=>M.fixed[e.nome]?.[d]).map(e=>e.nome));
  const forcedNames=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
  const general=e=>!M.gdefs[up(e.gruppo_presidio)];
- const R={};for(const g of active)R[g]={need:0,slot:0,day:0,week:0,fasce:[]};
+ const chiede=opt.vorrei?M.groupDes:M.groupMin;const R={};for(const g of active)R[g]={need:0,regola:0,quote:false,slot:0,day:0,week:0,fasce:[]};
  const dayNeed={};
  for(const d of DAYS){const op=M.open[d];if(!op)continue;dayNeed[d]={};const fxN=fixedNames(d),frN=forcedNames(d);
   for(let sl=op[0];sl<op[1];sl+=gran){const fx=fixedAt(M,payload,d,sl),need={},req={};let curveMin=0;
-   for(const g of groups){const m=active.includes(g)?M.groupMin(g,d,sl):0;req[g]=m;const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];if(R[g])R[g].need+=m*gran;}
+   for(const g of groups){const m=active.includes(g)?chiede(g,d,sl):0;req[g]=m;if(R[g]&&m){const v=M.groupReg(g,d,sl)||{},q=opt.vorrei?v.pd:v.pm;if(q)R[g].quote=true;R[g].regola+=gran*Math.min(m,Math.max(v.obl||0,q?m*q/100:0));}const have=fx.filter(x=>x.group===g).length;need[g]=Math.max(0,m-have);if(M.curve.has(g))curveMin+=need[g];if(R[g])R[g].need+=m*gran;}
    const an=actNeed(d,sl);for(const g of actG){need[g]=an[g]||0;if(curveX.has(g))curveMin+=need[g];}
    const sm=hardStore?M.storeMin(d,sl):0,extra=Math.max(0,sm-fx.filter(x=>x.general).length-curveMin);
    for(const g of allG)dayNeed[d][g]=(dayNeed[d][g]||0)+need[g]*gran;dayNeed[d].NEGOZIO=(dayNeed[d].NEGOZIO||0)+extra*gran;
@@ -557,7 +566,7 @@ function groupCoverage(payload,opt={}){
  for(const g of active)R[g].week=wres.mancanti[g]||0;
  const H=m=>Math.round(m/0.6)/100;
  const reparti=active.map(g=>{const r=R[g],miss=Math.min(r.need,Math.max(r.slot,r.day,r.week)),elig=avail.filter(e=>M.canCover(e,g));
-  return{reparto:g,modalita:modeG(g),v2:!!P95()?.isV2?.(M.gdefs[g]),accettata_pct:pctG(g),ore_richieste:H(r.need),ore_coperte_max:H(r.need-miss),ore_mancanti:H(miss),
+  return{reparto:g,modalita:modeG(g),v2:!!P95()?.isV2?.(M.gdefs[g]),accettata_pct:pctG(g),ore_richieste:H(r.need),ore_regola:H(r.regola),con_quote:r.quote,ore_coperte_max:H(r.need-miss),ore_mancanti:H(miss),
    perc_max:r.need?Math.floor((r.need-miss)*100/r.need):100,limite:miss===0?'':(miss===r.week?'settimana':miss===r.day?'giorno':'fascia'),
    persone:elig.length,ore_persone:H(elig.reduce((t,e)=>t+cap[e.nome]+Object.values(M.fixed[e.nome]||{}).reduce((u,row)=>u+rowMinutes(row),0),0)),
    fasce:r.fasce.map(f=>({giorno:f.giorno,dal:hm(f._a),al:hm(f._end),minimo:f.minimo,utilizzabili:f.utilizzabili}))};}).filter(r=>r.ore_richieste>0);

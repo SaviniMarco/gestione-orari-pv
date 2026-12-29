@@ -24,5 +24,5 @@ a.deepEqual(P.reqAt(pg,'LUN',600,[540,1200]),{min:2,des:3,obl:2,v2:true},'stessa
 P.overrideHour(pg,'LUN','10:00',1,[540,1200]);a.deepEqual(pg.fasce_v95.LUN.find(f=>f.dal==='10:00'),{dal:'10:00',al:'11:00',min:1,des:3,obl:1},'minimo cambiato per un\'ora: obbligatorie non oltre');
 g.presidio_v95.copertura_pct=70;a.equal(P.reducedPct(g,'hard'),70,'quota delle preferibili anche senza «obbligatorio»');
 console.log('PASS lettura: reparto preferibile con obbligatorie per fascia, spento dalla regola generale, file per Colab e quota delle preferibili');
-a.match(P.validate([{dal:'09:00',al:'10:00',min:1,des:1,obl:2}])[0],/obbligatorie non possono essere più delle preferibili/);
+a.match(P.validate([{dal:'09:00',al:'10:00',min:1,des:1,obl:2}])[0],/fisse non possono essere più del minimo/);
 console.log('PASS controllo: obbligatorie ≤ preferibili');
