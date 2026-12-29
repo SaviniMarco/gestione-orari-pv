@@ -77,8 +77,14 @@ def fascia(**k):
 inp, out = run(fascia(min=3, des=3, obl=0, pct_min=80))
 f, c, _ = coperte(inp, out, 3, '10:00', '13:00')
 ok((out.get('esito_v93') or {}).get('importabile') and f >= 0.8 * c, f'minimo 3 all\'80%: coperto {100 * f / c:.0f}% delle ore della fascia')
-voci = (out.get('diagnostics') or {}).get('v91_rules_used', {}).get('quote_fasce_v448') or out.get('v91_rules_used', {}).get('quote_fasce_v448')
-print('INFO quote nel risultato:', voci)
+def cerca(o, k):
+    if isinstance(o, dict):
+        return o[k] if k in o else next((x for x in (cerca(v, k) for v in o.values()) if x), None)
+    return next((x for x in (cerca(v, k) for v in o) if x), None) if isinstance(o, list) else None
+
+
+voci = cerca(out, 'quote_fasce_v448') or []
+ok(any(v['reparto'] == 'CASSA' and v['cosa'] == 'minimo' and v['quota'] == 80 for v in voci), f'quota dichiarata nel risultato: {voci[:1]}')
 
 inp, out = run(fascia(min=1, des=3, obl=1, pct_des=80))
 f, c, basso = coperte(inp, out, 3, '10:00', '13:00')
