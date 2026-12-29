@@ -3507,7 +3507,6 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     group_required_keys = set()
     zone445 = _z445_zone(data)
     peso_v396 = _v396_pesi(data, day_slots, cassa_min_mode_v63, presidio_rep_mode_v63)
-    riparto_v448 = {}
     if peso_v396:
         v91_rules_used['peso_reparti_v396'] = dict(peso_v396)
     for gdef in data.get('gruppi_presidio') or []:
@@ -3533,12 +3532,12 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 req = _group_min_for_slot(gdef, d, sl, open_ranges)
                 target_req = _group_target_for_slot(gdef, d, sl, open_ranges, req) if presidio_target_rep_mode_v63 != 'off' else req
                 peso_req = 0
-                if data.get('vorrei_v448') and peso_v396:
-                    # v99.7 (D-449): le persone chieste dalla curva in questa fascia divise tra i reparti (minimi, «vorrei», resto uguale)
-                    if (d, sl) not in riparto_v448:
-                        riparto_v448[(d, sl)] = _v448_obiettivi(data, float(curve[d][sl]), d, sl, open_ranges, peso_v396)
-                    if presidio_target_rep_mode_v63 != 'off':
-                        peso_req = min(len(eligible), riparto_v448[(d, sl)].get(gname_u, 0))
+                # v99.7 (D-449): con vorrei_v448 le persone oltre i minimi si dividono tra i reparti DOPO la ricerca
+                # (_v396_redistribute e _v424_fewer_changes). Dentro il modello toglievano ore ai giorni di punta: misurato
+                # sul file vero, 73-90 ore mancanti contro 5-39.
+                if data.get('vorrei_v448'):
+                    if not _v448_quota((_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}) if open_ranges.get(d) else {}, 'pct_des') and presidio_target_rep_mode_v63 != 'hard':
+                        target_req = req
                 elif presidio_target_rep_mode_v63 != 'off' and gname_u in peso_v396:
                     # v98.6 (D-396): oltre obbligatorie e preferibili, quota della curva ingressi del negozio per peso.
                     peso_req = min(len(eligible), int(float(curve[d][sl]) * peso_v396[gname_u] / 100.0))
@@ -3622,7 +3621,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         pct_need += req
                     if q_min:
                         quote_v448[(k_v448, 'min')][1].append(short)
-                if peso_req > (req if data.get('vorrei_v448') else max(req, target_req)):
+                if peso_req > max(req, target_req):
                     # D-396: stesso livello della curva ingressi (decide in quale reparto vanno le persone in piu'),
                     # peso minore della curva stessa, che resta a decidere quante persone servono.
                     short_peso = model.NewIntVar(0, peso_req, f'gpeso_short_{gsafe}_{d}_{sl}')
@@ -3638,7 +3637,6 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short_target >= 0)
                     # v91: l'obiettivo di reparto (oltre il minimo) e' una preferenza organizzativa: nel livello 3
                     # compete con continuita' e blocchi minimi di reparto, invece di imporre frammenti di 15'.
-                    # v99.7 (D-449): le persone oltre i minimi le divide riparto_v448, al livello della curva e fascia per fascia.
                     (obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
                         -max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
                     if q_des:

@@ -43,6 +43,8 @@ function scriviFo(D,date,k,v){const X=F(),altro=k==='pre'?'post':'pre',ora=X.dat
 
 // ───────── passo 1 ─────────
 function giorni(c,D){if(!D?.week_start)return '<div class="u-page"><p class="u-note">Scegli una settimana.</p></div>';const dis=chiusa(D)?'disabled':'',X=S1();
+ // D-438: cambiato l’orario qui, i turni fissi si adattano da soli (dopo il disegno, mai durante)
+ if(!dis)try{if(root.__GOPV_READY__&&root.GOPVFissi?.plan(D).ops.length)setTimeout(()=>root.GOPVFissi.ensure(),0);}catch(_){}
  return `<div class="u-page s449">${barra(D,'giorni')}${U.head({title:'Giorni e orari',sub:`${esc(U.weekLabel(D))} · quello che cambi qui vale solo per questa settimana`,actions:`<button type="button" class="ds-btn sec" ${U.go('gopvOpenRules',['orari'])}>Orari di sempre →</button>`})}${blocco(D)}
  <div class="s101-card" data-s101="apertura">${X.openHtml(D,X.specialDays(D),dis)}
  <p class="u-note">L’ingresso anticipato e l’uscita dopo seguono l’orario del giorno. A negozio chiuso conta chiunque, anche chi fa magazzino: i reparti non si guardano. Le giornate con più ingressi del solito si impostano nel <button type="button" class="ds-btn link" ${U.go('gopvOpenCalendar',[{view:'mese',tab:'orari'}])}>Calendario annuale →</button></p></div>

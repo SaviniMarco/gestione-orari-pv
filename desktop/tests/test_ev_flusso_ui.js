@@ -23,7 +23,7 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  const h1=async(t)=>p.waitForFunction(t=>(document.querySelector('#panels>.panel.on h1')?.textContent||'').includes(t),t,{timeout:8000}).catch(async()=>{throw new Error(t+' ≠ '+await p.evaluate(()=>document.querySelector('#panels>.panel.on h1')?.textContent));});
  for(const t of steps.map(x=>x.trim())){await p.locator('#panels>.panel.on .f100 li button',{hasText:t}).click();await h1(t==='Controlla e pubblica'?'Pianificazione turni':t);}
  // le pagine dello stesso passo sono schede sotto la barra
- await p.locator('#panels>.panel.on .f100-pag button',{hasText:'Verifica e pubblica'}).click();await h1('Verifica e pubblica');
+ await p.locator('#panels>.panel.on .u-head button',{hasText:'Verifica e pubblica'}).click();await h1('Verifica e pubblica');
  await p.locator('#panels>.panel.on .f100-pag button',{hasText:'Pianificazione turni'}).click();await h1('Pianificazione turni');
  // «Avanti» porta al passo dopo e lo ricorda solo per questa settimana
  await p.evaluate(()=>gopvShowGiorni());await p.locator('#p-giorni449 [data-s449-avanti]').click();await h1('Assenze e lavori');
