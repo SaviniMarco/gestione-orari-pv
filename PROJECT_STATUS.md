@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-29 · **Versione in sviluppo:** 99.7.0 (`desktop/app/version.js`, motore v99.7, notebook NB-99.7: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.6.0 (29/12, run GitHub 52477272630) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-29 · **Versione in sviluppo:** 99.7.0 (`desktop/app/version.js`, motore v99.7, notebook NB-99.7: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.7.0 (29/12, run GitHub 52537789471) · **Linea attiva:** `desktop/`
 
 **Misure 99.7.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori; una corsa per caso, tra due corse uguali il risultato può variare di qualche ora):**
 
@@ -12,6 +12,8 @@
 | Lo stesso | v99.7 | **6,0** | 198 | 0 | **0,25 h** | 72 | 6/15 | 22 | 11 |
 
 Strade scartate, stesso file: «vorrei» dentro la ricerca 73–90 ore mancanti; minimi «se possibile» tra gli obblighi 80. Se tutti i minimi scritti nel file fossero fissi, minimi e curva chiederebbero 976 ore su 945: 31 mancherebbero di sicuro (dimostrato, ora lo dice «Ore e copertura»). Negozio inventato di 10 persone, sotto organico: con i minimi «se possibile» le ore con un reparto vuoto salgono da 15,5 a 22 e quelle mancanti alla curva scendono da 65,75 a 64,25; chi vuole il reparto sempre coperto mette il minimo fisso o in percentuale.
+
+**Installer 99.7.0:** autorizzato da Marco il 29/12, run GitHub 52537789471 (commit 7b4139d) verde, 242 PASS, 0 FAIL, prova di installazione su Windows superata. In attesa della prova di Marco su Ravenna 11–17/1 con NB-99.7. La parte 2/3 è durata 54 minuti su un limite di 60: ribilanciare `tests/durate.json` prima del prossimo installer.
 
 **Suite 99.7.0 (29/12, a gruppi, container 4 CPU):** calcolo, dati e schermate 199 su 199; motore 49 su 49 (alcune prove del motore girate prima delle ultime due modifiche, che agiscono solo con i «vorrei» nel file; ripetute dopo: quote448, cambi424, peso396, regole2312, reparti395). Rosse in parallelo e verdi da sole: `test_peso396_motore` (verde dopo l'ultima modifica alla divisione), `test_regole2312_motore` (fermata a 500 s, verde in 530 s), `test_salvataggio300_ui` (proposta di ripristino alla riapertura, intermittente già nota dalla 99.5.0; verde 2 su 2 da sola). Nessuna soglia cambiata.
 
