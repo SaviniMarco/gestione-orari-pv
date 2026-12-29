@@ -1,6 +1,17 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-28 · **Versione in sviluppo:** 99.6.0 (`desktop/app/version.js`, motore v99.6, notebook NB-99.6: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.5.0 (28/12, run GitHub 52280600090) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-29 · **Versione in sviluppo:** 99.7.0 (`desktop/app/version.js`, motore v99.7, notebook NB-99.7: da ricaricare su Colab) · **Ultimo installer consegnato:** 99.6.0 (29/12, run GitHub 52477272630) · **Linea attiva:** `desktop/`
+
+**Misure 99.7.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori; una corsa per caso, tra due corse uguali il risultato può variare di qualche ora):**
+
+| Caso | Motore | Ore mancanti | Sabato (servono 195) | Ore con un reparto di sala vuoto (somma dei 4) | Un reparto con 5+ e un altro con 0–1 | Turni con pausa | Riposi attaccati | Domeniche | Cambi di reparto |
+|---|---|---|---|---|---|---|---|---|---|
+| Minimi come arrivano dal file | v99.6 (minimi spenti) | 5,2 | 203 | 73 | 16 h | 77 | 7/15 | 24 | 0 |
+| Gli stessi, riaccesi «se possibile» | v99.7 | **0,8** | 208 | **31** | **0** | 72 | 7/15 | 23 | 31 (massimo 1 al giorno) |
+| Minimo 1 fisso nei 4 reparti di sala | v99.6 | 39,2 | 189 | 0 | 2,75 h | 60 | 5/15 | 24 | 12 |
+| Lo stesso | v99.7 | **6,0** | 198 | 0 | **0,25 h** | 72 | 6/15 | 22 | 11 |
+
+Strade scartate, stesso file: «vorrei» dentro la ricerca 73–90 ore mancanti; minimi «se possibile» tra gli obblighi 80. Se tutti i minimi scritti nel file fossero fissi, minimi e curva chiederebbero 976 ore su 945: 31 mancherebbero di sicuro (dimostrato, ora lo dice «Ore e copertura»). Negozio inventato di 10 persone, sotto organico: con i minimi «se possibile» le ore con un reparto vuoto salgono da 15,5 a 22 e quelle mancanti alla curva scendono da 65,75 a 64,25; chi vuole il reparto sempre coperto mette il minimo fisso o in percentuale.
 
 **Misure 99.6.0 (file vero 11–17/1, 25 minuti, da griglia vuota, 2 processori):** con gli obiettivi del file e i minimi come nel file, ore mancanti 38 (calcolo di Marco) → 6,8 (motore prima di D-446) → **0**, sabato 17–18 da 18 a 25 persone, turni con pausa 46 → 64. Con minimo 1 in ogni reparto di sala 35,5 → **7,8** ore mancanti, nessun reparto vuoto, 69 turni con pausa. Con le ore del giorno a budget (D-447, obiettivi ricostruiti fuori dal programma dai dati del file): minimi del file 5,2 ore mancanti, sabato 17–18 27 persone su 30, 77 turni con pausa; minimo 1 per reparto 39,2 ore mancanti (calcolo fatto con altre prove in corso), 27,5 ripartendo dall'orario trovato con altri 15 minuti: non è dimostrato che si possa arrivare a zero. Limite dimostrato dal motore (con i minimi del file, obiettivi del file): valore raggiunto al 99,97%.
 
