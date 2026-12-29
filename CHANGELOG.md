@@ -6,7 +6,8 @@
 - Ingresso anticipato e uscita dopo la chiusura stanno nella stessa riga degli orari di apertura: per sempre in Negozio e orari, per una sola data in Giorni e orari. Seguono l’apertura del giorno.
 - Reparti: per ogni fascia **Minimo** e **Vorrei**, ognuno «fisso», «può scendere al 90%, 80%… 50%» o «se possibile». La percentuale si conta sulle ore di quella fascia nella settimana. Si possono cambiare solo per una settimana, la base resta com’è.
 - Ore e copertura dice subito, prima di Colab, se le ore bastano per i minimi e per i «vorrei», e per quale reparto no.
-- Calcolo: prima i minimi dei reparti, poi le altre persone divise tra i reparti secondo i «vorrei» e gli ingressi, senza riempirne uno e svuotarne un altro.
+- Calcolo: prima i minimi fissi e in percentuale, poi la curva degli ingressi; le persone si dividono tra i reparti secondo i «vorrei», senza riempirne uno e svuotarne un altro. Un minimo «se possibile» non toglie più persone alle ore di punta.
+- Ore e copertura avvisa quando minimi fissi e curva insieme chiedono più ore di quelle disponibili, e dice quante ne mancheranno almeno.
 - I minimi dei reparti spenti con la regola generale si riaccendono «se possibile»: non bloccano, e un clic li rende fissi.
 - Se la settimana ha un budget, le ore dei giorni seguono il budget; un criterio scelto a mano resta quello scelto.
 - Excel unico: «Fasce reparto» ha Minimo, Vorrei e le due regole. I file vecchi si importano ancora.

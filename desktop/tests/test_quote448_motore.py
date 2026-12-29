@@ -33,11 +33,13 @@ def cassa(fasce):
             'min': 0, 'target': 0, 'presidio_ore_attivo': False, 'presidio_ore': {}, 'ore_dal': '', 'ore_al': ''}
 
 
-def run(fasce, secs=45):
+def run(fasce, secs=45, prepara=None):
     d = settimana.base()
     d['gruppi_presidio'] = [g for g in (d.get('gruppi_presidio') or []) if str(g.get('nome', '')).upper() != 'CASSA'] + [cassa(fasce)]
     d['config'].update(tempo_max_a_s=int(secs * SCALE), n_workers=int(os.environ.get('GOPV_SOLVER_MAX_THREADS', '4') or 4))
     d['config'].setdefault('solver_strategy', {})['random_seed'] = 7
+    if prepara:
+        prepara(d)
     inp = copy.deepcopy(d)
     return inp, E.run_scheduler(copy.deepcopy(d), allow_overtime=False, solution_label='A')
 
@@ -94,3 +96,23 @@ ok((out.get('esito_v93') or {}).get('importabile') and f >= 0.8 * c and basso >=
 _, out = run({'MER': [{'dal': '10:00', 'al': '11:00', 'k': 'MER#1', 'min': 7, 'des': 7, 'obl': 0, 'pct_min': 90}]}, 30)
 ok(not (out.get('esito_v93') or {}).get('importabile') or out.get('solver_solution_mode') != 'A',
    f"minimo 7 al 90% con 6 persone: nessun orario A ({(out.get('esito_v93') or {}).get('codice')})")
+
+
+# minimo «se possibile» di un reparto fuori dalla vendita: non toglie persone alla curva (prima lo faceva)
+def deposito(nuovo):
+    def f(d):
+        d['vorrei_v448'] = nuovo
+        g = cassa({x: [{'dal': '', 'al': '', 'min': 3, 'des': 3, 'obl': 0}] for x in DAYS})
+        g.update(nome='DEPOSITO', solo_cassa=False, segue_curva_ingressi=False)
+        d['gruppi_presidio'].append(g)
+        for e in d['dipendenti']:
+            e['reparti_abilitati'] = list(e.get('reparti_abilitati') or []) + ['DEPOSITO']
+    return f
+
+
+manca = {}
+for nuovo in (False, True):
+    _, out = run({}, 30, deposito(nuovo))
+    ok((out.get('esito_v93') or {}).get('importabile'), 'reparto fuori vendita «se possibile»: orario trovato')
+    manca[nuovo] = (out.get('indicatori_v100') or {}).get('ore_persona_mancanti_obiettivo')
+ok(manca[True] < manca[False], f'ore mancanti alla curva: {manca[False]} prima, {manca[True]} adesso')
