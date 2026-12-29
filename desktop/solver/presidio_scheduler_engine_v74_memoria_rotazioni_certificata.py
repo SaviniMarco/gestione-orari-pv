@@ -1877,6 +1877,10 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                         sh = m.NewIntVar(0, need, '')
                         m.Add(sh >= need - sum(vs))
                         cost.append(w * slot_w * sh)
+                if data.get('vorrei_v448') and mn > 0 and obl < 1 and have0 < 1 and vs and _group_counts_curve(gd):
+                    vuoto = m.NewBoolVar('')  # v99.7 (D-449): la prima persona in un reparto conta il doppio della seconda in un altro
+                    m.Add(vuoto >= 1 - sum(vs))
+                    cost.append(30 * slot_w * vuoto)
         m.Minimize(sum(cost))
         s = cp_model.CpSolver()
         s.parameters.max_time_in_seconds = seconds
