@@ -21,7 +21,7 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  const ctx=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true});const p=await ctx.newPage(),errors=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPV95Zuc);await p.waitForTimeout(4500);};
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');
  await p.evaluate(()=>{D.causali_week=[{nome:'FERIE',zucchetti:'FER'}];D.scheduler_cfg.zucchetti_profile.causali_map={FERIE:'FER'};setMod();});

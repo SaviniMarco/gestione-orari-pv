@@ -19,7 +19,7 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'v18-'));
 const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};return ([...document.querySelectorAll('#panels>.panel.on,[id^="p-"]')].find(vis)||document.body).innerText;});
 (async()=>{const inf=await start();const b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:768}});const errs=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.dismiss());require('./_dialoghi').auto(p,'no');
- const go=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(900);};
+ const go=async id=>{await require('./_voce')(p,id);await delay(900);};
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&document.getElementById('gopv-nav')&&window.GOPVGuida);await p.waitForFunction(()=>performance.now()>6000);
 
  // 1) primo avvio, nessun dipendente

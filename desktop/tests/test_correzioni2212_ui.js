@@ -7,7 +7,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'corr-')),delay=t=>new Promise(r
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
- const go=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(900);},panel=()=>p.locator('#panels>.panel.on').innerText();
+ const go=async id=>{await require('./_voce')(p,id);await delay(900);},panel=()=>p.locator('#panels>.panel.on').innerText();
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>6000);
  await p.evaluate('('+seed.toString()+')()');await p.evaluate(()=>gopvSaveNow('manual'));await p.reload();await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>6000);
 

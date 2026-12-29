@@ -13,8 +13,8 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));
  // Regressione: la costruzione ritardata dei pannelli all'avvio riportava alla Home chi aveva già cambiato schermata.
- await p.evaluate(()=>v68ShowPeople('ferie'));await p.locator('#p-ferie.on').waitFor();await delay(2500);
- a.equal(await p.evaluate(()=>document.querySelector('#panels>.panel.on')?.id),'p-ferie','dopo l\'avvio il programma è tornato alla Home da solo');
+ await p.locator('#gopv-nav [data-nav="db"]').click();await p.locator('#p-db.on').waitFor();await delay(2500);
+ a.equal(await p.evaluate(()=>document.querySelector('#panels>.panel.on')?.id),'p-db','dopo l\'avvio il programma è tornato alla Home da solo');
  console.log('PASS avvio: una schermata aperta subito dopo il caricamento resta aperta (nessun ritorno automatico alla Home)');
  await p.evaluate(()=>{const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];const names=['ROSSI A','BIANCHI B','VERDI C','NERI D','GIALLI E','BLU F'];
   const sh=[['09:00','13:00','14:00','18:00'],['12:00','20:00'],['09:00','15:00'],['14:00','20:00']];
@@ -30,7 +30,7 @@ async function until(p,fn,arg,ms=5000){const t=Date.now();for(;;){if(await p.eva
  const items=await p.evaluate(()=>GOPVShell.ITEMS.filter(x=>x.panels.length&&x.menu).map(x=>({id:x.id,panels:x.panels})));
  a.equal(items.length,16);// D-393: + «Reparti» (menu Persone);// D-387: + «Crea l’orario» e «Lavori della settimana» (menu «La settimana»);// UX ciclo 2 (D-371): «Resoconto settimane» è una scheda di «Report e resoconto» (resta in ITEMS per Cerca);// EV-05: + «Attività operative»;// T-271: + «Resoconto settimane»;// T-269: + «Excel unico del negozio»;// UX-20: + «Backup e ripristino» (schermata normale);// P1-6: + «Calendario annuale»;// UI 90: «Riepilogo settimana» non è più una voce (dati nella griglia; stampa in Report e storico, D-15)
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
-  for(const it of items){await p.locator(`#gopv-nav [data-nav="${it.id}"]`).click();
+  for(const it of items){await require('./_voce')(p,it.id);
    await until(p,({id,panels})=>{const on=document.querySelector('#panels>.panel.on')?.id?.slice(2);return panels.includes(on)&&document.querySelector(`#gopv-nav [data-nav="${id}"]`).classList.contains('on');},it);
    const geo=await p.evaluate(()=>({nav:document.getElementById('gopv-nav').getBoundingClientRect().right,panel:document.querySelector('#panels>.panel.on').getBoundingClientRect().left}));
    a.ok(geo.panel>=geo.nav-1,`${w}×${h} ${it.id}: il menu copre il pannello (${geo.nav} > ${geo.panel})`);}

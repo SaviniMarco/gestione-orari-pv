@@ -19,7 +19,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
   await p.evaluate(()=>{const G=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];const names=Object.keys(D.turni_db);
    for(const [gi,g] of G.entries())D.entries[g]=names.map((n,i)=>(i+gi)%7>=5?{dipendente:n,_grp:D.turni_db[n].gruppo_presidio}:{dipendente:n,_grp:D.turni_db[n].gruppo_presidio,e1:'09:00',u1:'13:00',e2:'15:00',u2:'19:00'});gopvSaveNow?.('manual');});
   for(const view of PAGES){
-   await p.setViewportSize({width:1366,height:768});await p.locator(`#gopv-nav [data-nav="${view}"]`).click();await delay(1200);
+   await p.setViewportSize({width:1366,height:768});await require('./_voce')(p,view);await delay(1200);
    for(const [w,h] of RES)for(const z of ZOOM){await p.setViewportSize({width:Math.round(w/z),height:Math.round(h/z)});await delay(250);
     await p.evaluate(()=>{window.scrollTo(0,0);window.dispatchEvent(new Event('resize'));});await delay(150);
     const m=await p.evaluate(()=>{const de=document.documentElement,vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';};

@@ -31,7 +31,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
  await mx.fill('');await mx.press('Tab');await delay(300);a.equal((await C()).max,undefined,'vuoto = nessun massimo');
  console.log('PASS Presidio: massimo persone per fascia');
  await p.evaluate(()=>GOPVUI.commit(D=>GOPVOpening.set(D,'DOM',{closed:true})));await delay(300);
- await p.locator(P+' .u-topic[data-k="orari"]').click();const cw=p.locator(P+' [data-r2212="chiusi-settimanali"]');await cw.waitFor();await delay(600);await cw.locator('summary').click();await delay(300);a.equal(await cw.evaluate(e=>e.open),true,'riquadro aperto');
+ await p.evaluate(()=>gopvOpenRules('orari'));const cw=p.locator(P+' [data-r2212="chiusi-settimanali"]');await cw.waitFor();await delay(600);await cw.locator('summary').click();await delay(300);a.equal(await cw.evaluate(e=>e.open),true,'riquadro aperto');
  await cw.locator('[data-cpg="DOM"]').selectOption('riposo_tutti');await delay(300);
  const who=await p.evaluate(()=>Object.keys(D.turni_db)[0]);await cw.locator(`[data-cdp="DOM|${who}"]`).selectOption('scala');await delay(300);
  c=await C();a.equal(c.dg,'riposo_tutti');a.equal(c.dp[who],'scala');

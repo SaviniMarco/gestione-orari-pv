@@ -17,13 +17,13 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  // 1) Regole › Orari
- const R='#p-rules ';await p.click('#gopv-nav [data-nav="rules"]');await p.locator(R+'[data-u="topic"][data-k="orari"]').click();await p.waitForSelector(R+'[data-fo="pre|LUN|minuti"]');
+ const R='#p-rules ';await p.click('#gopv-nav [data-nav="negozio"]');await p.waitForSelector(R+'[data-fo="pre|LUN|minuti"]');
  const fo=async(k,g,mi,pe)=>{await p.fill(R+`[data-fo="${k}|${g}|minuti"]`,mi);await p.locator(R+`[data-fo="${k}|${g}|minuti"]`).dispatchEvent('change');await delay(200);
   await p.fill(R+`[data-fo="${k}|${g}|min"]`,pe);await p.locator(R+`[data-fo="${k}|${g}|min"]`).dispatchEvent('change');await delay(300);};
  await fo('pre','LUN','50','2');a.match(await p.locator(R+'[data-err="fuori-pre"]').innerText(),/passi di 15/);
  await fo('pre','LUN','60','2');await fo('post','SAB','30','1');
  a.deepEqual(await p.evaluate(()=>D.scheduler_cfg.fuori_orario_v392.pre.gg.LUN),{minuti:60,min:2});
- a.match(await p.locator(R+'tr[data-key="fo|pre|LUN"]').innerText(),/Dalle 08:00 alle 09:00: 2 persone/);
+ a.match(await p.locator(R+'td:has([data-fo="pre|LUN|minuti"])').innerText(),/Dalle 08:00 alle 09:00: 2 persone/);
  await p.locator(R+'[data-fochi="pre"]').selectOption('reparti');await delay(300);await p.locator(R+'[data-forep="pre|CASSE"]').check();await delay(300);
  a.deepEqual(await p.evaluate(()=>D.scheduler_cfg.fuori_orario_v392.pre.chi),{modo:'reparti',reparti:['CASSE'],persone:[]});
  const amm=await p.evaluate(()=>GOPVFuori.eligible(D,'pre'));a.deepEqual(amm,['ROSSI ANNA','GIALLI MARTA','ROSA ELENA'],'persone del reparto CASSE');

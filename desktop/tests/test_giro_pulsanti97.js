@@ -18,7 +18,7 @@ const SKIP=/Elimina|Cancella|Reset|Disinstalla|Importa|Ripristina|Scegli il file
  const navs=await p.$$eval('#gopv-nav [data-nav]',xs=>xs.map(x=>x.dataset.nav));
  let clicked=0,skipped=0;const mute=[],dup=[];
  for(const id of navs){
-  const go=async()=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(450);};
+  const go=async()=>{await require('./_voce')(p,id);await delay(450);};
   await go();
   // pulsanti della schermata attiva (le schermate nuove; nella pianificazione la griglia ha i suoi test)
   const list=await p.evaluate(()=>{const on=document.querySelector('#panels>.panel.on');if(!on)return {btns:[],mute:[],dup:[]};const box=on.querySelector(':scope>.ui90')||on;

@@ -16,11 +16,11 @@ const SKIP=/Elimina|Cancella|Reset|Importa|Ripristina|Scegli il file|cartella|Ap
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  await p.evaluate(()=>{const R=GOPVRisorse;D.attivita_v100={rev:1,catalogo:[R.blank({id:'scarico',nome:'Scarico merce',obbligatoria:true,ora_da:'08:00',ora_a:'09:00',ricorrenza:{tipo:'giorni',giorni:['LUN']},persone:{tutti:true,abilitate:[],obbligatorie:[],preferenziali:[],escluse:[],responsabili:[]}})]};});
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(450);};
+ const nav=async id=>{await require('./_voce')(p,id);await delay(450);};
  const click=async s=>{const x=p.locator(s).first();if(await x.count()){await x.click();await delay(400);}};
  const openAll=()=>p.evaluate(()=>document.querySelectorAll('#panels>.panel.on details').forEach(d=>d.open=true));
  const topics=['negozio','orari','presidio','moneytime','durata','riposi','spezzati','cassa','assenze','equita','calcolo','zucchetti'];
- const SCHEDE=[...topics.map(t=>({n:'Regole › '+t,go:async()=>{await nav('rules');await click(`#p-rules [data-u="topic"][data-k="${t}"]`);}})),
+ const SCHEDE=[...topics.map(t=>({n:'Regole › '+t,go:async()=>{await nav(['negozio','orari'].includes(t)?'negozio':'rules');await click(`#p-rules [data-u="topic"][data-k="${t}"]`);}})),
   {n:'Scheda dipendente',go:async()=>{await nav('db');await p.evaluate(()=>gopvOpenPerson(Object.keys(D.turni_db)[0]));await delay(500);await openAll();}},
   {n:'Scheda reparto',go:async()=>{await nav('reparti');await click('tr[data-u="r95sel"]');await openAll();}},
   {n:'Attività',go:async()=>{await nav('att');await click('[data-u="att-sel"]');await openAll();}},

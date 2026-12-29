@@ -15,7 +15,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());require('./_dialoghi').auto(p,'no');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&!!document.getElementById('gopv-nav'));
  await p.evaluate('('+seed.toString()+')({scenario:"R"})');await delay(500);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(400);};
+ const nav=async id=>{await require('./_voce')(p,id);await delay(400);};
 
  // UX-01 / UX-10: Home con uno stato solo (A–G), niente «Avanzamento», indicatori su una riga, nessun allarme a settimana vuota
  await nav('home');await p.locator('.gopv-home').waitFor();

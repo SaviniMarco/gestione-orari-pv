@@ -33,7 +33,7 @@ const log=(n,m)=>{times[n]=Date.now();cur=n;console.log(`PASS ${String(n).padSta
  b=await chromium.launch();let p;const errors=[],dialogs=[];
  const wire=pg=>{pg.on('pageerror',e=>errors.push(`dopo il passo ${cur}: ${e.message}`));pg.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(pg,'si',dialogs);pg.setDefaultTimeout(30000);};
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV96Runs&&window.__GOPV72_READY__&&window.GOPVFerie&&window.GOPVDisp&&window.GOPV94Prepare&&!!document.getElementById('gopv-nav'));await p.waitForFunction(()=>performance.now()>4500);};
- const nav=async k=>{await p.locator(`#gopv-nav [data-nav="${k}"]`).click();};
+ const nav=async k=>{await require('./_voce')(p,k);};
  const reopen=async today=>{await p.close();srv.kill();await new Promise(r=>srv.once('exit',r));try{fs.unlinkSync(path.join(dataDir,'server.json'));}catch{}const t=Date.now();
   srv=start(today);info=null;for(let i=0;i<150&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(dataDir,'server.json')))}catch{}}
   p=await b.newPage({viewport:{width:1366,height:900}});wire(p);await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);const ms=Date.now()-t;await ready();return ms;};

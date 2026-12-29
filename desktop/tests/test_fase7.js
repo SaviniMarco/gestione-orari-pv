@@ -16,7 +16,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVOpening);await p.waitForTimeout(4200);};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
 
  // 1. Database della versione 89 salvato in SQLite con la copia orari della Produttività; riapertura del programma.
  const store=await p.evaluate(()=>({DOM:GOPVOpening.base(D,'DOM'),SAB:GOPVOpening.base(D,'SAB'),week:D.week_start}));
@@ -29,7 +29,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  a.deepEqual(mig.copy,{},'vecchia copia svuotata');a.equal(mig.arch.DOM.al,'18:00','copia archiviata, nessun dato perso');
  a.deepEqual(mig.diffs,['DOM'],'solo la domenica era diversa (SAB 09–21 = valore predefinito storico, LUN = orario del negozio)');
  a.deepEqual(mig.dom,store.DOM,'l’orario del negozio non cambia da solo');
- await nav('rules');const adopt=p.locator('#p-rules .ui90 [data-u="adopt"]');await adopt.waitFor();
+ await nav('negozio');const adopt=p.locator('#p-rules .ui90 [data-u="adopt"]');await adopt.waitFor();
  a.match(await p.locator('#p-rules .ui90 .u-topic-ed').innerText(),/DOM/);
  await adopt.click();
  const ev=await p.evaluate(()=>{const d=GOPV86.day(D.week_start,6),ev=GOPV86.get(GOPV86.book(D.produttivita),+d.slice(0,4)).events?.[d];const c=GOPVWeekAudit.effectiveConfig(D);

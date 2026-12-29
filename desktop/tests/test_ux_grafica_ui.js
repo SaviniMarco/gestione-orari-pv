@@ -24,7 +24,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
     return i%2?{dipendente:n,_grp:D.turni_db[n].gruppo_presidio,e1:'09:00',u1:'13:00',e2:'15:00',u2:'19:00'}:{dipendente:n,_grp:D.turni_db[n].gruppo_presidio,e1:g==='DOM'?'10:00':'11:00',u1:'18:00'};});
    gopvSaveNow?.('manual');});
   for(const view of ['home','planning']){
-   await p.setViewportSize({width:1366,height:768});await p.locator(`#gopv-nav [data-nav="${view}"]`).click();await delay(900);
+   await p.setViewportSize({width:1366,height:768});await require('./_voce')(p,view);await delay(900);
    for(const [w,h] of RES)for(const z of ZOOM){const vw=Math.round(w/z),vh=Math.round(h/z);await p.setViewportSize({width:vw,height:vh});await delay(250);
     await p.evaluate(()=>{window.scrollTo(0,0);window.dispatchEvent(new Event('resize'));});await delay(120);
     const m=await p.evaluate(view=>{const de=document.documentElement,vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';};

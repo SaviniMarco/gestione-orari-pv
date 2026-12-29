@@ -16,7 +16,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.evaluate(()=>{const g=D.gruppi_presidio.find(x=>x.nome==='ATTREZZI');Object.assign(g,{min_persone:1,ore_dal:'10:00',ore_al:'13:00',target_persone:2});});
  await delay(300);
  const R='#p-rep393 .ui90 ';// D-393: pagina propria (menu Persone)
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90').waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90').waitFor();};
  const st=()=>p.evaluate(()=>JSON.parse(JSON.stringify(D.gruppi_presidio)));
  const fill=async(sel,v)=>{const x=p.locator(R+sel);await x.fill(v);await x.press('Tab');await delay(120);};
  // D-393: le scelte di Colab sono nel riquadro «3. Come la tratta Colab» (chiuso): si apre come farebbe la persona.

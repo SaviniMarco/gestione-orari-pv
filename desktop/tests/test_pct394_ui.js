@@ -13,7 +13,7 @@ const srv=spawn(process.execPath,['app/server.js'],{cwd:path.join(__dirname,'..'
  p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- await p.click('#gopv-nav [data-nav="prep"]');const card=p.locator('[data-s101="rip"]');await card.waitFor();
+ await p.click('#gopv-nav [data-nav="ore"]');const card=p.locator('[data-s101="rip"]');await card.waitFor();
  await card.locator('input[data-s101-rip][value="manuale"]').check();await delay(500);
  const ins=card.locator('[data-s101-pct]');const n=await ins.count();a.ok(n>=5,'giorni aperti con percentuale: '+n);
  const tot=()=>card.locator('[data-s101-pct-tot]');

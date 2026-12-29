@@ -10,7 +10,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>5000);
  await p.evaluate('('+seed.toString()+')({scenario:"R"})');
  const ids=await p.locator('#gopv-nav [data-nav]').evaluateAll(L=>L.map(x=>x.dataset.nav));const ko=[];
- for(const id of ids){await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(250);
+ for(const id of ids){await require('./_voce')(p,id);await delay(250);
   const r=await p.evaluate(()=>{const on=()=>document.querySelector('#panels>.panel.on')?.id||'';const x=on();buildTabs();return [x,on(),(document.querySelector('#panels>.panel.on')?.innerText||'').trim().length>20];});
   if(r[0]!==r[1])ko.push(id+': '+r[0]+' → '+r[1]);await delay(400);
   a.ok(await p.evaluate(()=>(document.querySelector('#panels>.panel.on')?.innerText||'').trim().length>20),id+': pagina vuota dopo la ricostruzione');}

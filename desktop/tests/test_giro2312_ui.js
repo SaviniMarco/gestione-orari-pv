@@ -20,10 +20,10 @@ process.on('exit',()=>srv.kill());
  const f=(k,g,x)=>p.locator(R+`[data-fo="${k}|${g}|${x}"]`);
  await f('pre','LUN','minuti').click();await p.keyboard.type('60');await p.keyboard.press('Tab');await delay(300);
  await p.evaluate(()=>GOPVUI.rerender());a.equal(await f('pre','LUN','minuti').inputValue(),'60','minuti restano senza persone');
- a.match(await p.locator(R+'tr[data-key="fo|pre|LUN"]').innerText(),/mancano le persone/);
+ a.match(await p.locator(R+'td:has([data-fo="pre|LUN|minuti"])').innerText(),/mancano le persone/);
  a.equal(await p.evaluate(()=>document.activeElement.dataset.fo),'pre|LUN|min','Tab passa alle persone');
  await p.keyboard.type('4');await p.keyboard.press('Tab');await delay(300);await p.keyboard.type('1');await p.keyboard.press('Tab');await delay(300);await p.keyboard.type('1');await p.keyboard.press('Tab');await delay(400);
- a.match(await p.locator(R+'tr[data-key="fo|pre|LUN"]').innerText(),/Dalle 08:00 alle 09:00: 4 persone, di cui almeno 1 responsabile e 1 con le chiavi/);
+ a.match(await p.locator(R+'td:has([data-fo="pre|LUN|minuti"])').innerText(),/Dalle 08:00 alle 09:00: 4 persone, di cui almeno 1 responsabile e 1 con le chiavi/);
  a.match(await p.locator(R+'[data-ux405="pre"]').innerText(),/Nessuna figura di responsabilità/);
  // valore non valido: resta scritto e non si salva
  await f('pre','MAR','minuti').fill('50');await f('pre','MAR','minuti').blur();await delay(200);a.match(await p.locator(R+'[data-err="fuori-pre"]').innerText(),/passi di 15/);

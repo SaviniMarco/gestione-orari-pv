@@ -58,7 +58,7 @@ const file={Istruzioni:[['prova']],Reparti:[A.HEAD.reparti,['CASSA','Sì','Sì',
  await menu('xls');await p.locator('#people82-modal').waitFor();
  await p.locator('#people82-file').setInputFiles({name:'modifica.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await A.write(f2,JSZip,'nodebuffer')});
  await p.locator('[data-p82="confirmChanges"]').waitFor();
- a.match(await p.locator('#people82-preview').innerText(),/Reparto CASSA · .*fasce [^|]*obbl 2\/pref 2[^|]*→[^|]*obbl 0\/pref 2/);a.ok(await p.locator('#people82-apply').isDisabled());
+ a.match(await p.locator('#people82-preview').innerText(),/Reparto CASSA · .*fasce [^|]*minimo 2 \(fisso\)[^|]*→[^|]*minimo 2 \(se possibile\)/);a.ok(await p.locator('#people82-apply').isDisabled());
  await p.locator('[data-p82="confirmChanges"]').check();await p.locator('#people82-apply').click();await p.locator('#people82-modal').waitFor({state:'detached'});
  const db2=await p.evaluate(async()=>JSON.parse((await GOPVDesktop.loadState()).payload));
  a.equal(db2.gruppi_presidio[0].presidio_v95.modalita,'');a.ok(db2.gruppi_presidio[0].presidio_v95.fasce.SAB.every(f=>f.obl===0),'«Preferibile» di un file precedente = nessuna obbligatoria');a.equal(Object.keys(db2.turni_db).length,3);a.equal(db2.gruppi_presidio[0].presidio_v95.copertura_pct,90,'il resto resta');

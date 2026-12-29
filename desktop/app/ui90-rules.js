@@ -131,7 +131,7 @@ function fuoriRule(D){const F=root.GOPVFuori;if(!F)return '';const c=D.scheduler
   ${x.modo==='reparti'?`<div class="u-chips">${reps.map(r=>`<label class="u-switch"><input type="checkbox" data-forep="${k}|${esc(r)}" ${x.reparti.includes(r)?'checked':''}> ${esc(r)}</label>`).join('')}</div>`:''}
   ${x.modo==='persone'?`<div class="u-chips u-fo-ppl">${ppl.map(p=>`<label class="u-switch"><input type="checkbox" data-foper="${k}|${esc(p)}" ${x.persone.includes(p)?'checked':''}> ${esc(p)}</label>`).join('')}</div>`:''}</section>`;};
  return `<h3 style="margin:16px 0 4px">Ingresso anticipato e uscita dopo la chiusura: valori uguali per tutti i giorni e regole</h3>
- <p class="u-note">Persone presenti a negozio chiuso anche senza un’attività. Colab allunga i turni di chi è indicato; quelle ore sono lavorate ma non contano nel presidio né nella produttività. Chi ha un turno fisso o bloccato resta com’è. Una data diversa dal solito si imposta nel Calendario annuale, cliccando sul giorno.</p>
+ <p class="u-note">Persone presenti a negozio chiuso anche senza un’attività. Colab allunga i turni di chi è indicato; quelle ore sono lavorate ma non contano nel presidio né nella produttività. Chi ha un turno fisso o bloccato resta com’è. Per questa settimana si cambia in Giorni e orari, per un’altra data nel Calendario annuale.</p>
  ${block('pre')}${block('post')}`;}
 /** Orario di una data qualsiasi: eventi del libro annuale e calendario (stessa risoluzione della settimana aperta). */
 function dayOpen(D,d){const G=root.GOPVCal,A=root.GOPV86,y=+d.slice(0,4),e=D.produttivita?.annual86?.years?.[y]?.events?.[d];

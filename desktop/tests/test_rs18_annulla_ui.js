@@ -25,7 +25,7 @@ const settle=async p=>{await p.evaluate(()=>gopvSaveNow('manual'));await delay(3
   const dlg=p.locator('#m98-dialog');await dlg.locator('[data-a98="ok"]').waitFor({timeout:30000});if(await dlg.locator('[data-m98="createMissing"]').count())await dlg.locator('[data-m98="createMissing"]').click();
   await p.waitForFunction(()=>!document.querySelector('#m98-dialog [data-a98="ok"]')?.disabled,null,{timeout:30000});await dlg.locator('[data-a98="ok"]').click();await dlg.waitFor({state:'detached',timeout:60000});await delay(1500);
   const imp=await pg(p);a.equal(imp.dip,33);a.equal(imp.ore,0);
-  for(const nav of ['home','prod','planning']){await p.locator(`#gopv-nav [data-nav="${nav}"]`).click();await delay(700);}
+  for(const nav of ['home','prod','planning']){await require('./_voce')(p,nav);await delay(700);}
   await p.locator('#panels>.panel.on>.ui90').waitFor();const who=await p.evaluate(()=>Object.keys(D.turni_db)[0]);
   await p.locator(`#u-week td[data-cell="${who}|LUN"]`).click();const ed=p.locator('#u-week input.u-cell-in');await ed.waitFor();await ed.fill('9-13');await ed.press('Enter');await delay(500);
   await settle(p);a.deepEqual(await pg(p),{dip:33,ore:4});a.deepEqual(dbOf(home),{dip:33,ore:4});

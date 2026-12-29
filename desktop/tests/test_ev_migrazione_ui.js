@@ -29,7 +29,7 @@ const api=(inf,p,body={})=>fetch('http://127.0.0.1:'+inf.port+'/api/'+p,{method:
  await p.goto('http://127.0.0.1:'+inf.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI);await p.waitForTimeout(4200);
  const chk=await p.evaluate(()=>({people:Object.keys(D.turni_db).length,att:GOPVRisorse.hasActivities(D),week:D.week_start}));
  a.equal(chk.people,Object.keys(old.turni_db).length);a.equal(chk.att,false);a.equal(chk.week,old.week_start);
- for(const id of ['planning','colab','controls','backup']){await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(250);}
+ for(const id of ['planning','colab','controls','backup']){await require('./_voce')(p,id);await delay(250);}
  const e1=await p.evaluate(async()=>await _schExportJSON());
  const f=JSON.parse(fs.readFileSync(e1.path,'utf8'));a.equal(f.attivita_v100,undefined,'senza attività: file per Colab senza blocco attività');
  console.log('PASS vecchi dati: persone e settimana intatte, nessuna attività, schermate aperte, file per Colab come prima');

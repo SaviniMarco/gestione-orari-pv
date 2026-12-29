@@ -13,7 +13,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.dismiss());require('./_dialoghi').auto(p,'no');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVWeek);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90').waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90').waitFor();};
 
  // 1. Nessuna vista classica raggiungibile, preferenze vecchie cancellate, barra nuova sempre attiva.
  const prefs=await p.evaluate(()=>['gopv90-classic-planning','gopv90-classic-productivity','gopv91-topbar-classic'].map(k=>localStorage.getItem(k)));
