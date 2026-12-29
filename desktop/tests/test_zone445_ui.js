@@ -24,6 +24,13 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'zon-'));
  let z=(await zone())[0];a.deepEqual([z.a,z.b,z.dal,z.al,z.giorni.length,z.persone],[nomi[0],nomi[1],'','12:00',6,1]);
  a.match(await p.locator(Rg).innerText(),/Possono farlo le \d+ persone|Nessuno è abilitato/);
  a.equal(await p.locator(Rg).evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);await p.locator(Rg).scrollIntoViewIfNeeded();await p.screenshot({path:'/tmp/s/z445a.png'}).catch(()=>{});
+ // Marco 29/12: «è sparita la selezione dei reparti» — si sceglie dalla fila sopra la scheda e dalla tabella, e la scheda si vede
+ const pan='#panels>.panel.on ',altro=await p.evaluate(()=>D.gruppi_presidio.length-1),nomeR=k=>p.evaluate(k=>D.gruppi_presidio[k].nome,k),aperto=()=>p.locator(pan+'[data-g$="|nome"]').inputValue();
+ await p.locator(pan+`.r95-scelta [data-k="${altro}"]`).click();await delay(400);a.equal(await aperto(),await nomeR(altro));
+ a.ok(await p.evaluate(()=>{const q=s=>[...document.querySelectorAll('#panels>.panel.on '+s)][0].getBoundingClientRect().top;return q('.r95-pane')<q('[data-z445-box]');}),'la scheda sta prima di «Zone seguite insieme»');
+ await p.locator(pan+'tr[data-u="r95sel"][data-k="0"]').click();await delay(400);a.equal(await aperto(),await nomeR(0));
+ const vista=await p.locator(pan+'.r95-scelta').boundingBox();a.ok(vista.y>=60&&vista.y+vista.height<=768,'dopo il clic nella tabella la scheda è in vista');await p.screenshot({path:'/tmp/s/rep.png'}).catch(()=>{});
+ console.log('PASS scelta del reparto: dalla fila sopra la scheda e dalla tabella, scheda in vista');
  console.log('PASS Regole: abbinamento scritto, controllato e salvato');
  // una persona del primo reparto abilitata al secondo, da sola il lunedì mattina
  const who=await p.evaluate(([A,B])=>{let n;GOPVUI.commit(D=>{D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto='hard';const up=x=>String(x||'').toUpperCase();n=Object.keys(D.turni_db).find(k=>up(D.turni_db[k].gruppo_presidio)===up(A)&&!D.turni_db[k].escluso_presidio);

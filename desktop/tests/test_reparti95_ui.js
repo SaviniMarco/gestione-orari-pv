@@ -73,7 +73,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS giorni: venerdì con fasce proprie, copia su sabato e domenica, festivi «nessuna fascia», 8/12 segnato ★');
 
  // 5. Copia da un altro reparto e persone abilitate.
- await click('[data-u="r95sel"][data-k="1"]');await click('[data-u="r95pop"][data-k="rep"]');
+ await click('tr[data-u="r95sel"][data-k="1"]');await click('[data-u="r95pop"][data-k="rep"]');
  await p.locator(R+'#r95cprep').selectOption('0');await click('[data-u="r95cprep"]');
  G=await st();a.deepEqual(G[1].presidio_v95.fasce,G[0].presidio_v95.fasce);a.deepEqual(G[1].presidio_v95.giorni,G[0].presidio_v95.giorni);
  a.equal(G[1].presidio_v95.modalita,'','le opzioni del reparto non vengono copiate');
@@ -82,7 +82,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS copia: fasce di CASSE copiate su CALZATURE; ROSSI ANNA abilitata a CALZATURE dal pannello');
 
  // 6. File per Colab: fasce risolte sulle date reali, modalità del reparto, reparto non pianificato escluso.
- await click('[data-u="r95sel"][data-k="3"]');await click('.r393-colab summary');/* D-393: in «Come la tratta Colab» */await click('[data-u="r95set"][data-k="3|pianificato|false"]');
+ await click('tr[data-u="r95sel"][data-k="3"]');await click('.r393-colab summary');/* D-393: in «Come la tratta Colab» */await click('[data-u="r95set"][data-k="3|pianificato|false"]');
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload);
  a(pay,'file per Colab creato in prova');
  const cas=pay.gruppi_presidio.find(g=>g.nome==='CASSE');

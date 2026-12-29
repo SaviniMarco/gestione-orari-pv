@@ -221,7 +221,9 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
  const i=c.r95sel,g=gs[i],p=g.presidio_v95,ps=people(D),up=s=>String(s||'').trim().toUpperCase(),G=up(g.nome);
  const nat=ps.filter(([,x])=>up(x.gruppo_presidio)===G).map(([n])=>n),oth=ps.filter(([,x])=>up(x.gruppo_presidio)!==G);
  const gm=MODES[gmode(D)]||gmode(D);
- const pane=`<div class="r95-row"><input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:200px;font-weight:600" aria-label="Nome reparto">
+ // Marco 29/12 («è sparita la selezione dei reparti»): si sceglie anche da qui, senza tornare alla tabella in alto
+ const scelta=`<div class="r95-tabs r95-scelta" role="tablist" aria-label="Scegli il reparto">${gs.map((x,k)=>`<button type="button" role="tab" data-u="r95sel" data-k="${k}" class="${k===i?'on':''}" aria-selected="${k===i}">${esc(x.nome)}</button>`).join('')}</div>`;
+ const pane=`${scelta}<div class="r95-row" style="margin-top:10px"><label class="u-muted">Nome <input type="text" data-g="${i}|nome" value="${esc(g.nome)}" style="width:200px;font-weight:600" aria-label="Nome reparto"></label>
    ${p.attivo?'':'<span class="u-chip warn" title="Il minimo del reparto è spento: si riattiva in «Come la tratta Colab»">minimo spento</span>'}${p.pianificato?'':'<span class="u-chip" title="Reparto escluso dal calcolo Colab: si cambia in «Come la tratta Colab»">fuori dal calcolo</span>'}
    <button type="button" class="ds-btn link" data-u="r95pop" data-k="arch" style="margin-left:auto">Archivia…</button><button type="button" class="ds-btn link bad" data-u="r95pop" data-k="del">Elimina reparto…</button></div>
   ${c.r95pop==='del'||c.r95pop==='arch'?delPop(D,i,nat,c.r95pop==='arch'):''}
@@ -239,8 +241,8 @@ function render(D,c,modeHtml){css();P.ensureAll(D);const gs=D.gruppi_presidio||[
   ${coverage(D,c,i)}`;
  return`<div class="u-rule"><div><b>Minimi dei reparti</b><small>Accesi: valgono le persone obbligatorie e preferibili scritte nelle fasce di ogni reparto. Spenti: Colab non chiede presenze ai reparti (le fasce restano salvate).</small></div><div class="ctl" style="grid-column:1/-1">${modeHtml||''}</div></div>
  ${overview(D,c,gs)}
- ${root.GOPVZone445?.html(D)||''}
- <section class="r95 r393" aria-label="${esc(g.nome)}"><div class="r95-pane">${pane}</div></section>`;}
+ <section class="r95 r393" aria-label="${esc(g.nome)}"><div class="r95-pane">${pane}</div></section>
+ ${root.GOPVZone445?.html(D)||''}`;}
 
 /** T-160: opzioni del reparto che prima erano solo nella tabella classica (continuità, prestiti, priorità). Stessi campi letti dal file per Colab. */
 const ADV_B=[['preferisci_gruppo_nativo','Preferisci le persone del reparto','Prima chi ha questo reparto come principale, poi gli abilitati.'],
@@ -277,7 +279,9 @@ function onChange(e,box,c){const t=e.target;if(root.GOPVZone445?.onChange(t))ret
  t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i].presidio_v95=p0;});return true;}
 function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;if(root.GOPVZone445?.action(a,b))return true;const [i,rest]=String(b.dataset.k||'').split(/\|(.*)/s);
  const edit=fn=>U.commit(D=>{const g=D.gruppi_presidio[+i];P.ensure(g);fn(g.presidio_v95,g,D);P.syncLegacy(g);});
- if(a==='r95sel'){c.r95sel=+b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}
+ if(a==='r95sel'){c.r95sel=+b.dataset.k;c.r95day='';c.r95pop='';U.rerender();
+  // clic nella tabella: se la scheda è fuori dallo schermo la si porta in vista, altrimenti sembra che non succeda niente
+  setTimeout(()=>{const s=[...document.querySelectorAll('.r95-scelta')].find(x=>x.offsetParent),q=s?.getBoundingClientRect();if(q&&(q.top<60||q.bottom+160>root.innerHeight))s.scrollIntoView({block:'center'});},0);return true;}
  if(a==='r95tab'){c.r95tab=b.dataset.k;c.r95day='';c.r95pop='';U.rerender();return true;}
  if(a==='r95day'){c.r95day=b.dataset.k;c.r95pop='';U.rerender();return true;}
  if(a==='r95pop'){c.r95pop=b.dataset.k;U.rerender();return true;}

@@ -1,5 +1,8 @@
 # CHANGELOG.md
 
+## Dopo la 99.6.0 (non ancora in un installer)
+- Reparti e regole di reparto: i reparti si scelgono anche dalla fila sopra la scheda, il clic nella tabella porta la scheda in vista, «Zone seguite insieme» sta in fondo. Nella 99.6.0 il riquadro era in mezzo e la scelta del reparto sembrava sparita (Marco 29/12).
+
 ## 99.6.0 (28/12/2026) — Persone distribuite meglio tra i giorni, reparti vuoti segnalati (PR #26; motore v99.6, NB-99.6)
 - **Su Colab va caricato il notebook NB-99.6.** Il motore è cambiato.
 - Calcolo: dopo la ricerca su tutta la settimana il motore scambia turni tra due giorni per volta, partendo da dove manca più gente e da dove ne avanza. Ore di contratto, regole e minimi non cambiano (D-440).
