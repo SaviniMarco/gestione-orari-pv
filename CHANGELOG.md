@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-## 99.7.0 (in sviluppo, non ancora in un installer) — La base, la settimana in cinque passi, copertura per fascia (PR #26; motore v99.7, NB-99.7)
+## 99.7.0 (29/12/2026) — La base, la settimana in cinque passi, copertura per fascia (PR #26; motore v99.7, NB-99.7)
 - **Su Colab va caricato il notebook NB-99.7.** Il motore è cambiato.
 - Menu in tre parti. **La settimana**: 1 Giorni e orari, 2 Assenze e lavori, 3 Ore e copertura, 4 Crea l’orario, 5 Controlla e pubblica. **La base**: Negozio e orari, Dipendenti, Reparti, Regole, Budget e ingressi, Lavori ricorrenti. **Archivio**: calendario, report, Excel, backup. Le pagine di prima ci sono tutte; Ferie e assenze, Calcolo e risultato di Colab, Verifica e pubblica sono schede dentro il loro passo (D-449).
 - Ingresso anticipato e uscita dopo la chiusura stanno nella stessa riga degli orari di apertura: per sempre in Negozio e orari, per una sola data in Giorni e orari. Seguono l’apertura del giorno.
