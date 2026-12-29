@@ -51,7 +51,7 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
  if(note)a.equal(Number(note[1]||1),chip,'V18-03 stesso numero nel riquadro e nella nota');
  a.match(ct,/restano fermi finché l’orario non è completo: \d+ controlli dell’orario sono ancora in attesa/,'V18-03 nota coerente con i controlli in attesa');
  const fl=await p.evaluate(()=>[...document.querySelectorAll('#panels>.panel.on .f100 li')].map(l=>l.className+':'+l.innerText.replace(/\s+/g,' ')));
- a.ok(fl.some(x=>/\bcur\b/.test(x)&&/Prepara/.test(x))&&fl.some(x=>/\bhere\b/.test(x)&&/Controlla sei qui/.test(x)),'V18-07 fase e pagina (D-401: con 1 mancanza da decidere la settimana è ancora in Prepara): '+fl.join(' | '));
+ a.ok(fl.some(x=>/\bcur\b/.test(x)&&/Giorni e orari/.test(x))&&fl.some(x=>/\bhere\b/.test(x)&&/Controlla e pubblica sei qui/.test(x)),'V18-07 fase e pagina (D-401: con 1 mancanza da decidere la settimana è ancora prima del calcolo; D-449: primo passo non ancora passato): '+fl.join(' | '));
  const st=await p.evaluate(async()=>{scrollTo(0,99999);await new Promise(r=>setTimeout(r,250));const r=document.getElementById('gopv-top').getBoundingClientRect();const y=scrollY;scrollTo(0,0);return {y,top:r.top,bottom:r.bottom};});
  a.ok(st.y>0,'pagina scorrevole');a.equal(st.top,0,'V18-06 barra superiore visibile dopo lo scorrimento');
  console.log('PASS V18-03/06/07 Verifica e pubblica coerente, barra superiore fissa, «sei qui»');
@@ -63,11 +63,11 @@ const panelText=p=>p.evaluate(()=>{const vis=e=>{const r=e.getBoundingClientRect
   const h=await p.locator('#g101 h2').innerText();a.equal(h,'Guida · '+GUIDE(n.id),'F1 su '+n.l);a.doesNotMatch(await p.locator('#g101').innerText(),OLD,'guida senza nomi superati: '+n.l);
   await p.keyboard.press('Escape');await p.locator('#g101').waitFor({state:'detached'});
   const btn=p.locator('#panels>.panel.on .u-head .u-help');if(await btn.count()){await btn.first().click();await p.locator('#g101').waitFor();a.equal(await p.locator('#g101 h2').innerText(),'Guida · '+GUIDE(n.id),'Guida in pagina: '+n.l);await p.locator('[data-g101-close]').click();}}
- function GUIDE(id){return {home:'Home',db:'Dipendenti',ferie:'Ferie e assenze',prod:'Budget e ingressi',att:'Lavori ricorrenti',prep:'Crea l’orario',lavori:'Lavori della settimana',cal330:'Calendario annuale',planning:'Pianificazione turni',colab:'Crea l’orario',controls:'Verifica e pubblica',report:'Report e resoconto',rules:'Regole',reparti:'Reparti',master:'Excel unico del negozio',backup:'Backup e ripristino'}[id];}
+ function GUIDE(id){return {home:'Home',db:'Dipendenti',ferie:'Ferie e assenze',prod:'Budget e ingressi',att:'Lavori ricorrenti',prep:'Crea l’orario',lavori:'Assenze e lavori',giorni:'Giorni e orari',ore:'Ore e copertura',negozio:'Negozio e orari',cal330:'Calendario annuale',planning:'Pianificazione turni',colab:'Calcolo e risultato di Colab',controls:'Verifica e pubblica',report:'Report e resoconto',rules:'Regole',reparti:'Reparti',master:'Excel unico del negozio',backup:'Backup e ripristino'}[id];}
  await p.locator('#gopv-top-more summary').click();await p.locator('#gopv-top-more [data-fn="apriInfo"]').click();await p.locator('#g101').waitFor();
  const ver=await p.evaluate(()=>GOPVVersion.version);const full=await p.locator('#g101').innerText();
  a.equal(await p.locator('#g101 h2').innerText(),`Gestione Orari PV ${ver} · guida completa`,'V18-01 versione vera');a.doesNotMatch(full,OLD,'V18-01 nessun nome superato');
- for(const t of ['Primo avvio','Crea l’orario','Crea l’orario','Verifica e pubblica','Domande frequenti'])a.ok(full.includes(t),'guida completa: '+t);
+ for(const t of ['Primo avvio','Giorni e orari','Ore e copertura','Crea l’orario','Verifica e pubblica','Domande frequenti'])a.ok(full.includes(t),'guida completa: '+t);
  await p.locator('[data-g101-close]').click();
  console.log(`PASS V18-01/02 guida: F1 e «Guida» per ${nav.length} pagine, guida completa ${ver}`);
 

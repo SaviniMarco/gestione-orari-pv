@@ -30,7 +30,7 @@ const SHOTS=process.env.GOPV_SHOTS||'';
  await until(()=>stored().attivita_v100?.catalogo?.[0]?.persone?.obbligatorie?.[0]==='ROSSI ANNA','attività salvata in SQLite');
  if(SHOTS)await p.screenshot({path:path.join(SHOTS,'attivita.png'),fullPage:true});
  // D-387: il bilancio ore della settimana sta in «Lavori della settimana» (il catalogo si imposta una volta)
- a.match(txt,/Lavori della settimana/);await p.click('#gopv-nav [data-nav="lavori"]');await p.waitForSelector('#p-lav101.on');
+ a.match(txt,/Assenze e lavori/);await p.click('#gopv-nav [data-nav="lavori"]');await p.waitForSelector('#p-lav101.on');
  a.match(await p.locator('#p-lav101').innerText(),/Bilancio ore della settimana[\s\S]*Ore lavorabili[\s\S]*Ore disponibili per la vendita/);
  console.log('PASS anagrafica: voce di menu, nuova attività dal modello, orario, giorni, persona obbligatoria, ore-persona e bilancio; salvata in SQLite');
  // 3) controllo finale: martedì ROSSI ANNA obbligatoria ma non assegnata → errore con spiegazione (nessuna assegnazione automatica)

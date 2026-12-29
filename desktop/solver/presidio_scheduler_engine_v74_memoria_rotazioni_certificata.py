@@ -1607,6 +1607,51 @@ def _v448_quota(it, campo):
     v = _to_int((it or {}).get(campo), 0)
     return v if 0 < v < 100 else 0
 
+def _v448_riparto(tot, voci):
+    """v99.7 (D-449): divide `tot` persone tra i reparti. voci: {reparto: (minimo, vorrei, solo fino al vorrei)}.
+    Prima tutti i minimi, poi i «vorrei» partendo da chi ne ha coperto la parte piu' piccola, poi il resto in parti uguali:
+    cosi' un reparto non si riempie mentre un altro resta con una persona. Deterministico."""
+    out = {g: 0 for g in voci}
+    for _ in range(max(0, int(tot))):
+        sotto = [g for g, (mn, _d, _c) in voci.items() if out[g] < mn]
+        if sotto:
+            g = min(sotto, key=lambda k: (out[k] / max(1, voci[k][0]), -voci[k][1], k))
+        else:
+            sotto = [g for g, (_m, des, _c) in voci.items() if out[g] < des]
+            if sotto:
+                g = min(sotto, key=lambda k: (out[k] / max(1, voci[k][1]), -voci[k][1], k))
+            else:
+                liberi = [g for g, v in voci.items() if not v[2]]
+                if not liberi:
+                    break
+                g = min(liberi, key=lambda k: (out[k] - max(voci[k][0], voci[k][1]), -voci[k][1], k))
+        out[g] += 1
+    return out
+
+
+def _v448_obiettivi(data, tot, d, sl, open_ranges, pesi, cassa=True):
+    """Persone per reparto quando in vendita ce ne sono `tot`: i pesi scritti a mano restano percentuali, gli altri reparti
+    si dividono il resto con _v448_riparto. La cassa entra solo fino al suo «vorrei»."""
+    out, voci, resto = {}, {}, int(tot)
+    for g in data.get('gruppi_presidio') or []:
+        nm = (g.get('nome') or '').strip().upper()
+        cash = bool(g.get('solo_cassa')) or nm == 'CASSA'
+        if nm in pesi and g.get('peso_v396') is not None:
+            out[nm] = int(tot * pesi[nm] / 100.0)
+            resto -= out[nm]
+        elif nm in pesi or (cash and cassa and not g.get('escludi') and _group_counts_curve(g) and g.get('vincolo_min_attivo') is not False):
+            mn = _group_min_for_slot(g, d, sl, open_ranges)
+            voci[nm] = (mn, _group_target_for_slot(g, d, sl, open_ranges, mn), cash)
+    voci = {k: v for k, v in voci.items() if v[1] > 0}
+    # reparto senza un «vorrei» suo (uguale al minimo): conta come la media degli altri, non come «ne vuole una sola»
+    scritti = [des for mn, des, cash in voci.values() if des > mn and not cash]
+    if scritti:
+        media = sum(scritti) // len(scritti)
+        voci = {k: (mn, max(mn, media) if des <= mn and not cash else des, cash) for k, (mn, des, cash) in voci.items()}
+    out.update(_v448_riparto(resto, voci))
+    return out
+
+
 def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days, gran):
     """v98.6 (D-396): dopo il calcolo, in ogni fascia le persone in vendita si ridistribuiscono tra i reparti secondo
     il peso %: si sposta (solo dove e' abilitata) chi e' in un reparto sopra il suo peso e sopra le sue preferibili,
@@ -1646,9 +1691,9 @@ def _v396_redistribute(solution, data, counting, pesi, blocked_days, frozen_days
                 cnt[cur[n][sl]] += 1
             tot = len(here)
             target = {g: int(math.floor(tot * w / 100.0 + 0.5)) for g, w in pesi.items() if g in sale}
-            # v99.7: con «vorrei» nel file chi copre il «vorrei» di un reparto non si sposta
-            serve = _group_target_for_slot if data.get('vorrei_v448') else _group_min_for_slot
-            keep = {g: serve(gdefs[g], d, sl, open_ranges) for g in cnt if g in gdefs}
+            if data.get('vorrei_v448'):  # v99.7: prima i minimi, poi i «vorrei», poi in parti uguali
+                target = {g: n for g, n in _v448_obiettivi(data, sum(cnt[g] for g in pesi if g in sale), d, sl, open_ranges, pesi, cassa=False).items() if g in sale}
+            keep = {g: _group_min_for_slot(gdefs[g], d, sl, open_ranges) for g in cnt if g in gdefs}
             order = sorted(here, key=lambda n: (0 if plan[n].get(sl - gran) else 1, n))
             for n in order:
                 src = cur[n][sl]
@@ -1795,6 +1840,11 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
             out_now = [v for g in outside for v in by.get((g, sl), [])]
             if out_now:
                 m.Add(sum(out_now) <= was)
+            riparto = {}
+            if data.get('vorrei_v448') and pesi:
+                qui = sum(1 for r in rows.values() if r['now'].get(sl) in gdefs and _group_counts_curve(gdefs[r['now'][sl]]))
+                qui += sum(n for (g, s_), n in fixed.items() if s_ == sl and g in gdefs and _group_counts_curve(gdefs[g]))
+                riparto = _v448_obiettivi(data, qui, d, sl, open_ranges, pesi)
             for g, gd in gdefs.items():
                 if gmode[g] == 'off':
                     continue
@@ -1803,7 +1853,10 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                 it = (_v95_fascia_at(gd, d, sl, open_ranges.get(d)) or {}) if isinstance(gd.get('fasce_v95'), dict) and open_ranges.get(d) else {}
                 obl = mn if gmode[g] == 'hard' or it.get('inderogabile') else min(mn, max(0, _to_int(it.get('obl'), 0))) if gd.get('v395') else 0
                 des = _group_target_for_slot(gd, d, sl, open_ranges, mn) if modes['target'] != 'off' else mn
-                if modes['target'] != 'off' and g in pesi and curve:
+                if data.get('vorrei_v448'):
+                    if modes['target'] != 'off' and g in riparto and not _v448_quota(it, 'pct_des'):
+                        des = max(mn, riparto[g])
+                elif modes['target'] != 'off' and g in pesi and curve:
                     des = max(des, int(float((curve.get(d) or {}).get(sl, 0) or 0) * pesi[g] / 100.0))
                 pct = _v96_group_pct(gd) is not None
                 vs = list(by.get((g, sl), []))
@@ -3454,6 +3507,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     group_required_keys = set()
     zone445 = _z445_zone(data)
     peso_v396 = _v396_pesi(data, day_slots, cassa_min_mode_v63, presidio_rep_mode_v63)
+    riparto_v448 = {}
     if peso_v396:
         v91_rules_used['peso_reparti_v396'] = dict(peso_v396)
     for gdef in data.get('gruppi_presidio') or []:
@@ -3479,7 +3533,13 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 req = _group_min_for_slot(gdef, d, sl, open_ranges)
                 target_req = _group_target_for_slot(gdef, d, sl, open_ranges, req) if presidio_target_rep_mode_v63 != 'off' else req
                 peso_req = 0
-                if presidio_target_rep_mode_v63 != 'off' and gname_u in peso_v396:
+                if data.get('vorrei_v448') and peso_v396:
+                    # v99.7 (D-449): le persone chieste dalla curva in questa fascia divise tra i reparti (minimi, «vorrei», resto uguale)
+                    if (d, sl) not in riparto_v448:
+                        riparto_v448[(d, sl)] = _v448_obiettivi(data, float(curve[d][sl]), d, sl, open_ranges, peso_v396)
+                    if presidio_target_rep_mode_v63 != 'off':
+                        peso_req = min(len(eligible), riparto_v448[(d, sl)].get(gname_u, 0))
+                elif presidio_target_rep_mode_v63 != 'off' and gname_u in peso_v396:
                     # v98.6 (D-396): oltre obbligatorie e preferibili, quota della curva ingressi del negozio per peso.
                     peso_req = min(len(eligible), int(float(curve[d][sl]) * peso_v396[gname_u] / 100.0))
                 if req <= 0 and target_req <= 0 and peso_req <= 0:
@@ -3562,7 +3622,7 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                         pct_need += req
                     if q_min:
                         quote_v448[(k_v448, 'min')][1].append(short)
-                if peso_req > max(req, target_req):
+                if peso_req > (req if data.get('vorrei_v448') else max(req, target_req)):
                     # D-396: stesso livello della curva ingressi (decide in quale reparto vanno le persone in piu'),
                     # peso minore della curva stessa, che resta a decidere quante persone servono.
                     short_peso = model.NewIntVar(0, peso_req, f'gpeso_short_{gsafe}_{d}_{sl}')
@@ -3578,9 +3638,8 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short_target >= 0)
                     # v91: l'obiettivo di reparto (oltre il minimo) e' una preferenza organizzativa: nel livello 3
                     # compete con continuita' e blocchi minimi di reparto, invece di imporre frammenti di 15'.
-                    # v99.7 (D-449): con «vorrei» nel file sale al livello del fabbisogno, sotto la curva: decide in quali
-                    # reparti vanno le persone, quante ne servono in tutto resta alla curva ingressi.
-                    (obj_t3 if _v91_hierarchical(cfg) and not data.get('vorrei_v448') else obj_t2).append(
+                    # v99.7 (D-449): le persone oltre i minimi le divide riparto_v448, al livello della curva e fascia per fascia.
+                    (obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
                         -max(1, _to_int(rule_weights_v63.get('presidio_target_reparto', 4), 4)) * short_target)
                     if q_des:
                         quote_v448[(k_v448, 'des')][1].append(short_target)

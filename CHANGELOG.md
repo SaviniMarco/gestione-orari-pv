@@ -1,8 +1,17 @@
 # CHANGELOG.md
 
-## Dopo la 99.6.0 (non ancora in un installer)
-- Reparti e regole di reparto: i reparti si scelgono anche dalla fila sopra la scheda, il clic nella tabella porta la scheda in vista, «Zone seguite insieme» sta in fondo. Nella 99.6.0 il riquadro era in mezzo e la scelta del reparto sembrava sparita (Marco 29/12).
-- Più fluido: «Prepara la settimana» rifaceva tutti i controlli ogni secondo e mezzo anche a pagina ferma; ora li rifà solo se un dato cambia, e Home, Prepara e Genera orario usano lo stesso risultato. «Ferie e assenze» si apre subito e le 8 settimane si calcolano dopo (D-448).
+## 99.7.0 (in sviluppo, non ancora in un installer) — La base, la settimana in cinque passi, copertura per fascia (PR #26; motore v99.7, NB-99.7)
+- **Su Colab va caricato il notebook NB-99.7.** Il motore è cambiato.
+- Menu in tre parti. **La settimana**: 1 Giorni e orari, 2 Assenze e lavori, 3 Ore e copertura, 4 Crea l’orario, 5 Controlla e pubblica. **La base**: Negozio e orari, Dipendenti, Reparti, Regole, Budget e ingressi, Lavori ricorrenti. **Archivio**: calendario, report, Excel, backup. Le pagine di prima ci sono tutte; Ferie e assenze, Calcolo e risultato di Colab, Verifica e pubblica sono schede dentro il loro passo (D-449).
+- Ingresso anticipato e uscita dopo la chiusura stanno nella stessa riga degli orari di apertura: per sempre in Negozio e orari, per una sola data in Giorni e orari. Seguono l’apertura del giorno.
+- Reparti: per ogni fascia **Minimo** e **Vorrei**, ognuno «fisso», «può scendere al 90%, 80%… 50%» o «se possibile». La percentuale si conta sulle ore di quella fascia nella settimana. Si possono cambiare solo per una settimana, la base resta com’è.
+- Ore e copertura dice subito, prima di Colab, se le ore bastano per i minimi e per i «vorrei», e per quale reparto no.
+- Calcolo: prima i minimi dei reparti, poi le altre persone divise tra i reparti secondo i «vorrei» e gli ingressi, senza riempirne uno e svuotarne un altro.
+- I minimi dei reparti spenti con la regola generale si riaccendono «se possibile»: non bloccano, e un clic li rende fissi.
+- Se la settimana ha un budget, le ore dei giorni seguono il budget; un criterio scelto a mano resta quello scelto.
+- Excel unico: «Fasce reparto» ha Minimo, Vorrei e le due regole. I file vecchi si importano ancora.
+- Reparti: si scelgono anche dalla fila sopra la scheda; «Zone seguite insieme» sta in fondo. Nella 99.6.0 il riquadro era in mezzo e la scelta del reparto sembrava sparita (Marco 29/12).
+- Più fluido: i controlli prima del calcolo si rifanno solo se un dato cambia; «Ferie e assenze» si apre subito (D-448).
 
 ## 99.6.0 (28/12/2026) — Persone distribuite meglio tra i giorni, reparti vuoti segnalati (PR #26; motore v99.6, NB-99.6)
 - **Su Colab va caricato il notebook NB-99.6.** Il motore è cambiato.

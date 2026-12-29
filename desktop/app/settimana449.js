@@ -92,9 +92,7 @@ function giornoHtml(c,D){let m=null;try{m=root.GOPV100Curve.compute(D);}catch(_)
  const tot=ap.reduce((t,x)=>t+(pg[x].obiettivo||0),0);const pk=R.reduce((a,b)=>val(b)>val(a)?b:a,R[0]),t0=(([h,q])=>h*60+q)(pk.from.split(':').map(Number));
  let op=null;try{const o=root.GOPVOpening.effective(D,g);op=[P().tm(o.a),o.b==='24:00'?1440:P().tm(o.b)];}catch(_){}
  const q=op?usati(D).filter(x=>x.p.conta_commerciale!==false&&P().modeOf(x.g,P().generalMode(D,x.g))!=='off').map(x=>({n:x.g.nome,cassa:P().eCassa(x.g),...P().reqAt(x.g,g,t0,op,D.week_start,null,D)})).filter(x=>x.min||x.des):[];
- const sm=q.reduce((t,x)=>t+x.min,0),V=q.filter(x=>!x.cassa),sd=V.reduce((t,x)=>t+x.des,0),ex=Math.max(0,val(pk)-sm);const parti=V.map(x=>[x,sd?ex*x.des/sd:0]);let left=ex-parti.reduce((t,x)=>t+Math.floor(x[1]),0);
- parti.map(x=>[x,x[1]%1]).sort((a,b)=>b[1]-a[1]).forEach(([x])=>{x[1]=Math.floor(x[1])+(left>0?1:0);left--;});
- const tx=q.map(x=>`${esc(x.n)} ${x.min+(parti.find(y=>y[0]===x)?.[1]||0)}`).join(' · ');
+ const parti=P().riparto(val(pk),Object.fromEntries(q.map(x=>[x.n,x]))),tx=q.map(x=>`${esc(x.n)} ${parti[x.n]||0}`).join(' · ');
  return `<div class="s101-card" data-s449="curva"><h2>Persone in vendita per ora</h2><div class="u-seg" role="tablist">${ap.map(x=>`<button type="button" role="tab" data-u="g449" data-k="${x}" class="${x===g?'on':''}" aria-selected="${x===g}">${DL[x]} <small>${H(pg[x].obiettivo||0)}${tot?` · ${Math.round((pg[x].obiettivo||0)/tot*100)}%`:''}</small></button>`).join('')}</div>
  <div class="s449-bar" role="img" aria-label="Persone per ora ${DL[g]}">${R.map(r=>`<div><b>${val(r)}</b><i style="height:${Math.round(val(r)/mx*90)+4}px"></i><span>${esc(r.from.slice(0,2))}</span></div>`).join('')}</div>
  ${tx?`<p>Ora di punta, alle ${esc(pk.from)} con ${val(pk)} persone, si dividerebbero così: ${tx}.</p>`:''}<p class="u-note">Previsione: il budget decide le ore di ogni giorno, gli ingressi in quali ore metterle, i minimi e i «vorrei» in quali reparti.</p></div>`;}

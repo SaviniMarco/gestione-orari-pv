@@ -154,6 +154,16 @@ function autoPesi(D,openFn){ensureAll(D);const m={};let tot=0,fixed=0;
   m[g.nome]=s;tot+=s;}
  const rest=Math.max(0,100-fixed),out={};for(const k in m)out[k]=tot>0?Math.round(rest*m[k]/tot):0;return out;}
 
+/** D-449: divide `tot` persone tra i reparti come il motore (_v448_riparto): prima i minimi, poi i «vorrei» partendo da chi ne ha
+ *  coperto la parte più piccola, poi il resto in parti uguali. voci {nome:{min,des,cassa}}; la cassa solo fino al suo «vorrei»;
+ *  un reparto senza «vorrei» suo conta come la media degli altri. */
+function riparto(tot,voci){const N=Object.keys(voci).filter(k=>voci[k].des>0),scritti=N.filter(k=>voci[k].des>voci[k].min&&!voci[k].cassa).map(k=>voci[k].des),media=scritti.length?Math.floor(scritti.reduce((a,b)=>a+b,0)/scritti.length):0;
+ const des={},out={};for(const k of N){const v=voci[k];des[k]=v.des<=v.min&&!v.cassa&&media?Math.max(v.min,media):v.des;out[k]=0;}
+ const primo=(L,f)=>L.reduce((a,b)=>{const x=f(a),y=f(b);return y<x-1e-9||(Math.abs(y-x)<=1e-9&&(des[b]>des[a]||(des[b]===des[a]&&b<a)))?b:a;});
+ for(let i=0;i<Math.max(0,Math.floor(tot));i++){let L=N.filter(k=>out[k]<voci[k].min),g;if(L.length)g=primo(L,k=>out[k]/Math.max(1,voci[k].min));
+  else if((L=N.filter(k=>out[k]<des[k])).length)g=primo(L,k=>out[k]/Math.max(1,des[k]));else if((L=N.filter(k=>!voci[k].cassa)).length)g=primo(L,k=>out[k]-Math.max(voci[k].min,des[k]));else break;out[g]++;}
+ return out;}
+
 // ---------- lettura per i controlli ----------
 function fasciaAt(list,sl,open){for(const f of list||[]){const a=f.dal===''?open[0]:tm(f.dal),b=f.al===''?open[1]:(f.al==='24:00'?1440:tm(f.al));if(a!=null&&b!=null&&a<=sl&&sl<b)return f;}return null;}
 /** {min,des} del reparto alla fascia; null = reparto con i campi storici (usare la logica precedente). */
@@ -200,7 +210,7 @@ function validate(list){const errs=[];const L=list||[];
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={regolaMin,regolaDes,setRegola,setPersone,norma,perSettimana,rivedi,tornaBase,eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={riparto,regolaMin,regolaDes,setRegola,setPersone,norma,perSettimana,rivedi,tornaBase,eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);

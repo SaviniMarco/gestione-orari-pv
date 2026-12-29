@@ -72,9 +72,9 @@ const REG=[[100,'fisso'],...P.PCTS.filter(v=>v<100).map(v=>[v,`può scendere al 
 /** D-449: numero di persone + regola, uguale per minimo e vorrei. Usata dalla scheda del reparto e dalla settimana. */
 function cella(i,k,x,cosa,nome){const v=cosa==='min'?x.min:x.des,vuoto=!(+v>0)||(cosa==='des'&&+x.des<=+x.min),q=cosa==='min'?P.regolaMin(x):P.regolaDes(x);
  const parte=cosa==='min'&&!q&&x.obl>0&&x.obl<x.min,lab=cosa==='min'?'Minimo':'Vorrei';
- return`<td class="r449-c"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|${cosa}" value="${esc(v)}" aria-label="${lab}, ${esc(nome)}">
+ return`<td class="r449-c"><input type="text" inputmode="numeric" class="k num" data-r95f="${i}|${k}|${cosa}" value="${cosa==='des'&&vuoto?'':esc(v)}"${cosa==='des'?' placeholder="—"':''} aria-label="${lab}, ${esc(nome)}">
  <select data-r95f="${i}|${k}|${cosa==='min'?'rmin':'rdes'}" aria-label="Regola del ${lab.toLowerCase()}, ${esc(nome)}"${vuoto?' disabled':''}>${vuoto?'<option>—</option>':(parte?`<option value="p" selected>almeno ${x.obl} sempre</option>`:'')+REG.map(([n,l])=>`<option value="${n}"${!parte&&n===q?' selected':''}>${l}</option>`).join('')}</select></td>`;}
-const AIUTO=`<b>Minimo</b>: le persone che servono sempre. <b>Vorrei</b>: quante ne vorresti quando le ore bastano. Per ognuno scegli la regola: <b>fisso</b> = non si scende mai; <b>può scendere al 90%, 80%…</b> = nella settimana almeno quella parte delle ore di quella fascia è coperta; <b>se possibile</b> = si prova, senza bloccare. Il calcolo copre prima i minimi, poi divide le altre persone tra i reparti seguendo gli ingressi e i «vorrei».`;
+const AIUTO=`<b>Minimo</b>: le persone che servono sempre. <b>Vorrei</b>: quante ne vorresti quando le ore bastano; vuoto = nessuna richiesta, il reparto prende la sua parte come gli altri. Per ognuno scegli la regola: <b>fisso</b> = non si scende mai; <b>può scendere al 90%, 80%…</b> = nella settimana almeno quella parte delle ore di quella fascia è coperta; <b>se possibile</b> = si prova, senza bloccare. Il calcolo copre prima i minimi, poi divide le altre persone tra i reparti seguendo gli ingressi e i «vorrei».`;
 function table(D,i,p,c){const fs=shown(p,c),open=openOf(D,c);
  const fest=c.r95tab==='FESTIVI'?`<div class="r95-row" style="margin-top:8px"><span class="u-muted">Nei giorni festivi della settimana il reparto usa</span>${seg(i,'festivi',Array.isArray(p.fasce.FESTIVI)?'PROPRIE':p.fasce.FESTIVI,[['DOM','le fasce della domenica'],['GIORNO','le fasce del giorno'],['chiuso','nessuna fascia'],['PROPRIE','fasce proprie']],'Festivi')}</div>`:'';
  if(!fs)return fest;
@@ -202,12 +202,12 @@ function coverage(D,c,i){const g=D.gruppi_presidio[i],cv=c.r95cov&&c.r95cov.week
 const PESI=[5,10,15,20,25,30,40,50];
 function pesoOn(D){return D?.presidio_peso_v396!==false;}
 function pesiOf(D){const op=d=>{const o=root.GOPVOpening?.base?.(D,d);if(o===null)return null;const a=o?P.tm(o.a):540,b=o?(o.b==='24:00'?1440:P.tm(o.b)):1260;return[a??540,b??1260];};return P.autoPesi?P.autoPesi(D,op):{};}
-function pesoTxt(D,g,auto){const v=g.presidio_v95?.peso;if(!pesoOn(D)||!g.presidio_v95?.conta_commerciale)return'—';if(v!=null&&v!=='')return v+'%';const a=auto[g.nome];return a!=null?`<span class="u-muted" title="Automatico: quota del «vorrei»">${a}%</span>`:'—';}
+function pesoTxt(D,g,auto){const v=g.presidio_v95?.peso;if(!pesoOn(D)||!g.presidio_v95?.conta_commerciale)return'—';if(v!=null&&v!=='')return v+'%';const a=auto[g.nome];return a!=null?'<span class="u-muted" title="Prima i minimi, poi i «vorrei», poi il resto in parti uguali">automatico</span>':'—';}
 function pesoBox(D,i,g){const p=g.presidio_v95,auto=pesiOf(D)[g.nome],v=p.peso;
  if(!pesoOn(D))return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi</b><small>Spento per tutti i reparti.</small></div>`;
  if(!p.conta_commerciale)return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi</b><small>Non vale: il reparto non conta nel presidio di sala.</small></div>`;
  const cur=v==null||v===''?'auto':String(v);
- return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi, oltre i minimi</b>${seg(i,'peso',cur,[['auto','Automatico'+(auto!=null?' · '+auto+'%':'')],...PESI.map(n=>[String(n),n+'%'])],'Peso del reparto sulla curva ingressi')}<small>Dopo i minimi, le persone in più si distribuiscono tra i reparti seguendo la curva ingressi: con il 20% e 10 persone previste in quella fascia, il reparto ne chiede 2. Automatico = la sua quota dei «vorrei» sul totale dei reparti di vendita (cassa esclusa).</small></div>`;}
+ return`<div class="r95-box" data-r396><b>Peso sulla curva ingressi, oltre i minimi</b>${seg(i,'peso',cur,[['auto','Automatico'],...PESI.map(n=>[String(n),n+'%'])],'Peso del reparto sulla curva ingressi')}<small>Automatico: ora per ora le persone previste si dividono tra i reparti, prima i minimi, poi i «vorrei», poi il resto in parti uguali. Con una percentuale scritta il reparto chiede sempre quella parte: con il 20% e 10 persone previste ne chiede 2.</small></div>`;}
 function maxMin(L){const a=(Array.isArray(L)?L:[]).map(x=>+x.min||0);return a.length?Math.max(...a):null;}
 function maxDes(L){const a=(Array.isArray(L)?L:[]).map(x=>+x.des||0);return a.length?Math.max(...a):null;}
 /** Regole dei minimi del reparto in due parole. */
@@ -285,7 +285,7 @@ function onChange(e,box,c){const t=e.target;if(root.GOPVZone445?.onChange(t))ret
  const L=target(scrivi(D0,p0,c),c),x=L[+k];if(!x)return true;const raw=t.value.trim();
  if(f==='rmin'||f==='rdes'){if(raw==='p')return true;P.setRegola(x,f==='rmin'?'min':'des',raw);}
  else if(f==='dal'||f==='al'){if(raw===''){x[f]='';}else{const v=P.clock(raw);if(!v){t.setAttribute('aria-invalid','true');err(box,'Orario non valido: scrivi ad esempio 09:30 (vuoto = '+(f==='dal'?'apertura':'chiusura')+').');return true;}x[f]=v;}}
- else{const v=/^\d{1,2}$/.test(raw)?Number(raw):NaN;if(!Number.isInteger(v)||v<0||v>30){t.setAttribute('aria-invalid','true');err(box,'Scrivi un numero intero di persone tra 0 e 30.');return true;}P.setPersone(x,f,v);if(f==='des'&&x.min>v)P.setPersone(x,'min',v);// vorrei più basso del minimo: il minimo si adegua
+ else{const v=f==='des'&&(raw===''||raw==='—')?x.min:/^\d{1,2}$/.test(raw)?Number(raw):NaN;if(!Number.isInteger(v)||v<0||v>30){t.setAttribute('aria-invalid','true');err(box,'Scrivi un numero intero di persone tra 0 e 30.');return true;}P.setPersone(x,f,v);if(f==='des'&&x.min>v)P.setPersone(x,'min',v);// vorrei più basso del minimo: il minimo si adegua
  }
  const errs=P.validate(L);if(errs.length){t.setAttribute('aria-invalid','true');err(box,errs[0]);return true;}
  t.removeAttribute('aria-invalid');err(box,'');U.commit(D=>{D.gruppi_presidio[+i].presidio_v95=p0;});return true;}

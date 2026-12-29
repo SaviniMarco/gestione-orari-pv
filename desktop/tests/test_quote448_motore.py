@@ -42,6 +42,14 @@ def run(fasce, secs=45):
     return inp, E.run_scheduler(copy.deepcopy(d), allow_overtime=False, solution_label='A')
 
 
+# stessi casi di tests/test_fasce449.js: il programma mostra la divisione che il motore usa
+gruppi = [{'nome': nm, 'fasce_v95': {'SAB': [{'dal': '', 'al': '', 'min': mn, 'des': des}]}, 'segue_curva_ingressi': True, 'vincolo_min_attivo': True}
+          for nm, mn, des in (('CASSA', 2, 4), ('SOPPALCO', 1, 4), ('UOMO', 1, 1), ('SCARPE', 1, 3), ('DONNA', 1, 1))]
+for tot, atteso in ((6, [2, 1, 1, 1, 1]), (14, [3, 3, 2, 3, 3]), (30, [4, 8, 6, 6, 6])):
+    r = E._v448_obiettivi({'gruppi_presidio': gruppi}, tot, 'SAB', 600, {'SAB': (540, 1200)}, {'SOPPALCO': 1, 'UOMO': 1, 'SCARPE': 1, 'DONNA': 1})
+    ok([r[g['nome']] for g in gruppi] == atteso, f'{tot} persone divise tra i reparti: {r}')
+
+
 def coperte(inp, out, cap, dal=None, al=None):
     """Ore-persona coperte (contate fino a cap) e chieste, e minimo di persone visto."""
     fatte = chieste = 0

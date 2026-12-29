@@ -43,4 +43,7 @@ const ore=pl=>F.analyze(pl).problemi.filter(p=>/^Ore insufficienti per il/.test(
  a.equal(S.accendiMinimi(D),true);a.equal(D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto,'hard');const f=D.gruppi_presidio[0].presidio_v95.fasce.FERIALI[0];a.deepEqual([f.min,f.obl],[2,0],'accesi ma non bloccanti');
  a.equal(S.accendiMinimi(D),false,'una volta sola');a.match(S.notaMinimi(D),/DONNA/);S.minimi(D,'fissi');a.equal(f.obl,2,'«Rendili fissi» riporta le obbligatorie');a.equal(S.notaMinimi(D),'');
  const E={scheduler_cfg:{rules_v61:{vincoli:{presidio_min_reparto:'hard'}}}};a.equal(S.accendiMinimi(E),false);ok('minimi spenti: riaccesi «se possibile», avviso e scelta');}
+// 6) divisione delle persone tra i reparti: stessi casi del motore (tests/test_quote448_motore.py)
+{const v={CASSA:{min:2,des:4,cassa:true},SOPPALCO:{min:1,des:4},UOMO:{min:1,des:1},SCARPE:{min:1,des:3},DONNA:{min:1,des:1}},q=t=>Object.values(P.riparto(t,v));
+ a.deepEqual(q(6),[2,1,1,1,1]);a.deepEqual(q(14),[3,3,2,3,3]);a.deepEqual(q(30),[4,8,6,6,6]);ok('persone divise: prima i minimi, poi i «vorrei», poi in parti uguali');}
 console.log(`\n${n} gruppi di controlli superati`);
