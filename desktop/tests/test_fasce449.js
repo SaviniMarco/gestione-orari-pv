@@ -46,4 +46,8 @@ const ore=pl=>F.analyze(pl).problemi.filter(p=>/^Ore insufficienti per il/.test(
 // 6) divisione delle persone tra i reparti: stessi casi del motore (tests/test_quote448_motore.py)
 {const v={CASSA:{min:2,des:4,cassa:true},SOPPALCO:{min:1,des:4},UOMO:{min:1,des:1},SCARPE:{min:1,des:3},DONNA:{min:1,des:1}},q=t=>Object.values(P.riparto(t,v));
  a.deepEqual(q(6),[2,1,1,1,1]);a.deepEqual(q(14),[3,3,2,3,3]);a.deepEqual(q(30),[4,8,6,6,6]);ok('persone divise: prima i minimi, poi i «vorrei», poi in parti uguali');}
+// 7) minimi fissi e curva insieme oltre le ore: 50 h al minimo 1 fisso, curva 2 per 1 ora al giorno = 55 h, ne hanno 60 o 40
+{const con=(f,n)=>{const p=pay(f,n);for(const d of P.DAYS.slice(0,5))p.presidio[d]={'17:00':2};return F.minimiECurva(p);};
+ a.deepEqual(con({min:1,des:1,obl:1},3),{curva:10,minimi:50,insieme:55,ore:60,mancano:0});a.equal(con({min:1,des:1,obl:1},2).mancano,15);
+ a.equal(con({min:1,des:1,obl:0},2).mancano,0,'«se possibile» non toglie ore alla curva');ok('minimi fissi e curva insieme: ore che mancheranno di sicuro');}
 console.log(`\n${n} gruppi di controlli superati`);

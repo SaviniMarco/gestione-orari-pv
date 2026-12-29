@@ -3615,7 +3615,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                     model.Add(short >= req - sum(vars_req))
                     model.Add(short >= 0)
                     weight_key = 'cassa' if is_cash_group else 'presidio_reparto'
-                    obj_t1.append(-max(1, _to_int(rule_weights_v63.get(weight_key, 10), 10)) * short)
+                    # v99.7 (D-449): un minimo «se possibile» di un reparto vale a parita' di copertura del negozio: non toglie
+                    # persone alla curva. Fissi, percentuali e cassa restano prima.
+                    dopo_curva = bool(data.get('vorrei_v448')) and not (is_cash_group or group_pct or q_min)
+                    (obj_t1 if not dopo_curva else obj_t3 if _v91_hierarchical(cfg) else obj_t2).append(
+                        -max(1, _to_int(rule_weights_v63.get(weight_key, 10), 10)) * short)
                     if group_pct:
                         pct_shorts.append(short)
                         pct_need += req

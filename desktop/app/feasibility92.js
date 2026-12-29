@@ -573,6 +573,19 @@ function groupCoverage(payload,opt={}){
  return{reparti,gran};
 }
 
+/** D-449: ore che servono per tenere insieme i minimi FISSI dei reparti e le persone della curva, contro le ore che le
+ *  persone possono fare. In ogni fascia serve il più grande dei due. Se supera le ore, la differenza mancherà di sicuro. */
+function minimiECurva(payload){
+ const M=model(payload),gran=M.gran,dept=M.mode('presidio_min_rep','presidio_min_reparto'),off=g=>(P95()?P95().modeOf(M.gdefs[g],dept):dept)==='off';
+ const gr=[...M.curve].filter(g=>!off(g));let curva=0,minimi=0,insieme=0;
+ for(const d of DAYS){const op=M.open[d];if(!op)continue;const t=(payload.presidio||{})[d]||{};
+  for(let sl=op[0];sl<op[1];sl+=gran){const c=Math.max(0,num(t[hm(Math.floor(sl/60)*60)],0)),m=gr.reduce((n,g)=>n+M.groupObl(g,d,sl),0);curva+=c*gran;minimi+=m*gran;insieme+=Math.max(c,m)*gran;}}
+ const forz=d=>new Set((payload.coperture_forzate_v92||[]).filter(f=>up(f.giorno)===d).map(f=>f.nome));
+ const vende=e=>!M.gdefs[up(e.gruppo_presidio)]||[...M.curve].some(g=>M.canCover(e,g));// chi sta solo fuori dalla vendita non conta nella curva
+ let ore=0;for(const e of M.emps.filter(e=>!M.excluded(e)&&vende(e)))ore+=Math.min(Math.round(M.netHours(e)*60),M.reach(e,d=>!!M.fixed[e.nome]?.[d],d=>forz(d).has(e.nome)).minuti)+Object.values(M.fixed[e.nome]||{}).reduce((u,r)=>u+rowMinutes(r),0);
+ const H=m=>Math.round(m/0.6)/100;return{curva:H(curva),minimi:H(minimi),insieme:H(insieme),ore:H(ore),mancano:H(Math.max(0,insieme-ore))};
+}
+
 /** Payload «generale»: stessa settimana senza ferie, malattie, permessi, formazione e indisponibilità (giornaliere e
  * orarie). Restano contratti, abilitazioni, giorni liberi fissi, disponibilità nel weekend, chiusure, turni con lucchetto
  * e coperture decise dal direttore: è il confronto tra regole e organico, valido per tutte le settimane. */
@@ -618,7 +631,7 @@ function analyzeLevels(payload){
  return{avvisi_manuali,non_modellate,turni_fuori,ok:gen.ok&&wk.ok,generale:gen.problemi,settimana:extra,problemi:[...gen.problemi,...extra],obiettivi,manuali,sintesi:wk.sintesi};
 }
 function isCashGroup(payload,group){const g=up(group);return g==='CASSA'||!!(payload.gruppi_presidio||[]).find(x=>up(x.nome)===g)?.solo_cassa;}
-const api={outsideShifts,detachedActivities,unmodelledActivities,forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
+const api={outsideShifts,detachedActivities,unmodelledActivities,forcedAssignments,slotAvailability,actModel,isCashGroup,groupCoverage,minimiECurva,analyze,analyzeLevels,generalPayload,allocate,model,fixedAt,manualConflicts,netHours:(payload,e)=>model(payload).netHours(e)};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV92Feasibility=api;
 })(typeof window!=='undefined'?window:globalThis);

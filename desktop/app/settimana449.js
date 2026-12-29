@@ -59,19 +59,21 @@ function assenzeHtml(D){let M=null;try{M=root.GOPVWeek?.model?root.GOPVWeek.mode
 let cov={sig:null,r:null};
 /** «Le ore bastano?» sullo stesso file che andrebbe a Colab; rifatto solo se i dati cambiano. */
 function bastano(D){const PR=root.GOPV94Prepare,FE=root.GOPV92Feasibility;if(!PR?.compute||!FE?.groupCoverage)return null;const sig=PR.dataSig(D);if(cov.sig===sig)return cov.r;
- let r=null;try{const pl=PR.compute().payload;if(pl)r={min:FE.groupCoverage(pl).reparti,des:FE.groupCoverage(pl,{vorrei:true}).reparti};}catch(e){console.error('copertura449',e);}
+ let r=null;try{const pl=PR.compute().payload;if(pl)r={min:FE.groupCoverage(pl).reparti,des:FE.groupCoverage(pl,{vorrei:true}).reparti,tot:FE.minimiECurva(pl)};}catch(e){console.error('copertura449',e);}
  cov={sig,r};return r;}
 function esito(D){const r=bastano(D);if(!r)return {k:'dati'};const by=Object.fromEntries(r.des.map(x=>[x.reparto,x]));
  const no=r.min.filter(x=>x.ore_coperte_max+0.01<x.ore_regola).concat(r.des.filter(x=>x.con_quote&&x.ore_coperte_max+0.01<x.ore_regola).map(x=>({...x,vorrei:true})));
  const somma=(L,k)=>L.reduce((t,x)=>t+x[k],0);
- return {k:no.length?'no':r.min.some(x=>x.ore_mancanti>0)?'parte':'si',no,min:somma(r.min,'ore_richieste'),minOk:somma(r.min,'ore_coperte_max'),des:somma(r.des,'ore_richieste'),desOk:somma(r.des,'ore_coperte_max'),righe:r.min,by};}
+ const t=r.tot||{},stretti=t.mancano>0&&t.insieme>t.curva;
+ return {k:no.length?'no':r.min.some(x=>x.ore_mancanti>0)?'parte':stretti?'curva':'si',tot:t,stretti,no,min:somma(r.min,'ore_richieste'),minOk:somma(r.min,'ore_coperte_max'),des:somma(r.des,'ore_richieste'),desOk:somma(r.des,'ore_coperte_max'),righe:r.min,by};}
 function esitoHtml(D){const e=esito(D),T={
   dati:['warn','Mancano dei dati','Il controllo delle ore si fa quando la settimana è completa: vedi «Crea l’orario».'],
-  no:['bad','Le ore non bastano',''],parte:['warn','I minimi non si coprono tutti',''],si:['ok','Si può fare','']}[e.k];
+  no:['bad','Le ore non bastano',''],parte:['warn','I minimi non si coprono tutti',''],curva:['warn','I minimi tolgono persone alle ore di punta',''],si:['ok','Si può fare','']}[e.k];
  const rep=x=>`<li><b>${esc(x.reparto)}</b>: ${x.vorrei?'il «vorrei»':'il minimo'} chiede almeno ${H(x.ore_regola)}, al massimo se ne coprono ${H(x.ore_coperte_max)}</li>`;
  const d=e.k==='no'?`I minimi chiedono ${H(e.min)}, al massimo se ne coprono ${H(e.minOk)}.<ul>${e.no.map(rep).join('')}</ul>Abbassa le persone, lascia scendere la percentuale o trova altre ore.`:e.k==='parte'?`I minimi fissi ci stanno. Quelli che possono scendere no: ${e.righe.filter(x=>x.ore_mancanti>0).map(x=>`${esc(x.reparto)} al massimo ${x.perc_max}%`).join(', ')}.`
+  :e.k==='curva'?'I minimi ci stanno tutti.'
   :e.k==='si'?`I minimi chiedono ${H(e.min)} e ci stanno tutti. Dei «vorrei» (${H(e.des)}) si può arrivare al massimo a ${H(e.desOk)}.`:T[2];
- return `<div class="u-alert ${T[0]} s449-esito" data-s449-esito="${e.k}" role="status"><b>${T[1]}</b><div>${d}</div>${e.k==='dati'?'':'<small>È il massimo teorico con contratti, assenze, riposi e reparti di ognuno: il calcolo può restare un po’ sotto.</small>'}</div>`;}
+ return `<div class="u-alert ${T[0]} s449-esito" data-s449-esito="${e.k}" role="status"><b>${T[1]}</b><div>${d}${e.stretti?` Minimi fissi e curva degli ingressi insieme chiedono ${H(e.tot.insieme)}, le persone ne hanno ${H(e.tot.ore)}: nelle ore di punta ne mancheranno almeno ${H(e.tot.mancano)}. Per recuperarle abbassa un minimo o mettilo «se possibile».`:''}</div>${e.k==='dati'?'':'<small>È il massimo teorico con contratti, assenze, riposi e reparti di ognuno: il calcolo può restare un po’ sotto.</small>'}</div>`;}
 const TIPI=[['FERIALI','Lun–Ven'],['SAB','Sabato'],['DOM','Domenica'],['FESTIVI','Festivi']];
 const conFesta=D=>{const N=root.GOPVFestivi;return !!N&&DAYS.some((g,i)=>N.nome(add(D.week_start,i),D));};
 const usati=D=>(D.gruppi_presidio||[]).map((g,i)=>({g,i,p:g.presidio_v95})).filter(x=>x.p&&x.p.pianificato&&x.p.attivo);
@@ -115,7 +117,7 @@ function accendiMinimi(D){const c=D?.scheduler_cfg;if(!c||c._minimi_v449)return 
  v.presidio_min_reparto='hard';c._minimi_v449={reparti:fatti};return true;}
 const fasce=p=>[...Object.values(p.fasce||{}).filter(Array.isArray),...Object.values(p.giorni||{})];
 function notaMinimi(D){const m=D.scheduler_cfg?._minimi_v449;if(!m||m.visto||!m.reparti?.length)return '';
- return `<div class="u-alert warn" data-s449="minimi"><b>I minimi dei reparti erano spenti: ora sono accesi, «se possibile».</b><div>Il calcolo prova ad avere sempre qualcuno in ${m.reparti.map(esc).join(', ')}, senza bloccarsi se mancano ore. Controlla i numeri qui sotto.</div>
+ return `<div class="u-alert warn" data-s449="minimi"><b>I minimi dei reparti erano spenti: ora sono accesi, «se possibile».</b><div>Il calcolo divide le persone in modo da avere sempre qualcuno in ${m.reparti.map(esc).join(', ')}, senza toglierle alle ore di punta. Controlla i numeri qui sotto.</div>
  <button type="button" class="ds-btn sec" data-u="min449" data-k="fissi">Rendili fissi</button> <button type="button" class="ds-btn link" data-u="min449" data-k="ok">Va bene così</button></div>`;}
 function minimi(D,k){const c=D.scheduler_cfg;for(const g of D.gruppi_presidio||[]){const p=g.presidio_v95;if(!p)continue;for(const L of [...fasce(p),...Object.values(p.settimane||{}).flatMap(fasce)])for(const f of L){if(k==='fissi'&&f.obl_prima>0&&!f.mp)f.obl=Math.min(f.min,f.obl_prima);delete f.obl_prima;}}
  c._minimi_v449.visto=true;}

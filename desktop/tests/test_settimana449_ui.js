@@ -33,7 +33,7 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'flu-'));
  await f('rmin').selectOption('100');await delay(500);await f('rdes').selectOption('80');await delay(900);
  let s=await st();a.equal(s.base,s0.base,'reparto di base invariato');a.equal(s.wk,true);a.deepEqual(s.y,[2,4,0,80,2],'file per Colab: minimo 2 fisso, vorrei 4 all’80%');
  await f('rmin').selectOption('90');await delay(700);a.deepEqual((await st()).y,[2,4,90,80,0]);
- a.ok(['si','parte','no'].includes(await p.locator('[data-s449-esito]').getAttribute('data-s449-esito')),'esito delle ore');
+ a.ok(['si','curva','parte','no'].includes(await p.locator('[data-s449-esito]').getAttribute('data-s449-esito')),'esito delle ore');
  // troppo: si legge subito
  await f('min').fill('25');await f('min').press('Tab');await delay(1200);a.equal(await p.locator('[data-s449-esito]').getAttribute('data-s449-esito'),'no');a.match(await p.locator('[data-s449-esito]').innerText(),/non bastano/);
  await p.evaluate(()=>document.activeElement?.blur());await p.keyboard.press('Control+z');await delay(900);a.equal((await st()).y[0],2,'Annulla');
