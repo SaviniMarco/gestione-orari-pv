@@ -1,8 +1,8 @@
 # PROJECT_STATUS.md
 
-**Aggiornato:** 2026-12-29 · **Versione in sviluppo:** 99.7.1 (`desktop/app/version.js`, motore v99.7 e notebook NB-99.7 invariati) · **Ultimo installer consegnato:** 99.7.0 (29/12, run GitHub 52537789471) · **Linea attiva:** `desktop/`
+**Aggiornato:** 2026-12-31 · **Versione in sviluppo:** 99.7.1 (`desktop/app/version.js`, motore v99.7 e notebook NB-99.7 invariati) · **Ultimo installer consegnato:** 99.7.1 (31/12, run GitHub 52960271841, 243 PASS 0 FAIL, prova Windows superata) · **Linea attiva:** `desktop/`
 
-**99.7.1, tabella unica dei reparti (31/12, D-450, ok di Marco 11:14):** stessa tabella in «Reparti» e «Ore e copertura»; `tests/test_tabella452.js` prova su 20.000 modifiche a caso che cambia solo la riga toccata. Installer: attende l'ok di Marco.
+**99.7.1, tabella unica dei reparti (31/12, D-450, ok di Marco 11:14):** stessa tabella in «Reparti» e «Ore e copertura»; `tests/test_tabella452.js` prova su 20.000 modifiche a caso che cambia solo la riga toccata. Installer consegnato il 31/12 (ok di Marco).
 
 **99.7.1 (31/12, Marco «io voglio editare le fasce orarie da qui»):** inizio, fine, «+ fascia» e «✕» nella tabella di «Ore e copertura», solo per la settimana aperta (`presidio_v95.settimane`). Prove dei file toccati: 17 verdi su 17; suite completa non ripetuta (gira prima dell'installer). `tests/durate.json` aggiornato con i tempi veri di GitHub.
 

@@ -1,6 +1,6 @@
 # CHANGELOG.md
 
-## 99.7.1 (in sviluppo, non ancora in un installer) — Tabella unica dei reparti e fasce orarie nella riga (PR #26; motore v99.7, NB-99.7 invariati)
+## 99.7.1 (31/12/2026) — Tabella unica dei reparti e fasce orarie nella riga (PR #26; motore v99.7, NB-99.7 invariati)
 - **Una sola tabella dei reparti** (Marco 31/12 «si voglio questo»), uguale in «Reparti» e in «Ore e copertura»: una riga per reparto valida tutti i giorni, modificabile nella riga. Le schede Feriali / Sabato / Domenica / Festivi non ci sono più: «Giorno diverso» aggiunge una riga solo dove i numeri cambiano; giorni già diversi si vedono da soli. «Festivi» nella settimana compare solo se c’è una festa.
 - Una sola scelta in alto, «Solo questa settimana» o «Sempre». Se si cambia «Sempre» e la settimana aperta ha numeri suoi, il programma chiede se cambiare anche quella.
 - Tutto il resto del reparto è sotto «Altro»; minimi accesi/spenti e «Zone seguite insieme» sotto «Altro per tutti i reparti». Nessuna funzione tolta, nessun dato convertito.
