@@ -26,7 +26,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 1. Schermata: elenco reparti + pannello; migrazione automatica.
  await nav('reparti');
- a.equal(await p.locator(R+'tr[data-u="r95sel"]').count(),4,'una riga per reparto nel quadro');
+ a.equal(await p.locator(R+'tbody[data-reparto452]').count(),4,'un blocco per reparto nella tabella');
  a.equal(await p.locator(R+'#u-groups').count(),0,'la tabella a 10 colonne non c’è più');
  let G=await st();
  a.deepEqual(G[0].presidio_v95.fasce.FERIALI,[{dal:'',al:'',min:1,des:1,obl:1}],'minimo storico 1 obbligatorio su tutto l’orario (D-395)');
@@ -55,25 +55,25 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 3. Opzioni del reparto.
  a.equal(await p.locator(R+'[data-u="r95set"][data-k^="0|modalita|"]').count(),0,'D-395: niente più obbligatorio/preferibile per tutto il reparto');
- await click('[data-u="r95set"][data-k="0|conta_commerciale|false"]');
+ await click('[data-u="r95sel"][data-k="0"]');await click('[data-u="r95set"][data-k="0|conta_commerciale|false"]');
  G=await st();a.equal(G[0].segue_curva_ingressi,false,'campo storico allineato');
  await click('[data-u="r95set"][data-k="0|conta_commerciale|true"]');
  console.log('PASS opzioni: obbligatorio/preferibile solo per fascia, presidio commerciale sì/no allineato al motore');
 
  // 4. Venerdì diverso, copia su sabato e domenica, festivi chiusi.
- await click('[data-u="r95day"][data-k="VEN"]');a.match(await p.locator(R+'.r95-pane').innerText(),/uguale agli altri feriali/);
- await fill('[data-r95f="0|1|des"]','4');G=await st();
+ a.ok(G[0].presidio_v95.fasce.SAB.length===2,'sabato e domenica uguali ai feriali: seguono la riga generale');
+ await sel('[data-r95piu="0"]','VEN');a.equal((await st())[0].presidio_v95.giorni.VEN,undefined,'separare un giorno non cambia ancora niente');
+ await fill('[data-r95f="0@VEN|1|des"]','4');G=await st();
  a.equal(G[0].presidio_v95.giorni.VEN[1].des,4);a.equal(G[0].presidio_v95.fasce.FERIALI[1].des,3,'gli altri feriali non cambiano');
- await click('[data-u="r95day"][data-k=""]');await click('[data-u="r95pop"][data-k="days"]');
- await p.locator(R+'[data-r95cp="SAB"]').check();await p.locator(R+'[data-r95cp="DOM"]').check();await click('[data-u="r95cpdays"]');
+ await sel('[data-r95copia="0@VEN"]','SAB');G=await st();a.equal(G[0].presidio_v95.fasce.SAB[1].des,4,'copiato sul sabato');await click('[data-u="r95via"][data-k="0@SAB"]');
  G=await st();a.deepEqual(G[0].presidio_v95.fasce.SAB,G[0].presidio_v95.fasce.FERIALI);a.deepEqual(G[0].presidio_v95.fasce.DOM,G[0].presidio_v95.fasce.FERIALI);
- await click('[data-u="r95tab"][data-k="FESTIVI"]');await click('[data-u="r95set"][data-k="0|festivi|chiuso"]');
+ await sel('[data-r95fest="0"]','chiuso');
  G=await st();a.equal(G[0].presidio_v95.fasce.FESTIVI,'chiuso');
- a.match(await p.locator(R+'.r95-wk').innerText(),/Mar ★/,'8 dicembre segnato come festivo nella settimana');
- console.log('PASS giorni: venerdì con fasce proprie, copia su sabato e domenica, festivi «nessuna fascia», 8/12 segnato ★');
+ a.match(await p.locator(R+'.r95-wk').textContent(),/Mar ★/,'8 dicembre segnato come festivo nella settimana');
+ console.log('PASS giorni: venerdì diverso, copiato sul sabato e tolto, festivi «nessuno», 8/12 segnato ★');
 
  // 5. Copia da un altro reparto e persone abilitate.
- await click('tr[data-u="r95sel"][data-k="1"]');await click('[data-u="r95pop"][data-k="rep"]');
+ await click('[data-u="r95sel"][data-k="1"]');await click('[data-u="r95pop"][data-k="rep"]');
  await p.locator(R+'#r95cprep').selectOption('0');await click('[data-u="r95cprep"]');
  G=await st();a.deepEqual(G[1].presidio_v95.fasce,G[0].presidio_v95.fasce);a.deepEqual(G[1].presidio_v95.giorni,G[0].presidio_v95.giorni);
  a.equal(G[1].presidio_v95.modalita,'','le opzioni del reparto non vengono copiate');
@@ -82,7 +82,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log('PASS copia: fasce di CASSE copiate su CALZATURE; ROSSI ANNA abilitata a CALZATURE dal pannello');
 
  // 6. File per Colab: fasce risolte sulle date reali, modalità del reparto, reparto non pianificato escluso.
- await click('tr[data-u="r95sel"][data-k="3"]');await click('.r393-colab summary');/* D-393: in «Come la tratta Colab» */await click('[data-u="r95set"][data-k="3|pianificato|false"]');
+ await click('[data-u="r95sel"][data-k="3"]');await click('.r393-colab summary');/* D-393: in «Come la tratta Colab» */await click('[data-u="r95set"][data-k="3|pianificato|false"]');
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload);
  a(pay,'file per Colab creato in prova');
  const cas=pay.gruppi_presidio.find(g=>g.nome==='CASSE');

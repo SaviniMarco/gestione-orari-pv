@@ -17,13 +17,14 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const R='#p-rep393 .ui90 ';
- await p.click('#gopv-nav [data-nav="reparti"]');await p.locator(R+'tr[data-u="r95sel"]').first().waitFor();
+ await p.click('#gopv-nav [data-nav="reparti"]');await p.locator(R+'[data-u="r95sel"]').first().waitFor();
  const F=()=>p.evaluate(()=>JSON.parse(JSON.stringify(D.gruppi_presidio[0].presidio_v95.fasce.FERIALI)));
  const sel=async(k,v)=>{await p.locator(R+`[data-r95f="${k}"]`).selectOption(v);await delay(200);};
  const fill=async(k,v)=>{const x=p.locator(R+`[data-r95f="${k}"]`);await x.fill(v);await x.press('Tab');await delay(200);};
- const add=async()=>{await p.locator(R+'[data-u="r95addf"]').click();await delay(250);};
+ const add=async()=>{await p.locator(R+'[data-u="r95addf"][data-k="0"]').click();await delay(250);};
+ await p.locator(R+'[data-u="r95sel"][data-k="0"]').click();await delay(200);
  // 1) pagina: colonne e migrazione (CASSE: minimo 1 obbligatorio della regola generale → 1 obbligatoria)
- const head=await p.locator(R+'table.r395-f thead').innerText();a.match(head,/Dalle\s+Alle\s+Minimo\s+Vorrei/);
+ const head=await p.locator(R+'table.r452 thead').innerText();a.match(head,/Giorni\s+Quando\s+Minimo\s+Vorrei/);
  a.deepEqual(await F(),[{dal:'',al:'',min:1,des:1,obl:1}],'migrazione: minimo obbligatorio → 1 obbligatoria');
  a.equal(await p.locator(R+'[data-u="r95set"][data-k^="0|modalita|"]').count(),0,'niente obbligatorio/preferibile per tutto il reparto');
  console.log('PASS pagina: colonne Dalle / Alle / Minimo / Vorrei, reparto convertito senza cambiare cosa chiede');
@@ -33,8 +34,8 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await add();await fill('0|2|min','1');
  a.deepEqual(await F(),[{dal:'09:00',al:'10:00',min:3,des:3,obl:3},{dal:'10:00',al:'11:00',min:0,des:0,obl:0},{dal:'11:00',al:'12:00',min:1,des:1,obl:1}]);
  await fill('0|2|des','2');
- a.match(await p.locator(R+'.r95-say').innerText(),/09:00–10:00 minimo 3 \(fisso\); 10:00–11:00 minimo 0; 11:00–12:00 minimo 1 \(fisso\), vorrei 2 \(se possibile\)/);
- a.match(await p.locator(R+'[data-r395-help]').innerText(),/fisso = non si scende mai/);
+ a.match(await p.locator(R+'.r95-say').textContent(),/09:00–10:00 minimo 3 \(fisso\); 10:00–11:00 minimo 0; 11:00–12:00 minimo 1 \(fisso\), vorrei 2 \(se possibile\)/);
+ a.match(await p.locator(R+'[data-r395-help]').textContent(),/fisso = non si scende mai/);
  console.log('PASS esempio di Marco: 3 obbligatorie 09–10, nessuna 10–11, 1 dalle 11 alle 12 (+1 se avanzano ore) con tendine e aggiunta rapida');
  // 3) file per Colab
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload.gruppi_presidio.find(g=>g.nome==='CASSE'));
@@ -49,7 +50,7 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await sel('0|0|rmin','100');
  console.log('PASS Verifica: sotto le obbligatorie errore che blocca; solo preferibili nessun blocco');
  // 5) Minimi dei reparti spenti per tutti
- await p.locator(R+'[data-u="mode"][data-k$="presidio_min_reparto|off"]').click();await delay(300);
+ await p.locator(R+'[data-key="r452tutti"]>summary').click();await p.locator(R+'[data-u="mode"][data-k$="presidio_min_reparto|off"]').click();await delay(300);
  a.equal(await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload.gruppi_presidio.find(g=>g.nome==='CALZATURE').modalita_v95),'off');
  await p.locator(R+'[data-u="mode"][data-k$="presidio_min_reparto|hard"]').click();await delay(300);
  a.equal(await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload.gruppi_presidio.find(g=>g.nome==='CALZATURE').modalita_v95),'soft');

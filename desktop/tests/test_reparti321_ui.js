@@ -16,7 +16,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const open=async()=>{await p.locator('#gopv-nav [data-nav="reparti"]').click();await p.locator('#panels>.panel.on>.ui90').waitFor();};
  await open();
  await p.evaluate(()=>{D.turni_db['VERDI SARA'].reparti_abilitati=['CALZATURE'];const g=D.gruppi_presidio.find(x=>x.nome==='CALZATURE');GOPV95Presidi.ensure(g);g.presidio_v95.fasce.FERIALI=[{dal:'10:00',al:'13:00',min:2,des:3}];GOPVUI.rerender();});await delay(200);
- await click('tr[data-u="r95sel"]:nth-of-type(2)');await click('[data-u="r95pop"][data-k="arch"]');
+ await click('[data-u="r95sel"][data-k="1"]');await click('[data-u="r95pop"][data-k="arch"]');
  const txt=await p.locator(R+'.r95-pop[role="dialog"]').innerText();
  a.match(txt,/Archiviare il reparto CALZATURE/);a.match(txt,/resta salvato/);a.match(txt,/3 persone hanno CALZATURE/);a.match(txt,/abilitazione viene sospesa/);
  await p.locator(R+'#r95delto').selectOption('ATTREZZI');await click('[data-u="r95arch"]');
@@ -26,7 +26,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.equal(st.arch[0].principali.length,3);a.deepEqual(st.arch[0].abilitati,['VERDI SARA']);a.equal(st.arch[0].spostati_in,'ATTREZZI');
  a.deepEqual(st.arch[0].reparto.presidio_v95.fasce.FERIALI.map(f=>f.min),[2]);a.equal(st.bianchi,'ATTREZZI');a.deepEqual(st.verdi,[]);
  a.ok(!st.pay.includes('CALZATURE'),'fuori dal file per Colab');
- a.match(await p.locator(R+'details[data-key="arch"]').innerText(),/Reparti archiviati \(1\)/);
+ a.match(await p.locator(R+'details[data-key="arch"]').textContent(),/Reparti archiviati \(1\)/);
  console.log('PASS archivia: fuori da regole e Colab, persone in ATTREZZI, abilitazione sospesa, fasce e opzioni conservate');
 
  await delay(2500);a.equal(await p.evaluate(()=>GOPVDesktop.hasUnsaved()),false);
@@ -36,7 +36,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const rs=await p.evaluate(()=>({g:D.gruppi_presidio.map(g=>g.nome),arch:(D.reparti_archiviati||[]).length,verdi:D.turni_db['VERDI SARA'].reparti_abilitati,
   f:D.gruppi_presidio.find(x=>x.nome==='CALZATURE').presidio_v95.fasce.FERIALI}));
  a.deepEqual(rs.g,['CASSE','ABBIGLIAMENTO','ATTREZZI','CALZATURE']);a.equal(rs.arch,0);a.deepEqual(rs.verdi,['CALZATURE']);a.equal(rs.f[0].min,2);
- a.match(await p.locator(R+'.r95-pane').innerText(),/CALZATURE/);
+ a.equal(await p.locator(R+'.r95-pane [data-g$="|nome"]').inputValue(),'CALZATURE');
  console.log('PASS dopo riapertura: archivio presente; ripristina riporta fasce e abilitazioni');
  a.deepEqual(errors,[],errors.join(' / '));console.log('PASS nessun errore JavaScript');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await b?.close();srv.kill();if(srv.exitCode===null)await new Promise(r=>srv.once('exit',r));fs.rmSync(root,{recursive:true,force:true})});

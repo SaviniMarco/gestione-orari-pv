@@ -1,8 +1,10 @@
 # CHANGELOG.md
 
-## 99.7.1 (in sviluppo, non ancora in un installer) — Fasce orarie modificabili in «Ore e copertura» (PR #26; motore v99.7, NB-99.7 invariati)
-- In «Ore e copertura», tabella «Persone per reparto»: inizio e fine di ogni fascia si cambiano nella riga, con «+ fascia» e «✕» per aggiungere e togliere. Vale solo per la settimana aperta, come minimo e «vorrei»; accanto si legge com’è di solito. Le fasce di sempre restano in «Reparti».
-- «Giorno per giorno» (prima «fasce») apre il reparto per dare fasce diverse a un solo giorno; se un giorno ha già fasce proprie, la tabella lo dice.
+## 99.7.1 (in sviluppo, non ancora in un installer) — Tabella unica dei reparti e fasce orarie nella riga (PR #26; motore v99.7, NB-99.7 invariati)
+- **Una sola tabella dei reparti** (Marco 31/12 «si voglio questo»), uguale in «Reparti» e in «Ore e copertura»: una riga per reparto valida tutti i giorni, modificabile nella riga. Le schede Feriali / Sabato / Domenica / Festivi non ci sono più: «Giorno diverso» aggiunge una riga solo dove i numeri cambiano; giorni già diversi si vedono da soli. «Festivi» nella settimana compare solo se c’è una festa.
+- Una sola scelta in alto, «Solo questa settimana» o «Sempre». Se si cambia «Sempre» e la settimana aperta ha numeri suoi, il programma chiede se cambiare anche quella.
+- Tutto il resto del reparto è sotto «Altro»; minimi accesi/spenti e «Zone seguite insieme» sotto «Altro per tutti i reparti». Nessuna funzione tolta, nessun dato convertito.
+- In «Ore e copertura», tabella «Persone per reparto»: inizio e fine di ogni fascia si cambiano nella riga, con «+ fascia» e «✕» per aggiungere e togliere. Sotto si legge com’è di solito, se è diverso.
 - «Aggiungi fascia» divide l’ultima anche quando finisce all’orario di chiusura scritto in chiaro (prima ne creava una dopo la chiusura).
 
 ## 99.7.0 (29/12/2026) — La base, la settimana in cinque passi, copertura per fascia (PR #26; motore v99.7, NB-99.7)

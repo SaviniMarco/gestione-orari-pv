@@ -22,7 +22,7 @@ const SKIP=/Elimina|Cancella|Reset|Importa|Ripristina|Scegli il file|cartella|Ap
  const topics=['negozio','orari','presidio','moneytime','durata','riposi','spezzati','cassa','assenze','equita','calcolo','zucchetti'];
  const SCHEDE=[...topics.map(t=>({n:'Regole › '+t,go:async()=>{await nav(['negozio','orari'].includes(t)?'negozio':'rules');await click(`#p-rules [data-u="topic"][data-k="${t}"]`);}})),
   {n:'Scheda dipendente',go:async()=>{await nav('db');await p.evaluate(()=>gopvOpenPerson(Object.keys(D.turni_db)[0]));await delay(500);await openAll();}},
-  {n:'Scheda reparto',go:async()=>{await nav('reparti');await click('tr[data-u="r95sel"]');await openAll();}},
+  {n:'Scheda reparto',go:async()=>{await nav('reparti');await click('[data-u="r95sel"]');await openAll();}},
   {n:'Attività',go:async()=>{await nav('att');await click('[data-u="att-sel"]');await openAll();}},
   {n:'Calendario › giorno',go:async()=>{await nav('cal330');await click('[data-u="c330day"]');}},
   {n:'Nuova assenza',go:async()=>{await nav('ferie');await click('#panels>.panel.on [data-u="new"]');}},

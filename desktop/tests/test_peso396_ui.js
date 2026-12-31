@@ -16,28 +16,28 @@ async function until(f,what,ms=15000){const t=Date.now();while(Date.now()-t<ms){
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true);await p.waitForFunction(()=>performance.now()>4500);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
  const R='#p-rep393 .ui90 ';
- await p.click('#gopv-nav [data-nav="reparti"]');await p.locator(R+'tr[data-u="r95sel"]').first().waitFor();
+ await p.click('#gopv-nav [data-nav="reparti"]');await p.locator(R+'[data-u="r95sel"]').first().waitFor();
  const F=()=>p.evaluate(()=>JSON.parse(JSON.stringify(D.gruppi_presidio[0].presidio_v95.fasce.FERIALI)));
  const sel=async(k,v)=>{await p.locator(R+`[data-r95f="${k}"]`).selectOption(v);await delay(200);};
  const fill=async(k,v)=>{const x=p.locator(R+`[data-r95f="${k}"]`);await x.fill(v);await x.press('Tab');await delay(200);};
- const add=async()=>{await p.locator(R+'[data-u="r95addf"]').click();await delay(250);};
+ const add=async()=>{await p.locator(R+'[data-u="r95addf"][data-k="0"]').click();await delay(250);};
  // 1) quadro e scheda
- a.match(await p.locator(R+'.r393-tab thead').innerText(),/Peso/);
+ await p.locator(R+'[data-u="r95sel"][data-k="0"]').click();await delay(300);
  const box=p.locator(R+'[data-r396]');a.match(await box.innerText(),/Peso sulla curva ingressi, oltre i minimi/);
  a.match(await box.innerText(),/Automatico/);a.match(await box.innerText(),/con il 20% e 10 persone previste ne chiede 2/);
  const auto=await p.evaluate(()=>GOPV95Presidi.autoPesi(D));const tot=Object.values(auto).reduce((x,y)=>x+y,0);
  a.ok(Object.keys(auto).length>=1&&tot>=98&&tot<=102,'pesi automatici che fanno 100: '+JSON.stringify(auto));
- console.log('PASS quadro con colonna «Peso» e riquadro nella scheda; automatico = quota delle preferibili '+JSON.stringify(auto));
+ console.log('PASS riquadro del peso in «Altro»; automatico = quota delle preferibili '+JSON.stringify(auto));
  // 2) scelta 20% e file per Colab
  const nm=await p.evaluate(()=>D.gruppi_presidio.find(g=>GOPV95Presidi.isV2(g)&&g.presidio_v95.conta_commerciale&&!/CASS/i.test(g.nome)).nome);
  const i=await p.evaluate(n=>D.gruppi_presidio.findIndex(g=>g.nome===n),nm);
- await p.locator(R+`tr[data-u="r95sel"][data-k="${i}"]`).click();await delay(300);
+ if(i)await p.locator(R+`[data-u="r95sel"][data-k="${i}"]`).click();await delay(300);
  await p.locator(R+`[data-u="r95set"][data-k="${i}|peso|20"]`).click();await delay(300);
  a.equal(await p.evaluate(n=>D.gruppi_presidio.find(g=>g.nome===n).presidio_v95.peso,nm),20);
  const pay=await p.evaluate(()=>GOPV92Coverage.dryRunPayload().payload);
  a.equal(pay.peso_reparti_v396,true);a.equal(pay.gruppi_presidio.find(g=>g.nome===nm).peso_v396,20);
  a.ok(pay.gruppi_presidio.filter(g=>g.nome!==nm).every(g=>g.peso_v396===undefined),'gli altri restano automatici');
- a.match(await p.locator(R+`tr[data-u="r95sel"][data-k="${i}"]`).innerText(),/20%/);
+ a.match(await p.locator(R+`[data-reparto452="${i}"] th`).innerText(),/20% della curva/);
  console.log(`PASS ${nm} al 20%: nel file per Colab peso_v396 20, gli altri automatici`);
  // 3) di nuovo automatico
  await p.locator(R+`[data-u="r95set"][data-k="${i}|peso|auto"]`).click();await delay(300);

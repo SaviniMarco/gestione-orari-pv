@@ -74,7 +74,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  console.log(`PASS causali: ${cau.n} giornaliere e ${cau.nw} settimanali con modifica ed eliminazione`);
 
  // 6. Reparti: opzioni avanzate (continuità, prestiti, priorità) prima solo nella tabella classica.
- await p.evaluate(()=>gopvShowReparti());await p.locator('#p-rep393 .r393-colab summary').click();/* D-393 */
+ await p.evaluate(()=>gopvShowReparti());await p.locator('#p-rep393 [data-u="r95sel"][data-k="0"]').click();await p.locator('#p-rep393 .r393-colab summary').click();/* D-393 */
  await p.locator('#p-rep393 [data-r95advn^="0|priorita|"]').fill('7');await p.locator('#p-rep393 [data-r95advn^="0|priorita|"]').press('Tab');
  await p.locator('#p-rep393 [data-r95advn^="0|min_blocco_reparto_min|"]').fill('4,5');await p.locator('#p-rep393 [data-r95advn^="0|min_blocco_reparto_min|"]').press('Tab');
  await p.locator('#p-rep393 [data-r95advn^="0|max_persone_tollerate_giorno|"]').fill('99');await p.locator('#p-rep393 [data-r95advn^="0|max_persone_tollerate_giorno|"]').press('Tab');

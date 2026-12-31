@@ -47,6 +47,33 @@ function norma(f){const min=Math.max(0,int(f.min,0)),des=Math.max(min,int(f.des,
 const perSettimana=(p,ws)=>{const w=p?.settimane?.[ws];return w&&typeof w==='object'?{...p,fasce:w.fasce||p.fasce,giorni:w.giorni||{}}:p;};
 function rivedi(p,ws){if(!p.settimane||typeof p.settimane!=='object')p.settimane={};if(!p.settimane[ws])p.settimane[ws]=clone({fasce:p.fasce,giorni:p.giorni||{}});return p.settimane[ws];}
 function tornaBase(p,ws){if(p?.settimane){delete p.settimane[ws];if(!Object.keys(p.settimane).length)delete p.settimane;}}
+// ---------- «Tutti i giorni» e «Giorno diverso» (Marco 31/12) ----------
+/* Solo un modo di leggere e scrivere gli stessi dati: FERIALI fa da riga generale (GEN); un giorno è a parte se ha numeri suoi
+ * o se la persona lo ha appena separato (div). Niente si converte: finché non si cambia una riga il dato resta identico. */
+const canone=L=>JSON.stringify(sortF(L||[]).map(f=>[f.dal,f.al,int(f.min,0),int(f.des,0),int(f.obl,0),regolaMin(f),regolaDes(f),!!f.ind]));
+const NOMI={LUN:'Lunedì',MAR:'Martedì',MER:'Mercoledì',GIO:'Giovedì',VEN:'Venerdì',SAB:'Sabato',DOM:'Domenica',FESTIVI:'Festivi'},CORTI={LUN:'Lun',MAR:'Mar',MER:'Mer',GIO:'Gio',VEN:'Ven',SAB:'Sab',DOM:'Dom'};
+/** Righe da mostrare: [{k:'GEN'|giorno|'FESTIVI', nome, giorni, fasce (null = i festivi rimandano ad altro), fest}] */
+function gruppi(q,div,festa=true){const F=q.fasce.FERIALI||[],c=canone(F),sep=new Set(div||[]),out=[],insieme=[];const FS=q.fasce.FESTIVI??'DOM';
+ for(const d of DAYS){const L=d==='SAB'||d==='DOM'?q.fasce[d]||[]:q.giorni?.[d]||F;if(canone(L)!==c||sep.has(d))out.push({k:d,nome:NOMI[d],giorni:[d],fasce:L});else insieme.push(d);}
+ const prop=Array.isArray(FS),mostraF=prop?canone(FS)!==c||sep.has('FESTIVI'):FS==='chiuso'||(FS==='GIORNO'&&out.length>0);
+ const dom=out.find(x=>x.k==='DOM');if(FS==='DOM'&&dom)dom.nome='Domenica e festivi';
+ if(mostraF&&festa)out.push({k:'FESTIVI',nome:'Festivi',giorni:['DOM'],fasce:prop?FS:null,fest:prop?'PROPRIE':FS});
+ let nome='Tutti i giorni';if(insieme.length<7){const i=insieme.map(d=>DAYS.indexOf(d)),fila=i.length>2&&i.at(-1)-i[0]===i.length-1;nome=!i.length?'Altri giorni':fila?CORTI[insieme[0]]+'–'+CORTI[insieme.at(-1)]:'Altri giorni';if(dom&&prop&&!mostraF)nome+=' e festivi';}
+ // nessun giorno segue la riga generale: non la si mostra (il dato resta)
+ return(insieme.length?[{k:'GEN',nome,giorni:insieme,fasce:F}]:[]).concat(out);}
+/** Cambia le fasce di una riga: fn(elenco) lo modifica. Con GEN si aggiornano anche i giorni che la seguivano, e solo quelli. */
+function cambia(q,k,fn,div){if(!q.giorni)q.giorni={};
+ if(k==='GEN'){const seg=(gruppi(q,div).find(x=>x.k==='GEN')||{giorni:[]}).giorni,FS=q.fasce.FESTIVI,fe=Array.isArray(FS)&&canone(FS)===canone(q.fasce.FERIALI)&&!(div||[]).includes('FESTIVI');
+  // un feriale separato ma ancora uguale prende la sua copia, così non segue più
+  for(const d of FERIALI)if(!seg.includes(d)&&!q.giorni[d])q.giorni[d]=clone(q.fasce.FERIALI||[]);
+  const L=q.fasce.FERIALI=q.fasce.FERIALI||[];fn(L);for(const d of seg)if(d==='SAB'||d==='DOM')q.fasce[d]=clone(L);else delete q.giorni[d];if(fe)q.fasce.FESTIVI=clone(L);return L;}
+ let L;if(k==='SAB'||k==='DOM')L=q.fasce[k]=q.fasce[k]||[];else if(k==='FESTIVI')L=q.fasce.FESTIVI=Array.isArray(q.fasce.FESTIVI)?q.fasce.FESTIVI:[];else L=q.giorni[k]=q.giorni[k]||clone(q.fasce.FERIALI||[]);
+ fn(L);return L;}
+/** Il giorno torna a seguire la riga generale. */
+function riunisci(q,k){if(k==='SAB'||k==='DOM')q.fasce[k]=clone(q.fasce.FERIALI||[]);else if(k==='FESTIVI')q.fasce.FESTIVI='DOM';else if(q.giorni)delete q.giorni[k];}
+/** La settimana chiede cose diverse dalla base? */
+function diversa(p,ws){const w=p?.settimane?.[ws];if(!w)return false;const v=q=>{const F=q.fasce.FESTIVI??'DOM',g=d=>canone(q.giorni?.[d]||q.fasce.FERIALI);return JSON.stringify([FERIALI.map(g),canone(q.fasce.SAB),canone(q.fasce.DOM),Array.isArray(F)?canone(F):F==='DOM'?canone(q.fasce.DOM):F]);};
+ return v({fasce:w.fasce||p.fasce,giorni:w.giorni||{}})!==v(p);}
 function sortF(list){return list.slice().sort((a,b)=>sOf(a)-sOf(b));}
 
 // ---------- migrazione dai campi storici ----------
@@ -210,7 +237,7 @@ function validate(list){const errs=[];const L=list||[];
  const s=sortF(L);for(let i=1;i<s.length;i++)if(sOf(s[i])<eOf(s[i-1]))errs.push(`Le fasce ${s[i-1].dal||'apertura'}–${s[i-1].al||'chiusura'} e ${s[i].dal||'apertura'}–${s[i].al||'chiusura'} si sovrappongono: in ogni momento vale una sola fascia.`);
  return errs;}
 
-const api={riparto,regolaMin,regolaDes,setRegola,setPersone,norma,perSettimana,rivedi,tornaBase,eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
+const api={riparto,regolaMin,regolaDes,setRegola,setPersone,norma,perSettimana,rivedi,tornaBase,gruppi,cambia,riunisci,diversa,canone,NOMI,eCassa,repartiCassa,migraCassa,inCassa,autoPesi,DAYS,TYPES,isV2,migrate395,fascia,legacySig,fromLegacy,blank,ensure,ensureAll,syncLegacy,dayFasce,weekFasce,typeOf,compileGroup,compilePayload,reqAt,modeOf,pctOf,reducedPct,generalMode,PCTS,overrideHour,validate,dateOf,clock,tm,sortF,clone};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPV95Presidi=api;
 })(typeof window!=='undefined'?window:globalThis);
