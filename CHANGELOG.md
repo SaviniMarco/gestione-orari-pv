@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## 99.7.1 (in sviluppo, non ancora in un installer) — Fasce orarie modificabili in «Ore e copertura» (PR #26; motore v99.7, NB-99.7 invariati)
+- In «Ore e copertura», tabella «Persone per reparto»: inizio e fine di ogni fascia si cambiano nella riga, con «+ fascia» e «✕» per aggiungere e togliere. Vale solo per la settimana aperta, come minimo e «vorrei»; accanto si legge com’è di solito. Le fasce di sempre restano in «Reparti».
+- «Giorno per giorno» (prima «fasce») apre il reparto per dare fasce diverse a un solo giorno; se un giorno ha già fasce proprie, la tabella lo dice.
+- «Aggiungi fascia» divide l’ultima anche quando finisce all’orario di chiusura scritto in chiaro (prima ne creava una dopo la chiusura).
+
 ## 99.7.0 (29/12/2026) — La base, la settimana in cinque passi, copertura per fascia (PR #26; motore v99.7, NB-99.7)
 - **Su Colab va caricato il notebook NB-99.7.** Il motore è cambiato.
 - Menu in tre parti. **La settimana**: 1 Giorni e orari, 2 Assenze e lavori, 3 Ore e copertura, 4 Crea l’orario, 5 Controlla e pubblica. **La base**: Negozio e orari, Dipendenti, Reparti, Regole, Budget e ingressi, Lavori ricorrenti. **Archivio**: calendario, report, Excel, backup. Le pagine di prima ci sono tutte; Ferie e assenze, Calcolo e risultato di Colab, Verifica e pubblica sono schede dentro il loro passo (D-449).

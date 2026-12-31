@@ -62,11 +62,14 @@ function target(p,c){if(c.r95tab==='FERIALI'&&c.r95day){if(!p.giorni[c.r95day])p
 const tabLabel=c=>c.r95tab==='FERIALI'&&c.r95day?({LUN:'Lunedì',MAR:'Martedì',MER:'Mercoledì',GIO:'Giovedì',VEN:'Venerdì'})[c.r95day]:TABS.find(t=>t[0]===c.r95tab)[1];
 
 /** D-395: orari della tendina (ogni 30 minuti nell'apertura del tipo di giorno; il valore salvato resta anche se fuori passo). */
-function openOf(D,c){const d=c.r95tab==='FERIALI'?(c.r95day||'LUN'):c.r95tab==='FESTIVI'?'DOM':c.r95tab;const o=root.GOPVOpening?.base?.(D,d);
+function openOf(D,c){if(c.r95wk&&D.week_start&&c.r95tab!=='FESTIVI'&&root.GOPVOpening?.effective){// settimana: gli orari veri di quei giorni (dal primo che apre all'ultimo che chiude)
+  let a=null,b=null;for(const d of c.r95tab==='FERIALI'?(c.r95day?[c.r95day]:DAYS.slice(0,5)):[c.r95tab]){let o=null;try{o=root.GOPVOpening.effective(D,d);}catch(_){}if(!o)continue;const x=P.tm(o.a),y=o.b==='24:00'?1440:P.tm(o.b);if(x==null||y==null)continue;a=a==null?x:Math.min(a,x);b=b==null?y:Math.max(b,y);}
+  if(a!=null)return[a,b];}
+ const d=c.r95tab==='FERIALI'?(c.r95day||'LUN'):c.r95tab==='FESTIVI'?'DOM':c.r95tab;const o=root.GOPVOpening?.base?.(D,d);
  const a=o?P.tm(o.a):9*60,b=o?(o.b==='24:00'?1440:P.tm(o.b)):21*60;return[a??540,b??1260];}
-function timeSel(i,k,f,val,open){const opts=[];for(let m=Math.ceil(open[0]/30)*30;m<=open[1];m+=30)opts.push(hm(m));if(val&&!opts.includes(val)){opts.push(val);opts.sort();}
+function timeSel(i,k,f,val,open,nome){const opts=[];for(let m=Math.ceil(open[0]/30)*30;m<=open[1];m+=30)opts.push(hm(m));if(val&&!opts.includes(val)){opts.push(val);opts.sort();}
  const first=f==='dal'?'apertura':'chiusura';
- return`<select class="t" data-r95f="${i}|${k}|${f}" aria-label="${f==='dal'?'Dalle':'Alle'}, fascia ${k+1}"><option value=""${val?'':' selected'}>${first}</option>${opts.map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}</select>`;}
+ return`<select class="t" data-r95f="${i}|${k}|${f}" aria-label="${f==='dal'?'Dalle':'Alle'}, ${nome?esc(nome)+', ':''}fascia ${k+1}"><option value=""${val?'':' selected'}>${first}</option>${opts.map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}</select>`;}
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const REG=[[100,'fisso'],...P.PCTS.filter(v=>v<100).map(v=>[v,`può scendere al ${v}%`]),[0,'se possibile']];
 /** D-449: numero di persone + regola, uguale per minimo e vorrei. Usata dalla scheda del reparto e dalla settimana. */
@@ -311,8 +314,8 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;i
   // D-395: la nuova fascia parte da dove finisce l'ultima, dura un'ora (o fino alla chiusura) e copia i suoi numeri.
   // Se l'ultima arriva già alla chiusura, la divide: l'ultima finisce un'ora dopo il suo inizio, la nuova va fino alla chiusura.
   const open=openOf(D0,c);
-  if(last&&last.al===''){const s0=last.dal===''?open[0]:P.tm(last.dal);if(s0==null||s0+60>=open[1]){err(b.closest('.ui90')||document,'L’ultima fascia è già di un’ora o meno: non si può dividere.');return true;}
-   const cut=hm(s0+60);editF(p=>{const L=target(p,c),k=L.findIndex(x=>x.dal===last.dal&&x.al==='');if(k<0)return;L[k].al=cut;L.push({...P.clone(last),dal:cut,al:''});});return true;}
+  if(last&&(last.al===''||P.tm(last.al)>=open[1])){const s0=last.dal===''?open[0]:P.tm(last.dal);if(s0==null||s0+60>=open[1]){err(b.closest('.ui90')||document,'L’ultima fascia è già di un’ora o meno: non si può dividere.');return true;}
+   const cut=hm(s0+60),fine=last.al;editF(p=>{const L=target(p,c),k=L.findIndex(x=>x.dal===last.dal&&x.al===fine);if(k<0)return;L[k].al=cut;L.push({...P.clone(last),dal:cut,al:fine});});return true;}
   const st=last?P.tm(last.al):open[0],en=st!=null&&st+60<open[1]?hm(st+60):'';
   editF(p=>{target(p,c).push(last?{...P.clone(last),dal:last.al,al:en}:P.fascia('',en,1,1,1));});return true;}
  if(a==='r95delf'){const k=+rest;editF(p=>{target(p,c).splice(k,1);});return true;}
@@ -332,5 +335,5 @@ function action(a,b,c){const D0=U.state();if(!a.startsWith('r95'))return false;i
  return false;}
 function topicSummary(D){P.ensureAll(D);const gs=D.gruppi_presidio||[],on=gs.filter(g=>g.presidio_v95.attivo&&g.presidio_v95.pianificato);
  return`${gs.length} reparti · ${on.length} con presidio attivo${gs.length?': '+esc(gs.slice(0,4).map(g=>g.nome).join(', '))+(gs.length>4?'…':''):''} (minimi ${gmode(D)==='off'?'spenti':'accesi'})`;}
-root.GOPV95RepartiUI={css,cella,AIUTO,render,onChange,action,topicSummary};
+root.GOPV95RepartiUI={css,cella,timeSel,openOf,AIUTO,render,onChange,action,topicSummary};
 })(typeof window!=='undefined'?window:globalThis);

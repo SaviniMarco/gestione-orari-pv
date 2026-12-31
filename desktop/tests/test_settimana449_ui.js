@@ -39,6 +39,19 @@ async function start(){const home=fs.mkdtempSync(path.join(os.tmpdir(),'flu-'));
  await p.evaluate(()=>document.activeElement?.blur());await p.keyboard.press('Control+z');await delay(900);a.equal((await st()).y[0],2,'Annulla');
  await p.locator('#p-cop449 [data-u="base449"]').click();await delay(900);s=await st();a.equal(s.wk,false);a.deepEqual(s.y,s0.y);
  console.log('PASS Ore e copertura: minimo fisso o al 90%, vorrei all’80% solo per questa settimana; ore che non bastano dette subito; ritorno alla base');
+ // fasce orarie nella riga (Marco 31/12): cambia, aggiungi, togli; solo questa settimana, sabato e domenica compresi
+ const F0=()=>p.evaluate(i=>{const g=D.gruppi_presidio[i],q=GOPV94Prepare.compute().payload.gruppi_presidio.find(z=>z.nome===g.nome);const o=x=>q.fasce_v95[x].map(y=>y.dal+'-'+y.al);return {base:JSON.stringify([g.presidio_v95.fasce,g.presidio_v95.giorni]),lun:o('LUN'),ven:o('VEN'),sab:o('SAB')};},+key[0]);
+ const o0=await F0(),q=(k,c)=>p.locator(`#p-cop449 [data-r95f="${key[0]}|${k}|${c}"]`),err=()=>p.locator('#p-cop449 [data-err="r95"]').innerText(),piu=()=>p.locator(`#p-cop449 [data-u="r95addf"][data-k="${key[0]}"]`).click();
+ await q(0,'dal').selectOption('10:00');await delay(500);await q(0,'al').selectOption('13:00');await delay(500);await piu();await delay(500);await q(1,'al').selectOption('18:00');await delay(700);
+ let o=await F0();a.deepEqual(o.lun,['10:00-13:00','13:00-18:00']);a.deepEqual(o.ven,o.lun);a.deepEqual(o.sab,o0.sab);a.equal(o.base,o0.base,'fasce di sempre invariate');a.match(await p.locator(`#p-cop449 tr[data-key="${key[0]}|0"]`).innerText(),/di solito/);
+ await q(1,'dal').selectOption('12:00');await delay(500);a.ok((await err()).length>5,'fasce sovrapposte: spiegato');a.deepEqual((await F0()).lun,o.lun,'non salvate');await q(1,'dal').selectOption('13:00');await delay(500);
+ await p.locator(`#p-cop449 [data-u="r95delf"][data-k="${key[0]}|0"]`).click();await delay(600);a.deepEqual((await F0()).lun,['13:00-18:00']);
+ await p.locator(`#p-cop449 [data-u="r95delf"][data-k="${key[0]}|0"]`).click();await delay(600);a.deepEqual((await F0()).lun,[]);await piu();await delay(600);a.equal((await F0()).lun.length,1,'da nessuna fascia si riparte');
+ // ultima fascia fino alla chiusura scritta in chiaro: si divide, non ne nasce una dopo la chiusura
+ await p.locator('#p-cop449 [data-u="base449"]').click();await delay(700);await p.locator('#p-cop449 [data-u="r95tab"][data-k="SAB"]').click();await delay(500);
+ const fine=await q(0,'al').locator('option').last().getAttribute('value');await q(0,'al').selectOption(fine);await delay(500);await piu();await delay(700);o=await F0();a.equal(o.sab.length,2);a.ok(o.sab[1].endsWith('-'+fine),JSON.stringify([o.sab,fine]));a.deepEqual(o.lun,o0.lun);
+ await p.locator('#p-cop449 [data-u="base449"]').click();await delay(700);a.deepEqual(await F0(),o0,'ritorno ai valori di sempre');await p.locator('#p-cop449 [data-u="r95tab"][data-k="FERIALI"]').click();await delay(400);
+ console.log('PASS fasce orarie nella riga: cambia, aggiungi, togli, solo per la settimana; errori spiegati; ritorno ai valori di sempre');
  // minimi spenti: si accendono da qui
  await p.evaluate(()=>GOPVUI.commit(D=>{D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto='off';}));await delay(700);await p.locator('#p-cop449 [data-c441-on]').click();await delay(700);
  a.equal(await p.evaluate(()=>D.scheduler_cfg.rules_v61.vincoli.presidio_min_reparto),'hard');a.equal(await p.locator('#p-cop449 [data-c441-on]').count(),0);console.log('PASS minimi dei reparti spenti: si accendono da Ore e copertura');

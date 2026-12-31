@@ -80,16 +80,21 @@ const usati=D=>(D.gruppi_presidio||[]).map((g,i)=>({g,i,p:g.presidio_v95})).filt
 const stesso=(a,b)=>!!a&&!!b&&a.min===b.min&&a.des===b.des&&P().regolaMin(a)===P().regolaMin(b)&&P().regolaDes(a)===P().regolaDes(b)&&a.dal===b.dal&&a.al===b.al;
 /** Tutti i reparti, una riga per fascia: si scrive subito, vale solo per questa settimana (presidio_v95.settimane). */
 function repartiHtml(c,D,dis){const X=P(),ws=D.week_start,L=usati(D),t=c.r95tab,reg=n=>n===100?'fisso':n?n+'%':'se possibile';if(!L.length)return '<p class="u-note">Nessun reparto da coprire.</p>';
- const giorno=c.r95day,righe=L.map(({g,i,p})=>{const w=X.perSettimana(p,ws),leg=(q,b)=>t==='FERIALI'?(giorno&&q.giorni?.[giorno])||q.fasce.FERIALI||[]:Array.isArray(q.fasce[t])?q.fasce[t]:b,fs=leg(w,null),base=leg(p,[]);
+ const giorno=c.r95day,open=RU().openOf(D,c),righe=L.map(({g,i,p})=>{const w=X.perSettimana(p,ws),leg=(q,b)=>t==='FERIALI'?(giorno&&q.giorni?.[giorno])||q.fasce.FERIALI||[]:Array.isArray(q.fasce[t])?q.fasce[t]:b,fs=leg(w,null),base=leg(p,[]);
   if(!fs)return `<tr><th scope="row">${esc(g.nome)}</th><td colspan="4" class="u-muted">come ${w.fasce.FESTIVI==='DOM'?'la domenica':w.fasce.FESTIVI==='GIORNO'?'il giorno della settimana':'negozio chiuso'}</td></tr>`;
-  if(!fs.length)return `<tr><th scope="row">${esc(g.nome)}</th><td colspan="4" class="u-muted">nessuna fascia: non richiesto</td></tr>`;
-  return fs.map((x,k)=>{const b=base[k],ug=stesso(x,b);let cel=RU().cella(i,k,x,'min',g.nome)+RU().cella(i,k,x,'des',g.nome);if(dis)cel=cel.replace(/<(input|select)/g,'<$1 disabled');
-   return `<tr data-key="${i}|${k}" class="${ug?'':'diff'}">${k?'':`<th scope="row" rowspan="${fs.length}">${esc(g.nome)} <button type="button" class="ds-btn link" data-reparto449="${esc(g.nome)}" title="Aggiungi o togli fasce">fasce</button></th>`}<td>${esc((x.dal||'apertura')+'–'+(x.al||'chiusura'))}</td>${cel}<td class="u-muted">${ug?'':b?`di solito ${b.min} (${reg(X.regolaMin(b))}) e ${b.des} (${reg(X.regolaDes(b))})`:'di solito niente'}</td></tr>`;}).join('');}).join('');
+  // le fasce si scrivono qui (31/12): stesso dato della scheda del reparto, solo per questa settimana
+  const base1=base||[],ug=fs.length===base1.length&&fs.every((x,k)=>stesso(x,base1[k])),propri=t==='FERIALI'?DAYS.slice(0,5).filter(d=>w.giorni?.[d]):[],n=Math.max(1,fs.length);
+  const piu=dis?'':`<button type="button" class="ds-btn link" data-u="r95addf" data-k="${i}" aria-label="Aggiungi fascia, ${esc(g.nome)}">+ fascia</button>`;
+  const nome=`<th scope="row" rowspan="${n}">${esc(g.nome)}<div class="s449-az">${piu}${t==='FERIALI'?`<button type="button" class="ds-btn link" data-reparto449="${esc(g.nome)}" title="Fasce diverse in un solo giorno">giorno per giorno</button>`:''}</div>${propri.length?`<small class="s449-frase">${propri.map(d=>DL[d]).join(', ')}: fasce proprie, qui non cambiano</small>`:''}</th>`;
+  const solito=ug?'':`<td class="u-muted" rowspan="${n}">di solito ${base1.length?base1.map(b=>`${esc((b.dal||'apertura')+'–'+(b.al||'chiusura'))}: ${b.min} (${reg(X.regolaMin(b))})${b.des>b.min?` e ${b.des} (${reg(X.regolaDes(b))})`:''}`).join('<br>'):'niente'}</td>`,vuota=`<td rowspan="${n}"></td>`;
+  if(!fs.length)return `<tr class="${ug?'':'diff'}">${nome}<td colspan="3" class="u-muted">nessuna fascia: non richiesto</td>${solito||vuota}</tr>`;
+  return fs.map((x,k)=>{let cel=`<td class="s449-ore">${RU().timeSel(i,k,'dal',x.dal,open,g.nome)}–${RU().timeSel(i,k,'al',x.al,open,g.nome)}${dis?'':` <button type="button" class="ds-btn link" data-u="r95delf" data-k="${i}|${k}" title="Togli fascia" aria-label="Togli fascia ${k+1}, ${esc(g.nome)}">✕</button>`}</td>`+RU().cella(i,k,x,'min',g.nome)+RU().cella(i,k,x,'des',g.nome);if(dis)cel=cel.replace(/<(input|select)/g,'<$1 disabled');
+   return `<tr data-key="${i}|${k}" class="${ug?'':'diff'}">${k?'':nome}${cel}${k?'':solito||vuota}</tr>`;}).join('');}).join('');
  const mod=L.some(x=>x.p.settimane?.[ws]);
  return `<div class="r95-tabs" role="tablist">${TIPI.filter(([k])=>k!=='FESTIVI'||conFesta(D)||t===k).map(([k,l])=>`<button type="button" role="tab" data-u="r95tab" data-k="${k}" class="${t===k?'on':''}" aria-selected="${t===k}">${l}</button>`).join('')}</div>
  <table class="u-tab s449-rep"><thead><tr><th>Reparto</th><th>Quando</th><th>Minimo</th><th>Vorrei</th><th></th></tr></thead><tbody>${righe}</tbody></table>
  <div class="u-err" data-err="r95" role="alert"></div>
- <p class="u-note">${RU().AIUTO}</p>${mod&&!dis?'<button type="button" class="ds-btn sec" data-u="base449">Torna ai valori di base</button>':'<p class="u-note">Valori di base. Se cambi qualcosa vale solo per questa settimana.</p>'}`;}
+ <p class="u-note">${RU().AIUTO}</p>${mod&&!dis?'<button type="button" class="ds-btn sec" data-u="base449">Torna ai valori di sempre</button>':'<p class="u-note">Valori di sempre. Se cambi orari o persone, vale solo per questa settimana; quelli di sempre si cambiano in «Reparti».</p>'}`;}
 /** Persone per ora nel giorno scelto (obiettivo della curva) e come si dividerebbero tra i reparti nell’ora di punta. */
 function giornoHtml(c,D){let m=null;try{m=root.GOPV100Curve.compute(D);}catch(_){return '';}const pg=m.summary.per_giorno||{},ap=DAYS.filter(g=>pg[g]?.aperto);if(!ap.length)return '';
  if(!ap.includes(c.g449))c.g449=ap.reduce((a,b)=>(pg[b].obiettivo||0)>(pg[a].obiettivo||0)?b:a,ap[0]);const g=c.g449,R=m.rows.filter(r=>r.day===g),val=r=>+(r.sent??r.auto??r.minimum)||0,mx=Math.max(1,...R.map(val));if(!R.length)return '';
@@ -104,7 +109,7 @@ function copertura(c,D){if(!D?.week_start)return '<div class="u-page"><p class="
  const dis=chiusa(D)?'disabled':'';let M=null;try{M=root.GOPVWeek?.model(D);}catch(_){}
  return `<div class="u-page s449">${barra(D,'ore')}${U.head({title:'Ore e copertura',sub:`${esc(U.weekLabel(D))} · dal budget alle ore, dalle ore alle persone in ogni reparto`,actions:`<button type="button" class="ds-btn sec" ${U.go('gopvShowReparti')}>Reparti di sempre →</button>`})}${blocco(D)}
  ${notaMinimi(D)}${root.GOPVCopertura441?.prepHtml(D,dis)||''}${esitoHtml(D)}
- <div class="s101-card" data-s449="reparti"><h2>Persone per reparto</h2>${repartiHtml(c,D,dis)}</div>
+ <div class="s101-card" data-s449="reparti"><h2>Persone per reparto <small class="u-muted">solo per questa settimana</small></h2>${repartiHtml(c,D,dis)}</div>
  ${S1().ripHtml(D,dis)}${giornoHtml(c,D)}
  <div class="s101-card" data-s449="budget"><h2>Budget e produttività</h2>${S1().budgetHtml(D,M)}</div>${piede('ore')}</div>`;}
 
@@ -142,7 +147,7 @@ if(typeof document!=='undefined'){
   b=q('[data-s449-avanti]');if(b){const n=+b.dataset.s449Avanti;if(fatti(U.state())<n)U.commit(D=>{(D.passi_v449=D.passi_v449||{})[D.week_start]=n;});root[PASSI[n][2]]?.();return;}
   b=q('[data-reparto449]');if(b){root.gopvOpenReparto?.(b.dataset.reparto449,{settimana:true});}});
  const css=document.createElement('style');css.textContent=`.s449-piede{display:flex;justify-content:space-between;margin:14px 0 6px}.s449-fo{display:flex;gap:6px;white-space:nowrap}.s449-fo label{font-size:12px;color:var(--ds-muted)}.s449-fo input{width:34px;text-align:right;color:var(--ds-ink)}.s449-frase{display:block;margin-top:2px;color:var(--ds-muted)}
-.s449-ass th{text-align:left;font-weight:600;width:220px}.s449-rep th[scope=row]{text-align:left;vertical-align:top}.s449-rep tr.diff td{background:#fff8e6}.s449-esito ul{margin:4px 0 4px 18px;padding:0}.s449-esito small{color:var(--ds-muted)}
+.s449-ass th{text-align:left;font-weight:600;width:220px}.s449-rep th[scope=row]{text-align:left;vertical-align:top}.s449-ore{white-space:nowrap}.s449-az{display:flex;gap:10px;font-weight:400;font-size:12px}.s449-az .ds-btn,.s449-ore .ds-btn{padding:2px 0;min-height:0}.s449-az .ds-btn{font-size:12px}.s449-rep select{max-width:150px}@media(min-width:1300px){.s449-rep .r449-c{white-space:nowrap}}.s449 h2 small{font-weight:400}.s449-rep tr.diff td{background:#fff8e6}.s449-esito ul{margin:4px 0 4px 18px;padding:0}.s449-esito small{color:var(--ds-muted)}
 .s449-bar{display:flex;align-items:flex-end;gap:6px;height:130px;margin:10px 0 8px;max-width:760px}.s449-bar>div{flex:1;text-align:center;font-size:12px;display:flex;flex-direction:column;justify-content:flex-end}.s449-bar i{display:block;background:var(--ds-acc);border-radius:3px 3px 0 0}.s449-bar span{color:var(--ds-muted);margin-top:2px}
 .s449 .s101-opens{max-width:none}`;document.head.append(css);}
 root.GOPVSettimana449={PASSI,fatti,piede,foCella,foData,scriviFo,assenzeHtml,esito,accendiMinimi,minimi,notaMinimi,bastano};
