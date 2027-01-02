@@ -813,6 +813,16 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             try:
                 solver, giri, secondi = _v433_copri_obblighi(model, expr, solver, cfg, max(slice_s * 0.6, slice_s - (time.monotonic() - started - elapsed)), vicinati, limite)
                 row.update(iniziale=iniziale, giri=giri, riparazione_s=secondi)
+                resto = slice_s - (time.monotonic() - started - elapsed)
+                if solver.Value(expr) < limite - 0.5 and resto >= 10 and not _V96.stop_requested:
+                    # D-452: quello che manca non e' una persona in una fascia (es. troppi turni con pausa per qualcuno) e i giri
+                    # per giorno non lo vedono: la quota che resta va alla ricerca su tutta la settimana, da dove si e' arrivati.
+                    _v91_set_hint_from(model, solver)
+                    ancora = _v91_new_solver(cfg, resto)
+                    st2 = ancora.StatusName(_V96.solve(ancora, model))
+                    if st2 in ('OPTIMAL', 'FEASIBLE') and ancora.Value(expr) >= solver.Value(expr):
+                        solver, limite = ancora, min(limite, ancora.BestObjectiveBound())
+                    row['seconda_ricerca_s'] = round(ancora.WallTime(), 2)
                 if solver.Value(expr) >= limite - 0.5:
                     st = row['stato'] = 'OPTIMAL'  # raggiunto il limite dimostrato sulla settimana intera
             except Exception as exc:  # una rifinitura non deve mai far perdere l'orario gia' trovato
@@ -8408,7 +8418,7 @@ def _v451_minimi_mancati(original, out):
 
 def _v451_testo(m):
     h = lambda v: f'{v:g}'.replace('.', ',')
-    return f"{h(m['ore_persona'])} ore (" + ', '.join(f"{k} {h(v)}" for k, v in m['per_reparto'].items()) + ')'
+    return f"{h(m['ore_persona'])} {'ora' if m['ore_persona'] == 1 else 'ore'} (" + ', '.join(f"{k} {h(v)}" for k, v in m['per_reparto'].items()) + ')'
 
 
 def _v451_minimi_ridotti(clean, strict, started, original_limit, allow_overtime, overtime_max_h, solution_label, label_full, limit_key):
@@ -8538,6 +8548,11 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit))
         if repair:
             strict_cfg['_v91_first_tier_cap_s'] = max(5.0, min(original_limit, probe_limit, original_limit * 0.35))
+            if _v451_ha_minimi_fissi(clean):
+                # D-451: se con tutti i minimi fissi il primo orario non arriva presto, la ricerca che li copre il piu' possibile
+                # rende di piu' e puo' arrivare a coprirli tutti: le serve il tempo. Ravenna, caso difficile: 1 h mancata con il
+                # 35% speso qui, 0 h dandole tutto il tempo.
+                strict_cfg['_v91_first_tier_cap_s'] = min(strict_cfg['_v91_first_tier_cap_s'], max(180.0, original_limit * 0.12))
             if original_limit * 0.65 < 30:
                 # v94: con meno di ~46 s la ripartenza dall'orario con mancanze non e' possibile (servono 30 s): la ricerca
                 # completa puo' proseguire fino al 60% del tempo se non ha ancora una soluzione. Misurato su org10 a 15 s:
@@ -8989,7 +9004,7 @@ def _v93_esito(data, out, is_a):
         mf = manc.get('minimi_fissi')
         if mf and mf.get('ore_persona'):
             msg = ('Orario con tutte le ore di contratto. I minimi fissi non ' + ("possono stare tutti insieme (dimostrato)" if strict == 'INFEASIBLE'
-                   else "sono stati coperti tutti") + ': mancano ' + _v451_testo(mf) + '. Il resto segue budget e ingressi.')
+                   else "sono stati coperti tutti") + (': manca ' if mf['ore_persona'] == 1 else ': mancano ') + _v451_testo(mf) + '. Il resto segue budget e ingressi.')
         elif strict in ('INFEASIBLE', 'INPUT_ERROR'):
             msg = ('Orario parziale con turni effettivi e mancanze dichiarate. L\'orario completo e\' dimostrato impossibile '
                    'con le regole e le persone di questa settimana: vedere le mancanze.')
