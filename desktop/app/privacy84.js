@@ -21,6 +21,10 @@ function anonymize(payload,state){
   if(p?.nome&&p.nome!==name)nameMap.set(p.nome,v);
   identity(p?.employee_id);
  }
+ // D-444: persone rinominate: le settimane salvate prima hanno ancora il nome vecchio, si riconoscono dal codice interno
+ const byId=new Map(Object.entries(state.turni_db||{}).map(([n,p])=>[String(p?.employee_id||''),nameMap.get(n)]).filter(([i])=>i));
+ const storica=(n,r)=>{const v=byId.get(String(r?.employee_id||''));if(v&&!nameMap.has(n))nameMap.set(n,v);person(n);identity(r?.employee_id);};
+ for(const p of [payload.produttivita_v62,payload.produttivita_v63])for(const [n,r] of Object.entries(p?.rotazioni_week?.dipendenti||{}))storica(n,r);
  for(const e of payload.dipendenti||[]){person(e.nome);identity(e.employee_id);}
  for(const cal of [payload.calendar_v62,payload.calendar_v63]){
   for(const people of Object.values(cal?.ferie_annuali||{}))for(const n of Object.keys(people||{}))person(n);
@@ -28,7 +32,7 @@ function anonymize(payload,state){
  }
  for(const rot of [payload.rotazioni_v62,payload.rotazioni_v63]){
   for(const week of [...Object.values(rot?.rotazioni_history||{}),...Object.values(rot?.rotazioni_draft||{}),rot?.week_current]){
-   for(const [n,r] of Object.entries(week?.dipendenti||{})){person(n);identity(r?.employee_id);}
+   for(const [n,r] of Object.entries(week?.dipendenti||{}))storica(n,r);
   }
   for(const ws of [rot?.storico_turni,rot?.storico_turni_draft])for(const week of Object.values(ws||{}))for(const day of Object.values(week||{})){
    if(Array.isArray(day))for(const r of day)person(r?.dipendente||r?.nome);

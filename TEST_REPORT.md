@@ -1,5 +1,136 @@
 # TEST_REPORT.md
 
+## Stampe per dipendente e per reparto (2026-12-16, stesso ambiente)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit ded0c77): **174 PASS, 0 FAIL, 0 SKIP** (test_stabilita91 verde in questo giro: resta sensibile al tempo di calcolo).
+- test_stampe98_ui: 13 documenti, anteprime «Foglio per dipendente» (una persona: attività nella sua fascia poi reparto; tutte) e «Presenze per reparto» (un giorno con «In attività»; tutti i giorni). Prima della modifica fallisce (11 documenti).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
+## Revisione UX/UI, ciclo 2 (2026-12-16, stesso ambiente: Linux 4 CPU, Node 22, Chromium, OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2651e79): **173 PASS, 1 FAIL, 0 SKIP**.
+  - `test_stabilita91.py` (prestazioni, non bloccante): 80% contro soglia 85%; ripetuto da solo: 59% (FAIL). Motore e test non modificati da 00ec1c0 (dove il secondo giro dava 87%); sulla base 265d933 FAIL 79%. Instabile per tempo di calcolo, non legato al ciclo 2 (solo interfaccia). Non nascosto, da tenere sotto osservazione.
+- **Test aggiornati** (requisito cambiato, nessuna soglia): test_shell89 (13 voci di menu), test_resoconto99_ui (Resoconto aperto dalla scheda di Report), test_salvataggi97_ui (singolare «1 settimana»).
+- **Prova grafica** test_ux_grafica_ui 80/80; misure: 0 scorrimenti orizzontali e 0 testi sotto 11 px su 14 schermate a 1366×768 e 1920×1080.
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
+## Revisione UX/UI, consegna A+B (2026-12-15, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (174 file, commit 2359a16): **172 PASS, 2 FAIL, 0 SKIP**.
+  - `test_ev_excel.js`: difetto reale della correzione UX-A (accettava un codice attività inventato anche con attività già presenti). Corretto in b392ff9; il test passa, `test_ux_a_master` aggiornato con il caso.
+  - `test_stabilita91.py` (prestazioni, non bloccante; motore non modificato): 83% contro soglia 85%. Ripetuto: PASS (87%). Sulla base 265d933 nello stesso container: FAIL (79%). Intermittente per tempo di calcolo, non una regressione.
+- **Nuovi test**: test_ux_a_master (fallisce su 265d933), test_ux_a_ui (percorso Excel unico A→B; fallisce su 265d933, con ogni correzione 3.1→3.3 aggiunta fallisce al punto successivo), test_ux_grafica_ui (80 combinazioni Home e Pianificazione: 80/80).
+- **Test aggiornati solo nelle etichette** (requisito cambiato, nessuna soglia): test_ev_flusso_ui (4 fasi), test_settimane95_ui (stati senza lettere).
+- **3.5**: 28/28 test CS/CR/AU verdi. **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
+## 98.6.0 · Audit «coerenza simultanea» del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, primo giro, prestazioni comprese** (171 file): **170 PASS, 1 FAIL, 0 SKIP**. FAIL = `test_cs_percorso_ui.js` passo 12: difetto del test (motore lanciato in modo bloccante per 240 s, salvataggio della pagina scaduto e poi conflitto di revisione); corretto con motore asincrono, poi 18/18 PASS a tempi pieni. Nessuna soglia cambiata.
+- **Nuovi test** (6 file): test_cs_anomalie (fallisce su 98.5.0), test_cs_anomalie_ui (fallisce su 98.5.0), test_cs_fasce, test_cs_verificatore (5000 combinazioni, 85.978 quarti d'ora, 0 falsi verdi, 0 falsi rossi), test_cs_proprieta (225 negozi 5–40 persone, 66.752 verifiche, 0 anomalie), test_cs_percorso_ui (18 passi, motore reale; su 98.5.0 fallisce al passo 5).
+- Confronto per giorno (`tests/bench/cs_confronto_versioni.js`): 98.5.0 non segnalava 1.124 giorni su 2.764 con mancanza certa; 98.6.0 0.
+- **Motore**: non modificato (v98.4, NB-98.4). **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
+## 98.5.0 · Audit coerenza risorse del 14/12 (2026-12-14, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa sulla versione finale, primo giro, prestazioni comprese** (165 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **165 PASS, 0 FAIL, 0 SKIP**, 80 minuti. Nessuna ripetizione, nessuna soglia cambiata, nessun test tolto.
+  - Sorvegliati: test_stabilita91.py PASS, test_equita96.py PASS (24 controlli), test_spezzati344.py PASS, test_salvataggi97_ui.js PASS (6), test_solver79.py PASS, ciclo Colab reale PASS (374 s), ciclo RC PASS, attività fuori orario (test_ev_motore_fuori.py) PASS, migrazione e matrice PASS.
+  - Intermittenti dei giri precedenti (spezzati344, salvataggi97_ui, equita96): verdi in questo giro; restano classificati come sensibili al tempo di calcolo/avvio (non difetti funzionali), un giro verde non li rende stabili.
+- **Nuovi test** (10 file): test_cr_ferie, test_cr_bilancio, test_cr_regole, test_cr_permessi_controllo, test_cr_preventivo, test_cr_sostituzioni_ui, test_cr_proprieta, test_cr_ridisegno_ui, test_cr_import_attivita_ui (motore reale), test_cr_store_manager_ui (23 passi, motore reale). Ognuno fallisce sul codice di prima (8ac006e o, per CR-12…CR-14, prima della correzione) e passa dopo.
+- **Proprietà con seed**: 1200 combinazioni (5–40 persone) 14 014 verifiche, 0 anomalie; 3000 combinazioni (seed 10001) 0 anomalie; codice di partenza 5041 anomalie.
+- **Run-ci 98.4.0** (Marco): test-1 2 FAIL. test_ev_sostituzioni_ui = difetto vero CR-10 (corretto). test_ev_ciclo_colab_ui = limite di tempo del motore su CPU lenta; motori 98.3/98.4 confrontati sullo stesso file (nessuna regressione); spostato tra i test di prestazione non bloccanti per decisione di Marco (D-317).
+- **Motore**: non modificato (v98.4, NB-98.4); notebook da non risincronizzare. test_solver79 e ciclo export → motore → import verdi.
+- **Prestazioni prima/dopo**: `docs/AUDIT_COERENZA_RISORSE.md` §9 (invariate, simulazione ferie 1,6 → 5,6 ms).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale.
+
+## 98.4.0 · Audit indipendente del 13/12 (2026-12-13, Linux 4 CPU, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa, prestazioni comprese** (153 file: Node, Python, Playwright, server/SQLite, migrazione, salvataggi/ripristino, motore reale, notebook): **148 PASS, 5 FAIL** al primo giro.
+  - test_calcoli96_ui.js: attendeva ancora «motore v98.2» → v98.4 (cambio di versione).
+  - test_messaggi323.js: il nuovo errore FUORI_CONTRATTO non aveva spiegazione nel blocco di validazione → aggiunto (799f39b). Difetto vero, trovato dalla suite.
+  - test_stabilita91.py (prestazioni): 84% contro soglia 85%; 98.3.0 nelle stesse condizioni 99%. **Regressione del motore** dovuta al nuovo vincolo chiavi (una variabile per fascia) → corretta (27b459d). Dopo, alternando le due versioni: 90% e 96% contro 92% e 95% della 98.3.0.
+  - test_spezzati344.py: scarto 2 tra gli spezzati sui picchi; ripetuto due volte (una in parallelo con la 98.3.0): PASS. Intermittente legato al tempo di calcolo.
+  - test_salvataggi97_ui.js: pagina non pronta in 30 s (0 controlli), come già nella 98.2.0; ripetuto: PASS 6 controlli. Intermittente all'avvio.
+- **Secondo giro sul motore corretto** (tutti i 32 test Python + ciclo Colab reale, ciclo RC, i 5 falliti e altri 3): **39 PASS, 1 FAIL**: test_equita96.py (prestazioni, «preferenze di riposo infrasettimanali»), PASS al primo giro. Ripetuto: 98.4.0 PASS 24 controlli; 98.3.0 nelle stesse condizioni FAIL (altro controllo: domeniche). Intermittente su entrambe le versioni, non una regressione.
+- Nuovi test (12 file): test_au_chiavi, test_au_chiavi_motore.py, test_au_bilancio, test_au_ferie, test_au_copia, test_au_ore, test_au_contratto(_ui), test_au_presidio, test_au_orario, test_au_scenari(_ui). Ognuno fallisce sul codice di prima (verificato).
+- Tempi: i test del motore hanno limiti di tempo fissi, la durata non cambia (es. test_ev_motore_fuori 274 s, test_regole91 287 s, ciclo Colab 374 s come prima); si confronta la qualità (stabilità sopra, equità sopra).
+- **Non eseguiti**: CircleCI (serve «run-ci» di Marco), installer Windows, Colab reale, benchmark EV-30 completo. Interfaccia/salvataggio/riapertura non provati per ciascuno dei 21 scenari (solo per le funzioni coinvolte).
+
+## 98.3.0 · Blocchi D–H del piano evoluzione (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa** (esclusi i 4 test di prestazioni del passaggio non bloccante): **137 PASS, 0 FAIL, 0 SKIP**, primo giro, 57 minuti in locale. Nessun test ripetuto, nessuna soglia cambiata.
+- Nuovi test: test_ev_ferie(_ui), test_ev_sostituzioni(_ui) (anche EV-24 «Migliora la copertura» ed EV-27 copia), test_ev_storico(_ui), test_ev_copia, test_ev_gerarchia, test_ev_flusso_ui (5 viewport), test_ev_migrazione_ui (DB 97.0.0 → 98.3.0). Estesi: test_domeniche_mese, test_prepara94_ui (precedenza domeniche), test_indicatori340 (esito di qualità), test_stampe98_ui (11 documenti).
+- Fuori suite: bench_ev20_generatore (generatore locale contro Colab, `docs/BENCHMARK_EV20.md`), benchmark EV-30 organici 5–40 a metà tempo (`docs/BENCHMARK_EV30.md`: 8 su 9 completi, org15 A parziale).
+- **Non eseguiti** in questo giro: test_curva100, test_equita96, test_copertura180, test_stabilita91 (prestazioni). Motore v98.2 invariato rispetto alla 98.2.0.
+- **CircleCI 98.2.0**: fermato con «context deadline exceeded» = job oltre 1 ora (limite del piano gratuito), non un test fallito. Dalla 98.3.0 la suite bloccante gira in tre job paralleli (test-1/2/3, `GOPV_TEST_PARTE`, durate in `desktop/tests/durate.json`, ~46 minuti stimati ciascuno con la CPU più lenta di CircleCI); stesso elenco di test, soglie invariate.
+- test_salvataggi97_ui (intermittente sotto carico nella 98.2.0): PASS al primo giro.
+
+## 98.2.0 · Matrice temporale delle attività, blocco B2 (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver, GOPV_TEST_TIME_SCALE=2)
+- **Suite completa** (esclusi i 4 test di prestazioni del passaggio non bloccante): 127 test, **124 PASS, 3 FAIL** al primo giro:
+  - test_calcoli96_ui.js: attendeva ancora «motore v98.1» → aggiornato a v98.2 (cambio di versione, nessun difetto).
+  - test_ev_motore.py: «pulizie 39 fasce-persona su 16» = **stesso difetto del run-ci 98.1.0 su CircleCI** (log di Marco: 32 su 16). Causa: la penalità per le ore di attività in eccesso era nell'ultimo livello dell'obiettivo, che con poco tempo o CPU lenta non viene raggiunto. Spostata nel primo livello (D-300). Soglia del test invariata. Dopo la correzione: 16 su 16 anche con metà del tempo (GOPV_TEST_TIME_SCALE=0,5) e con la macchina carica.
+  - test_salvataggi97_ui.js: timeout all'avvio della pagina (0 controlli) mentre girava in parallelo una prova del motore lanciata a mano; ripetuto da solo: PASS 6 controlli. **Intermittente sotto carico**, da tenere d'occhio.
+- Ripetizione dopo le correzioni: test_calcoli96_ui, test_ev_motore, test_ev_motore_fuori, test_salvataggi97_ui **4 PASS**; test_ev_ciclo_colab_ui ripetuto sul motore finale: COMPLETO, riassortimento coperto, 08:00–11:45 e 08:00–11:30 senza spezzato.
+- Nuovi test: test_ev_matrice_editor (8), test_ev_matrice_ui (10, programma reale), test_ev_motore_fuori (28, motore reale + verificatore), test_ev_ciclo_colab_ui (programma → file Colab → motore reale → importazione → controllo finale). Copertura dei 17 casi richiesti: tabella in docs/PIANO_EVOLUZIONE_INTELLIGENTE.md (EV-40).
+- **Non eseguiti** in questo giro: test_curva100, test_equita96, test_copertura180, test_stabilita91 (prestazioni, passaggio non bloccante di CircleCI). Il modello del motore senza attività è identico alla 98.1 (le parti nuove si attivano solo con il blocco attività).
+- Tempi del motore (test_ev_motore_fuori): con attività fuori orario e senza attività il calcolo arriva al limite di tempo impostato in entrambi i casi (45/90 s); nessun costo aggiuntivo misurabile.
+
+## 98.1.0 · Attività operative e controllo preventivo, blocchi A–C (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver)
+- **Suite completa** (`tests/run_all.js`, sequenziale, esclusi i 4 test di prestazione come nello step bloccante CircleCI): **121 PASS, 1 FAIL, 0 SKIP**. Il FAIL era `test_reparti180_ui.js`: l'icona del nuovo menu «Attività operative» (⚒) è un simbolo che il sistema può mostrare come emoji a colori, contro la regola delle icone monocromatiche. Icona cambiata in ⊞; `test_reparti180_ui.js` e `test_shell89.js` rieseguiti: PASS. Nessun altro test toccato.
+- **Prestazioni** (step non bloccante): test_curva100, test_copertura180, test_stabilita91 PASS. **test_equita96 intermittente**: prima esecuzione FAIL («escluso dal presidio pianificato con le sue 40 h»: 28,25 h, esito A_CON_MANCANZE entro il tempo concesso), seconda esecuzione PASS (24 controlli, 381,7 s). Senza attività il modello del motore è identico al 98.0 (nessuna variabile o vincolo in più), quindi la causa è la variabilità del solver a 2 thread, già nota su questo test; soglie non toccate.
+- Regressione motore dopo le attività (prima del cambio di versione): test_motore91, test_rc_chiavi, test_solver79, test_notebook84, test_pilota91, test_manuali310, test_manuali260, test_reparti320, test_presidi95, test_coperture92: 10 PASS.
+- Nuovi test:
+  - `test_ev_risorse.js` (7): esempio Mario 07–15, esclusione dal presidio, 3 h × 3 = 9 ore-persona e 600 → 552 → 468, obbligatorio assente con sostituti, responsabile contato una volta, ricorrenze/eccezioni/serie, giorno chiuso e fuori orario, nessuna attività = risultato identico.
+  - `test_ev_attivita_ui.js` (5): menu, creazione, campi, ruoli, SQLite, errori nel controllo finale, assegnazione nella vista giorno (presidio 4 → 3, presenti invariati), griglia Orario/Organizzazione/Copertura, riga nella mappa coperture, togli/rimetti, riapertura, nessun errore JavaScript.
+  - `test_ev_motore.py` (16): motore reale con scarico obbligatorio e monte ore; minimi rispettati, persona obbligatoria sempre presente, nessun gruppo «ATT:» nei reparti, verificatore senza violazioni, presidio senza chi scarica, ATTIVITA_SCOPERTA se tolta, senza attività nessuna differenza.
+  - `test_ev_excel.js` (4): fogli Attività / Attività persone, andata e ritorno, nuova attività, ruoli per matricola, 8 errori senza salvataggio, file vecchi, due file insieme.
+  - `test_ev_controllo.js` (12): esempi A–I del controllo preventivo, Risolvi con prima/dopo (J), incastri obbligati con propagazione (K), mappa a 15' (L).
+- Non verificato in questo ciclo: Windows (installer: serve run-ci), Colab reale con le attività, DB reale di un negozio.
+
+## 98.0.0 · Consolidamento release candidate (2026-12-12, Linux, Node 22, Chromium Playwright, Python + OR-Tools 9.15.6755, 2 thread solver)
+- **Suite completa** (`tests/run_all.js`, sequenziale, esclusi i 4 test di prestazione come nello step bloccante CircleCI): **117 PASS, 0 FAIL, 0 SKIP** su 94e4bab + documenti.
+- Prima esecuzione della suite (durante lo sviluppo): 107 PASS, 5 FAIL. 2 erano test da adeguare (spiegazioni dei nuovi codici in test_messaggi323; test_reparti280 con «ripiego» ora preferibile per predefinito: reso esplicito). 3 erano dovuti a un mio server di prova rimasto sulla porta 43178 (test_fase2_dati, test_v78, test_salvataggio300_ui): rieseguiti, PASS.
+- Nuovi test (ognuno fallisce sul codice 97.0.0 `746652e`, salvo i test di sola verifica indicati):
+  - `test_rc_anomalie.js`: RC-01 chiavi, RC-02 ore in minuti (contratti 16…40 e 37,5), RC-05 storico domeniche, RC-09 assenza dopo la pubblicazione.
+  - `test_rc_chiavi.py`: chiavi senza abilitati nel motore e nel verificatore.
+  - `test_rc_matrice.js` / `.py`: predefiniti allineati, limite spezzati nel verificatore.
+  - `test_rc_fattibilita.py`: esempi B, D, F, H, G2 (chiavi settimanali) con casi senza falso allarme.
+  - `test_rc_domeniche.js` (solo verifica, nessun difetto): 5 domeniche, cambio mese e anno, ferie, nuovo assunto.
+  - `test_rc_numeri.js`: numeri italiani e riconciliazione ore su 20 scenari da 5/10/15/25/40 persone.
+  - `test_rc_riepilogo.js`: riepilogo 3 × 20 h 50 = 62,50 h.
+  - `test_rc_ciclo_ui.js`: ciclo completo con motore reale (13 controlli). 6 esecuzioni consecutive: motore COMPLETO ogni volta, primo orario completo tra 13 e 104 s (variabilità del solver).
+- Benchmark prima/dopo (60 s, 5/10/15/25/40 persone): stessi esiti, nessuna violazione; tabella in `docs/CONSOLIDAMENTO_RC.md` §8.
+- Non provato: Windows, Colab reale, Excel su Windows.
+
+## T-270 / T-271 · Collaudo 11/12 e resoconto settimane (2026-12-11, Linux, Node 22, Chromium Playwright)
+- Nuovi test:
+  - `test_resoconto99.js`: stati da fare → in preparazione → preventivo → modificata → consuntivata. Differenze per persona e giorno (malattia, ore). Il preventivo non cambia alle ripubblicazioni. Il consuntivo non cambia lo stato. Preventivo ricostruito dall'archivio. Settimane dell'anno (53 nel 2026).
+  - `test_resoconto99_ui.js`: programma reale. Pubblicazione dal programma che conserva il preventivo, malattia dopo la pubblicazione, differenze, «Conferma consuntivo», filtri, anno, apertura di un'altra settimana.
+  - `test_stampe98_ui.js`: finestra unica con 9 documenti e un pulsante per riga. Anteprime di settimana, giorno, riepilogo, anagrafica senza pulsanti e assenze di una persona. Calendario ferie nei colori del programma.
+- Test mirati, 15 PASS: reparti280(_ui), ui90, viste_classiche160, shell89 (13 voci), giro_pulsanti97, ux97, layout87, fase7, master98_ui, salvataggi97_ui, stampe98_ui, resoconto99(_ui). Notebook: calcoli96, colab200(.py/_ui), monitor96, notebook84, pilota91, solver79, versioni260.
+- `test_salvataggi97_ui.js`: falliva una volta in sequenza, perché sotto carico la schermata si ridisegnava. Ora attende la schermata completa (nessuna soglia cambiata).
+- Controllo delle sovrapposizioni: tutte le schermate a 1366×768 e 1920×1080, nessun testo coperto (restano 2 falsi positivi noti: testo tagliato dentro una cella scorrevole).
+
+## T-269 · Excel unico del negozio (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
+- Nuovi test:
+  - `test_master98.js`: 18 fogli e istruzioni; andata e ritorno senza differenze (anche dopo le modifiche); modifiche in tutti i fogli; cella vuota = invariato; «-» cancella; persone assenti non eliminate; assenza a cavallo d'anno; 2026 e poi 2027 conservati; settimana a cavallo d'anno; due file insieme senza ritorni indietro; avviso file vecchio; 12 errori senza salvataggio; reparto mancante con conferma; file vecchi accettati.
+  - `test_master98_ui.js`: programma reale; voce di menu; scarico di due anni; due file compilati da openpyxl e trascinati insieme; anteprima per file; conferma del reparto nuovo; salvataggio con punto di ripristino; rimandi da Calendario e Budget.
+- Adattati:
+  - `test_annuale98_ui.js` (il file dell'anno ora si carica dall'Excel unico);
+  - `test_shell89.js` (12 voci di menu).
+- Mirati, **29/29 PASS** (prima esecuzione 27/29, 2 corretti e rieseguiti): master98, master98_ui, annuale98, annuale98_ui, anagrafica98, anagrafica98_ui, people82, browser78, browser85, browser86, c4_b6_ui, calendario335_ui, curva100_ui, dock_a2, fase7, giro_pulsanti97, layout87, multinegozio832, reparti180_ui, reparti321_ui, reparti95_ui, salvataggi97_ui, settimane95_ui, shell89, ui90, ux97, viste_classiche160, workflow88, zucchetti95.
+- Non provato in Excel su Windows né con un file compilato da un'AI vera.
+
+## T-268 · Excel dell’anno unico (2026-12-11, Linux, Node 22, Chromium Playwright, Python 3 + openpyxl)
+- Nuovi: `test_annuale98.js` (anno 2027 caricato con 2026 intatto, andata e ritorno senza differenze anche in DB vuoto, «-» cancella, date seriali e orari come frazione, 13 casi di errore senza salvataggio, settimana validata protetta, avviso altro negozio) e `test_annuale98_ui.js` (programma reale: pannello nel Calendario annuale e in Budget › Archivio, area di trascinamento ≥130 px, file compilato da openpyxl trascinato, anteprima «Anno 2027 · anno successivo», import con punto di ripristino, file non xlsx con messaggio chiaro, area di trascinamento nell'import anagrafica).
+- Adattati `test_browser86.js` (nome pulsante «Modello solo produttività»). Mirati: annuale98, annuale98_ui, anagrafica98, anagrafica98_ui, browser85, browser86, c4_b6_ui, calendario335_ui, giro_pulsanti97, layout87, multinegozio832, people82, ux97: **13/13 PASS** (calendario335_ui corretto: titolo del pannello da h2 a h3). Non provato in Excel su Windows né con il file di Marco.
+
+## T-267 · Anagrafica completa in Excel (2026-12-10, Linux, Node 22, Chromium Playwright)
+- Nuovi: `test_anagrafica98.js` (DB vuoto con reparto citato solo in Dipendenti, 12 righe con reparto mancante = 0 errori e 1 proposta, differenze e conferma su reparto esistente, 11 casi di errore/duplicato senza salvataggio, esportazione → DB vuoto identica, file xlsx e modello allineato) e `test_anagrafica98_ui.js` (programma reale da database vuoto: anteprima, conferma, salvataggio unico con punto di ripristino, esportazione, modifica con conferma).
+- Adattato `test_multinegozio832.js` (fogli del modello cercati per nome). Mirati: anagrafica98, anagrafica98_ui, people82, multinegozio832, database, giro_pulsanti97, ux97, reparti180_ui, reparti95_ui, workflow88: **10/10 PASS**. Non provato in Excel su Windows (file verificato con openpyxl).
+
+## 97.0.0 · Revisione interfaccia UX-01…UX-21 (2026-12-10, Linux, Node 22, Chromium Playwright, Python 3 + ortools 9.15.6755, `GOPV_TEST_TIME_SCALE=2`)
+- Suite completa `node tests/run_all.js` esclusi i 3 test di prestazione (`test_curva100.py`, `test_equita96.py`, `test_copertura180.py`, step non bloccante in CircleCI; motore non toccato): **100 PASS, 2 FAIL su 102**. Correzione: Pubblica era disattivato anche su settimana in bozza con turni, mentre la pubblicazione diretta (che ripete i controlli) deve restare possibile → ora disattivato solo senza turni, come Valida. Rieseguiti da soli `test_browser_approval83.js`, `test_ux97.js`, `test_browser82.js`, `test_dock_a2.js`: PASS.
+- Nuovi: `test_ux97.js`, `test_salvataggi97.js`, `test_salvataggi97_ui.js`, `test_giro_pulsanti97.js` (11 schermate, 60 pulsanti cliccati, nessun errore, nessun pulsante muto).
+- **Non eseguito**: Windows/Edge, Colab reale, database reale.
+
+## T-200 · Colab senza cercare i file (2026-12-08, Linux, Node 22, Chromium Playwright, Python 3 + ortools 9.15.6755)
+- Nuovi: `test_colab200_ui.js` (programma reale + SQLite + Chromium: notebook nella cartella Colab all'avvio, copia del file a ogni export, percorsi e «Copia percorso», API limitate alle cartelle Colab/Download, ZIP abbinati per identificativo del calcolo ignorando quelli più recenti di altre settimane/calcoli, import, area di trascinamento, riquadro del notebook con file > 1 MB letto a pezzi) e `test_colab200.py` (cella di caricamento con Colab simulato, ripiego su `files.upload`, nome dello ZIP).
+- Suite completa prima del merge con la versione unica: JS 61/61 PASS, Python 16/16 PASS. CI PR #24: `test_equita96.py` 4c fallito una volta (motore non toccato, tempo limite), verde alla riesecuzione.
+- **Non eseguito**: Windows/Edge (Esplora risorse con file selezionato, cartella Download reale), Colab reale.
+
 ## 2026-12-08 — Copertura reparti e menu (`claude/project-thread-xropop`, T-180/T-182)
 Sandbox Linux, Node 22.23.5, Chromium Playwright, Python 3 con ortools 9.15.6755, `GOPV_TEST_TIME_SCALE=2`. Suite completa
 `node tests/run_all.js`: **76 PASS, 1 FAIL, 0 SKIP**. L'unico fallimento (`test_calcoli96_ui.js`) cercava «motore v96.0»

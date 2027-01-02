@@ -1,6 +1,6 @@
 'use strict';
 // v96 nel programma reale (server + SQLite + Chromium), dati SINTETICI: scheda «Pianificazione e presidio», riepilogo
-// «Persone da pianificare» in «Prepara la settimana», report «Equità e rotazioni» in «Report e storico», storico arricchito.
+// «Persone da pianificare» in «Crea l’orario», report «Equità e rotazioni» in «Report e storico», storico arricchito.
 // Screenshot in tests/results/equita96_*.png. Uso: node tests/test_equita96_ui.js
 const a=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process'),{chromium}=require('playwright');
 const seed=require('./fixtures/prepara94_seed.js'),hist=require('./fixtures/storico_equita96.json');
@@ -11,7 +11,7 @@ const ok=m=>console.log('PASS',m);
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await (await b.newContext({viewport:{width:1440,height:950}})).newPage(),errors=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV94Prepare&&window.GOPV96Equita);await p.waitForTimeout(4500);
  await p.evaluate('('+seed.toString()+')()');
  // persona fuori presidio pianificata da Colab, reparto magazzino, storico sintetico di 8 settimane
@@ -19,15 +19,15 @@ const ok=m=>console.log('PASS',m);
   D._dipOrdine.push('MAGAZZINO UNO');for(const [n,x] of Object.entries(h.turni_db))D.turni_db[n]={...x,nome:n,matricola:'H'+n[0],fless:true,turni:{A:{},B:{},C:{}}};
   D.rotazioni_history=h.rotazioni_history;setMod();},hist);
  await p.waitForTimeout(800);
- // 1. Prepara la settimana
+ // 1. Crea l’orario
  await p.evaluate(()=>GOPV94Prepare.show());const plan=p.locator('#p96-pianificazione [data-p96-plan]');await plan.waitFor();
  const txt=await plan.innerText();a.match(txt,/da Colab, 1 a mano/);a.match(txt,/MAGAZZINO UNO/);a.match(txt,/fuori presidio/);a.match(txt,/DIRETTORE DEMO[\s\S]*a mano/);
- await plan.screenshot({path:path.join(out,'equita96_prepara.png')});ok('Prepara la settimana: persone da Colab / a mano / fuori presidio con motivo e ore');
+ await plan.screenshot({path:path.join(out,'equita96_prepara.png')});ok('Crea l’orario: persone da Colab / a mano / fuori presidio con motivo e ore');
  // 2. scheda dipendente
  await p.evaluate(()=>gopvOpenPerson('MAGAZZINO UNO'));const sel=p.locator('select[data-f="pianificazione"]');await sel.waitFor();
  a.equal(await sel.inputValue(),'auto');a.ok(await p.locator('input[data-f="escluso_presidio"]').isChecked());
  await sel.selectOption('manuale');await p.waitForFunction(()=>D.turni_db['MAGAZZINO UNO'].pianificazione==='manuale');
- await p.locator('.u-card h3:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
+ await p.locator('.u-card summary:has-text("Pianificazione e presidio")').screenshot({path:path.join(out,'equita96_scheda_h.png')}).catch(()=>{});
  await p.locator('select[data-f="pianificazione"]').evaluate(e=>e.closest('.u-card').scrollIntoView());await p.screenshot({path:path.join(out,'equita96_scheda.png')});
  ok('scheda: «Chi pianifica i turni» separato da «Non conta nel presidio», salvato');
  // 3. file per Colab: pianificazione esportata
@@ -36,7 +36,7 @@ const ok=m=>console.log('PASS',m);
  // 4. report equità
  await p.evaluate(()=>{D.week_start='2027-03-01';v68ShowFinal('report');});const rep=p.locator('[data-eq96-report]');await rep.waitFor();
  a.match(await rep.innerText(),/Equità e rotazioni/);a.equal(await rep.locator('[data-eq96-row]').count(),5);
- await rep.locator('[data-eq96-p]').selectOption('tutto');await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
+ await p.locator('[data-eq96-p]').selectOption('tutto');/* UX-19: filtro unico della schermata (equità e storico) */await p.waitForFunction(()=>/10 settimane/.test(document.querySelector('[data-eq96-report]')?.innerText||''));
  await rep.screenshot({path:path.join(out,'equita96_report.png')});ok('Report e storico: tabella comparativa con periodo selezionabile (anno → storico pluriennale)');
  // 5. storico arricchito alla validazione
  const rot=await p.evaluate(()=>{D.week_start='2026-12-07';return window._v62UpdateRotazioniHistory(true);});

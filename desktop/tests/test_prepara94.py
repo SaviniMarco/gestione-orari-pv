@@ -56,8 +56,8 @@ print('PASS motore: COMPLETO; direttore SAB 14:00-20:00 (6 h) con cassa 17:00-19
 #    e' riportata nel risultato con «rispettata» calcolata sull'orario, non diventa mai un vincolo.
 #    NB: in questo scenario non viene rispettata (altri criteri dello stesso livello prevalgono): il test non lo pretende.
 orig = E._v91_lex_solve; seen = []
-def spy(model, tiers, cfg, t, first_cap_s=None):
-    seen.append([len(x[1]) for x in tiers]); return orig(model, tiers, cfg, t, first_cap_s)
+def spy(model, tiers, cfg, t, first_cap_s=None, **kw):
+    seen.append([len(x[1]) for x in tiers]); return orig(model, tiers, cfg, t, first_cap_s, **kw)
 E._v91_lex_solve = spy
 worked = lambda o, n, g: any(r['nome'] == n and r.get('e1') and not (r.get('causale') or '').strip() for r in o['turni'].get(g) or [])
 cand = next(n for n in ('P00005', 'P00006', 'P00001', 'P00002') if worked(out, n, 'LUN'))

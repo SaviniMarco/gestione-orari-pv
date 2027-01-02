@@ -12,11 +12,11 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,arg))return;await delay(100);}throw new Error('Condizione non raggiunta: '+msg);};
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVOpening);await p.waitForTimeout(4200);};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
 
  // 1. Database della versione 89 salvato in SQLite con la copia orari della Produttività; riapertura del programma.
  const store=await p.evaluate(()=>({DOM:GOPVOpening.base(D,'DOM'),SAB:GOPVOpening.base(D,'SAB'),week:D.week_start}));
@@ -29,7 +29,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  a.deepEqual(mig.copy,{},'vecchia copia svuotata');a.equal(mig.arch.DOM.al,'18:00','copia archiviata, nessun dato perso');
  a.deepEqual(mig.diffs,['DOM'],'solo la domenica era diversa (SAB 09–21 = valore predefinito storico, LUN = orario del negozio)');
  a.deepEqual(mig.dom,store.DOM,'l’orario del negozio non cambia da solo');
- await nav('rules');const adopt=p.locator('#p-rules .ui90 [data-u="adopt"]');await adopt.waitFor();
+ await nav('negozio');const adopt=p.locator('#p-rules .ui90 [data-u="adopt"]');await adopt.waitFor();
  a.match(await p.locator('#p-rules .ui90 .u-topic-ed').innerText(),/DOM/);
  await adopt.click();
  const ev=await p.evaluate(()=>{const d=GOPV86.day(D.week_start,6),ev=GOPV86.get(GOPV86.book(D.produttivita),+d.slice(0,4)).events?.[d];const c=GOPVWeekAudit.effectiveConfig(D);
@@ -43,7 +43,7 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  await nav('prod');const fte=p.locator('#p-prod .ui90 input[data-prod-field="fte_cons"]');await fte.fill('9');await fte.press('Tab');
  await until(p,()=>D.produttivita._fteConsMode85==='manual'&&D.produttivita.fte_cons===9,null,'FTE manuale');
  const est=await p.evaluate(()=>({h:calcOreDispoConsuntivo(),shown:document.getElementById('u-prod-esth')?.textContent,auto:document.querySelector('#u-prod-est [data-u="fteauto"]').disabled}));
- a.equal(est.shown,est.h.toLocaleString('it-IT',{minimumFractionDigits:1,maximumFractionDigits:1})+' h');a.equal(est.auto,false,'«Da contratti» disponibile con valore manuale');
+ a.equal(est.shown,require('../app/hours.js').ore(est.h)+' h');a.equal(est.auto,false,'«Da contratti» disponibile con valore manuale');
  await p.locator('#u-prod-est [data-u="fteauto"]').click();
  await until(p,()=>D.produttivita._fteConsMode85==='db'&&Math.abs(D.produttivita.fte_cons-_fteConsPresidioAttivo())<1e-9,null,'FTE da contratti');
  const kpi=await p.evaluate(()=>{const g=D.produttivita.giorni,w=GOPVWeek.model(D),days=g.map((x,i)=>i).filter(i=>Number(g[i].ricavi_cons)>0);
@@ -77,7 +77,8 @@ const until=async(p,fn,arg,msg)=>{for(let i=0;i<150;i++){if(await p.evaluate(fn,
  await p.locator('#p-prod .ui90 [data-u="tab"][data-k="targets"]').click();
  const promo=p.locator('#u-targets input[data-v69="SAB"][data-k="promo_pct"]');await promo.fill('20');await promo.press('Tab');
  await until(p,()=>D.wfm_v69.daily.SAB.promo_pct===20,null,'promo SAB');
- await p.locator('#u-targets [data-u="apply"][data-k="SAB"]').click();
+ // D-387: il pulsante «Applica» non c'è più; obiettivi manuali per fascia (stessa scrittura interna) per la prova di coerenza
+ await p.evaluate(()=>v69ApplyTarget('SAB'));
  const applied=await p.evaluate(()=>{const x=v69Calc().SAB,rows=GOPV86UI.slotTable('SAB'),hours=rows.reduce((s,r)=>s+r.goal*((GOPV86.time(r.to)-GOPV86.time(r.from))/60),0);return {rec:x.recommended,hours,src:[...new Set(rows.map(r=>r.goalSource))],slots:rows.length};});
  a.deepEqual(applied.src,['obiettivo']);a.ok(Math.abs(applied.hours-applied.rec)<=applied.slots*0.5+1e-6,'ore applicate = ore raccomandate (promo compresa), a meno dell’arrotondamento a persone');
  const r2=await coherence('dopo Applica SAB');a.ok(r2.src.includes('obiettivo'));

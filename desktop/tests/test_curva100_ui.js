@@ -12,7 +12,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'curva100-')),delay=t=>new Promi
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV100Curve&&window.GOPV100UI);await p.waitForTimeout(4200);
  const load=async opt=>{await p.evaluate('('+seed.toString()+')('+JSON.stringify(opt||{})+')');await delay(200);};
  const exportPayload=()=>p.evaluate(async()=>{let payload=null;const prep=window.v79PrepareSolverInput;window.v79PrepareSolverInput=x=>{const o=prep(x);payload=JSON.parse(JSON.stringify(o));return o;};
@@ -46,6 +46,9 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const satBefore=await p.evaluate(()=>GOPV100Curve.compute(D).summary.per_giorno.SAB.obiettivo);
  await p.evaluate(()=>{for(const n of ['VEND 01','VEND 02','VEND 03','VEND 04','VEND 05','VEND 06','UODO 1','UODO 2'])D.entries.SAB.push({dipendente:n,causale:'FERIE',_grp:D.turni_db[n].gruppo_presidio});setMod();});
  const satAfter=await p.evaluate(()=>GOPV100Curve.compute(D).summary.per_giorno.SAB.obiettivo);
+ const ott=await p.evaluate(()=>{const s=GOPV100Curve.compute(D).summary.per_giorno.SAB;return {o:s.ottenibili,ob:s.obiettivo};});
+ a.ok(ott.o>0&&ott.ob<=ott.o+0.5,`SAB: obiettivo ${ott.ob} h entro il massimo ottenibile ${ott.o} h`);
+ a.ok(await p.evaluate(()=>{const sc=GOPV100Curve.compute(D).summary.scostamento;return !!sc&&Object.values(sc).every(x=>Math.abs(x.minimi+x.persone+x.manuali-x.obiettivo)<1e-6);}),'scostamento per causa calcolato per ogni giorno');
  a.ok(satAfter<satBefore,`8 persone in ferie il sabato: obiettivo SAB ${satBefore} → ${satAfter} h senza nessun comando`);
  await p.evaluate(()=>gopvOpenProd('traffic','SAB'));await p.locator('#u-slots input[data-c100t="SAB|16:00"]').waitFor();
  const inp=p.locator('#u-slots input[data-c100t="SAB|16:00"]');await inp.fill('24');await inp.press('Tab');
@@ -70,7 +73,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  const mix=await p.evaluate(()=>({mode:D.scheduler_cfg.money_time_v100.mode,on:GOPV100Curve.compute(D).rows.find(r=>r.key==='MAR|11:00').moneyTime,src:GOPV100Curve.compute(D).rows.find(r=>r.key==='MAR|11:00').mt.src}));
  a.deepEqual(mix,{mode:'misto',on:true,src:'manuale'},'clic su una fascia: modalità mista, fascia aggiunta dal direttore');
  await p.locator('#p-rules [data-u="mtreset"]').click();await p.waitForFunction(()=>!D.scheduler_cfg.money_time_v100.mode);
- console.log('PASS Money Time: criterio giorno/settimana, griglia in Regole e presidi (aggiungi fascia → modalità mista), ripristino; stessa regola in pagina e file');
+ console.log('PASS Money Time: criterio giorno/settimana, griglia in Regole (aggiungi fascia → modalità mista), ripristino; stessa regola in pagina e file');
 
  // 4. Controllo prima del file: obiettivi scritti a mano in passato senza origine
  await p.evaluate(()=>{D.scheduler_cfg.presidio_bdg={LUN:{'10:00':3,'11:00':3},MAR:{},MER:{},GIO:{},VEN:{},SAB:{},DOM:{}};GOPV100Curve._reset();GOPV100Curve.forceDialog=true;});
@@ -102,7 +105,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await p.locator('#u-c100-chart input[data-c100s="estimate"]').check();await delay(150);
  a.ok(await p.locator('#u-c100-chart svg path title',{hasText:'Presidio stimato'}).count()===1,'serie attivabile');
  a.match(await p.locator('#u-c100-compare').innerText(),/Generato da Colab[\s\S]*Attuale/);
- await p.locator('#gopv-nav [data-nav="colab"]').click();await p.locator('.gopv100-card').waitFor();
+ await p.evaluate(()=>v68ShowFinal('colab'));await p.locator('.gopv100-card').waitFor();
  a.match(await p.locator('.gopv100-card').textContent(),/Ore effettivamente disponibili/);a.match(await p.locator('.gopv100-card summary').innerText(),/h disponibili/);
  console.log('PASS confronto: fotografia all’esportazione, presidio generato all’importazione (riferimento invariato), attuale dopo le modifiche; grafici in 4 modalità; riepilogo nella pagina Colab');
  a.deepEqual(errors,[],'nessun errore JavaScript');

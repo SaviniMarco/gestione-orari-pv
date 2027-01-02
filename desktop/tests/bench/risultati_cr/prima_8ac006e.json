@@ -1,0 +1,27 @@
+{
+ "apertura_vuoto": 571,
+ "carica_40_storico_3anni": 259.1000000005588,
+ "griglia_ridisegno": 56.4,
+ "cambio_settimana": 226.5,
+ "modifica_turno": 168.2,
+ "inserimento_permesso": 167,
+ "modifica_matrice": 100.6,
+ "simulazione_ferie": 1.6,
+ "presidio_7_giorni": 61.6,
+ "controllo_completo": 58.6,
+ "bilancio_attivita": 66.3,
+ "salvataggio": 260.8,
+ "cpu_riposo_10s_pagina_ms": 17,
+ "cpu_riposo_10s_server_ms": 0,
+ "db_kb": {
+  "dopo_carico": 10320,
+  "dopo_20_salvataggi_uguali": 13836,
+  "dopo_20_salvataggi_con_modifica": 80984
+ },
+ "riapertura_con_storico": 1232,
+ "persone_dopo_riapertura": 40,
+ "settimane_storico": 158,
+ "errori_js": 0,
+ "cartella": "/tmp/wt84/desktop",
+ "ripetizioni": 5
+}

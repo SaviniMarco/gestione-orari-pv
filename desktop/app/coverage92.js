@@ -5,7 +5,7 @@
  *    - Assegna copertura per questa fascia: una persona (anche direttore/vice fuori presidio) conta nel reparto solo in
  *      quel giorno e orario. Se è già in turno le ore non cambiano; se non lavora quel giorno si aggiungono le ore della
  *      fascia. Nel file per Colab diventa un turno bloccato con il reparto indicato (vincolante).
- *    - Modifica una richiesta o un turno: apre Ferie e calendario o il giorno in Pianificazione turni.
+ *    - Modifica una richiesta o un turno: apre Ferie e assenze o il giorno in Pianificazione turni.
  *    - Modifica il minimo per questa fascia: vale solo per quella settimana, giorno, ora e reparto.
  * Dati: D.coperture_forzate_v92[settimana] e D.minimi_fascia_v92[settimana]. Niente viene cancellato.
  */
@@ -16,7 +16,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const up=v=>String(v??'').trim().toUpperCase();
 const tm=s=>{const m=String(s||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;};
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const h1=v=>(Math.round(v*10)/10).toLocaleString('it-IT');
+const h1=v=>(root.GOPVHours||(typeof require==='function'?require('./hours.js'):null)).ore(v); // ore:minuti (99.2.0)
 const S=()=>typeof D!=='undefined'?D:root.D;
 const segs=r=>[['e1','u1'],['e2','u2'],['e3','u3'],['e4','u4']].map(([a,b])=>[tm(r?.[a]),tm(r?.[b])]).filter(([a,b])=>a!=null&&b!=null&&b>a);
 const week=()=>S()?.week_start||'';
@@ -28,11 +28,19 @@ function saved(){try{if(typeof root.setMod==='function')root.setMod();}catch(_){
 let dry=null;
 function dryRunPayload(){
  const msgs=[];let captured=null;const oldAlert=root.alert,oldSave=root.saveSolverInput81,oldConfirm=root.confirm;
+ // Errore riquadri che si richiudono (20/12): la prova del file scriveva nei dati (orari di aggiornamento di rotazioni e
+ // produttività). Chiamata ogni 1,5 s dalla Home, faceva «cambiare» i dati e ridisegnare le pagine. Ora la prova lascia i
+ // dati come li ha trovati: si fotografano le voci di primo livello e si ripristinano quelle cambiate.
+ const d0=S(),before=new Map();
+ if(d0&&typeof d0==='object')for(const k of Object.keys(d0)){try{before.set(k,JSON.stringify(d0[k]));}catch(_){}}
  dry={};
  try{root.__gopv92Dry=true;root.alert=m=>msgs.push(String(m||''));root.confirm=()=>true;root.saveSolverInput81=p=>{captured=p;return p;};
   const r=root._schExportJSON?.();if(r&&typeof r.then==='function')r.catch(()=>{});}
  catch(e){msgs.push('Errore nella preparazione del file: '+e.message);}
- finally{root.__gopv92Dry=false;root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;}
+ finally{root.__gopv92Dry=false;root.alert=oldAlert;root.saveSolverInput81=oldSave;root.confirm=oldConfirm;dry=null;
+  if(d0&&typeof d0==='object'){for(const k of Object.keys(d0)){if(!before.has(k)){delete d0[k];continue;}let now;try{now=JSON.stringify(d0[k]);}catch(_){continue;}
+    if(now!==before.get(k))d0[k]=before.get(k)===undefined?undefined:JSON.parse(before.get(k));}
+   for(const [k,v] of before)if(!(k in d0))d0[k]=v===undefined?undefined:JSON.parse(v);}}
  return{payload:captured,blocchi:msgs.filter(m=>/⛔|bloccat|Correggi|errore/i.test(m)),avvisi:msgs.filter(m=>!/⛔|bloccat|Correggi|errore/i.test(m))};
 }
 
@@ -40,7 +48,16 @@ function dryRunPayload(){
 function applyToPayload(payload){
  if(!payload||typeof payload!=='object')return payload;
  const w=payload.week_start||week(),d=S();
- const list=((d?.coperture_forzate_v92||{})[w]||[]).filter(f=>f&&f.nome&&DAYS.includes(f.giorno));
+ const all=((d?.coperture_forzate_v92||{})[w]||[]).filter(f=>f&&f.nome&&DAYS.includes(f.giorno));
+ // CS §6 (audit 14/12): copertura decisa dal direttore e assenza registrata DOPO (ferie, malattia, permesso nella fascia,
+ // giorno libero): la persona non c'è, la copertura non può contare né diventare un turno bloccato per Colab. La decisione
+ // NON si cancella (resta del direttore): si esclude dal file e si segnala come conflitto da risolvere.
+ const invalid=[];let list=all;
+ if(all.length&&root.GOPV92Feasibility){const M0=root.GOPV92Feasibility.model(payload);
+  list=all.filter(f=>{const e=M0.emps.find(x=>x.nome===f.nome);if(!e)return true;const a=tm(f.dal),b=tm(f.al);let why=null;
+   for(let sl=a;sl<b&&!why;sl+=M0.gran){const r=M0.absence(e,f.giorno,sl);if(r&&!/turno fisso/.test(r))why=r;}
+   if(why){invalid.push({nome:f.nome,giorno:f.giorno,dal:f.dal,al:f.al,reparto:up(f.reparto),motivo:why});return false;}return true;});}
+ payload.coperture_forzate_non_valide_v98=invalid;
  if(list.length){const F=root.GOPV92Feasibility,M=F.model(payload);
   for(const f of list){const g=up(f.reparto);if(!F.isCashGroup(payload,g))continue;
    const e=M.emps.find(x=>x.nome===f.nome);if(!e||!M.canCover(e,g))throw new Error(f.nome+' non abilitato a '+g+' ('+f.giorno+' '+f.dal+'–'+f.al+'). Annulla la copertura o correggi l’anagrafica.');}}
@@ -146,7 +163,7 @@ function openResolve(p,payload,opts={}){
  <h3>1. Assegna copertura per questa fascia</h3><p>La persona conta ${p.reparto?'in '+esc(p.reparto):'nel presidio'} solo ${esc(p.giorno)} ${esc(p.dal)}–${esc(p.al)}. Il minimo resta ${esc(p.minimo)}. Colab la mantiene in questa fascia.</p>
  <div class="gopv92-list">${c.map((x,i)=>`<label class="${x.ok?'':'no'}"><input type="radio" name="who" value="${i}" ${x.ok?'':'disabled'}> <b>${esc(x.nome)}</b> — ${esc(x.ruolo)}<small>${esc(x.stato)}</small></label>`).join('')}</div>
  <div class="gopv92-row"><button class="ds-btn" data-assign disabled>Conferma assegnazione</button></div>
- <h3>2. Modifica una richiesta o un turno</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e calendario</button><button class="ds-btn sec" data-day>Apri ${esc(p.giorno)} in Pianificazione turni</button></div>
+ <h3>2. Modifica una richiesta o un turno</h3><div class="gopv92-row"><button class="ds-btn sec" data-ferie>Apri Ferie e assenze</button><button class="ds-btn sec" data-day>Apri ${esc(p.giorno)} in Pianificazione turni</button></div>
  <h3>3. Modifica il minimo per questa fascia</h3><p>Vale solo per questa settimana, ${esc(p.giorno)} ore ${esc(hours0.join(', '))}, ${esc(p.reparto||'negozio')}. La regola generale non cambia.</p>
  <div class="gopv92-row">Nuovo minimo <input type="number" min="0" max="${Math.max(0,(p.minimo||1)-1)}" value="${Math.max(0,p.utilizzabili||0)}" data-min style="width:70px"><button class="ds-btn sec" data-setmin>Applica il nuovo minimo</button></div>
  </div><footer><button class="ds-btn sec" data-back>Torna al controllo</button></footer>`,box=>{

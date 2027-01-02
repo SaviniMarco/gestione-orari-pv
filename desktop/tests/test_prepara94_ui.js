@@ -1,8 +1,8 @@
 'use strict';
-// Fase 11 · «Prepara la settimana» nel programma reale (server + SQLite + Chromium + motore Python), solo dati sintetici
+// Fase 11 · «Crea l’orario» nel programma reale (server + SQLite + Chromium + motore Python), solo dati sintetici
 // (tests/fixtures/prepara94_seed.js). Prova decisiva: il direttore vede la scopertura, ne capisce la causa, la risolve
 // in pochi clic e ritrova la propria decisione rispettata nell'orario finale.
-// 1. Home -> «Prepara la settimana»: una sola riga «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona».
+// 1. Home -> «Crea l’orario»: una sola riga «Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Manca 1 persona».
 // 2. «Risolvi»: spostare VENDITA UNO in cassa mostra prima della conferma che la vendita resta scoperta.
 // 3. DIRETTORE DEMO (in turno 14–20) in cassa 17–19: «ore lavorate sempre 6»; conferma; stato «Nessuna impossibilità
 //    evidente»; decisione salvata in SQLite nella settimana giusta; resta dopo riapertura e cambio settimana.
@@ -24,22 +24,23 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true});const p=await ctx.newPage(),errors=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
  const ready=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV94Prepare&&window.GOPV94Equity);await p.waitForTimeout(4500);};
  await p.goto('http://127.0.0.1:'+info.port);await ready();
  await p.evaluate('('+seed.toString()+')()');
  await saved(d=>d.turni_db?.['DIRETTORE DEMO']&&d.week_start===W,'scenario');
 
  // 1. dalla Home
- const card=p.locator('#p94-home');await card.waitFor();a.match(await card.innerText(),/Prepara la settimana · Mancanza certa · 1 mancanza da decidere/);
- await card.locator('[data-p94-open]').click();
+ // D-401: in Home un solo avviso (elenco «Cosa manca») con lo stesso esito di Crea l’orario
+ const row=p.locator('.gopv-home [data-todo="prepara"]');await row.waitFor();a.match(await row.innerText(),/1 mancanza certa/);a.equal(await p.locator('#p94-home').count(),0);
+ await row.getByRole('button').click();
  const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  a.equal(await pan.locator('.p94-state').getAttribute('data-stato'),'Mancanza certa');
  const rows=pan.locator('.p94-row:not(.obiettivo)');a.equal(await rows.count(),1,'una sola riga: fasce consecutive unite');
  a.equal((await rows.first().locator('.txt').innerText()).trim(),ROW);
  await rows.first().locator('summary').click();a.match(await rows.first().innerText(),/Causa:[^\n]*CASSA TRE \(ferie\)/);
  a.equal(await pan.locator('[data-go]').isDisabled(),true,'con una mancanza aperta il file non si crea');
- console.log('PASS Home -> Prepara la settimana: «'+ROW+'», causa CASSA TRE (ferie); «Crea il file» bloccato');
+ console.log('PASS Home -> Crea l’orario: «'+ROW+'», causa CASSA TRE (ferie); «Crea il file» bloccato');
 
  // 2. conseguenza visibile prima della conferma: VENDITA UNO in cassa lascia scoperta la vendita
  await rows.first().locator('[data-resolve]').click();
@@ -131,6 +132,9 @@ const ROW='Sabato 17–19 · Cassa · Minimo 3 · Al massimo 2 disponibili · Ma
  const eq=pan.locator('#p94-equity');await eq.locator('summary.p94-h').waitFor();
  a.equal(await eq.locator('[data-pref],[data-lock]').count(),0,'nessuna scelta richiesta');
  a.match(await eq.locator('[data-eq-stima]').textContent(),/servono almeno \d+ persone.*(le assegna Colab da solo|non permette domeniche libere)/);
+ {const st=await eq.locator('[data-eq-stima]').textContent();
+  if(/le assegna Colab da solo/.test(st)){a.ok(await eq.locator('[data-eq-prio] li').count()>0,'EV-18: precedenza mostrata');a.match(await eq.locator('[data-eq-prio]').textContent(),/solo informazione: decide Colab/);a.equal(await eq.locator('[data-eq-prio] li').first().getAttribute('data-prio'),'CASSA UNO');}
+  else a.equal(await eq.locator('[data-eq-prio]').count(),0);}
  a.equal(await p.evaluate(()=>GOPV94Equity.confirm('CASSA UNO','DOM','prova')),false,'unico con chiavi: nessun riposo');
  console.log('PASS domenica: nessuna proposta da scegliere, solo la stima del presidio; nessun riposo per l’unico con le chiavi');
  await p.evaluate(()=>{GOPVWeek.writeCell(D,'CASSA TRE','DOM',GOPVWeek.parse('R'));setMod();GOPV94Prepare.render(true);});

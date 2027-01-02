@@ -8,7 +8,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__);
- await p.waitForTimeout(4200);await p.getByRole('button',{name:'Configura il negozio',exact:true}).click();await p.locator('#p-db.on').waitFor();await p.locator('#gopv-nav [data-nav="controls"]').click();await p.locator('#p-controls.on').waitFor();await p.getByRole('button',{name:'Pubblica',exact:true}).waitFor();
+ await p.waitForTimeout(4200);await p.getByRole('button',{name:'Configura il negozio',exact:true}).click();await p.locator('#p-db.on').waitFor();await p.evaluate(()=>v68ShowFinal('controls'));await p.locator('#p-controls.on').waitFor();await p.getByRole('button',{name:'Pubblica',exact:true}).waitFor();
  await p.evaluate(()=>{
   const many=Array.from({length:30},(_,i)=>({tipo:'presidio',colore:'#c00',msg:'Fascia '+i+': presidio 1/2'}));
   mostraAlertPanel(many,null);alert('Avviso di prova 1');alert('Validazione bloccata: prova');alert('Avviso di prova 3');});
@@ -23,7 +23,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
   a.deepEqual(covered,[],width+'×'+height+': comandi coperti dal dock: '+covered.join(', '));
   a.equal(await p.evaluate(()=>document.body.classList.contains('gopv-dock-open')),true);
   const pub=p.getByRole('button',{name:'Pubblica',exact:true});await pub.scrollIntoViewIfNeeded();
-  await pub.click({trial:true});
+  await pub.hover({trial:true});// UX-18: su settimana vuota Pubblica è disattivato; hover verifica che riceva il puntatore (non coperto dal dock)
   console.log('PASS dock '+width+'×'+height+': pannello Alert e avvisi non coprono i comandi');
  }
  await p.evaluate(()=>{document.querySelectorAll('#gopv-dock button').forEach(x=>{if(/Chiudi|×|✕/.test(x.textContent))x.click();});});

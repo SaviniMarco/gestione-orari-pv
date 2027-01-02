@@ -9,10 +9,10 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ui90-')),delay=t=>new Promise(r
 const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:root,LOCALAPPDATA:root,USERPROFILE:root},stdio:'ignore'});
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
- const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPVWeek);await p.waitForTimeout(4200);
  await p.evaluate('('+seed.toString()+')()');await delay(300);
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90').waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90').waitFor();};
  const mins=(n,g)=>p.evaluate(([n,g])=>{const r=(D.entries[g]||[]).find(x=>x.dipendente===n);return r?GOPVHours.rowMinutes(r):0;},[n,g]);
  const cell=(n,g)=>p.locator(`#u-week td[data-cell="${n}|${g}"]`);
  const editor=p.locator('#u-week input.u-cell-in');
@@ -50,12 +50,12 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  await editor.press('End');await p.keyboard.type('6');await editor.press('Enter');a.equal(await mins('VERDI SARA','VEN'),360);
  console.log('PASS griglia: un aggiornamento in tempo reale non chiude l’editor né sposta il focus');
 
- // 5. Annulla e ripeti dalla griglia (stessa cronologia del programma).
+ // 5. Annulla e ripeti (UX-08: solo nella barra in alto, stessa cronologia del programma).
  await cell('ROSSI ANNA','DOM').click();await editor.fill('ferie');await editor.press('Enter');
  a.equal(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale),'FERIE');
- await p.locator('.ui90 [data-u="undo"]').first().click();await delay(200);
+ await p.locator('#gopv-top-undo').click();await delay(200);
  a.notEqual(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale||''),'FERIE');
- await p.locator('.ui90 [data-u="redo"]').first().click();await delay(200);
+ await p.locator('#gopv-top-redo').click();await delay(200);
  a.equal(await p.evaluate(()=>D.entries.DOM.find(r=>r.dipendente==='ROSSI ANNA')?.causale),'FERIE');
  a.match(await cell('ROSSI ANNA','DOM').innerText(),/FERIE/i);
  console.log('PASS griglia: annulla e ripeti aggiornano dato e vista');
@@ -107,12 +107,12 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
 
  // 9. Regole: un argomento alla volta; orario in un solo punto (letto anche dalla Produttività); minimo unico.
  await nav('rules');a.equal(await p.locator('#p-rules .ui90 .u-topic').count()>=10,true,'elenco degli argomenti');
- a.equal(await p.locator('#p-rules .ui90 .u-topic[aria-current="true"]').getAttribute('data-k'),'orari','primo argomento: orari');
+ await nav('negozio');a.equal(await p.locator('#p-rules .ui90 .u-topic[aria-current="true"]').getAttribute('data-k'),'orari','orari nella pagina Negozio e orari');
  const sab=p.locator('#p-rules .ui90 input[data-ob="SAB"]');await sab.fill('25:00');await sab.press('Tab');
  a.equal(await sab.getAttribute('aria-invalid'),'true');
  await sab.fill('21:30');await sab.press('Tab');
  a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.chiusura_gg.SAB,GOPVOpening.base(D,'SAB').b,GOPV86UI.open('SAB')[1],D.produttivita.orari_apertura_gg?.SAB??null]),['21:30','21:30',21*60+30,null],'orario unico: Regole, Produttività, nessuna copia');
- await p.locator('#p-rules .ui90 .u-topic[data-k="presidio"]').click();
+ await nav('rules');await p.locator('#p-rules .ui90 .u-topic[data-k="presidio"]').click();
  a.equal(await p.locator('#p-rules .ui90 [data-ob="SAB"]').count(),0,'si vede solo l’argomento scelto');
  const pm=p.locator('#p-rules .ui90 [data-num="scheduler_cfg.presidio_min_default"]');await pm.fill('2');await pm.press('Tab');
  a.deepEqual(await p.evaluate(()=>[D.scheduler_cfg.presidio_min_default,D.scheduler_cfg.rules_v61.limiti.presidio_min_default,_prod85Min(),GOPV86UI.slotTable('LUN')[0].minimum]),[2,2,2,2],'minimo unico: Regole, Produttività, confronto per fascia');
@@ -126,7 +126,10 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  a.match(await p.locator('#p-colab .ui90').innerText(),/BRUNI LIA: manca un turno fisso/);
  a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),true);
  await p.evaluate(()=>{D.turni_db['BRUNI LIA'].fless=true;setMod();GOPVUI.refresh();});await delay(250);
- a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),false);
+ // D-401: tolti i dati mancanti decide lo stesso esito di «Prepara»: o si crea il file, o il pulsante porta alla decisione
+ const gt=await p.evaluate(()=>GOPV94Prepare.gate());console.log('   esito unico:',JSON.stringify(gt));
+ if(gt.go)a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).isDisabled(),false);
+ else{a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:gt.t}).isEnabled(),true);a.equal(await p.locator('#p-colab .ui90').getByRole('button',{name:'Crea il file per Colab'}).count(),0);}
  console.log('PASS Colab: blocchi calcolati da GOPVColab.blockers, pulsante attivo solo quando i dati sono pronti');
 
  // 11. Pubblicazione: Valida con criticità bloccanti viene respinta dal controllo esistente.
@@ -139,7 +142,7 @@ const srv=spawn(process.execPath,['app/server.js'],{env:{...process.env,HOME:roo
  // 12. Quattro risoluzioni: nessuno scorrimento orizzontale della pagina, intestazione uniforme in ogni sezione.
  const ids=['home','db','rules','prod','ferie','planning','colab','controls','report'];
  for(const [w,h] of [[1024,768],[1280,720],[1366,768],[1920,1080]]){await p.setViewportSize({width:w,height:h});
-  for(const id of ids){await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await delay(150);
+  for(const id of ids){await require('./_voce')(p,id);await delay(150);
    const r=await p.evaluate(()=>({over:document.documentElement.scrollWidth-innerWidth,head:id=>0,hasHead:!!document.querySelector('#panels>.panel.on .u-head, #panels>.panel.on .gopv-home')}));
    a(r.over<=1,`${w}×${h} ${id}: ${r.over}px di scorrimento orizzontale`);a.equal(r.hasHead,true,`${id}: intestazione del design system`);}
   console.log(`PASS ${w}×${h}: ${ids.length} sezioni senza scorrimento orizzontale, stessa intestazione`);}

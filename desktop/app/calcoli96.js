@@ -124,7 +124,7 @@ function ui(D){return D.ui_v66||(D.ui_v66={});}
 function registry(D){const u=ui(D);return u.solver_runs96||(u.solver_runs96={});}
 function versions(){
  const V=root.GOPVVersion||{};
- return {desktop:V.version||'',protocollo:V.solver?.engine||PROTOCOL,motore:V.solver?.build||'',notebook:V.solver?.notebook||''};
+ return {desktop:V.version||'',protocollo:V.solver?.engine||PROTOCOL,motore:V.solver?.build||'',notebook:V.solver?.notebook||'',dati:V.solver?.dati??null,dati_accettati:V.solver?.dati_accettati||[2]};
 }
 const MODES={
  rapida:{label:'Rapida',text:'Si ferma quando l’orario completo non migliora più per 1 minuto (dopo almeno 1 minuto di ottimizzazione). Massimo 10 minuti.',min_dopo_prima_s:60,stallo_s:60,soglia_pct:0.5,max_min:10},
@@ -141,7 +141,7 @@ function mode(D){
 function decoratePayload(payload,D){
  const v=versions(),m=mode(D);
  payload.app_version=v.desktop;// prima: 'v74_MEMORIA_ROTAZIONI_CERTIFICATA' (etichetta storica, confondeva)
- payload.versioni_v96={desktop:v.desktop,protocollo:v.protocollo,motore_atteso:v.motore,notebook_atteso:v.notebook};
+ payload.versioni_v96={desktop:v.desktop,protocollo:v.protocollo,motore_atteso:v.motore,notebook_atteso:v.notebook,...(v.dati!=null?{protocollo_dati:v.dati}:{})};
  const cfg=payload.config||(payload.config={});
  if(m.max_min&&Number(cfg.tempo_max_a_s||0)>m.max_min*60)cfg.tempo_max_a_s=m.max_min*60;
  cfg.arresto_v96={modalita:m.modalita,min_dopo_prima_s:m.min_dopo_prima_s,stallo_s:m.stallo_s,soglia_pct:m.soglia_pct};
@@ -161,7 +161,8 @@ function register(D,payload,map,path,text){
  const id=payload.solver_input_id,week=payload.week_start||D.week_start||'';if(!id)return null;
  const reg=registry(D),v=versions();
  const run={id,week,created_at:new Date().toISOString(),input_path:path||'',input_hash:inputHash(payload),file_hash:text?hash(text):'',
-  versions:{desktop:v.desktop,protocollo:payload.solver_engine_expected||v.protocollo,motore:v.motore,notebook:v.notebook},
+  versions:{desktop:v.desktop,protocollo:payload.solver_engine_expected||v.protocollo,motore:v.motore,notebook:v.notebook,dati:v.dati},
+  regole_v410:root.GOPVRegoleCalcolo?.take(D),// D-410: regole usate dal calcolo
   fp:fingerprint(D,week),identity_map:clone(map)||{names:{},ids:{}},
   config:{tempo_max_a_s:payload.config?.tempo_max_a_s??null,arresto:clone(payload.config?.arresto_v96)||null,genera_b:payload.config?.straordinario_b_attivo??null,
    persone:(payload.dipendenti||[]).length},status:'creato'};
@@ -186,7 +187,7 @@ function solutionSummary(sol){
  const importabile=e.importabile!==undefined?!!e.importabile:['COMPLETO','PARZIALE'].includes(code);
  const avvisi=code==='COMPLETO'&&(rep>0||Number(manc.totale_segnalazioni||0)>0);
  return {codice:code,importabile,avvisi,esito:!importabile?'non_utilizzabile':code==='PARZIALE'?'parziale':avvisi?'completo_avvisi':'completo',
-  persone:e.persone_con_turno??null,ore:e.ore_assegnate??null,sotto_minimo:e.scoperture?.fasce_sotto_minimo_negozio??null,sotto_minimo_reparti:rep||0,
+  persone:e.persone_con_turno??null,ore:e.ore_assegnate??null,sotto_minimo:e.scoperture?.fasce_sotto_minimo_negozio??null,sotto_minimo_reparti:rep||0,minimi_fissi_mancati:e.minimi_fissi_mancati?.ore_persona>0?e.minimi_fissi_mancati.per_reparto:null,
   primo_completo_s:e.primo_orario_completo_s??null,tempo_s:e.tempo_totale_s??null,motore:sol.solver_engine_build||'',
   monitor:m?{modalita:m.modalita,arresto:m.arresto,prima:m.prima_soluzione_completa,finale:m.finale,miglioramenti:m.miglioramenti,overhead_s:m.overhead_s}:null};
 }
@@ -200,20 +201,42 @@ const ESITO_LABEL={completo:'Completo',completo_avvisi:'Completo con avvisi',par
 // ---------- controllo di identità ----------
 const approvals=new Map();// id → impronta attuale autorizzata dal direttore (vale solo per quei dati)
 function say(msg){try{root.alert(msg);}catch(_){}}
-function ask(msg){try{return !!root.confirm(msg);}catch(_){return false;}}
 function when(t){try{return t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';}catch(_){return String(t||'');}}
+function dataProtocol(raw){const v=raw?.protocollo_dati??raw?.soluzioni?.A?.protocollo_dati;const n=parseInt(v,10);return Number.isFinite(n)?n:2;}
 function identityOf(raw){
  return {got:String(raw?.solver_input_id||raw?.input_id||raw?.soluzioni?.A?.solver_input_id||''),week:String(raw?.week_start||raw?.soluzioni?.A?.week_start||''),
   version:String(raw?.solver_engine_version||raw?.soluzioni?.A?.solver_engine_version||'')};
 }
 /** Ritorna true se il risultato può modificare il planning. Ripetuto prima del salvataggio definitivo. */
-function validate(raw,D=cur()){
+function validate(raw,D=cur(),retry){
+ const q=pendingChange(raw,D);// D-430: domanda da fare solo se tutti gli altri controlli sono passati
+ if(!verify(raw,D))return false;
+ if(!q)return true;
+ if(!gate(q.msg,q.opz,()=>{approvals.set(q.id,q.hash);retry?.();}))return false;
+ approvals.set(q.id,q.hash);return true;
+}
+function gate(msg,opz,si){if(root.GOPVDialog)return root.GOPVDialog.gate(msg,opz,si);try{return !!root.confirm(msg);}catch(_){return false;}}
+/** Come validate(), ma attende la risposta: true = si prosegue (gli altri blocchi li spiega validate). */
+async function approve(raw,D=cur()){const q=pendingChange(raw,D);if(!q)return true;
+ const ok=root.GOPVDialog?await root.GOPVDialog.ask(q.msg,q.opz):!!root.confirm?.(q.msg);if(ok)approvals.set(q.id,q.hash);return ok;}
+/** Dati cambiati dopo il calcolo, senza blocchi: testo della conferma, o null. */
+function pendingChange(raw,D){
+ const {got,week}=identityOf(raw),run=got&&D?find(D,got):null;if(!run?.fp||!run.identity_map||run.week!==D.week_start||(week&&week!==D.week_start))return null;
+ const now=fingerprint(D,run.week),cmp=compare(run.fp,now);
+ if(!cmp||cmp.blocking.length||!cmp.changed.length||approvals.get(got)===now.hash)return null;
+ return {id:got,hash:now.hash,opz:{ok:'Importa comunque',no:'Non importare'},msg:'Alcuni dati sono cambiati dopo il calcolo\n\nFile per Colab creato il '+when(run.created_at)+'. Da allora sono cambiati:\n• '+cmp.labels.join('\n• ')+
+  '\n\nIl risultato usa i dati di prima: importandolo potresti sovrascrivere modifiche fatte dopo. Prima di importare viene fatto un backup.'};
+}
+function verify(raw,D){
  const {got,week,version}=identityOf(raw);
  if(!D?.week_start){say('⛔ Import bloccato: apri prima la settimana del calcolo.');return false;}
  if(!got){say('⛔ Import bloccato: il risultato non contiene l’identificativo dell’input. È un file vecchio o non compatibile.');return false;}
  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>x&&((x.solver_input_id&&x.solver_input_id!==got)||(x.week_start&&x.week_start!==week)))){say('Il pacchetto contiene soluzioni di settimane o calcoli diversi. Nessun turno modificato.');return false;}
  if(raw?.soluzioni&&Object.values(raw.soluzioni).some(x=>!x||x.solver_engine_version!==PROTOCOL)){say('Risultato con versione motore assente o incompatibile.');return false;}
  if(version!==PROTOCOL){say('Risultato di un motore non compatibile ('+(version||'versione assente')+'). Usa il notebook incluso in questa versione del programma.');return false;}
+ {// T-263: protocollo dati numerato (assente = PD-2, motori v96.x)
+  const pd=dataProtocol(raw),acc=versions().dati_accettati;
+  if(!acc.includes(pd)){say('⛔ Import bloccato: risultato con protocollo dati PD-'+pd+', questo programma ('+versions().desktop+') importa PD-'+acc.join(', PD-')+'. Usa il notebook incluso nella stessa versione del programma. Nessun turno modificato.');return false;}}
  if(week&&week!==D.week_start){say('⛔ Import bloccato: risultato della settimana '+week+', settimana aperta '+D.week_start+'.');return false;}
  const run=find(D,got);
  if(!run){say('⛔ Import bloccato: questo risultato appartiene a un calcolo che non risulta creato da questo programma (altro PC, oppure database ripristinato da un backup precedente). Nessun turno modificato.\n\nCrea un nuovo file per Colab e importa il suo risultato.');return false;}
@@ -229,11 +252,6 @@ function validate(raw,D=cur()){
    say('⛔ Import bloccato: dopo la creazione del file per Colab ('+when(run.created_at)+') sono cambiati:\n• '+cmp.blocking.map(k=>SECTION_LABEL[k]).join('\n• ')+
     '\n\nIl risultato potrebbe assegnare turni a persone assenti o non più presenti. Nessun turno modificato. Crea un nuovo file per Colab e ricalcola.');
    return false;
-  }
-  if(cmp&&cmp.changed.length&&approvals.get(got)!==now.hash){
-   if(!ask('Dopo la creazione del file per Colab ('+when(run.created_at)+') sono cambiati:\n• '+cmp.labels.join('\n• ')+
-    '\n\nIl risultato è stato calcolato con i dati precedenti. Importandolo potresti sovrascrivere modifiche fatte dopo il calcolo.\n\nOK = importa comunque (dopo il backup automatico) · Annulla = non importare')){return false;}
-   approvals.set(got,now.hash);
   }
  }
  return true;
@@ -275,7 +293,8 @@ async function prepare(raw,D=cur()){
  const {got}=identityOf(raw);const run=got?find(D,got):null;
  if(!run||run.identity_map||!run.legacy)return true;
  const r=await recover(raw,D);
- if(r.ok){try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
+ // Il registro recuperato si salva subito (prima restava in memoria fino al salvataggio automatico di 60 s: chiudendo il programma si perdeva).
+ if(r.ok){try{root.gopvSaveNow?.('manual');}catch(_){}try{root.notify?.('Calcolo del '+when(run.created_at)+' riconosciuto: dati identici al file creato ora.');}catch(_){}return true;}
  if(r.reason==='dati_diversi'){
   say('⛔ Il risultato appartiene al calcolo del '+when(run.created_at)+'. Il file di quel calcolo è diverso dall’ultimo file creato in:\n• '+(r.diff.length?r.diff.map(k=>SECTION_LABEL[k]).join('\n• '):'dati non identificati')+
    '\n\nNon è possibile sapere con certezza a chi appartengono i turni. Nessun turno modificato.\n\nSe i dati attuali sono quelli del calcolo: premi «Crea il file per Colab» (non serve caricarlo su Colab) e importa di nuovo lo stesso ZIP. Altrimenti usa il risultato dell’ultimo file creato oppure ricalcola.');
@@ -302,6 +321,7 @@ function markImported(sol,D=cur(),choice){
 function statusOf(run,D=cur(),now){
  if(run.legacy)return {key:'storico',label:run.legacy_status?'Versione precedente · '+run.legacy_status:'Versione precedente',tone:''};
  if(run.status==='sostituito')return {key:'sostituito',label:'Sostituito da un calcolo successivo',tone:''};
+ if(run.status==='tolto')return {key:'tolto',label:'Tolto dalla griglia · si può importare di nuovo',tone:''};// D-406
  if(run.status==='importato')return {key:'importato',label:'Importato'+(run.choice?' (soluzione '+run.choice+')':''),tone:'ok'};
  now=now||fingerprint(D,run.week);const cmp=compare(run.fp,now);
  if(cmp&&cmp.changed.length)return {key:'non_compatibile',label:cmp.blocking.length?'Non più compatibile':'Dati cambiati dopo il calcolo',tone:cmp.blocking.length?'bad':'warn',changed:cmp.labels};
@@ -317,13 +337,20 @@ function runs(D,week){
 // ---------- interfaccia (schermata «Genera con Colab») ----------
 function renderVersions(D){
  const v=versions(),last=runs(D)[0];
- return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b> · protocollo ${esc(v.protocollo)}${last&&!last.legacy?` · ultimo calcolo <b>${esc(last.id.slice(-12))}</b>`:''}. Il notebook le controlla prima di iniziare.</div>`;
+ return `<div class="u-muted" style="font-size:12px;margin-top:6px" data-v96="versioni">Versioni: programma <b>${esc(v.desktop)}</b> · motore <b>${esc(v.motore||'—')}</b> · notebook <b>${esc(v.notebook||'—')}</b>. Il notebook controlla da solo che siano compatibili. <span class="u-muted" title="${esc(`Protocollo ${v.protocollo}${v.dati!=null?' · dati PD-'+v.dati:''}${last&&!last.legacy?' · ultimo calcolo '+last.id:''}`)}">ⓘ dettagli</span></div>`;// UX-07: protocollo e codici solo nel suggerimento
 }
+/** D-435: negozio grande (come GOPV82.timing: almeno 18 persone o 4 reparti e calcolo complesso) e tempo massimo effettivo sotto i 18
+ *  minuti. Misura 27/12, 33 persone: a 10 minuti restavano scoperti pezzi di attività che a 25 minuti erano coperti. */
+const MIN_GRANDE=18,TEMPO_GRANDE=25;
+function shortTime(D,complexity){const t=root.GOPV82?.timing?.(complexity,D.scheduler_cfg?.solver_strategy?.tempo_max_a_min??D.scheduler_cfg?.tempo_max_a_min);if(!t?.heavy)return null;
+ const m=mode(D),min=Math.round(Math.min(t.max/60,m.max_min||Infinity));return min<MIN_GRANDE?{minuti:min,consigliati:TEMPO_GRANDE,persone:Number(complexity?.dipendenti)||0,rapida:!!m.max_min}:null;}
+function renderShort(D,go){let s=null;try{s=shortTime(D,root._v61SolverComplexity?.());}catch(_){}
+ return s?`<div class="u-alert warn" data-breve435 style="margin:8px 0 0"><b>${s.minuti} minuti sono pochi per ${s.persone} persone.</b> L’orario può uscire con attività o fasce scoperte che con più tempo si coprono.<div><button class="ds-btn sec" style="margin-top:6px" ${go('gopv96TempoConsigliato',[])}>Usa ${s.consigliati} minuti</button></div></div>`:'';}
 function renderMode(D,go){
  const m=mode(D);
  return `<div data-v96="modalita" style="margin-top:8px"><div style="font-size:13px;font-weight:600">Durata del calcolo</div>
   <div class="row" role="group" aria-label="Durata del calcolo">${Object.entries(MODES).map(([k,x])=>`<button class="ds-btn ${k===m.modalita?'':'sec'}" aria-pressed="${k===m.modalita}" ${go('gopv96SetMode',[k])}>${x.label}</button>`).join('')}</div>
-  <p class="u-muted" style="margin:4px 0 0;font-size:12px">${esc(m.text)}${m.modalita==='personalizzata'?` Ora: ${m.stallo_min} minuti. <button class="ds-btn link" ${go('gopv96SetStallo',[])}>Cambia</button>`:''}</p></div>`;
+  <p class="u-muted" style="margin:4px 0 0;font-size:12px">${esc(m.text)}${m.modalita==='personalizzata'?` Ora: ${m.stallo_min} minuti. <button class="ds-btn link" ${go('gopv96SetStallo',[])}>Cambia</button>`:''}</p></div>${renderShort(D,go)}`;
 }
 function renderHistory(D,go){
  const list=runs(D);if(!list.length)return '';
@@ -339,7 +366,7 @@ function detailsHtml(D,id){
  const s=statusOf(r,D),v=r.versions||{},sols=r.result?.solutions||{};
  const line=(k,v)=>`<tr><th style="text-align:left;width:38%">${esc(k)}</th><td>${v}</td></tr>`;
  const sol=(k,x)=>!x?'':`<h3 style="margin:12px 0 4px">Soluzione ${esc(k)}</h3><table class="u-tab">${line('Esito',esc(ESITO_LABEL[x.esito]||x.codice))}${line('Persone con turno / ore',esc((x.persone??'—')+' / '+(x.ore??'—')+' h'))}
-  ${line('Fasce sotto il minimo del negozio',esc(x.sotto_minimo??'—'))}${line('Fasce sotto il minimo di reparto/cassa',esc(x.sotto_minimo_reparti??0))}
+  ${line('Fasce sotto il minimo del negozio',esc(x.sotto_minimo??'—'))}${line('Fasce sotto il minimo di reparto/cassa',esc(x.sotto_minimo_reparti??0))}${x.minimi_fissi_mancati?line('Minimi fissi non coperti (ore)',esc(Object.entries(x.minimi_fissi_mancati).map(([k,v])=>k+' '+String(v).replace('.',',')).join(' · '))):''}
   ${line('Prima soluzione completa',x.primo_completo_s!=null?esc(x.primo_completo_s+' s'):'—')}${line('Durata del calcolo',x.tempo_s!=null?esc(Math.round(x.tempo_s)+' s'):'—')}${line('Motore effettivo',esc(x.motore||'—'))}
   ${x.monitor?line('Modalità e arresto',esc((MODES[x.monitor.modalita]?.label||x.monitor.modalita||'—')+' · '+(x.monitor.arresto?.motivo||'—')))+line('Miglioramento dopo la prima soluzione',esc(improvementText(x.monitor))):''}</table>`;
  return `<table class="u-tab">${line('Calcolo',esc(r.id))}${line('Creato il',esc(when(r.created_at)))}${line('Settimana',esc(r.week))}${line('File di input',esc(r.input_path||'—'))}
@@ -366,7 +393,7 @@ async function atomic(fn,D=cur()){
  const snap=JSON.stringify(D);
  try{return await fn();}
  catch(e){
-  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);
+  const old=JSON.parse(snap);for(const k of Object.keys(D))delete D[k];Object.assign(D,old);try{(typeof window!=="undefined"?window:globalThis).gopvHistorySync?.('sostituzione-dati');}catch(_){}/*RS-18*/
   try{root.GOPVUI?.rerender?.();}catch(_){}
   throw e;
  }
@@ -387,12 +414,12 @@ function pickZip(zip){
 }
 root.GOPV96Zip={pick:pickZip};
 
-const api={pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
+const api={approve,shortTime,dataProtocol,pickZip,DAYS,MODES,SECTION_LABEL,stable,hash,weekDates,sections,fingerprint,compare,normalizeInput,inputHash,inputDiff,versions,mode,decoratePayload,register,duplicateOf,find,runs,
  validate,identityMap,recover,prepare,markRead,markImported,statusOf,resultSummary,renderVersions,renderMode,renderHistory,detailsHtml,improvementText,atomic,approvals};
 root.GOPV96Runs=api;
 if(typeof window!=='undefined'){
  // Fonte unica del controllo di identità (prima in index.html, v72): stessa firma, stessi controlli, più calcoli per settimana.
- root.v72ValidateSolverIdentity=raw=>validate(raw,cur());
+ root.v72ValidateSolverIdentity=(raw,retry)=>validate(raw,cur(),retry);
  root.gopv96RunDetails=openDetails;
  // Trascina lo ZIP di Colab sulla pagina «Genera con Colab»: stessa importazione del pulsante.
  if(typeof document!=='undefined'){
@@ -403,7 +430,10 @@ if(typeof window!=='undefined'){
    Promise.resolve(root.gopvImportSolverFile?.(f)).catch(err=>say('Importazione non riuscita: '+err.message));});
  }
  root.gopv96SetMode=k=>{if(!MODES[k])return;root.GOPVUI?.commit?.(D=>{D.scheduler_cfg=D.scheduler_cfg||{};D.scheduler_cfg.arresto_v96={...(D.scheduler_cfg.arresto_v96||{}),modalita:k};});};
- root.gopv96SetStallo=()=>{const now=mode(cur()).stallo_min||5;const v=root.prompt?.('Minuti senza miglioramenti prima di fermare il calcolo (1–60):',String(now));const n=Math.round(Number(v));if(!v||!(n>=1&&n<=60))return;
+ root.gopv96TempoConsigliato=()=>root.GOPVUI?.commit?.(D=>{const c=D.scheduler_cfg=D.scheduler_cfg||{},s=c.solver_strategy=c.solver_strategy||{};
+  if(Number(s.tempo_max_a_min??c.tempo_max_a_min??25)<TEMPO_GRANDE)s.tempo_max_a_min=c.tempo_max_a_min=TEMPO_GRANDE;
+  if(mode(D).max_min)c.arresto_v96={...(c.arresto_v96||{}),modalita:'bilanciata'};});
+ root.gopv96SetStallo=async()=>{const now=mode(cur()).stallo_min||5;const v=await root.GOPVDialog?.prompt('Minuti senza miglioramenti prima di fermare il calcolo (da 1 a 60)',{value:String(now),ok:'Salva'});const n=Math.round(Number(v));if(!v||!(n>=1&&n<=60))return;
   root.GOPVUI?.commit?.(D=>{D.scheduler_cfg.arresto_v96={...(D.scheduler_cfg.arresto_v96||{}),modalita:'personalizzata',stallo_min:n};});};
 }
 if(typeof module==='object'&&module.exports)module.exports=api;

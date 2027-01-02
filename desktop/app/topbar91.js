@@ -2,7 +2,7 @@
  * che restano nel DOM, nascoste, perché le funzioni classiche le usano. Nessuna nuova logica: ogni comando chiama la funzione esistente.
  * Contenuto: nome e versione · settimana (‹ data ›) · stato della settimana · stato del salvataggio e Salva · Annulla / Ripeti · Altro.
  * Tolti perché già presenti una sola volta altrove: Regole, Impostazioni negozio (menu Impostazioni), Backup e ripristino,
- * Importa dati / Apri JSON (menu a sinistra), Controllo completo (= Verifica e pubblica), Richieste (Ferie e calendario),
+ * Importa dati / Apri JSON (menu a sinistra), Controllo completo (= Verifica e pubblica), Richieste (Ferie e assenze),
  * export Zucchetti (Verifica e pubblica), ricarica output solver (Genera con Colab).
  * Barra della versione precedente rimossa (T-160): la testata storica resta nel DOM, sempre nascosta.
  */
@@ -14,11 +14,10 @@ const classic=()=>false;// T-160: nessuna barra classica
 const fn=n=>typeof root[n]==='function'?root[n]:null;
 // [gruppo, [etichetta, funzione, argomenti, tono]]
 const MENU=[
- ['Settimana',[['Nuova settimana','nuovaSett'],['Copia settimana…','apriCopiaSett'],['Archivio settimane…','apriMenuApri'],['Aggiorna calendari e riepiloghi','sincronizzaCompleta']]],
- ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze'],['Esporta settimana (file JSON)…','apriMenuSalva'],['Esporta anagrafica e impostazioni','salvaMaster']]],
+ ['Settimana',[['Nuova settimana','nuovaSett'],['Copia settimana…','apriCopiaSett'],['Aggiorna calendari e riepiloghi','sincronizzaCompleta']]],
+ ['Stampa ed esportazioni',[['Stampa / PDF…','apriMenuStampa'],['Esporta riepilogo settimanale','esportaRiepilogo'],['Report presenze e festività','apriReportPresenze']]],// P1-7 (D-349): F archivio = selettore «Settimane ▾»; G export tecnici in Backup e ripristino
  ['Richieste rapide',[['Nuovo vincolo o indisponibilità…','apriNuovaRichiesta',[null,null,null,'vincolo_pianif',null,true]]]],
- ['Svuota (con conferma)',[['Svuota giorno corrente…','_menuSvuotaGiorno',[],'warn'],['Svuota settimana corrente…','_menuSvuotaSettimana',[],'warn'],['Reset completo dei dati…','resetDemoSafe',[],'bad']]],
- ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]],['Installazione',[['Disinstalla programma…','v77Uninstall',[],'warn']]]];// PR #9: disinstallazione separata dall'aiuto
+ ['Aiuto',[['Guida al programma (F1)','v75Help'],['Informazioni','apriInfo']]]];// UX-04: svuota, reset e disinstalla solo in Backup e ripristino › Zona pericolosa
 
 function weekInfo(){const S=state();const w=S?.week_start||'';let label='—';try{label=root.GOPVUI?.weekLabel?root.GOPVUI.weekLabel(S):w;}catch(_){label=w;}return {w,label};}
 function shift(days){const w=state()?.week_start;if(!/^\d{4}-\d{2}-\d{2}$/.test(w||''))return;const d=new Date(w+'T00:00:00');d.setDate(d.getDate()+days);
@@ -31,8 +30,8 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
   return `<div class="grp"><div class="gl">${esc(g)}</div>${its.map(([l,f,args,tone])=>`<button type="button" role="menuitem" data-fn="${esc(f)}" data-args="${esc(JSON.stringify(args||[]))}" class="${tone||''}">${esc(l)}</button>`).join('')}</div>`;}).join('');
  bar.innerHTML=`<div class="brand"><b>Gestione Orari PV</b><small id="gopv-top-ver"></small></div>
  <div class="week" role="group" aria-label="Settimana"><button type="button" class="ic" data-t="prev" title="Settimana precedente" aria-label="Settimana precedente">‹</button>
-  <label class="wk"><span id="gopv-top-wk"></span><input type="date" id="gopv-top-date" aria-label="Scegli la settimana (lunedì)"></label>
-  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button><button type="button" class="w95-open" data-t="weeks" title="Elenco delle settimane con il loro stato, settimana corrente, prossima e da pianificare">Settimane ▾</button></div>
+  <button type="button" class="wk w95-open" data-t="weeks" title="Scegli la settimana: elenco con lo stato di ciascuna, calendario o numero di settimana"><span id="gopv-top-wk"></span> <span aria-hidden="true">▾</span></button><input type="date" id="gopv-top-date" hidden aria-hidden="true" tabindex="-1">
+  <button type="button" class="ic" data-t="next" title="Settimana successiva" aria-label="Settimana successiva">›</button></div>
  <button type="button" class="st" id="gopv-top-state" data-t="state" title="Stato della settimana: apri Verifica e pubblica"></button>
  <span class="sp"></span>
  <span class="sv" id="gopv-top-save" role="status"></span>
@@ -41,7 +40,7 @@ function build(){let bar=document.getElementById('gopv-top');if(bar)return bar;
  <details class="more" id="gopv-top-more"><summary title="Altri comandi">Altro</summary><div class="menu" role="menu">
   <div class="grp"><div class="gl">Dimensione del testo</div><div class="zoom"><button type="button" data-z="-10" aria-label="Riduci">−</button><span id="gopv-top-zoom">100%</span><button type="button" data-z="10" aria-label="Ingrandisci">+</button><button type="button" data-z="0" class="link">Ripristina</button></div></div>
   ${items}</div></details>`;
- bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();
+ bar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.t,S=state();// UX-05: frecce + un solo selettore (etichetta della settimana)
   if(t==='weeks')return root.GOPVWeeks?.open?.();if(t==='prev')return shift(-7);if(t==='next')return shift(7);
   if(t==='state')return fn('v68ShowFinal')?.('controls');
   if(t==='save')return fn('v75Save')?.();
@@ -60,9 +59,9 @@ function sync(){const bar=document.getElementById('gopv-top');if(!bar)return;con
  const {w,label}=weekInfo();text(bar.querySelector('#gopv-top-wk'),label);const di=bar.querySelector('#gopv-top-date');if(di&&document.activeElement!==di&&di.value!==w)di.value=w;
  const st=document.getElementById('v63-week-state'),cls=[...(st?.classList||[])].find(c=>c!=='v63-state')||'bozza',sb=bar.querySelector('#gopv-top-state');
  const lab=(st?.textContent||'Bozza').replace(/^●\s*/,'').toLowerCase();
- // Fase 12: la barra mostra la fase A–G (stessa fonte di Home e Verifica e pubblica); lo stato salvato resta nel titolo.
+ // Fase 12: la barra mostra lo stato della settimana (UX 15/12: senza lettera A–G) (stessa fonte di Home e Verifica e pubblica); lo stato salvato resta nel titolo.
  let ph=null;try{ph=root.GOPVWeeks&&S?.week_start?root.GOPVWeeks.phase(S):null;}catch(_){ph=null;}
- text(sb,ph?ph.code+' · '+ph.short:lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
+ text(sb,ph?(root.GOPVWeeks.stateText?root.GOPVWeeks.stateText(S,S.week_start,ph.code):ph.short):lab.charAt(0).toUpperCase()+lab.slice(1));if(sb.dataset.s!==cls){sb.dataset.s=cls;}
  const ttl=ph?ph.label+' (stato salvato: '+lab+'). Apri Verifica e pubblica':'Stato della settimana: apri Verifica e pubblica';if(sb.title!==ttl)sb.title=ttl;if(ph&&sb.dataset.phase!==ph.code)sb.dataset.phase=ph.code;
  const sv=document.getElementById('v75-save-status');text(bar.querySelector('#gopv-top-save'),sv?.textContent||'');bar.querySelector('#gopv-top-save').classList.toggle('error',!!sv?.classList.contains('error'));
  for(const [id,src] of [['gopv-top-undo','btn-undo'],['gopv-top-redo','btn-redo']]){const s=document.getElementById(src),b=bar.querySelector('#'+id);const off=!s||Number(s.style.opacity||1)<.5;if(b.disabled!==off)b.disabled=off;}

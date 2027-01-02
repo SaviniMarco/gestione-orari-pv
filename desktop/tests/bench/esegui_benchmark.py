@@ -9,7 +9,7 @@ import argparse, json, os, pathlib, subprocess, sys, threading, queue
 
 HERE = pathlib.Path(__file__).resolve().parent
 # Limite di tempo per taglia (secondi): proporzionato alla complessita', molto sotto i 25 minuti di Colab.
-BUDGET = {'org07': 120, 'org10': 120, 'org15': 180, 'org25': 240, 'org40': 300,
+BUDGET = {'org05': 120, 'org07': 120, 'org10': 120, 'org13': 150, 'org15': 180, 'org20': 210, 'org25': 240, 'org30': 270, 'org33': 270, 'org40': 300,
           'org07_cassa_insufficiente': 60, 'org10_blocco_incoerente': 60}
 
 

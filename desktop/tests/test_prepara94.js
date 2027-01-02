@@ -1,5 +1,5 @@
 'use strict';
-// Fase 11 — «Prepara la settimana»: analisi senza browser, solo dati SINTETICI costruiti nel test.
+// Fase 11 — «Crea l’orario»: analisi senza browser, solo dati SINTETICI costruiti nel test.
 // Casi della richiesta: ore e persone sono controlli diversi; reparti condivisi senza doppio conteggio; ore residue del
 // reparto principale (impegno confermato vs preferenza); minimo vs obiettivo; straordinario della B; fisso con il solo
 // modello A; griglia vuota = nessuna scopertura; etichette; righe unite per fascia nel formato richiesto.

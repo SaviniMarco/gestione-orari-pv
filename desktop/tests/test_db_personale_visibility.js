@@ -5,7 +5,7 @@ const path=require('node:path');
 const vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'..','app','index.html'),'utf8');
 const chunk=html.slice(html.indexOf('function _safeHtml('),html.indexOf('function _dipKeys('));
-const render=html.slice(html.indexOf('function renderDB(){'),html.indexOf('function addReparto(){'));
+const render=html.slice(html.indexOf('function renderDB(){'),html.indexOf('function deleteCausale(nome){'));
 assert(chunk.includes('function _syncDipDb('));
 assert(render.includes('function renderDB(){'));
 const dataFile=process.env.TEST_PERSONALE_JSON||'/mnt/data/RAVENNA_749_DB_MASTER_PERSONALE_19-10-2026.json';
@@ -22,7 +22,7 @@ for(const [name,causali,causali_week] of variants){
  if(causali_week!==undefined)D.causali_week=causali_week;
  const initialPeople=JSON.stringify(D.turni_db);
  const ctx={D,GOPV85:require("../app/realtime85"),GG:['LUN','MAR','MER','GIO','VEN','SAB','DOM'],GGIS:i=>['L','M','M','G','V','S','D'][i],CAUSALE_BEHAVIOR:{},TCaus:c=>c,document:{getElementById(id){return id==='p-db'?{set innerHTML(s){ctx.html=s;}}:null}},setTimeout:()=>{},renderInfoPV:()=>{}};
- vm.createContext(ctx);vm.runInContext(chunk+render,ctx);
+ ctx.window=ctx;vm.createContext(ctx);vm.runInContext(chunk+render,ctx);
  vm.runInContext('renderDB()',ctx);
  assert(ctx.html.includes('Dipendenti'),name+' should draw table');
  assert(ctx.html.includes('ROSSI')||ctx.html.includes('CASADIO'),name+' must contain rows');

@@ -17,7 +17,9 @@ function anno(y,patrono,patronoNome){const out={};y=Number(y);
  Object.entries(FISSE).forEach(([md,n])=>out[y+'-'+md]=n);if(y>=2026)Object.entries(DAL_2026).forEach(([md,n])=>out[y+'-'+md]=n);
  const p=pasqua(y);out[key(p)]='Pasqua';const pl=new Date(p);pl.setDate(p.getDate()+1);out[key(pl)]='Pasquetta';
  if(patrono)out[y+'-'+patrono]=patronoNome||'Patrono';return out;}
-function nome(dateKey,state){const y=parseInt(String(dateKey).slice(0,4),10);if(!y)return null;return anno(y,state?.patrono_data,state?.patrono_nome)[dateKey]||null;}
+const ANNI=new Map();// festività dell'anno già calcolate (anno + patrono): il controllo le chiede per ogni fascia
+function nome(dateKey,state){const y=parseInt(String(dateKey).slice(0,4),10);if(!y)return null;const k=y+'|'+(state?.patrono_data||'')+'|'+(state?.patrono_nome||'');
+ let a=ANNI.get(k);if(!a){a=anno(y,state?.patrono_data,state?.patrono_nome);if(ANNI.size<200)ANNI.set(k,a);}return a[dateKey]||null;}
 const api={anno,nome,pasqua,key};
 if(typeof module==='object'&&module.exports)module.exports=api;
 root.GOPVFestivi=api;

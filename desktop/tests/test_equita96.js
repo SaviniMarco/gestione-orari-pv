@@ -47,5 +47,5 @@ ok(/data-eq96-tab/.test(html)&&/Squilibri da guardare/.test(html)&&/da monitorar
 // collegamenti nel programma
 const app=f=>fs.readFileSync(path.join(__dirname,'../app',f),'utf8');
 ok(/GOPV96Equita\.enrich\(rot,D\)/.test(app('index.html'))&&/equita96\.js/.test(app('index.html')),'programma: storico arricchito in calcRot63 e modulo caricato');
-ok(/p96-pianificazione/.test(app('prepare94.js'))&&/GOPV96Equita\?\.applyToPayload/.test(app('prepare94.js')),'Prepara la settimana: riepilogo persone e file per Colab');
+ok(/p96-pianificazione/.test(app('prepare94.js'))&&/GOPV96Equita\?\.applyToPayload/.test(app('prepare94.js')),'Crea l’orario: riepilogo persone e file per Colab');
 ok(/pianificazione:\['Chi pianifica i turni'/.test(app('ui90-people.js'))&&/GOPV96Equita\.reportHtml/.test(app('ui90-report.js')),'scheda dipendente e Report e storico collegati');

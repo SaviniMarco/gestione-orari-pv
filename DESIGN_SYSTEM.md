@@ -3,6 +3,8 @@
 Riferimento per ogni nuova schermata. I token sono in `desktop/app/design89.css`; i componenti nuovi usano solo questi.
 Contesto d'uso: PC Windows aziendali, Edge in modalità app, mouse e tastiera. Risoluzioni obbligatorie:
 1024×768, 1280×720, 1366×768, 1920×1080 (verificate da `test_shell89.js` e `test_concepts.js`). Non è un'interfaccia mobile.
+Dal 15/12/2026 (revisione UX/UI) Home e Pianificazione sono provate anche su 1600×900, 1536×864, 768×1024, 390×844 con zoom
+90/100/110/125/150 % (`test_ux_grafica_ui.js`, 80 combinazioni). Questo file è l'unico design system (richiesto come docs/DESIGN_SYSTEM.md).
 
 ## Principi
 1. **Prima i dati, poi la decorazione.** Ogni pixel della schermata serve a leggere o modificare l'orario.
@@ -67,7 +69,24 @@ Testo minimo a schermo 11,5 px (misurato dai test). Testo normale 13,5 px.
 Il pulsante principale (pieno) è al massimo uno per intestazione ed è il passo successivo del percorso. Una funzione compare in un solo punto
 della barra superiore e del menu di sinistra; le pagine possono avere scorciatoie verso il passo successivo.
 
+## Revisione UX/UI 15/12/2026 (blocco B)
+**Tipografia.** Titolo pagina 20–22 px (`--ds-fs-xl`), titoli sezione 15–19 px, testo 13,5 px, tabelle dense 12,5–13 px,
+testo secondario **mai sotto 11 px**: regola globale `small{font-size:max(11px,.85em)}` in `design89.css`.
+**Icone.** SVG a linea 24×24 (tratto 1,8, `currentColor`) definite in `shell89.js` (`GOPVShell.icon`); niente emoji né simboli
+Unicode come sistema di icone. Simboli testuali ammessi solo accanto al testo: ✓ coperto, ⚠ scoperto, ○ da pianificare, ◆ attività, → reparto effettivo.
+**Menu per aree.** Home · Persone · Fabbisogno · Orari · Pubblicazione · Analisi · Impostazioni · Dati e sicurezza (D-360).
+**Fasi.** Una sola barra `.f100` con 4 fasi Prepara › Pianifica › Controlla › Pubblica (D-361): fatta ✓, in corso (stato e
+bloccanti), da fare. Stati visibili senza lettere: Da preparare, In compilazione, Da controllare, Con criticità, Validata,
+Pubblicata, Modificata dopo la pubblicazione. Le lettere A–G restano id interni (`data-phase`).
+**Un’azione principale per contesto.** Home: un pulsante pieno (la prossima azione). Pianificazione: «Verifica e pubblica».
+**Griglie dense** (Pianificazione): righe 30 px, nome e ore di contratto sulla stessa riga, una riga per fascia di turno,
+dettagli nel suggerimento, intestazione e prima colonna fisse, altezza = spazio visibile (`fitGrid`), modalità Schermo intero.
+**Indicatori in riga** (`.u-kpis.t`): una sola riga, dettaglio troncato con il testo completo nel suggerimento.
+**Valori provvisori**: «(provvisoria)» + ore pianificate su dovute, % e ore mancanti (`GOPVUI.provisional`).
+**Dato mancante ≠ zero**: «—» e frase che dice cosa inserire (es. «Inserisci gli FTE a budget per calcolare la copertura prevista.»).
+
 ## Verifica
+- `test_ux_grafica_ui.js`: Home e Pianificazione, 8 risoluzioni × 5 zoom (scorrimento, azione principale visibile, testo ≥ 11 px, persone visibili).
 - `test_ui90.js`: 9 sezioni × 4 risoluzioni senza scorrimento orizzontale, stessa intestazione, tastiera della griglia, focus.
 - `test_shell89.js`: 4 risoluzioni, nessuna sovrapposizione menu/contenuto, Ctrl+K, dialogo, focus, C3.
 - `test_concepts.js`: overflow, testo minimo, comandi visibili sui tre concept.

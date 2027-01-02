@@ -2,7 +2,7 @@
 // Esportazione Zucchetti (D-66) nel programma reale (server + SQLite + Chromium), solo dati sintetici.
 // 1. Database delle versioni ≤ 91 con un formato data scelto in «Regole» ma mai applicato: all'avvio vale il profilo
 //    Zucchetti (quello davvero usato nel CSV) e la copia nelle regole viene riallineata.
-// 2. Regole e presidi › Esportazione Zucchetti: nessun selettore Obbligatoria/Preferibile/Disattivata per matricola,
+// 2. Regole › Esportazione Zucchetti: nessun selettore Obbligatoria/Preferibile/Disattivata per matricola,
 //    causali e orari; ognuno è «Sempre obbligatoria» con il motivo. Stesso trattamento per le regole fisse delle assenze.
 //    Anche forzando la modalità dal codice della schermata classica la regola resta obbligatoria.
 // 3. Formato data: la scelta è salvata in SQLite, resta dopo la riapertura, rende il profilo «da verificare» ed è
@@ -19,9 +19,9 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const ctx=await b.newContext({viewport:{width:1366,height:900},acceptDownloads:true});const p=await ctx.newPage(),errors=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());require('./_dialoghi').auto(p,'si');p.setDefaultTimeout(20000);
  const boot=async()=>{await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPVUI&&window.GOPV95Zuc);await p.waitForTimeout(4500);};
- const nav=async id=>{await p.locator(`#gopv-nav [data-nav="${id}"]`).click();await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
+ const nav=async id=>{await require('./_voce')(p,id);await p.locator('#panels>.panel.on>.ui90, #panels>.panel.on>.gopv-home').first().waitFor();};
  await p.goto('http://127.0.0.1:'+info.port);await boot();
  await p.evaluate('('+seed.toString()+')()');
  await p.evaluate(()=>{D.causali_week=[{nome:'FERIE',zucchetti:'FER'}];D.scheduler_cfg.zucchetti_profile.causali_map={FERIE:'FER'};setMod();});
@@ -79,6 +79,12 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  a.match(await p.locator('body').innerText(),/Esportazione Zucchetti bloccata: la settimana è modificata dopo la validazione/,'avviso visibile a schermo');
  console.log('PASS in bozza e modificata: CSV Zucchetti bloccato con spiegazione, anche forzando; CSV di controllo disponibile');
  await p.evaluate(()=>{D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
+ // RS-01: lo stato «validata» scritto a mano non basta: lo scenario ha violazioni bloccanti ADESSO, quindi niente CSV finale
+ await p.evaluate(()=>esportaZucchetti(true));await delay(800);a.equal(find(root).length,0,'RS-01: validata ma non valida adesso = nessun CSV');
+ m=await msgs();a.match(m[m.length-1],/bloccata: la settimana è validata ma va ricontrollata[\s\S]*violazion/);
+ console.log('PASS RS-01: settimana «validata» con violazioni bloccanti attuali = CSV Zucchetti bloccato («da ricontrollare»)');
+ // per provare il formato del file si simula un controllo attuale senza violazioni (lo scenario di prova ne ha di proposito)
+ await p.evaluate(()=>{const A=window.GOPVWeekAudit;window.__rsAudit=A;window.GOPVWeekAudit={...A,forState:s=>{const f=A.forState(s);return {...f,auditSchedule:()=>({...f.auditSchedule(),ok:true,errors:[]})};}};});
  await p.evaluate(()=>esportaZucchetti(true));
  let file;for(let i=0;i<100&&!file;i++){await delay(100);file=find(root)[0];}a.ok(file,'CSV Zucchetti scritto');a.match(file,/Export[\\/]Zucchetti/);
  const csv=fs.readFileSync(file,'utf8').split('\r\n');
@@ -95,7 +101,8 @@ async function saved(pred,what){for(let i=0;i<150;i++){try{if(pred(stored()))ret
  await p.evaluate(()=>{delete D.turni_db['ROSSI ANNA'].matricola;setMod();});
  z=await zcard();a.equal(z.key,'bad');a.match(z.text,/Non esportabile: \d+ errori? bloccant/);
  await p.evaluate(()=>{D.turni_db['ROSSI ANNA'].matricola='S000';D.week_status_by_week[D.week_start]='validata';D.week_status='validata';setMod();D.week_status_by_week[D.week_start]='validata';D.week_status='validata';});
- const rd=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rd.key,'readywarn',rd.text);a.equal(rd.ready,true);a.match(rd.text,/Pronta per l’esportazione: \d+ righe, data GG\/MM\/AAAA\. Profilo Zucchetti non ancora verificato/);
+ const rd=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rd.key,'readywarn',rd.text);
+ await p.evaluate(()=>{window.GOPVWeekAudit=window.__rsAudit;});const rr=await p.evaluate(()=>GOPV95Zuc.readiness(D));a.equal(rr.key,'review',rr.text);a.match(rr.text,/da ricontrollare/);a.equal(rd.ready,true);a.match(rd.text,/Pronta per l’esportazione: \d+ righe, data GG\/MM\/AAAA\. Profilo Zucchetti non ancora verificato/);
  await p.evaluate(()=>{D.week_status_by_week[D.week_start]='bozza';D.week_status='bozza';const days=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];days.forEach(g=>D.entries[g]=[]);setMod();});
  z=await zcard();a.equal(z.key,'empty',z.text);a.match(z.text,/Niente da esportare: la settimana non ha ancora turni né assenze/);
  a.doesNotMatch(await p.locator('#p-controls .ui90').innerText(),/senza errori/,'settimana vuota: nessun «Controllo formale senza errori»');

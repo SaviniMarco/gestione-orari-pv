@@ -1,0 +1,1087 @@
+{
+ "nota": "Revisione straordinaria 17/12. Motore v98.5 locale, 2 thread, 60 s, semi 1-3. B = partenza dalla curva (R2) vs R0. A = malattia di 2 giorni (MAR-MER) su settimana pubblicata: R0 riferimento, R1 stabilita ultimo livello, R1b stabilita subito dopo gli obblighi (solo misura). Un primo giro di A con la malattia non bloccata correttamente nel file e stato scartato.",
+ "B": [
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 6.3,
+   "tempo_s": 60.8,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 7,
+   "seed": 1,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 5.4,
+   "tempo_s": 60.8,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 2040
+   },
+   "n": 7,
+   "seed": 1,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 6.8,
+   "tempo_s": 60.8,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 7,
+   "seed": 2,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 4.5,
+   "tempo_s": 61.0,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 2040
+   },
+   "n": 7,
+   "seed": 2,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 10.7,
+   "tempo_s": 61.1,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 7,
+   "seed": 3,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 5.2,
+   "tempo_s": 60.8,
+   "ore": 210.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 2040
+   },
+   "n": 7,
+   "seed": 3,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 11.4,
+   "tempo_s": 61.8,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 13,
+   "seed": 1,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 10.5,
+   "tempo_s": 61.8,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 3864
+   },
+   "n": 13,
+   "seed": 1,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 11.4,
+   "tempo_s": 62.5,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 13,
+   "seed": 2,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 10.5,
+   "tempo_s": 61.9,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 3864
+   },
+   "n": 13,
+   "seed": 2,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 10.8,
+   "tempo_s": 61.7,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 13,
+   "seed": 3,
+   "variante": "R0"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 9.7,
+   "tempo_s": 61.9,
+   "ore": 403.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 3864
+   },
+   "n": 13,
+   "seed": 3,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 22.2,
+   "tempo_s": 64.8,
+   "ore": 757.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 25,
+   "seed": 1,
+   "variante": "R0"
+  },
+  {
+   "codice": "PARZIALE",
+   "stato": "UNKNOWN",
+   "primo_s": null,
+   "tempo_s": 63.4,
+   "ore": 686.5,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 80,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "partenza_curva_slot": 7512
+   },
+   "n": 25,
+   "seed": 1,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 23.3,
+   "tempo_s": 63.1,
+   "ore": 757.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 25,
+   "seed": 2,
+   "variante": "R0"
+  },
+  {
+   "codice": "PARZIALE",
+   "stato": "UNKNOWN",
+   "primo_s": null,
+   "tempo_s": 66.5,
+   "ore": 666.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 1,
+    "fasce_sotto_minimo_reparti_cassa": 98,
+    "ore_persona_mancanti_negozio": 0.5
+   },
+   "regole": {
+    "partenza_curva_slot": 7512
+   },
+   "n": 25,
+   "seed": 2,
+   "variante": "R2"
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 22.6,
+   "tempo_s": 63.2,
+   "ore": 757.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {},
+   "n": 25,
+   "seed": 3,
+   "variante": "R0"
+  },
+  {
+   "codice": "PARZIALE",
+   "stato": "UNKNOWN",
+   "primo_s": null,
+   "tempo_s": 68.8,
+   "ore": 695.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 5,
+    "fasce_sotto_minimo_reparti_cassa": 74,
+    "ore_persona_mancanti_negozio": 2.0
+   },
+   "regole": {
+    "partenza_curva_slot": 7512
+   },
+   "n": 25,
+   "seed": 3,
+   "variante": "R2"
+  }
+ ],
+ "A": [
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 19.1,
+   "tempo_s": 60.8,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 7,
+   "seed": 1,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 30,
+    "minuti": 9780
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 11.0,
+   "tempo_s": 60.8,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 1,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 30,
+    "minuti": 8580
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 7.4,
+   "tempo_s": 61.0,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 1,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 29,
+    "minuti": 8010
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 11.1,
+   "tempo_s": 61.8,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 7,
+   "seed": 2,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 31,
+    "minuti": 9630
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.3,
+   "tempo_s": 60.8,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 2,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 5,
+    "giorni": 22,
+    "minuti": 5070
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 7.6,
+   "tempo_s": 60.8,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 2,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 28,
+    "minuti": 6840
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 12.4,
+   "tempo_s": 61.2,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 7,
+   "seed": 3,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 28,
+    "minuti": 6990
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 5.7,
+   "tempo_s": 60.7,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 3,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 25,
+    "minuti": 5130
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 7.9,
+   "tempo_s": 60.9,
+   "ore": 194.0,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 2156
+   },
+   "n": 7,
+   "seed": 3,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 6,
+    "giorni": 22,
+    "minuti": 6540
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.9,
+   "tempo_s": 62.0,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 13,
+   "seed": 1,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 10,
+    "giorni": 21,
+    "minuti": 2550
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.2,
+   "tempo_s": 61.4,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 1,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 12,
+    "giorni": 25,
+    "minuti": 2610
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 9.4,
+   "tempo_s": 62.0,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 1,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 11,
+    "giorni": 29,
+    "minuti": 2730
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 10.8,
+   "tempo_s": 63.0,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 13,
+   "seed": 2,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 12,
+    "giorni": 31,
+    "minuti": 2970
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.3,
+   "tempo_s": 61.7,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 2,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 11,
+    "giorni": 28,
+    "minuti": 2460
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.2,
+   "tempo_s": 61.8,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 2,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 11,
+    "giorni": 25,
+    "minuti": 2550
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.3,
+   "tempo_s": 61.7,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 13,
+   "seed": 3,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 11,
+    "giorni": 24,
+    "minuti": 1470
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 9.0,
+   "tempo_s": 61.4,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 3,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 10,
+    "giorni": 24,
+    "minuti": 1980
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 8.4,
+   "tempo_s": 61.9,
+   "ore": 387.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 4004
+   },
+   "n": 13,
+   "seed": 3,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 9,
+    "giorni": 20,
+    "minuti": 2700
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 23.4,
+   "tempo_s": 64.2,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 25,
+   "seed": 1,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 13,
+    "giorni": 16,
+    "minuti": 750
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "PARZIALE",
+   "stato": "UNKNOWN",
+   "primo_s": null,
+   "tempo_s": 65.5,
+   "ore": 707.75,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 2,
+    "fasce_sotto_minimo_reparti_cassa": 70,
+    "ore_persona_mancanti_negozio": 0.5
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 1,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 21,
+    "giorni": 56,
+    "minuti": 7020
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 23.4,
+   "tempo_s": 63.3,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 1,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 12,
+    "giorni": 15,
+    "minuti": 690
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 18.6,
+   "tempo_s": 63.8,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 25,
+   "seed": 2,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 23,
+    "giorni": 63,
+    "minuti": 8100
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 18.8,
+   "tempo_s": 64.3,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 2,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 22,
+    "giorni": 61,
+    "minuti": 8100
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 21.4,
+   "tempo_s": 65.3,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 2,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 21,
+    "giorni": 57,
+    "minuti": 8130
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 17.0,
+   "tempo_s": 63.4,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    }
+   },
+   "n": 25,
+   "seed": 3,
+   "variante": "R0",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 24,
+    "giorni": 71,
+    "minuti": 9450
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 17.9,
+   "tempo_s": 63.6,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 3,
+   "variante": "R1",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 22,
+    "giorni": 67,
+    "minuti": 10500
+   },
+   "malato_lavora": []
+  },
+  {
+   "codice": "COMPLETO",
+   "stato": "FEASIBLE",
+   "primo_s": 17.9,
+   "tempo_s": 62.8,
+   "ore": 741.25,
+   "scoperture": {
+    "fasce_sotto_minimo_negozio": 0,
+    "fasce_sotto_minimo_reparti_cassa": 0,
+    "ore_persona_mancanti_negozio": 0.0
+   },
+   "regole": {
+    "preferiti_per_fonte": {
+     "pubblicata": "soft",
+     "manuale": "soft"
+    },
+    "stabilita_livello_termini": 7700
+   },
+   "n": 25,
+   "seed": 3,
+   "variante": "R1b",
+   "malato": "P00001",
+   "cambi": {
+    "persone": 23,
+    "giorni": 69,
+    "minuti": 10110
+   },
+   "malato_lavora": []
+  }
+ ]
+}

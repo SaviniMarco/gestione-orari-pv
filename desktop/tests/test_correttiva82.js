@@ -32,7 +32,7 @@ const verified=profileUpdate({...draft,confirmed:false},draft,'mark');
 assert.equal(verified.confirmed,true);
 assert.equal(profileUpdate(verified,{date_format:'YYYY-MM-DD'},true).confirmed,false);
 assert.equal(profileUpdate(verified,{causali_map:{FERIE:'FER'}},true).confirmed,true);
-assert.equal((html.match(/>Segna profilo verificato<\/button>/g)||[]).length,1);
+assert.equal((html.match(/>Salva come verificato<\/button>/g)||[]).length,1);
 assert.match(html,/risultato_\.\.\.zip/);
 assert.match(html,/updateSaveLabel\(false,e\.message\)/);
 console.log('PASS 6/7: wizard unificato, messaggio conflitto e verifica Zucchetti unica');

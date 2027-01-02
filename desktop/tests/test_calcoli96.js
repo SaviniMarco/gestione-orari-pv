@@ -124,7 +124,7 @@ let n=0;const ok=t=>{n++;console.log('PASS '+t);};
 
  // 11. Versioni e modalità di arresto nel file per Colab (prima app_version = v74_MEMORIA_ROTAZIONI_CERTIFICATA).
  {const D=state(),p=payload('solver-'+W+'-uno');p.app_version='v74_MEMORIA_ROTAZIONI_CERTIFICATA';R.decoratePayload(p,D);
-  A.equal(p.app_version,GOPVVersion.version);A.deepEqual(p.versioni_v96,{desktop:GOPVVersion.version,protocollo:'v80_COPERTURA_REPARTI',motore_atteso:GOPVVersion.solver.build,notebook_atteso:GOPVVersion.solver.notebook});
+  A.equal(p.app_version,GOPVVersion.version);A.deepEqual(p.versioni_v96,{desktop:GOPVVersion.version,protocollo:'v80_COPERTURA_REPARTI',motore_atteso:GOPVVersion.solver.build,notebook_atteso:GOPVVersion.solver.notebook,protocollo_dati:GOPVVersion.solver.dati});
   A.equal(p.config.arresto_v96.modalita,'bilanciata');A.equal(p.config.arresto_v96.stallo_s,180);
   D.scheduler_cfg.arresto_v96={modalita:'rapida'};const q=payload('x');R.decoratePayload(q,D);A.equal(q.config.tempo_max_a_s,600);A.equal(q.config.arresto_v96.stallo_s,60);
   D.scheduler_cfg.arresto_v96={modalita:'approfondita'};const r=payload('x');R.decoratePayload(r,D);A.equal(r.config.arresto_v96.stallo_s,null);A.equal(r.config.tempo_max_a_s,1200);

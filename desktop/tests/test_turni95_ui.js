@@ -17,7 +17,7 @@ const W='2026-12-14';
 (async()=>{let info;for(let i=0;i<100&&!info;i++){await delay(100);try{info=JSON.parse(fs.readFileSync(path.join(root,'GestioneOrariPV','server.json')))}catch{}}
  b=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined});
  const p=await (await b.newContext({viewport:{width:1366,height:900}})).newPage(),errors=[],dialogs=[];
- p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});p.setDefaultTimeout(20000);
+ p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>{dialogs.push(d.message());d.accept();});require('./_dialoghi').auto(p,'si',dialogs);p.setDefaultTimeout(20000);
  await p.goto('http://127.0.0.1:'+info.port);await p.waitForFunction(()=>window.__GOPV_READY__===true&&window.GOPV94Prepare&&window.GOPV95Turni);await p.waitForTimeout(4500);
  await p.evaluate('('+seed.toString()+')()');
  await p.evaluate(W=>{D.week_start=W;D.week_status_by_week[W]='bozza';document.getElementById('wkstart').value=W;updateWkLbl();
@@ -35,7 +35,7 @@ const W='2026-12-14';
  a.match(blk,/CASSA UNO — turno A LUN: seconda fascia 16:00–20:00 uguale alla prima/);a.match(blk,/caratteri invisibili/);
  console.log('PASS esportazione bloccata con la causa reale: fasce sovrapposte, fascia ripetuta, carattere invisibile (nessun «formato non valido»)');
 
- // 2. Prepara la settimana: errori raggruppati e spiegati
+ // 2. Crea l’orario: errori raggruppati e spiegati
  await p.evaluate(()=>GOPV94Prepare.show());const pan=p.locator('#p-prepara94.on');await pan.waitFor();
  a.equal(await pan.locator('.p94-state').getAttribute('data-stato'),'Dati da completare');
  const txt=await pan.innerText();a.doesNotMatch(txt,/Vedi il messaggio/);a.doesNotMatch(txt,/Export solver bloccato/);
@@ -45,7 +45,7 @@ const W='2026-12-14';
  await auto.locator('[data-showlist]').click();a.equal(await auto.locator('details.p94-list').evaluate(d=>d.open),true);
  a.match(await auto.locator('details.p94-list').innerText(),/CASSA DUE · turno A lunedì: turno 14:00–20:00 scritto solo nella seconda fascia → spostato nella prima fascia/);
  a.equal(await pan.locator('[data-go]').isDisabled(),true);
- console.log('PASS Prepara la settimana: 2 gruppi («5 valori orari… correggibili da solo», «1 caso: fasce sovrapposte») con problema, perché, dati, dove, cosa, verifica');
+ console.log('PASS Crea l’orario: 2 gruppi («5 valori orari… correggibili da solo», «1 caso: fasce sovrapposte») con problema, perché, dati, dove, cosa, verifica');
 
  // 3. normalizza automaticamente
  await auto.locator('[data-normalize]').click();
@@ -58,17 +58,18 @@ const W='2026-12-14';
 
  // 4. Correggi -> scheda sul campo -> salvataggio -> ricontrollo automatico
  await ov.locator('[data-showlist]').click();await ov.locator('details.p94-list [data-fix]').first().click();
- await p.locator('#mbgDip.open').waitFor();await p.waitForSelector('#ta-lun-e2.t95-fix');a.equal(await p.evaluate(()=>document.activeElement?.id),'ta-lun-e2');
- await p.fill('#ta-lun-u1','13:00');await p.evaluate(()=>saveDip());
+ const TT='#p-db [data-tt="A|LUN"]';await p.waitForSelector(TT+'.t95-fix');a.equal(await p.evaluate(()=>document.activeElement?.dataset?.tt),'A|LUN');a.equal(await p.locator('#mbgDip.open').count(),0,'D-390: niente vecchia finestra');
+ await p.fill(TT,'09:00-13:00 16:00-20:00');await p.locator(TT).dispatchEvent('change');await p.waitForFunction(()=>D.turni_db['VENDITA UNO'].turni.A.LUN.u1==='13:00');
+ await p.click('#gopv-nav [data-nav="prep"]');
  await p.waitForFunction(()=>!document.querySelector('#p-prepara94 [data-check^="turni_"]'),null,{timeout:10000});
  a.ok(await p.evaluate(()=>!!GOPV92Coverage.dryRunPayload().payload),'file per Colab creabile');
  await saved(d=>d.turni_db['VENDITA UNO'].turni.A.LUN.u1==='13:00','correzione');
  console.log('PASS «Correggi» apre la scheda di VENDITA UNO sul turno A lunedì; dopo il salvataggio il controllo si ripete da solo e il file per Colab si crea');
 
  // 5. la scheda non salva più fasce sovrapposte
- await p.evaluate(()=>openDip('VENDITA UNO'));await p.fill('#ta-lun-u1','17:00');await p.evaluate(()=>{window.__alerts=[];saveDip();});
- a.match((await p.evaluate(()=>window.__alerts)).join('\n'),/Salvataggio bloccato: turni A\/B\/C da correggere[\s\S]*Turno A LUN: le fasce 09:00–17:00 e 16:00–20:00 si sovrappongono/);
- a.equal(await p.evaluate(()=>D.turni_db['VENDITA UNO'].turni.A.LUN.u1),'13:00');await p.evaluate(()=>closeDip());
+ await p.evaluate(()=>openDip('VENDITA UNO'));await p.fill(TT,'09:00-17:00 16:00-20:00');await p.locator(TT).dispatchEvent('change');
+ a.match(await p.locator('#p-db [data-err="tt"]').innerText(),/Turno A LUN: le fasce 09:00–17:00 e 16:00–20:00 si sovrappongono/);
+ a.equal(await p.evaluate(()=>D.turni_db['VENDITA UNO'].turni.A.LUN.u1),'13:00');
  console.log('PASS scheda dipendente: fasce sovrapposte non salvabili, messaggio con la causa');
  a.deepEqual(errors,[]);console.log('PASS nessun errore JavaScript');
  await b.close();srv.kill();
