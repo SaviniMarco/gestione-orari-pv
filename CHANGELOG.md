@@ -5,7 +5,7 @@
 - Se i minimi fissi non possono stare tutti insieme (o non si trova come), l’orario esce lo stesso: ore di contratto intere, cassa fissa sempre coperta, gli altri minimi fissi coperti il più possibile e solo dopo budget e ingressi. Prima il calcolo poteva finire senza nessun orario.
 - Dopo il calcolo si legge quali minimi fissi mancano: reparto, giorno, ora e quante persone.
 - Il controllo prima di Colab avvisa se un minimo fisso richiede più turni di quanti le persone abilitate possono farne; chi è pianificato a mano non viene più contato come disponibile.
-- Il primo orario arriva circa tre volte prima nei negozi grandi, anche quando Colab è lento. La memoria usata non cresce più durante il calcolo (negozio da 34 persone: da 6,5 GB a meno di 3).
+- Nei negozi grandi, se la prima ricerca non trova niente, la seconda arriva al primo orario circa tre volte più in fretta. La memoria usata non cresce più durante il calcolo (negozio da 34 persone: da 6,5 GB a circa 2,5).
 - Cruscotto di Colab: il tempo massimo mostrato è quello di tutto il calcolo, non della sola fase in corso.
 
 ## 99.7.1 (31/12/2026) — Tabella unica dei reparti e fasce orarie nella riga (PR #26; motore v99.7, NB-99.7 invariati)

@@ -690,9 +690,11 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                 _v91_set_hint_from(model, partenza)
         except Exception as exc:  # la ripartenza e' un aiuto: non deve mai impedire il calcolo
             report['ripartenza_v418'] = {'riuscita': False, 'errore': repr(exc)[:200]}
-    if best_solver is None and str(strategy.get('prima_senza_obiettivo_v452', 'si')).lower() not in ('no', 'false', '0'):
-        # v99.8 (D-452): prima un orario qualunque che rispetti le regole, poi lo si migliora. Cercare insieme il primo orario e
-        # il migliore era circa tre volte piu' lento (negozio da 34 persone, mezza potenza: 175 s contro 46-65 s).
+    ridotti = bool((cfg or {}).get('minimi_fissi_ridotti_v451'))
+    if best_solver is None and ridotti:
+        # v99.8 (D-452): solo dopo che la ricerca normale non ha trovato niente. Prima un orario qualunque che rispetti le regole,
+        # poi lo si migliora: circa tre volte piu' rapido (34 persone, mezza potenza: 175 s contro 46-65 s). Non si usa come prima
+        # ricerca: nei negozi piccoli, a 60 s, la copertura era peggiore in 7 prove su 8.
         _V96.set_tier('primo orario')
         prova = model.Clone()
         prova.ClearObjective()
@@ -733,8 +735,8 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         if best_solver is None and first_cap_s:
             slice_s = min(max(slice_s, remaining * 0.8), float(first_cap_s))  # prima soluzione: piu' tempo, ma lascia la riserva
         elif k == 1 and 'prima_v452' in report:
-            # gli obblighi vengono prima di tutto: con poco tempo la quota ordinaria lasciava minimi fissi scoperti. Se si arriva
-            # al massimo dimostrato ci si ferma prima e il tempo passa ai livelli successivi.
+            # Se si arriva al massimo dimostrato ci si ferma prima e il tempo passa ai livelli successivi.
+            # Con la quota ordinaria restavano scoperti minimi fissi che si potevano coprire.
             slice_s = max(slice_s, min(remaining * 0.8, 60.0), remaining * 0.5)
         expr = sum(terms)
         if k == 1 and best_solver is not None and (report.get('ripartenza_v418') or {}).get('stato') == 'OPTIMAL':
@@ -813,7 +815,7 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
             try:
                 solver, giri, secondi = _v433_copri_obblighi(model, expr, solver, cfg, max(slice_s * 0.6, slice_s - (time.monotonic() - started - elapsed)), vicinati, limite)
                 row.update(iniziale=iniziale, giri=giri, riparazione_s=secondi)
-                resto = slice_s - (time.monotonic() - started - elapsed)
+                resto = slice_s - (time.monotonic() - started - elapsed) if ridotti else 0.0
                 if solver.Value(expr) < limite - 0.5 and resto >= 10 and not _V96.stop_requested:
                     # D-452: quello che manca non e' una persona in una fascia (es. troppi turni con pausa per qualcuno) e i giri
                     # per giorno non lo vedono: la quota che resta va alla ricerca su tutta la settimana, da dove si e' arrivati.
