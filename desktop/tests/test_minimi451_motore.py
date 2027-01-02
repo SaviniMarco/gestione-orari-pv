@@ -42,14 +42,21 @@ def dati(scarpe, secs=40):
 
 
 def mancano(d, out, nome, n):
-    """Riconteggio indipendente: ore-persona sotto n nel reparto, dai turni scritti nel risultato."""
+    """Riconteggio indipendente: ore-persona sotto n nel reparto, dai turni scritti nel risultato. Un quarto d'ora senza
+    reparto scritto vale per il reparto abituale (come nel programma)."""
+    casa = {e['nome']: e['gruppo_presidio'] for e in d['dipendenti']}
+
+    def dove(r, t):
+        for s in r.get('reparti_assegnati') or []:
+            if tm(s.get('dal') or s.get('da')) <= t < tm(s.get('al') or s.get('a')):
+                return str(s.get('gruppo') or s.get('reparto') or '').upper()
+        return casa.get(r.get('nome'))
     tot = 0
     for g in DAYS:
         rng = E._day_open_range(d, g)
         for t in range(rng[0], rng[1], 15) if rng else ():
-            c = sum(1 for r in out['turni'].get(g) or [] for s in r.get('reparti_assegnati') or []
-                    if str(s.get('gruppo') or s.get('reparto') or '').upper() == nome
-                    and tm(s.get('dal') or s.get('da')) <= t < tm(s.get('al') or s.get('a')))
+            c = sum(1 for r in out['turni'].get(g) or [] if r.get('nome') and not r.get('causale') and dove(r, t) == nome
+                    and any(a <= t < b for a, b in E._diag_segments_from_row(r)))
             tot += max(0, n - c)
     return tot / 4
 
@@ -71,7 +78,7 @@ m = e.get('minimi_fissi_mancati') or {}
 ok(e['codice'] == 'PARZIALE' and e['importabile'], 'minimi impossibili insieme: l\'orario esce')
 ok(abs(ore(o) - contratto) < 0.01, f'ore di contratto intere ({ore(o)})')
 ok(mancano(d, o, 'CASSA', 1) == 0, 'la cassa fissa resta sempre coperta')
-ok(abs(m.get('ore_persona', -1) - mancano(d, o, 'SCARPE', 5)) < 0.01, f'ore mancate dichiarate = riconteggio ({m.get("ore_persona")})')
+ok(abs(m.get('ore_persona', -1) - mancano(d, o, 'SCARPE', 5)) < 0.01, f'ore mancate dichiarate {m.get("ore_persona")} = riconteggio {mancano(d, o, "SCARPE", 5)}')
 ok(abs(sum(f['mancano'] * (tm(f['a']) - tm(f['da'])) for f in m['fasce']) / 60 - m['ore_persona']) < 0.01, 'le fasce elencate danno lo stesso totale')
 ok('minimi fissi' in e['messaggio'] and 'SCARPE' in e['messaggio'], e['messaggio'])
 # il minimo teorico: chi non sta in cassa puo' solo stare a Scarpe

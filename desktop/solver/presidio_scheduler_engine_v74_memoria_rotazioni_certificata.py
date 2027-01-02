@@ -5,7 +5,7 @@
 
 
 
-import json, math, datetime, copy, re, time, threading
+import ctypes, gc, json, math, datetime, copy, re, time, threading
 from zoneinfo import ZoneInfo
 from collections import defaultdict
 from ortools.sat.python import cp_model
@@ -109,7 +109,9 @@ def _v91_workers(cfg):
     """Thread CP-SAT: quelli richiesti dal programma (default 2 = vCPU di una sessione Colab gratuita), mai meno di 1
     e (BUG-351) mai piu' delle CPU disponibili: 4 thread su 2 CPU dimezzano la velocita' di ogni thread e nel test
     a 120 s il primo orario completo non arrivava (minimi 0-88%), con 2 thread arriva in ~45 s (minimi 100%)."""
-    return max(1, min(_v91_workers_richiesti(cfg), _v97_cpu_disponibili()))
+    # v99.8 (D-452): mai un solo ramo di ricerca. Con una CPU sola e un ramo il primo orario non arrivava in 25 minuti, con due
+    # rami sulla stessa CPU arriva in 1-3 minuti.
+    return max(1, min(_v91_workers_richiesti(cfg), max(2, _v97_cpu_disponibili())))
 
 
 def _v91_new_solver(cfg, time_s):
@@ -132,6 +134,16 @@ def _v91_set_hint_from(model, solver):
         return True
     except Exception:
         return False
+
+
+def _v452_libera_memoria():
+    """Restituisce al sistema la memoria delle ricerche gia' chiuse: in 25 minuti sono decine e il processo arrivava a 6,5 GB
+    (Colab gratuito ne ha circa 12). Non cambia la ricerca; dove non e' disponibile non fa niente."""
+    try:
+        gc.collect()
+        ctypes.CDLL('libc.so.6').malloc_trim(0)
+    except Exception:
+        pass
 
 
 def _to_float_v451(v):
@@ -303,6 +315,7 @@ class _V96Monitor:
                     self.active.remove(solver)
                 if self._solve is sv:
                     self._solve = None
+            _v452_libera_memoria()
 
     def _watch(self, sv, done):
         stall = self.policy.get('stallo_s')
@@ -677,6 +690,30 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
                 _v91_set_hint_from(model, partenza)
         except Exception as exc:  # la ripartenza e' un aiuto: non deve mai impedire il calcolo
             report['ripartenza_v418'] = {'riuscita': False, 'errore': repr(exc)[:200]}
+    if best_solver is None and str(strategy.get('prima_senza_obiettivo_v452', 'si')).lower() not in ('no', 'false', '0'):
+        # v99.8 (D-452): prima un orario qualunque che rispetti le regole, poi lo si migliora. Cercare insieme il primo orario e
+        # il migliore era circa tre volte piu' lento (negozio da 34 persone, mezza potenza: 175 s contro 46-65 s).
+        _V96.set_tier('primo orario')
+        prova = model.Clone()
+        prova.ClearObjective()
+        if first_cap_s:
+            tetto = min(time_limit_s, float(first_cap_s))
+            if (cfg or {}).get('_v94_estensione_prima_completa_s'):
+                tetto = max(tetto, min(time_limit_s, float(cfg['_v94_estensione_prima_completa_s'])))
+        else:
+            tetto = time_limit_s + max(0.0, float((cfg or {}).get('_v93_extra_prima_soluzione_s', 0) or 0))
+        solver = _v91_new_solver(cfg, max(1.0, tetto))
+        solver.parameters.stop_after_first_solution = True
+        first = _V91FirstSolution()
+        st = solver.StatusName(_V96.solve(solver, prova, first))
+        report['prima_v452'] = {'stato': st, 'tempo_s': round(solver.WallTime(), 2)}
+        if st not in ('OPTIMAL', 'FEASIBLE'):
+            report['livelli'].append({'livello': 'primo orario', 'stato': st, 'tempo_s': round(solver.WallTime(), 2)})
+            report['tempo_s'] = round(time.monotonic() - started, 2)
+            return solver, st, report
+        best_solver, best_status = solver, 'FEASIBLE'
+        report['prima_soluzione_t'] = first.t
+        _v91_set_hint_from(model, solver)
     tolerance = {1: 0.0, 2: max(0.0, min(0.05, float(strategy.get('tolleranza_fabbisogno', 0.0) or 0.0))), 3: 0.0}
     for idx, (k, terms) in enumerate(tiers):
         elapsed = time.monotonic() - started
@@ -695,8 +732,12 @@ def _v91_lex_solve(model, tiers, cfg, time_limit_s, first_cap_s=None, vicinati=N
         slice_s = remaining if idx == len(tiers) - 1 else remaining * _V91_TIER_SHARE.get(k, 0.3) / max(1e-9, rest_share)
         if best_solver is None and first_cap_s:
             slice_s = min(max(slice_s, remaining * 0.8), float(first_cap_s))  # prima soluzione: piu' tempo, ma lascia la riserva
+        elif k == 1 and 'prima_v452' in report:
+            # gli obblighi vengono prima di tutto: con poco tempo la quota ordinaria lasciava minimi fissi scoperti. Se si arriva
+            # al massimo dimostrato ci si ferma prima e il tempo passa ai livelli successivi.
+            slice_s = max(slice_s, min(remaining * 0.8, 60.0), remaining * 0.5)
         expr = sum(terms)
-        if k == 1 and best_solver is not None and report['ripartenza_v418'].get('stato') == 'OPTIMAL':
+        if k == 1 and best_solver is not None and (report.get('ripartenza_v418') or {}).get('stato') == 'OPTIMAL':
             # la ripartenza ha gia' dimostrato il massimo degli obblighi (vengono prima dei turni da conservare)
             value = int(round(best_solver.Value(expr)))
             report['livelli'].append({'livello': _V91_TIER_NAMES[k], 'stato': 'OPTIMAL', 'tempo_s': report['ripartenza_v418']['tempo_s'],
