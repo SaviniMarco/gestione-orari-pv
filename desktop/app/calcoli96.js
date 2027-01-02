@@ -187,7 +187,7 @@ function solutionSummary(sol){
  const importabile=e.importabile!==undefined?!!e.importabile:['COMPLETO','PARZIALE'].includes(code);
  const avvisi=code==='COMPLETO'&&(rep>0||Number(manc.totale_segnalazioni||0)>0);
  return {codice:code,importabile,avvisi,esito:!importabile?'non_utilizzabile':code==='PARZIALE'?'parziale':avvisi?'completo_avvisi':'completo',
-  persone:e.persone_con_turno??null,ore:e.ore_assegnate??null,sotto_minimo:e.scoperture?.fasce_sotto_minimo_negozio??null,sotto_minimo_reparti:rep||0,
+  persone:e.persone_con_turno??null,ore:e.ore_assegnate??null,sotto_minimo:e.scoperture?.fasce_sotto_minimo_negozio??null,sotto_minimo_reparti:rep||0,minimi_fissi_mancati:e.minimi_fissi_mancati?.ore_persona>0?e.minimi_fissi_mancati.per_reparto:null,
   primo_completo_s:e.primo_orario_completo_s??null,tempo_s:e.tempo_totale_s??null,motore:sol.solver_engine_build||'',
   monitor:m?{modalita:m.modalita,arresto:m.arresto,prima:m.prima_soluzione_completa,finale:m.finale,miglioramenti:m.miglioramenti,overhead_s:m.overhead_s}:null};
 }
@@ -366,7 +366,7 @@ function detailsHtml(D,id){
  const s=statusOf(r,D),v=r.versions||{},sols=r.result?.solutions||{};
  const line=(k,v)=>`<tr><th style="text-align:left;width:38%">${esc(k)}</th><td>${v}</td></tr>`;
  const sol=(k,x)=>!x?'':`<h3 style="margin:12px 0 4px">Soluzione ${esc(k)}</h3><table class="u-tab">${line('Esito',esc(ESITO_LABEL[x.esito]||x.codice))}${line('Persone con turno / ore',esc((x.persone??'—')+' / '+(x.ore??'—')+' h'))}
-  ${line('Fasce sotto il minimo del negozio',esc(x.sotto_minimo??'—'))}${line('Fasce sotto il minimo di reparto/cassa',esc(x.sotto_minimo_reparti??0))}
+  ${line('Fasce sotto il minimo del negozio',esc(x.sotto_minimo??'—'))}${line('Fasce sotto il minimo di reparto/cassa',esc(x.sotto_minimo_reparti??0))}${x.minimi_fissi_mancati?line('Minimi fissi non coperti (ore)',esc(Object.entries(x.minimi_fissi_mancati).map(([k,v])=>k+' '+String(v).replace('.',',')).join(' · '))):''}
   ${line('Prima soluzione completa',x.primo_completo_s!=null?esc(x.primo_completo_s+' s'):'—')}${line('Durata del calcolo',x.tempo_s!=null?esc(Math.round(x.tempo_s)+' s'):'—')}${line('Motore effettivo',esc(x.motore||'—'))}
   ${x.monitor?line('Modalità e arresto',esc((MODES[x.monitor.modalita]?.label||x.monitor.modalita||'—')+' · '+(x.monitor.arresto?.motivo||'—')))+line('Miglioramento dopo la prima soluzione',esc(improvementText(x.monitor))):''}</table>`;
  return `<table class="u-tab">${line('Calcolo',esc(r.id))}${line('Creato il',esc(when(r.created_at)))}${line('Settimana',esc(r.week))}${line('File di input',esc(r.input_path||'—'))}

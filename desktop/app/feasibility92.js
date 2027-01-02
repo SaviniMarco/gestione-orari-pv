@@ -97,6 +97,7 @@ function model(payload){
   if(ABS.has(c)){mark(n,d,c);continue;}if(WORK.has(c)){mark(n,d,c);worked[n]=(worked[n]||0)+m;continue;}
   if(m>0){mark(n,d,'TURNO_MANUALE_BLOCCATO');worked[n]=(worked[n]||0)+m;(fixed[n]=fixed[n]||{})[d]=row;}else if(row.tipo==='causale')mark(n,d,'CAUSALE_MANUALE_BLOCCATA');
   else if(row.riposo_esplicito)mark(n,d,'RIPOSO DECISO');}
+ const aMano=e=>['manuale','non_disponibile','non_pianificare'].includes(String(e.pianificazione||'').trim().toLowerCase());
  const excluded=e=>!!(e.escluso_presidio||e.escluso_pianificazione||up(e.gruppo_presidio)==='REGIA');
  const memo=f=>{const m=new Map();return e=>{let v=m.get(e);if(v===undefined){v=f(e);m.set(e,v);}return v;};};// D-448: per persona, una volta sola
  const skills=memo(e=>{const s=new Set([e.gruppo_presidio,...(e.reparti_abilitati||[])].map(up).filter(Boolean));if(e.indennita_cassa)s.add('CASSA');return s;});
@@ -127,7 +128,8 @@ function model(payload){
   if(sg[0][0]<open[d][0]||sg[sg.length-1][1]>open[d][1])continue;out.push({k,sg,min:sg.reduce((t,[a,b])=>t+b-a,0)});}return out;};
  const hasTpl=e=>!!e.fisso&&DAYS.some(d=>Object.values(((e.db||{})[d])||{}).some(p=>segments(p).length));
  /** Motivo per cui la persona non può lavorare al giorno/fascia (null = può). */
- const absence=(e,d,sl)=>{if(e.in_ferie_settimana)return reasonMap(e)[d]||'FERIE';const rm=reasonMap(e);
+ // D-451: chi è pianificato a mano non riceve turni dal motore: conta solo nei giorni in cui un turno c'è già
+ const absence=(e,d,sl)=>{if(aMano(e)&&!fixed[e.nome]?.[d])return 'orario fatto a mano';if(e.in_ferie_settimana)return reasonMap(e)[d]||'FERIE';const rm=reasonMap(e);
   if(rm[d]&&rm[d]!=='TURNO_MANUALE_BLOCCATO'&&rm[d]!=='TURNO_FISSO_RIGIDO')return rm[d].toLowerCase();
   if(hasTpl(e)&&!rm[d]){const t=tplOf(e,d);if(!t||!t.length)return 'nessun turno fisso valido';if(sl!=null&&!t.some(x=>x.sg.some(([a,b])=>a<=sl&&sl<b)))return 'fuori dal turno fisso';}
   if((e.off_days_fissi||[]).includes(d))return 'giorno libero fisso';if((d==='SAB'||d==='DOM')&&e.wk_disponibile===false)return 'non disponibile nel weekend';
@@ -150,7 +152,7 @@ function model(payload){
     m.sort((a,b)=>b-a);best=Math.max(best,m.slice(0,kk).reduce((a,b)=>a+b,0));}minuti=Math.min(minuti,best);}
   return{giorni:kk,minuti};};
  const cashCap=e=>{const own=num(e.ore_cassa_max_sett,0);if(own>0)return Math.round(own*60);const gen=num(lim.max_ore_cassa_sett_default,0);return gen>0?Math.round(gen*60):null;};
- return{cfg,gran,emps,gdefs,curve,open,mode,storeMin,groupMin,groupObl,groupDes,groupReg,fixed,excluded,canCover,netHours,absence,maxDay,cashCap,rules,lim,reach,tplOf,hasTpl};
+ return{cfg,gran,emps,gdefs,curve,open,mode,storeMin,groupMin,groupObl,groupDes,groupReg,fixed,excluded,canCover,netHours,absence,aMano,maxDay,cashCap,rules,lim,reach,tplOf,hasTpl};
 }
 
 /** Righe fissate (turni bloccati, fissi rigidi, coperture forzate) che contano nel presidio alla fascia. */
@@ -378,19 +380,19 @@ function analyze(payload,opt={}){
  // meno del picco di persone contemporanee). Le persone abilitate lavorano al massimo i loro giorni lavorabili (riposi
  // di contratto/regola, assenze, chiusure, turni fissati: come il motore). Condizione necessaria per singolo reparto,
  // applicata solo con «Max ore al giorno» e «Riposi minimi» obbligatori.
- if(M.mode('max_ore_giorno')==='hard'&&M.mode('riposi_minimi','riposi_minimi')==='hard')for(const g of groups){if(!deptOn(g))continue;
+ if(M.mode('max_ore_giorno')==='hard'&&M.mode('riposi_minimi','riposi_minimi')==='hard')for(const g of groups){// D-451: anche i minimi fissi per fascia (prima solo i reparti con la regola generale obbligatoria)
   const L={};let need=0;for(const d in dayNeed){const m=dayNeed[d][g]||0;if(m<=0)continue;L[d]=Math.max((dayPeak[d]||{})[g]||0,Math.ceil(m/M.maxDay));need+=L[d];}
   if(!need||probs.some(p=>p.reparto===g))continue;// già segnalato (fascia, giorno o settimana)
   const ds=Object.keys(L),busy=(e,d)=>!!M.fixed[e.nome]?.[d]||forcedNames(d).has(e.nome)||!!M.absence(e,d,null);
   const rows=avail.filter(e=>M.canCover(e,g)).map(e=>({e,gg:Math.min(reachOf(e).giorni,ds.filter(d=>!busy(e,d)).length)}));
   const have=rows.reduce((a,r)=>a+r.gg,0);if(have>=need)continue;
   add(`Giorni di lavoro insufficienti · ${g}`,`settimana · ${g}`,
-   `per coprire il minimo di ${g} servono almeno ${need} turni nella settimana (${ds.map(d=>`${d} ${L[d]}`).join(', ')}): con massimo ${h1(M.maxDay/60)} h a persona al giorno `+
+   `per coprire il minimo${deptOn(g)?'':' fisso'} di ${g} servono almeno ${need} turni nella settimana (${ds.map(d=>`${d} ${L[d]}`).join(', ')}): con massimo ${h1(M.maxDay/60)} h a persona al giorno `+
    `una sola persona non copre tutta la fascia. Le persone abilitate possono lavorare in tutto ${have} giorni (${rows.map(r=>`${r.e.nome} ${r.gg}`).join('; ')||'nessuna'}; già tolti riposi, assenze e turni fissati): manca almeno ${need-have} turno/i`,
    `${P_PERSONE} -> «Può coprire anche» (${g}) / «Giorni lavorativi a settimana»; ${P_REGOLE} -> Reparti -> minimo ${g} (fasce); ${P_REGOLE} -> Max ore al giorno; ${P_FERIE}: assenze`,
    {reparto:g,turni_richiesti:need,giorni_utilizzabili:have,max_ore_giorno:M.maxDay/60,settimana:true});}
  // ore di contratto non pianificabili
- for(const e of avail){const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
+ for(const e of avail){if(M.aMano(e))continue;const due=Math.round(M.netHours(e)*60),rc=reachOf(e);const fx=DAYS.filter(d=>M.fixed[e.nome]?.[d]);
   // D-438: orario fisso: si dice quale turno, in quale giorno, non sta nell'apertura (prima solo «N giorni lavorabili»)
   const tf=M.hasTpl(e)?DAYS.filter(d=>M.open[d]&&!M.fixed[e.nome]?.[d]&&M.absence(e,d,null)==='nessun turno fisso valido'&&Object.values(((e.db||{})[d])||{}).some(p=>segments(p).length)):[];
   if(on(M.mode('ore_contrattuali'))&&due>rc.minuti&&tf.length){const f=L=>L.map(([a,b])=>hm(a)+'–'+hm(b)).join(' / ');

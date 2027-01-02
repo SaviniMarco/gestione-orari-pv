@@ -134,6 +134,13 @@ def _v91_set_hint_from(model, solver):
         return False
 
 
+def _to_float_v451(v):
+    try:
+        return float(v or 0)
+    except Exception:
+        return 0.0
+
+
 class _V91FirstSolution(cp_model.CpSolverSolutionCallback):
     """Registra l'istante (time.monotonic) della prima soluzione: nel modello con tutti i vincoli richiesti la prima
     soluzione e' il primo orario completo. Solo lettura: non cambia la ricerca."""
@@ -201,7 +208,8 @@ class _V96Monitor:
     def set_context(self, phase, cover, hard_min, curve, money, slots, day_slots, gran, limit_s):
         with self.lock:
             self.phase = str(phase or '')
-            self.limit_s = float(limit_s or 0)
+            # D-451: il tempo trascorso e' di tutto il calcolo, quindi anche il limite (prima «25 min su 9 min 37 s»)
+            self.limit_s = max(float(limit_s or 0), _to_float_v451(self.meta.get('tempo_max_s')))
             keys = [(d, sl) for d in DAYS for sl in sorted(day_slots.get(d, set())) if (d, sl) in cover]
             self.ctx = {'cover': cover, 'keys': keys, 'hard': {k: int(hard_min[k[0]][k[1]]) for k in keys},
                         'target': {k: int(round(float(curve[k[0]][k[1]]))) for k in keys},
@@ -211,7 +219,7 @@ class _V96Monitor:
         self.tier = str(name or '')
 
     def is_strict(self):
-        return 'MANCANZE' not in self.phase.upper() and 'EMERGENZA' not in self.phase.upper()
+        return 'MANCANZE' not in self.phase.upper() and 'MINIMI' not in self.phase.upper() and 'EMERGENZA' not in self.phase.upper()
 
     def metrics(self, cb):
         c = self.ctx
@@ -1751,6 +1759,7 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
     cambio deve coprire almeno un'ora scoperta; 4) persone desiderate, peso dei reparti e reparto abituale, che da soli
     non giustificano un cambio. Le persone fuori dai reparti di vendita non aumentano mai (presidio del negozio invariato)."""
     mode = modes['cambi']
+    ridotti = bool((data.get('config') or {}).get('minimi_fissi_ridotti_v451'))
     rep = {'modalita': mode, 'massimo_giorno': limit, 'cambi_prima': 0, 'cambi_dopo': 0, 'persone_oltre_prima': 0, 'persone_oltre_dopo': 0,
            'massimo_prima': 0, 'massimo_dopo': 0}
     gdefs = {}
@@ -1871,7 +1880,8 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
                         vs.append(anche)
                 w_mn = 200 if pct or _v448_quota(it, 'pct_min') else 30
                 w_des = 100 if _v448_quota(it, 'pct_des') else 10 if data.get('vorrei_v448') else 3
-                for need, w in ((obl, 20000), (mn, w_mn), (des, w_des)):
+                # D-451: se i minimi fissi non ci stanno tutti, la cassa resta coperta (prima poteva cedere una persona a un altro reparto)
+                for need, w in ((obl, 100000 if is_cash[g] and ridotti else 20000), (mn, w_mn), (des, w_des)):
                     need -= have0
                     if need > 0 and vs:
                         sh = m.NewIntVar(0, need, '')
@@ -1885,7 +1895,7 @@ def _v424_fewer_changes(solution, data, counting, modes, limit, pesi, locked_gro
         s = cp_model.CpSolver()
         s.parameters.max_time_in_seconds = seconds
         s.parameters.num_workers = max(1, workers)
-        s.parameters.relative_gap_limit = 0.01
+        s.parameters.relative_gap_limit = 0.0001 if ridotti else 0.01  # ore fisse mancate inevitabili: l'1% coprirebbe decine di cambi
         s.parameters.random_seed = 1
         if s.Solve(m) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             for v in before.values():
@@ -2942,6 +2952,9 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
     regole_pausa_mode_v409 = _mode_v63('regole_pausa', 'hard')
     # v91: la modalita' 'con mancanze' vale anche per la B (straordinario autorizzato entro il tetto).
     guaranteed_a_mode = bool(cfg.get('a_guaranteed_mode_v72'))
+    # v99.8 (D-451): i minimi fissi non stanno tutti insieme. Ore di contratto, chiavi, cassa e presidio restano obbligatori;
+    # gli altri minimi fissi diventano mancanze del primo livello: se ne copre il piu' possibile, POI curva e budget.
+    minimi_ridotti_v451 = bool(cfg.get('minimi_fissi_ridotti_v451')) and not guaranteed_a_mode
     requested_min = copy.deepcopy(hard_min)
     requested_max = copy.deepcopy(slot_max)
     if presidio_min_mode_v63 != 'hard':
@@ -3604,7 +3617,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
                 inderog = bool(group_pct and isinstance(gdef.get('fasce_v95'), dict)
                                and (_v95_fascia_at(gdef, d, sl, open_ranges.get(d)) or {}).get('inderogabile'))
                 if obl_req > 0 and not (req > 0 and group_mode == 'hard'):
-                    if guaranteed_a_mode and not gdef.get('obl_rigide_v395'):
+                    if minimi_ridotti_v451 and not is_cash_group:
+                        oshort = model.NewIntVar(0, obl_req, f'goshort_{gsafe}_{d}_{sl}')
+                        model.Add(oshort >= obl_req - sum(vars_req))
+                        obj_t1.append(-_V451_PESO * oshort)
+                    elif guaranteed_a_mode and not gdef.get('obl_rigide_v395'):
                         # orario garantito: come i minimi obbligatori rilassati, le obbligatorie diventano una mancanza
                         # pesata (la Verifica del programma la segnala) invece di un vincolo senza soluzione.
                         oshort = model.NewIntVar(0, obl_req, f'goshort_{gsafe}_{d}_{sl}')
@@ -3659,11 +3676,11 @@ def _solve(data, allow_overtime=False, overtime_max_h=0.0, solution_label='A'):
             v91_rules_used.setdefault('quote_fasce_v448', []).append(
                 {'reparto': gname_u, 'fascia': kf, 'cosa': 'minimo' if cosa == 'min' else 'vorrei', 'quota': quota,
                  'ore_chieste': round(chieste * gran / 60.0, 2)})
-            if guaranteed_a_mode:
+            if guaranteed_a_mode or (minimi_ridotti_v451 and not is_cash_group):
                 # orario garantito: come le obbligatorie, la quota diventa una mancanza pesata che la Verifica segnala
                 oltre = model.NewIntVar(0, max(1, chieste), f'gquota_{gsafe}_{_safe_name_key(kf)}_{cosa}')
                 model.Add(oltre >= sum(mancanze) - tetto)
-                obj_t1.append(-(20 if cosa == 'min' else 5) * oltre)
+                obj_t1.append(-((_V451_PESO if minimi_ridotti_v451 else 20) if cosa == 'min' else 5) * oltre)
             else:
                 model.Add(sum(mancanze) <= tetto)
 
@@ -8276,6 +8293,123 @@ _run_scheduler_v71_public = run_scheduler
 _V91_ENGINE_BUILD = 'v91.1_PILOTA'  # build identificabile della prova pilota (T-51); protocollo invariato
 
 
+# v99.8 (D-451): peso di un quarto d'ora-persona mancante di un minimo fisso. Sta sotto le attivita' obbligatorie (600) e
+# sopra ogni altra voce del primo livello.
+_V451_PESO = 100
+
+
+def _v451_ha_minimi_fissi(data):
+    """Ci sono minimi fissi (o quote) fuori dalla cassa? Solo questi si possono ridurre."""
+    for g in data.get('gruppi_presidio') or []:
+        if g.get('escludi') or g.get('solo_cassa') or str(g.get('nome') or '').strip().upper() == 'CASSA' or not g.get('v395'):
+            continue
+        for fasce in (g.get('fasce_v95') or {}).values():
+            if any(_to_int((f or {}).get('obl'), 0) > 0 or (f or {}).get('pct_min') or (f or {}).get('pct_des') for f in fasce or []):
+                return True
+    return False
+
+
+def _v451_minimi_mancati(original, out):
+    """Minimi fissi (e quote, es. 90%) non coperti nell'orario prodotto: ore-persona per reparto e fasce. Si legge il
+    risultato, non il modello."""
+    gran, slots, _hm, _cu, day_slots, open_ranges = _build_slot_grid(original)
+    base = {k: original.get(k) for k in original if k != 'gruppi_presidio'}
+    gruppi = [g for g in original.get('gruppi_presidio') or [] if g.get('v395') and isinstance(g.get('fasce_v95'), dict)]
+
+    def deficit(richiesti):
+        L = []
+        for g in gruppi:
+            g2 = copy.deepcopy(g)
+            for fasce in g2['fasce_v95'].values():
+                for f in fasce or []:
+                    f['min'] = f['des'] = richiesti(f)
+            L.append(g2)
+        return _diag_group_coverage_from_output(dict(base, gruppi_presidio=L), out, slots, day_slots, open_ranges)['deficits']
+
+    per_reparto, fasce = defaultdict(float), []
+    fissi = deficit(lambda f: max(0, min(_to_int(f.get('min'), 0), _to_int(f.get('obl'), 0))))
+    for _g, gruppo, t, x in sorted(((DAYS.index(x['giorno']), x['gruppo'], _parse_time(x['ora']), x) for x in fissi), key=lambda z: z[:3]):
+        per_reparto[gruppo] += x['deficit'] * gran / 60.0
+        u = fasce[-1] if fasce else None
+        if u and (u['reparto'], u['giorno'], u['mancano'], u['fissi'], u['_a']) == (gruppo, x['giorno'], x['deficit'], x['richiesti'], t):
+            u['_a'] = t + gran
+        else:
+            fasce.append({'reparto': gruppo, 'giorno': x['giorno'], 'mancano': x['deficit'], 'fissi': x['richiesti'], '_da': t, '_a': t + gran})
+    for f in fasce:
+        f['da'], f['a'] = _fmt_time(f.pop('_da')), _fmt_time(f.pop('_a'))
+    quote = []
+    for campo, valore in (('pct_min', 'min'), ('pct_des', 'des')):
+        conta = lambda f: _to_int(f.get(valore), 0) if _v448_quota(f, campo) else 0
+        tot = defaultdict(lambda: [0, 0, 0])
+        for g in gruppi:
+            for d in DAYS:
+                for sl in day_slots.get(d, []):
+                    f = _v95_fascia_at(g, d, sl, open_ranges.get(d)) or {} if open_ranges.get(d) else {}
+                    if conta(f) > 0:
+                        t = tot[(g['nome'], str(f.get('k') or d))]
+                        t[0], t[1] = _v448_quota(f, campo), t[1] + conta(f)
+        if not tot:
+            continue
+        per_nome = {str(g['nome']).strip(): g for g in gruppi}
+        for x in deficit(conta):
+            g = per_nome[x['gruppo']]
+            f = _v95_fascia_at(g, x['giorno'], _parse_time(x['ora']), open_ranges.get(x['giorno'])) or {}
+            tot[(g['nome'], str(f.get('k') or x['giorno']))][2] += x['deficit']
+        for (nome, k), (q, chieste, manca) in tot.items():
+            oltre = manca - ((100 - q) * chieste) // 100
+            if oltre > 0:
+                per_reparto[nome] += oltre * gran / 60.0
+                quote.append({'reparto': nome, 'fascia': k, 'cosa': 'minimo' if valore == 'min' else 'vorrei', 'quota': q,
+                              'ore_mancanti': round(oltre * gran / 60.0, 2)})
+    return {'ore_persona': round(sum(per_reparto.values()), 2), 'quote': quote,
+            'per_reparto': {k: round(v, 2) for k, v in sorted(per_reparto.items(), key=lambda z: -z[1])}, 'fasce': fasce}
+
+
+def _v451_testo(m):
+    h = lambda v: f'{v:g}'.replace('.', ',')
+    return f"{h(m['ore_persona'])} ore (" + ', '.join(f"{k} {h(v)}" for k, v in m['per_reparto'].items()) + ')'
+
+
+def _v451_minimi_ridotti(clean, strict, started, original_limit, allow_overtime, overtime_max_h, solution_label, label_full, limit_key):
+    """D-451 (Marco 02/01): «se metto minimi fissi il programma deve coprire quelli e poi sviluppare l'orario secondo budget e
+    ingressi». Se la ricerca con tutti i minimi fissi non da' un orario, si cerca con tutte le altre regole obbligatorie e i
+    minimi fissi coperti il piu' possibile. None = nessun orario neppure cosi'."""
+    rest = original_limit - (time.monotonic() - started)
+    if rest < 10 or not _v451_ha_minimi_fissi(clean):
+        return None
+    prep = _v63_prepare_data(clean)
+    cfg = prep.setdefault('config', {})
+    cfg['minimi_fissi_ridotti_v451'] = True
+    cfg[limit_key] = rest
+    # se neppure questa ricerca trova un orario resta tempo per quello con mancanze
+    cfg['_v91_first_tier_cap_s'] = max(5.0, rest * 0.7)
+    sol = _run_scheduler_v63_base(prep, allow_overtime=allow_overtime, overtime_max_h=overtime_max_h,
+                                  solution_label=('B' if allow_overtime else 'A') + '_MINIMI_FISSI_PIU_POSSIBILE')
+    if sol.get('solver_status') not in ('OPTIMAL', 'FEASIBLE') or not sol.get('turni'):
+        return None
+    originale = _v63_prepare_data(clean)
+    _v79_real_coverage(originale, sol)
+    mancati = _v451_minimi_mancati(originale, sol)
+    tutti = mancati['ore_persona'] <= 0
+    res = _v72_decorate(originale, sol, strict_status=sol.get('solver_status') if tutti else (strict or {}).get('solver_status'), fallback_used=not tutti)
+    res['solver_engine_build'] = _V91_ENGINE_BUILD
+    diag = res.setdefault('diagnostics', {})
+    diag['percorso_v91'] = ('completo: minimi fissi tutti coperti' if tutti else
+                            'minimi fissi coperti il piu\' possibile, poi curva e budget')
+    diag['tempo_totale_v91_s'] = round(time.monotonic() - started, 2)
+    if tutti:
+        res['solver_solution_mode'] = label_full
+        _v91_primo_completo(res, sol, started, original_limit)
+        return res
+    res.setdefault('mancanze', {})['minimi_fissi'] = mancati
+    if not (solution_label or 'A').upper().startswith('A') or allow_overtime:
+        res['solver_solution_mode'] = 'B_CON_MANCANZE'
+    diag['v93_tentativi'] = {'completo': (strict or {}).get('solver_status'), 'con_mancanze': sol.get('solver_status')}
+    if strict:
+        _v91_attach_attempt(res, strict, originale, started)
+    return res
+
+
 def _v91_strict_reasons(strict):
     """Motivi per cui l'orario completo (tutti i vincoli richiesti) non e' stato trovato, in chiaro."""
     diag = (strict or {}).get('diagnostics') or {}
@@ -8391,6 +8525,11 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
         res = _v72_decorate(strict_prepared, strict, strict_status=strict_status, fallback_used=False)
         res['solver_engine_build'] = _V91_ENGINE_BUILD
         return res
+
+    if hier and strict_status in ('UNKNOWN', 'INFEASIBLE'):
+        ridotti = _v451_minimi_ridotti(clean, strict, started, original_limit, allow_overtime, overtime_max_h, solution_label, label_full, limit_key)
+        if ridotti is not None:
+            return ridotti
 
     fallback_input = copy.deepcopy(clean)
     remaining = max(5.0, original_limit - (time.monotonic()-started))
@@ -8563,7 +8702,7 @@ def run_scheduler(data, allow_overtime=False, overtime_max_h=None, solution_labe
 #   IMPOSSIBILE       impossibilita' dimostrata (turno manuale non conforme, dati incoerenti, regole in contrasto)
 #   ERRORE_TECNICO    errore del calcolo (eccezione, modello non valido)
 # Con NESSUNA_PROPOSTA / IMPOSSIBILE / ERRORE_TECNICO il programma NON importa nulla e lascia intatto l'orario presente.
-_V93_ENGINE_BUILD = 'v99.7'  # v99.7: D-449 (minimo e «vorrei» per fascia, fissi o con quota). v99.6: D-440 (fabbisogno: scambi tra due giorni). v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
+_V93_ENGINE_BUILD = 'v99.8'  # v99.8: D-451 (minimi fissi coperti il piu' possibile prima di curva e budget). v99.7: D-449 (minimo e «vorrei» per fascia, fissi o con quota). v99.6: D-440 (fabbisogno: scambi tra due giorni). v99.4: D-433 (obblighi scoperti: si riaprono solo i giorni con la mancanza). v99.2: D-424 (meno cambi di reparto), D-425 (spezzati brevi con una variabile al giorno), D-426 (nuova partenza). v99.1: D-418 (ripartenza), D-419 (spezzati a parita' di copertura e Money Time). v98.9: D-405, D-408 (regole modificabili, da evitare), D-409. v98.8: D-392, D-395…D-397 (stesso numero v98.5 dal 17 al 22/12: un notebook vecchio non era riconoscibile). v98.5: revisione 17/12 (RS-16 turni da conservare con la regola della loro fonte; opzioni sperimentali spente: stabilita' in coda, partenza dalla curva). v98.4: audit 13/12 (AU-01 chiavi al primo ingresso/ultima uscita, AU-05 ore a 2 decimali). v98.2: matrice delle attività (B2): attività fuori orario, continuità, esito con attività scoperte;  v98.1: attività operative (EV-22, gruppi ATT:, verificatore);  v98.0: consolidamento RC 12/12 (chiavi senza abilitati, valori predefiniti allineati, mancanze chiavi);  v97.0: sviluppo unico 08-09/12 (turni a mano, pausa, tipologie, indicatori, spezzati, compattezza);  v96.1: copertura ridotta accettata per reparto (D-180); v96: obiettivi dalla curva (prima v95.0)
 _V93_REGOLE_MANUALI = {
     'TURNO_BLOCCATO_SOTTO_MINIMO': 'turno piu\' corto della durata minima ({minimo_h} h)',
     'TURNO_BLOCCATO_SOPRA_MASSIMO': 'turno piu\' lungo della durata massima ({massimo_h} h)',
@@ -8806,7 +8945,11 @@ def _v93_esito(data, out, is_a):
         code, msg = 'COMPLETO', 'Orario completo.'
     elif has_partial:
         code = 'PARZIALE'
-        if strict in ('INFEASIBLE', 'INPUT_ERROR'):
+        mf = manc.get('minimi_fissi')
+        if mf and mf.get('ore_persona'):
+            msg = ('Orario con tutte le ore di contratto. I minimi fissi non ' + ("possono stare tutti insieme (dimostrato)" if strict == 'INFEASIBLE'
+                   else "sono stati coperti tutti") + ': mancano ' + _v451_testo(mf) + '. Il resto segue budget e ingressi.')
+        elif strict in ('INFEASIBLE', 'INPUT_ERROR'):
             msg = ('Orario parziale con turni effettivi e mancanze dichiarate. L\'orario completo e\' dimostrato impossibile '
                    'con le regole e le persone di questa settimana: vedere le mancanze.')
         else:
@@ -8863,6 +9006,7 @@ def _v93_esito(data, out, is_a):
         'ore_assegnate': round(hours, 2),
         'ore_assegnate_calcolate': round(gen_hours, 2),
         'scoperture': scoperture,
+        'minimi_fissi_mancati': (manc.get('minimi_fissi') or None),
         'primo_orario_completo_s': primo,
         'tempo_totale_s': diag.get('tempo_totale_v91_s'),
         'conflitti_turni_manuali': conflitti,

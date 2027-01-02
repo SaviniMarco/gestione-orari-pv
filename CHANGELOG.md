@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## 99.8.0 (02/01/2027) — Prima i minimi fissi, poi budget e ingressi (PR #26; motore v99.8, NB-99.8)
+- **Su Colab va caricato il notebook NB-99.8.** Il motore è cambiato.
+- Se i minimi fissi non possono stare tutti insieme (o non si trova come), l’orario esce lo stesso: ore di contratto intere, cassa fissa sempre coperta, gli altri minimi fissi coperti il più possibile e solo dopo budget e ingressi. Prima il calcolo poteva finire senza nessun orario.
+- Dopo il calcolo si legge quali minimi fissi mancano: reparto, giorno, ora e quante persone.
+- Il controllo prima di Colab avvisa se un minimo fisso richiede più turni di quanti le persone abilitate possono farne; chi è pianificato a mano non viene più contato come disponibile.
+- Cruscotto di Colab: il tempo massimo mostrato è quello di tutto il calcolo, non della sola fase in corso.
+
 ## 99.7.1 (31/12/2026) — Tabella unica dei reparti e fasce orarie nella riga (PR #26; motore v99.7, NB-99.7 invariati)
 - **Una sola tabella dei reparti** (Marco 31/12 «si voglio questo»), uguale in «Reparti» e in «Ore e copertura»: una riga per reparto valida tutti i giorni, modificabile nella riga. Le schede Feriali / Sabato / Domenica / Festivi non ci sono più: «Giorno diverso» aggiunge una riga solo dove i numeri cambiano; giorni già diversi si vedono da soli. «Festivi» nella settimana compare solo se c’è una festa.
 - Una sola scelta in alto, «Solo questa settimana» o «Sempre». Se si cambia «Sempre» e la settimana aperta ha numeri suoi, il programma chiede se cambiare anche quella.
